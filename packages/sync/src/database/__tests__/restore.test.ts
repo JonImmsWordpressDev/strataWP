@@ -184,6 +184,30 @@ describe('DatabaseRestorer', () => {
       expect(executedQueries[0]).toContain('post with; semicolon')
     })
 
+    it('should keep hex literals for binary columns intact', async () => {
+      const mysql = await import('mysql2/promise')
+      const executedQueries: string[] = []
+      const mockConnection = {
+        query: vi.fn().mockImplementation((sql) => {
+          executedQueries.push(sql)
+          return Promise.resolve([])
+        }),
+        end: vi.fn(),
+      }
+      vi.mocked(mysql.default.createConnection).mockResolvedValue(mockConnection as any)
+
+      const restorer = new DatabaseRestorer(mockConfig)
+      const sql = `INSERT INTO wp_wfhits VALUES (1, X'00000000000000000000ffffc0a8010a', '');
+INSERT INTO wp_wfhits VALUES (2, X'0a0d3b27', '');`
+
+      await restorer.restoreFromSQL(sql)
+
+      expect(executedQueries).toEqual([
+        "INSERT INTO wp_wfhits VALUES (1, X'00000000000000000000ffffc0a8010a', '')",
+        "INSERT INTO wp_wfhits VALUES (2, X'0a0d3b27', '')",
+      ])
+    })
+
     it('should handle doubled quote escaping (MySQL convention)', async () => {
       const mysql = await import('mysql2/promise')
       const executedQueries: string[] = []

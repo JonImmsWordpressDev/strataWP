@@ -96,5 +96,28 @@ describe('DatabaseDumper', () => {
         "INSERT INTO `wp_posts` (`ID`, `post_date`, `post_date_gmt`) VALUES (1, '2026-11-27 10:30:00', '0000-00-00 00:00:00');"
       )
     })
+
+    it('should dump Buffer values (BINARY/BLOB columns) as exact hex literals', async () => {
+      const mysql = await import('mysql2/promise')
+      // IPv4-mapped 192.168.1.10 as Wordfence stores it in binary(16)
+      const ip = Buffer.from([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 0xc0, 0xa8, 0x01, 0x0a])
+      const mockConnection = {
+        query: vi.fn().mockImplementation((sql: string) => {
+          if (sql.startsWith('SHOW CREATE')) {
+            return Promise.resolve([[{ 'Create Table': 'CREATE TABLE `wp_wfhits` (id INT)' }]])
+          }
+          return Promise.resolve([[{ id: 1, IP: ip, data: Buffer.alloc(0) }]])
+        }),
+        end: vi.fn(),
+      }
+      vi.mocked(mysql.default.createConnection).mockResolvedValue(mockConnection as any)
+
+      const dumper = new DatabaseDumper(mockConfig)
+      const sql = await dumper.generateDumpSQL({ tables: ['wp_wfhits'] })
+
+      expect(sql).toContain(
+        "INSERT INTO `wp_wfhits` (`id`, `IP`, `data`) VALUES (1, X'00000000000000000000ffffc0a8010a', '');"
+      )
+    })
   })
 })
