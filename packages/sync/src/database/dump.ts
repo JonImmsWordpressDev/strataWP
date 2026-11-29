@@ -75,6 +75,10 @@ export class DatabaseDumper {
                   const value = row[col]
                   if (value === null) return 'NULL'
                   if (typeof value === 'number') return value.toString()
+                  // BINARY/VARBINARY/BLOB come back as Buffers; hex keeps the bytes exact
+                  if (Buffer.isBuffer(value)) {
+                    return value.length ? `X'${value.toString('hex')}'` : "''"
+                  }
                   // Escape string values
                   return `'${String(value).replace(/'/g, "''").replace(/\\/g, '\\\\')}'`
                 })
