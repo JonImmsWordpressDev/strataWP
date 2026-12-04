@@ -1,0 +1,45 @@
+body {
+  margin: 0;
+  background: var(--wp--preset--color--base, #fff);
+  color: var(--wp--preset--color--contrast, #111);
+  font-family: var(--wp--preset--font-family--body, system-ui, sans-serif);
+  line-height: 1.6;
+}
+
+a {
+  color: var(--wp--preset--color--primary, #2b59c3);
+}
+
+.site-header,
+.site-main {
+  max-width: var(--wp--style--global--content-size, 720px);
+  margin: 0 auto;
+  padding: var(--wp--preset--spacing--40, 1.5rem);
+}
+
+.site-header a {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.preview-bar {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  background: #fff4d6;
+  color: #111;
+  text-align: center;
+}
+
+.entry img {
+  max-width: 100%;
+  height: auto;
+}
+
+.post-list {
+  list-style: none;
+  padding: 0;
+}
+
+.post-list li {
+  margin-bottom: 1.5rem;
+}

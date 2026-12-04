@@ -46,6 +46,7 @@ const templatePackages = {
   '@stratawp/stylelint-config': 'stylelint-config',
   '@stratawp/testing': 'testing',
   '@stratawp/theme-review': 'theme-review',
+  '@stratawp/headless': 'headless',
 }
 
 let changed = false

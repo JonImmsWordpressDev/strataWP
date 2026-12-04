@@ -3,12 +3,15 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import { dirname } from 'path'
 import { TEMPLATE_TOKENS, replaceThemeTokens } from './utils/theme-tokens.js'
+import type { SiteType } from './utils/headless.js'
 
 export interface ThemeConfig {
   name: string
   slug: string
   description: string
   author: string
+  /** Standard theme, or the theme as a CMS for a decoupled frontend. Defaults to standard. */
+  siteType?: SiteType
   template: 'basic' | 'advanced' | 'store' | 'minimal'
   cssFramework: 'vanilla' | 'tailwind' | 'unocss' | 'panda'
   typescript: boolean
