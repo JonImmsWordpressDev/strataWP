@@ -457,11 +457,12 @@ npx create-stratawp my-theme
 
 # Follow prompts for:
 # 1. Theme configuration (name, description, author)
-# 2. Template selection (basic, advanced, store, minimal)
-# 3. CSS framework (vanilla, Tailwind, UnoCSS, Panda)
-# 4. Features (TypeScript, testing)
-# 5. WordPress linking (auto-detected for Local by Flywheel, MAMP)
-# 6. Advanced template only: offer to install the strata-advanced-content companion plugin into the linked site
+# 2. Site type: standard WordPress, or headless (theme as CMS plus a Next.js frontend in <slug>-frontend/)
+# 3. Template selection (basic, advanced, store, minimal; headless offers basic and advanced)
+# 4. CSS framework (vanilla, Tailwind, UnoCSS, Panda)
+# 5. Features (TypeScript, testing)
+# 6. WordPress linking (auto-detected for Local by Flywheel, MAMP)
+# 7. Advanced template only: offer to install the strata-advanced-content companion plugin into the linked site
 
 cd my-theme
 pnpm dev

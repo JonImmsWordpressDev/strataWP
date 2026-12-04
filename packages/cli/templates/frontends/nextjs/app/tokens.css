@@ -1,0 +1,14 @@
+/*
+ * Placeholder design tokens. Run `pnpm tokens` after building the theme to
+ * replace this file with the theme's own theme.json tokens (dist/tokens.css),
+ * so the frontend and the editor share one palette, type scale and spacing.
+ */
+:root {
+  --wp--preset--color--base: #ffffff;
+  --wp--preset--color--contrast: #111111;
+  --wp--preset--color--primary: #2b59c3;
+  --wp--preset--font-family--body: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --wp--preset--spacing--40: 1.5rem;
+  --wp--style--global--content-size: 720px;
+  --wp--style--global--wide-size: 1200px;
+}

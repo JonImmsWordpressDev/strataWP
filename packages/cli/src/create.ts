@@ -11,6 +11,13 @@ import validatePackageName from 'validate-npm-package-name'
 import { customizeTheme, type ThemeConfig } from './customize-theme.js'
 import { getCliVersion } from './version.js'
 import { setupCompanionPlugin } from './utils/companion-plugin.js'
+import {
+  HEADLESS_TEMPLATES,
+  enableHeadlessComponent,
+  enableTokenExport,
+  frontendDirName,
+  scaffoldHeadlessFrontend,
+} from './utils/headless.js'
 
 /** Bundled template directory for each template choice (`minimal` is built from scratch). */
 const TEMPLATE_DIRS = {
@@ -18,6 +25,30 @@ const TEMPLATE_DIRS = {
   advanced: 'advanced-theme',
   store: 'store-theme',
 } as const
+
+/** Starting templates offered by the scaffolder. */
+const TEMPLATE_CHOICES = [
+  {
+    title: 'Basic Theme (Recommended)',
+    description: 'Simple starter with essential blocks and clean structure',
+    value: 'basic',
+  },
+  {
+    title: 'Advanced Theme',
+    description: 'Portfolio features, team members, advanced blocks',
+    value: 'advanced',
+  },
+  {
+    title: 'Store Theme',
+    description: 'WooCommerce ready with product features',
+    value: 'store',
+  },
+  {
+    title: 'Minimal',
+    description: 'Start from scratch with minimal setup',
+    value: 'minimal',
+  },
+]
 
 async function main() {
   console.log(chalk.bold.cyan('\n⚡ Create StrataWP Theme\n'))
@@ -55,30 +86,35 @@ async function main() {
     },
     {
       type: 'select',
-      name: 'template',
-      message: 'Choose a starting template:',
+      name: 'siteType',
+      message: 'Is this a standard WordPress site or headless?',
       choices: [
         {
-          title: 'Basic Theme (Recommended)',
-          description: 'Simple starter with essential blocks and clean structure',
-          value: 'basic',
+          title: 'Standard WordPress site',
+          description: 'WordPress renders the site with this theme',
+          value: 'standard',
         },
         {
-          title: 'Advanced Theme',
-          description: 'Portfolio features, team members, advanced blocks',
-          value: 'advanced',
-        },
-        {
-          title: 'Store Theme',
-          description: 'WooCommerce ready with product features',
-          value: 'store',
-        },
-        {
-          title: 'Minimal',
-          description: 'Start from scratch with minimal setup',
-          value: 'minimal',
+          title: 'Headless WordPress',
+          description: 'WordPress is the CMS; a Next.js frontend renders the site',
+          value: 'headless',
         },
       ],
+      initial: 0,
+    },
+    {
+      type: 'select',
+      name: 'template',
+      message: (_prev: string, values: { siteType?: string }) =>
+        values.siteType === 'headless'
+          ? 'Choose the theme template for the CMS side:'
+          : 'Choose a starting template:',
+      choices: (_prev: string, values: { siteType?: string }) =>
+        TEMPLATE_CHOICES.filter(
+          (choice) =>
+            values.siteType !== 'headless' ||
+            (HEADLESS_TEMPLATES as readonly string[]).includes(choice.value)
+        ),
       initial: 0,
     },
     {
@@ -129,6 +165,13 @@ async function createTheme(config: ThemeConfig) {
       process.exit(1)
     }
 
+    const headless = config.siteType === 'headless'
+    const frontendPath = path.resolve(process.cwd(), frontendDirName(config.slug))
+    if (headless && (await fs.pathExists(frontendPath))) {
+      spinner.fail(`Directory ${frontendDirName(config.slug)} already exists`)
+      process.exit(1)
+    }
+
     if (config.template === 'minimal') {
       // Create minimal structure from scratch
       await fs.ensureDir(themePath)
@@ -150,12 +193,20 @@ async function createTheme(config: ThemeConfig) {
 
       spinner.text = 'Customizing theme...'
       await customizeTheme(themePath, config)
+
+      if (headless) {
+        spinner.text = 'Setting up the headless frontend...'
+        await setupHeadless(themePath, frontendPath, config, templatesDir)
+      }
     }
 
     spinner.text = 'Installing dependencies...'
 
     // Install dependencies
     await execa('pnpm', ['install'], { cwd: themePath })
+    if (headless) {
+      await execa('pnpm', ['install'], { cwd: frontendPath })
+    }
 
     spinner.succeed(chalk.green('Theme created successfully!'))
 
@@ -185,12 +236,49 @@ async function createTheme(config: ThemeConfig) {
     console.log(chalk.cyan('\n📦 Next steps:\n'))
     console.log(`  cd ${config.slug}`)
     console.log('  pnpm dev')
+    if (headless) {
+      console.log(chalk.cyan('\n🌐 Headless frontend:\n'))
+      console.log(`  cd ${frontendDirName(config.slug)}`)
+      console.log('  cp .env.example .env.local   # then set WORDPRESS_URL and the shared secret')
+      console.log('  pnpm dev -p 3001')
+      console.log(
+        chalk.dim(
+          '\n  In wp-config.php, define STRATAWP_HEADLESS_FRONTEND_URL and STRATAWP_HEADLESS_SECRET\n  so Preview and publish webhooks reach the frontend (see its README).'
+        )
+      )
+    }
     console.log()
   } catch (error) {
     spinner.fail('Failed to create theme')
     console.error(error)
     process.exit(1)
   }
+}
+
+/** Enable the Headless component and token export in the theme, then create the Next.js frontend next to it. */
+async function setupHeadless(
+  themePath: string,
+  frontendPath: string,
+  config: ThemeConfig,
+  templatesDir: string
+) {
+  const functionsPath = path.join(themePath, 'functions.php')
+  await fs.writeFile(
+    functionsPath,
+    enableHeadlessComponent(await fs.readFile(functionsPath, 'utf-8'))
+  )
+  const viteConfigPath = path.join(themePath, 'vite.config.ts')
+  await fs.writeFile(viteConfigPath, enableTokenExport(await fs.readFile(viteConfigPath, 'utf-8')))
+
+  const cliPackageJson = await fs.readJson(path.join(templatesDir, '..', 'package.json'))
+  await scaffoldHeadlessFrontend({
+    slug: config.slug,
+    name: config.name,
+    themePath,
+    frontendPath,
+    templatesDir,
+    templateDependencies: cliPackageJson.templateDependencies,
+  })
 }
 
 /** Returns the linked site's root path, or undefined when no link was created. */
