@@ -81,8 +81,30 @@ export class DatabaseRestorer {
       const char = sql[i]
 
       if (!inString) {
-        // Not in a string - look for string start or statement end
-        if (char === "'" || char === '"') {
+        // Not in a string - look for comments, string start or statement end
+        if (char === '`') {
+          // Quoted identifier: copy it whole so a #, -- or quote inside the name is not read as syntax
+          const end = this.findIdentifierEnd(sql, i)
+          current += sql.slice(i, end)
+          i = end
+          continue
+        } else if (this.isLineCommentStart(sql, i)) {
+          // -- or # comment: drop it up to the end of the line
+          const newline = sql.indexOf('\n', i)
+          i = newline === -1 ? sql.length : newline
+          continue
+        } else if (char === '/' && sql[i + 1] === '*') {
+          const close = sql.indexOf('*/', i + 2)
+          const end = close === -1 ? sql.length : close + 2
+          // Keep /*! versioned comments and /*+ optimizer hints, mysqldump relies on them
+          if (sql[i + 2] === '!' || sql[i + 2] === '+') {
+            current += sql.slice(i, end)
+          } else {
+            current += ' '
+          }
+          i = end
+          continue
+        } else if (char === "'" || char === '"') {
           inString = true
           stringChar = char
           current += char
@@ -123,6 +145,30 @@ export class DatabaseRestorer {
     }
 
     return statements.filter((s) => s.length > 0)
+  }
+
+  /** MySQL needs whitespace or a control character (or the end) after -- for it to start a comment */
+  private isLineCommentStart(sql: string, i: number): boolean {
+    if (sql[i] === '#') return true
+    if (sql[i] !== '-' || sql[i + 1] !== '-') return false
+    const next = sql[i + 2]
+    return next === undefined || next <= ' '
+  }
+
+  /** Index just past the backtick that closes the identifier opened at start (`` is an escaped backtick) */
+  private findIdentifierEnd(sql: string, start: number): number {
+    let i = start + 1
+    while (i < sql.length) {
+      if (sql[i] === '`') {
+        if (sql[i + 1] === '`') {
+          i += 2
+          continue
+        }
+        return i + 1
+      }
+      i++
+    }
+    return sql.length
   }
 
   /**

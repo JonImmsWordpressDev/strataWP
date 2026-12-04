@@ -281,6 +281,73 @@ INSERT INTO wp_wfhits VALUES (2, X'0a0d3b27', '');`
     })
   })
 
+  describe('splitStatements with comments', () => {
+    async function run(sql: string): Promise<string[]> {
+      const mysql = await import('mysql2/promise')
+      const executedQueries: string[] = []
+      const mockConnection = {
+        query: vi.fn().mockImplementation((q) => {
+          executedQueries.push(q)
+          return Promise.resolve([])
+        }),
+        end: vi.fn(),
+      }
+      vi.mocked(mysql.default.createConnection).mockResolvedValue(mockConnection as any)
+      await new DatabaseRestorer(mockConfig).restoreFromSQL(sql)
+      return executedQueries
+    }
+
+    it('should not run the trailing "-- Dump completed" line of a mysqldump file', async () => {
+      const sql =
+        '-- MySQL dump 10.13  Distrib 8.0.36\n' +
+        '/*!40101 SET NAMES utf8mb4 */;\n' +
+        'LOCK TABLES `wp_options` WRITE;\n' +
+        '/*!40000 ALTER TABLE `wp_options` DISABLE KEYS */;\n' +
+        "INSERT INTO `wp_options` VALUES (1,'siteurl','https://example.com','yes');\n" +
+        '/*!40000 ALTER TABLE `wp_options` ENABLE KEYS */;\n' +
+        'UNLOCK TABLES;\n' +
+        '/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;\n' +
+        '\n' +
+        '-- Dump completed on 2026-12-03  6:00:00\n'
+
+      expect(await run(sql)).toEqual([
+        '/*!40101 SET NAMES utf8mb4 */',
+        'LOCK TABLES `wp_options` WRITE',
+        '/*!40000 ALTER TABLE `wp_options` DISABLE KEYS */',
+        "INSERT INTO `wp_options` VALUES (1,'siteurl','https://example.com','yes')",
+        '/*!40000 ALTER TABLE `wp_options` ENABLE KEYS */',
+        'UNLOCK TABLES',
+        '/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */',
+      ])
+    })
+
+    it('should not let a quote inside a comment swallow the next statements', async () => {
+      const sql =
+        "-- don't touch this table\n" +
+        "INSERT INTO wp_posts VALUES (1,'a;b');\n" +
+        "# it's a hash comment\n" +
+        "/* plain block comment, isn't kept */\n" +
+        'SELECT 1;\n'
+
+      expect(await run(sql)).toEqual(["INSERT INTO wp_posts VALUES (1,'a;b')", 'SELECT 1'])
+    })
+
+    it('should leave -- and # inside string literals and identifiers alone', async () => {
+      const sql =
+        'INSERT INTO wp_posts VALUES (1,\'see -- this # too\', "x -- y");\n' +
+        'SELECT `col#1`, `a -- b` FROM t;\n'
+
+      expect(await run(sql)).toEqual([
+        'INSERT INTO wp_posts VALUES (1,\'see -- this # too\', "x -- y")',
+        'SELECT `col#1`, `a -- b` FROM t',
+      ])
+    })
+
+    it('should treat -- without following whitespace as an operator, not a comment', async () => {
+      expect(await run('SELECT 5--1;\nSELECT 2;')).toEqual(['SELECT 5--1', 'SELECT 2'])
+    })
+  })
+
   describe('restoreFromFile', () => {
     it('should read plain SQL file and execute statements', async () => {
       const mysql = await import('mysql2/promise')
