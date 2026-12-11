@@ -1,5 +1,8 @@
 import 'server-only'
 import { WordPressClient, type WPPage, type WPPost } from '@stratawp/headless'
+import { matchByPath } from './paths'
+
+export { relativePath } from './paths'
 
 function requireEnv(name: string): string {
   const value = process.env[name]
@@ -33,17 +36,20 @@ export function previewClient(): WordPressClient | null {
 export type Entry = { kind: 'post'; item: WPPost } | { kind: 'page'; item: WPPage }
 
 /**
- * Find the published page or post behind a path such as `/about/` or
- * `/2026/12/hello-world/`. WordPress slugs are unique per post type, so the
- * last segment is enough; pages win over posts like they do in WordPress.
+ * Find the published page or post behind a path such as `/about/team/` or
+ * `/2026/12/hello-world/`. The last segment is the slug, but page slugs are
+ * unique only among siblings, so the entry's own permalink must match the
+ * whole path. Pages win over posts like they do in WordPress.
  */
 export async function getEntryByPath(segments: string[]): Promise<Entry | null> {
   const slug = segments[segments.length - 1]
   if (!slug) return null
   const client = publicClient()
-  const page = await client.getPageBySlug(slug)
+  const pages = await client.getPages({ slug })
+  const page = matchByPath(pages.data, segments)
   if (page) return { kind: 'page', item: page }
-  const post = await client.getPostBySlug(slug)
+  const posts = await client.getPosts({ slug })
+  const post = matchByPath(posts.data, segments)
   return post ? { kind: 'post', item: post } : null
 }
 
@@ -56,18 +62,5 @@ export async function getPreviewEntry(type: string, id: number): Promise<Entry |
     return { kind: 'post', item: await client.getPost(id) }
   } catch {
     return null
-  }
-}
-
-/**
- * The site-relative path of a WordPress link, without WordPress's trailing
- * slash (Next.js serves `/about`, and `/about/` redirects there).
- */
-export function relativePath(link: string): string {
-  try {
-    const path = new URL(link).pathname.replace(/\/+$/, '')
-    return path || '/'
-  } catch {
-    return '/'
   }
 }
