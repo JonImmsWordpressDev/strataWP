@@ -182,7 +182,7 @@ export class FTPDeployer extends BaseDeployer {
   async createBackup(): Promise<string> {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5)
     const backupName = `backup-${timestamp}`
-    const backupPath = path.posix.join(path.posix.dirname(this.config.remotePath), backupName)
+    const backupPath = path.posix.join(this.backupDir(), backupName)
 
     try {
       if (this.isSFTP && this.sftpClient) {
@@ -220,7 +220,7 @@ export class FTPDeployer extends BaseDeployer {
    * List backups
    */
   async listBackups(): Promise<Array<{ id: string; path: string; created: number }>> {
-    const parentDir = path.posix.dirname(this.config.remotePath)
+    const parentDir = this.backupDir()
     const backups: Array<{ id: string; path: string; created: number }> = []
 
     try {
