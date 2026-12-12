@@ -260,7 +260,8 @@ export class SSHDeployer extends BaseDeployer {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5)
     const backupName = `backup-${timestamp}`
     const parentDir = path.posix.dirname(this.config.remotePath)
-    const backupPath = path.posix.join(parentDir, backupName)
+    const backupDir = this.backupDir()
+    const backupPath = path.posix.join(backupDir, backupName)
 
     try {
       // Check if source exists
@@ -268,7 +269,7 @@ export class SSHDeployer extends BaseDeployer {
       if (exists) {
         // Use cp -r to create a backup
         const result = await this.ssh.execCommand(
-          `cp -r "${this.config.remotePath}" "${backupPath}"`,
+          `mkdir -p "${backupDir}" && cp -r "${this.config.remotePath}" "${backupPath}"`,
           { cwd: parentDir }
         )
 
@@ -316,13 +317,13 @@ export class SSHDeployer extends BaseDeployer {
    * List backups
    */
   async listBackups(): Promise<Array<{ id: string; path: string; created: number }>> {
-    const parentDir = path.posix.dirname(this.config.remotePath)
+    const backupDir = this.backupDir()
     const backups: Array<{ id: string; path: string; created: number }> = []
 
     try {
       // List directories that start with 'backup-'
       const result = await this.ssh.execCommand(
-        `find "${parentDir}" -maxdepth 1 -type d -name 'backup-*' -printf '%T@ %p\\n' 2>/dev/null || ls -d "${parentDir}"/backup-* 2>/dev/null`
+        `find "${backupDir}" -maxdepth 1 -type d -name 'backup-*' -printf '%T@ %p\\n' 2>/dev/null || ls -d "${backupDir}"/backup-* 2>/dev/null`
       )
 
       if (result.stdout) {

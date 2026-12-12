@@ -280,6 +280,38 @@ describe('SSHDeployer', () => {
       )
     })
 
+    it('should put the backup in a dot directory scoped to the theme slug', async () => {
+      await deployer.connect()
+
+      mockExecCommand
+        .mockResolvedValueOnce({ code: 0, stdout: '', stderr: '' }) // test -e
+        .mockResolvedValueOnce({ code: 0, stdout: '', stderr: '' }) // mkdir -p && cp -r
+
+      const backupPath = await deployer.createBackup()
+
+      expect(backupPath).toMatch(
+        /^\/var\/www\/html\/wp-content\/themes\/\.stratawp-backups\/my-theme\/backup-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}$/
+      )
+      expect(mockExecCommand).toHaveBeenLastCalledWith(
+        `mkdir -p "/var/www/html/wp-content/themes/.stratawp-backups/my-theme" && cp -r "/var/www/html/wp-content/themes/my-theme" "${backupPath}"`,
+        expect.any(Object)
+      )
+    })
+
+    it('should ignore a trailing slash on remotePath', async () => {
+      deployer = new SSHDeployer({
+        ...config,
+        remotePath: '/var/www/html/wp-content/themes/my-theme/',
+      })
+      await deployer.connect()
+
+      mockExecCommand.mockResolvedValue({ code: 0, stdout: '', stderr: '' })
+
+      const backupPath = await deployer.createBackup()
+
+      expect(backupPath).toContain('/wp-content/themes/.stratawp-backups/my-theme/backup-')
+    })
+
     it('should throw error when backup fails', async () => {
       await deployer.connect()
 
@@ -342,6 +374,38 @@ describe('SSHDeployer', () => {
       const backups = await deployer.listBackups()
 
       expect(backups).toEqual([])
+    })
+
+    it("should only look in this theme's backup directory", async () => {
+      await deployer.connect()
+      mockExecCommand.mockResolvedValue({ code: 0, stdout: '', stderr: '' })
+
+      await deployer.listBackups()
+
+      const command = mockExecCommand.mock.calls.at(-1)?.[0] as string
+      expect(command).toContain('find "/var/www/html/wp-content/themes/.stratawp-backups/my-theme"')
+      expect(command).not.toContain('find "/var/www/html/wp-content/themes" ')
+    })
+  })
+
+  describe('cleanupOldBackups', () => {
+    it("should delete only this theme's older backups", async () => {
+      await deployer.connect()
+      const dir = '/var/www/html/wp-content/themes/.stratawp-backups/my-theme'
+      mockExecCommand.mockResolvedValue({ code: 0, stdout: '', stderr: '' })
+      mockExecCommand.mockResolvedValueOnce({
+        code: 0,
+        stdout: `1704067200 ${dir}/backup-2024-01-01\n1704153600 ${dir}/backup-2024-01-02`,
+        stderr: '',
+      })
+
+      const removed = await deployer.cleanupOldBackups(1)
+
+      expect(removed).toBe(1)
+      const rmCalls = mockExecCommand.mock.calls
+        .map((call) => call[0] as string)
+        .filter((cmd) => cmd.startsWith('rm -rf'))
+      expect(rmCalls).toEqual([`rm -rf "${dir}/backup-2024-01-01"`])
     })
   })
 
