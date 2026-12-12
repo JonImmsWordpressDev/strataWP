@@ -99,6 +99,8 @@ SSH deployments now include automatic post-deploy actions that run while still c
 4. **Custom WP-CLI Commands** — Runs any commands specified in `postDeploy.wpCliCommands`
 5. **Validation** — Checks critical files exist, WP-CLI health check, HTTP health check
 
+Backups are stored in `.stratawp-backups/<slug>/` next to the deployed theme (for example `wp-content/themes/.stratawp-backups/my-theme/backup-<timestamp>`). WordPress skips dot directories when it looks for themes, so a backup is never listed as an installed theme, and cleanup only removes the deploying theme's own backups.
+
 ### Configuration
 
 ```json
@@ -131,7 +133,7 @@ After a successful SSH deployment, you'll see:
 
 ✓ Deployment Summary:
   Deployed: 42 files (1.2 MB)
-  Backup: /path/to/backup-2026-02-05T10-30-00
+  Backup: /path/to/wp-content/themes/.stratawp-backups/my-theme/backup-2026-02-05T10-30-00
   Duration: 8.2s
 
 🔧 Post-Deploy Actions:

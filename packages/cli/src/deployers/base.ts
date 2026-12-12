@@ -117,6 +117,21 @@ export abstract class BaseDeployer {
   abstract deleteFiles(remotePaths: string[]): Promise<void>
 
   /**
+   * Remote directory that holds this deployment's backups:
+   * `<parent>/.stratawp-backups/<slug>`. WordPress skips dot directories when
+   * it scans for themes and plugins, so backups are never listed as installed,
+   * and the slug keeps each theme's backups (and their cleanup) separate.
+   */
+  protected backupDir(): string {
+    const remotePath = this.config.remotePath.replace(/\/+$/, '')
+    return path.posix.join(
+      path.posix.dirname(remotePath),
+      '.stratawp-backups',
+      path.posix.basename(remotePath)
+    )
+  }
+
+  /**
    * Create a backup of the remote directory
    * Returns the backup path or identifier
    */
