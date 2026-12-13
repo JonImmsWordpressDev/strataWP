@@ -22,6 +22,10 @@ describe('phpIdentifier', () => {
   it('replaces characters invalid in PHP identifiers', () => {
     expect(phpIdentifier('my.theme2')).toBe('my_theme2')
   })
+
+  it('prefixes an underscore when the slug starts with a digit', () => {
+    expect(phpIdentifier('2025-studio')).toBe('_2025_studio')
+  })
 })
 
 describe('replaceThemeTokens', () => {

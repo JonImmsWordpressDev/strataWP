@@ -150,6 +150,29 @@ export function validatePackageName(name: string): { valid: boolean; error?: str
 }
 
 /**
+ * Validate a theme slug for create-stratawp. On top of the npm-name rules, the
+ * slug must start with a letter and use only lowercase letters, digits and
+ * hyphens: it becomes the PHP function prefix in functions.php and the block
+ * namespace, and a PHP identifier cannot start with a digit.
+ */
+export function validateThemeSlug(slug: string): { valid: boolean; error?: string } {
+  const npm = validatePackageName(slug)
+  if (!npm.valid) {
+    return npm
+  }
+
+  if (!/^[a-z][a-z0-9-]*$/.test(slug)) {
+    return {
+      valid: false,
+      error:
+        'Theme slug must start with a letter and use only lowercase letters, numbers and hyphens (e.g. studio-2025)',
+    }
+  }
+
+  return { valid: true }
+}
+
+/**
  * Validate file path (no traversal)
  */
 export function validatePath(path: string): { valid: boolean; error?: string } {

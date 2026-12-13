@@ -43,9 +43,13 @@ const TEXT_EXTENSIONS = new Set([
  */
 const PROTECTED_NAMES = ['strata-advanced-content']
 
-/** Derive a PHP-identifier-safe prefix from a theme slug. */
+/**
+ * Derive a PHP-identifier-safe prefix from a theme slug. PHP identifiers cannot
+ * start with a digit, so a leading digit gets an underscore in front.
+ */
 export function phpIdentifier(slug: string): string {
-  return slug.replace(/[^a-zA-Z0-9_]/g, '_')
+  const identifier = slug.replace(/[^a-zA-Z0-9_]/g, '_')
+  return /^[0-9]/.test(identifier) ? `_${identifier}` : identifier
 }
 
 /**
