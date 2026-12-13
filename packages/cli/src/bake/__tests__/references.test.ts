@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { scanReferences } from '../references'
+import { scanReferences, scanStyleReferences } from '../references'
 
 const home = 'https://example.com'
 
@@ -236,5 +236,48 @@ describe('scanReferences', () => {
     expect(
       scanReferences('<!-- wp:paragraph -->\n<p>Hello</p>\n<!-- /wp:paragraph -->', home)
     ).toEqual([])
+  })
+})
+
+describe('scanStyleReferences', () => {
+  const user = {
+    settings: {
+      typography: {
+        fontFamilies: {
+          custom: [{ slug: 'x', fontFace: [{ src: ['https://fonts.example.com/x.woff2'] }] }],
+        },
+      },
+    },
+    styles: {
+      background: {
+        backgroundImage: { url: 'https://example.com/wp-content/uploads/2026/01/bg.jpg', id: 7 },
+      },
+      css: '@import url("https://cdn.example.net/extra.css"); .a { background: url(https://example.com/img/a.png) }',
+      blocks: { 'core/group': { css: 'background: url(/wp-content/uploads/b.png)' } },
+    },
+  }
+
+  it('flags uploads, own-site and remote URLs, never font sources', () => {
+    const text = JSON.stringify(user, null, 2)
+    const refs = scanStyleReferences(user, home, text)
+    expect(refs.map((r) => [r.kind, r.detail, r.fixable])).toEqual([
+      ['uploads-url', 'https://example.com/wp-content/uploads/2026/01/bg.jpg', false],
+      ['remote-url', 'https://cdn.example.net/extra.css', false],
+      ['site-url', 'https://example.com/img/a.png', false],
+      ['uploads-url', '/wp-content/uploads/b.png', false],
+    ])
+    const lines = text.split('\n')
+    for (const r of refs) expect(lines[r.line - 1]).toContain(r.detail)
+  })
+
+  it('finds lines for escaped slashes and falls back to line 1', () => {
+    const value = { styles: { css: 'url(https://cdn.example.net/a.png)' } }
+    const escaped = '{\n"styles":\n{"css":"url(https:\\/\\/cdn.example.net\\/a.png)"}}'
+    expect(scanStyleReferences(value, home, escaped)[0].line).toBe(3)
+    expect(scanStyleReferences(value, home, '')[0].line).toBe(1)
+  })
+
+  it('is empty without URLs', () => {
+    expect(scanStyleReferences({ styles: { color: { text: '#000' } } }, home, '')).toEqual([])
   })
 })

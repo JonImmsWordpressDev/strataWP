@@ -8,7 +8,7 @@ export interface UserStyles {
 
 type Json = Record<string, unknown>
 
-function isPlainObject(value: unknown): value is Json {
+export function isPlainObject(value: unknown): value is Json {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
@@ -48,7 +48,7 @@ function getAt(root: unknown, p: string[]): unknown {
   return cur
 }
 
-const PRESET_PATHS = [
+export const PRESET_PATHS = [
   'color.palette',
   'color.gradients',
   'color.duotone',
@@ -61,41 +61,119 @@ const PRESET_PATHS = [
 const ORIGINS = ['theme', 'custom', 'default']
 
 /**
- * If `p` is a leaf inside a preset list of a Global Styles record, which has one array per
- * origin (`settings.color.palette.theme`), the path of the list and the origin. Preset lists
- * also exist under `settings.blocks.<name>`.
+ * True when `rel`, a path inside `settings`, is a preset list: one of PRESET_PATHS at the top
+ * level or under `blocks.<name>`. Shared by the in-step check and the theme.json merge.
  */
-function presetOrigin(p: string[]): { list: string[]; origin: string } | null {
-  if (p[0] !== 'settings' || p.length < 4) return null
-  const origin = p[p.length - 1]
-  if (!ORIGINS.includes(origin)) return null
-  const list = p.slice(0, -1)
-  const rel = list.slice(1)
+export function isPresetList(rel: string[]): boolean {
   const inner = rel[0] === 'blocks' ? rel.slice(2) : rel
   return PRESET_PATHS.some((pp) => pp.length === inner.length && pp.every((k, i) => k === inner[i]))
-    ? { list, origin }
-    : null
 }
 
 /**
- * True when every leaf of `user` equals the same path in `themeJson`. Arrays compare whole.
- * Preset lists in a Global Styles record sit under origin keys while theme.json has a flat
- * array: the `theme` origin is compared with that array (or theme.json's own `theme` key),
- * and `custom` and `default` origins are customisations theme.json cannot hold.
+ * The origin lists of a record's preset value. WordPress keys a flat user list as `custom`, so a
+ * flat array becomes `{ custom: list }`; an object is already keyed by origin. Null otherwise.
+ */
+export function presetOrigins(value: unknown): Json | null {
+  if (Array.isArray(value)) return { custom: value }
+  return isPlainObject(value) ? value : null
+}
+
+/** Upsert entries by `slug`: a match is replaced in place, a new slug is appended. */
+export function upsertBySlug(list: unknown[], entries: unknown[]): unknown[] {
+  const out = [...list]
+  for (const entry of entries) {
+    const slug = isPlainObject(entry) ? entry.slug : undefined
+    const index = out.findIndex((item) => isPlainObject(item) && item.slug === slug)
+    if (index === -1) out.push(entry)
+    else out[index] = entry
+  }
+  return out
+}
+
+/**
+ * theme.json's preset list after a record's origin lists are merged into it. theme.json holds a
+ * flat array, or an object with origin keys. The `theme` origin replaces the file's list whole
+ * (WordPress merges origin lists by replacement) and `custom` is upserted by slug. `default` is
+ * left out: theme.json cannot change WordPress default presets. Shared by the merge and the
+ * in-step check, so a bake and the next plan agree.
+ */
+export function mergePresetList(current: unknown, origins: Json): unknown {
+  const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
+  let result: unknown = current
+  const themeList = origins.theme
+  if (Array.isArray(themeList)) {
+    if (isPlainObject(result)) result = { ...result, theme: clone(themeList) }
+    else result = clone(themeList)
+  }
+  const customList = origins.custom
+  if (Array.isArray(customList)) {
+    if (isPlainObject(result)) {
+      const existing = Array.isArray(result.theme) ? result.theme : []
+      result = { ...result, theme: upsertBySlug(existing, clone(customList)) }
+    } else {
+      result = upsertBySlug(Array.isArray(result) ? result : [], clone(customList))
+    }
+  }
+  return result
+}
+
+/**
+ * The path of the preset list a leaf belongs to: the leaf itself when it is a flat list, or its
+ * parent when the leaf is an origin key (`settings.color.palette.theme`). Preset lists also
+ * exist under `settings.blocks.<name>`.
+ */
+function presetListOf(p: string[]): string[] | null {
+  if (p[0] !== 'settings') return null
+  if (isPresetList(p.slice(1))) return p
+  if (p.length >= 4 && ORIGINS.includes(p[p.length - 1]) && isPresetList(p.slice(1, -1))) {
+    return p.slice(0, -1)
+  }
+  return null
+}
+
+/**
+ * True when theme.json already holds every leaf of `user`. Preset lists compare as the merge
+ * writes them: theme.json is in step when merging the record's lists into it changes nothing
+ * (`mergePresetList`). A `default` origin is a customisation theme.json cannot hold.
  */
 export function stylesInStep(user: UserStyles, themeJson: object): boolean {
+  const checked = new Set<string>()
   return leafPaths(user)
     .filter((p) => p.length > 0)
     .every((p) => {
-      const preset = presetOrigin(p)
-      if (preset) {
-        if (preset.origin !== 'theme') return false
-        const file = getAt(themeJson, preset.list)
-        const fileList = isPlainObject(file) ? file.theme : file
-        return stableStringify(getAt(user, p)) === stableStringify(fileList)
+      const list = presetListOf(p)
+      if (list) {
+        const key = JSON.stringify(list)
+        if (checked.has(key)) return true
+        checked.add(key)
+        const origins = presetOrigins(getAt(user, list))
+        if (!origins || 'default' in origins) return false
+        const file = getAt(themeJson, list)
+        return stableStringify(mergePresetList(file, origins)) === stableStringify(file)
       }
       return stableStringify(getAt(user, p)) === stableStringify(getAt(themeJson, p))
     })
+}
+
+/**
+ * A deep copy of a theme.json-shaped object without its `fontFamilies` definitions (under
+ * `settings.typography` and `settings.blocks.<name>.typography`), so a definition's own fontFace
+ * "fontFamily" never counts as a use of that font.
+ */
+export function withoutFontFamilies(value: unknown): unknown {
+  if (!isPlainObject(value)) return value
+  const copy = JSON.parse(JSON.stringify(value)) as Json
+  const strip = (settings: unknown): void => {
+    if (isPlainObject(settings) && isPlainObject(settings.typography)) {
+      delete settings.typography.fontFamilies
+    }
+  }
+  const settings = copy.settings
+  strip(settings)
+  if (isPlainObject(settings) && isPlainObject(settings.blocks)) {
+    for (const block of Object.values(settings.blocks)) strip(block)
+  }
+  return copy
 }
 
 /** Drops empty objects, recursively, so they never change a hash. */

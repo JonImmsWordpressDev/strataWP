@@ -238,6 +238,8 @@ Removing the database copy is the only write bake's workflow makes to a site, an
 - The `theme.json` merge.
 - Font Library fonts copied into `assets/fonts`.
 - Style variation reporting.
+- Phase 3 dry run on the local site (2026-12-13, `bake local --dry-run --accept-suggested --yes-to-safe` on jonimms.com): the Global Styles record is empty, so there is no styles item, and no `Fonts to copy` line appeared. Templates and parts match the phase 2 dry run (bake `page` and `sidebar`, clear `archive` and `single`). Nothing was fetched or written.
+- Departures from the design: (1) site fonts are read through `wp eval` instead of the SFTP or rsync path the Fonts section describes, so `local`, SSH and wp-env environments share one path; (2) `--only fonts` is rejected, because fonts follow the items that use them; (3) fonts are tracked by the plan (`BakePlan.fonts`) rather than as manifest items.
 
 **Phase 4 (PR 4): clearing on deploy.**
 - The deploy step that offers to remove baked and cleared database copies, skips items edited again, and updates the manifest.

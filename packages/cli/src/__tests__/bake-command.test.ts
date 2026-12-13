@@ -6,6 +6,9 @@ import { execaSync } from 'execa'
 import { bakeCommand, bakePlanCommand } from '../commands/bake'
 import { BakeError } from '../bake'
 import { committedAt, snapshot } from '../bake/__tests__/fixtures/snapshot'
+import { INTER, STYLES_RECORD, fontBytes, stylesSnapshot } from '../bake/__tests__/fixtures/bake'
+
+const T = '2026-11-20T12:00:00Z'
 
 const dirs: string[] = []
 
@@ -98,7 +101,7 @@ describe('bakePlanCommand', () => {
     capture()
     await bakePlanCommand('local', { only: 'fonts' }, { readSite, committedAt, cwd: theme() })
     expect(process.exitCode).toBe(1)
-    expect(out()).toMatch(/later bake phase/)
+    expect(out()).toMatch(/fonts are baked with the styles, templates and parts that use them/)
   })
 
   it('rejects unknown --only values and lists the valid ones', async () => {
@@ -197,7 +200,7 @@ describe('bakeCommand', () => {
     expect(fs.existsSync(path.join(cwd, '.stratawp-bake-staging'))).toBe(false)
   })
 
-  it('says once that Global Styles arrive in a later phase, without failing', async () => {
+  it('decides the Global Styles item like a template: a conflict without a TTY is unresolved', async () => {
     capture()
     const styled = vi.fn(async () => ({
       ...snapshot,
@@ -212,8 +215,9 @@ describe('bakeCommand', () => {
       { acceptSuggested: true, yesToSafe: true, dryRun: true },
       deps(gitTheme(), { readSite: styled })
     )
-    expect(out().match(/arrive in a later bake phase/g)).toHaveLength(1)
-    expect(process.exitCode).toBeUndefined()
+    expect(out()).toMatch(/theme\.json +file has no commit date +→ CONFLICT/)
+    expect(out()).toContain('Unresolved: styles')
+    expect(process.exitCode).toBe(1)
   })
 
   it('--dry-run writes nothing and prints the paths', async () => {
@@ -337,14 +341,12 @@ describe('bakeCommand', () => {
     expect(out()).not.toContain('Nothing to bake.')
   })
 
-  it('--only styles and --only fonts say they arrive in a later phase', async () => {
-    for (const only of ['styles', 'fonts']) {
-      capture()
-      process.exitCode = undefined
-      await bakeCommand('local', { only }, deps(gitTheme()))
-      expect(out()).toMatch(/later bake phase/)
-      expect(process.exitCode).toBe(1)
-    }
+  it('--only fonts says fonts are baked with what uses them and exits 1', async () => {
+    capture()
+    await bakeCommand('local', { only: 'fonts' }, deps(gitTheme()))
+    expect(out()).toMatch(/fonts are baked with the styles, templates and parts that use them/)
+    expect(process.exitCode).toBe(1)
+    expect(readSite).not.toHaveBeenCalled()
   })
 
   it('labels flags after a bake with database lines, and the next plan shows them by file line', async () => {
@@ -376,5 +378,223 @@ describe('bakeCommand', () => {
     expect(out()).toContain(
       'Open flags (still site-specific in the theme):\n  parts/header.html line 4: menu menu 12'
     )
+  })
+
+  describe('Global Styles and fonts', () => {
+    const styled = vi.fn(async () => stylesSnapshot)
+    const readFontFiles = vi.fn(async (_env: unknown, names: string[]) => {
+      return new Map<string, Buffer | Error>(names.map((n) => [n, fontBytes(n)]))
+    })
+    const download = vi.fn(async (_url: string): Promise<Buffer> => {
+      throw new BakeError('no network in tests')
+    })
+    const fontDeps = (cwd: string, extra = {}) =>
+      deps(cwd, {
+        readSite: styled,
+        readFontFiles,
+        downloadFont: download,
+        committedAt: async (rel: string) =>
+          rel === 'theme.json' ? '2026-08-10T09:00:00+00:00' : committedAt(rel),
+        ...extra,
+      })
+    const opts = { acceptSuggested: true, yesToSafe: true, only: 'styles' }
+    const stylesTheme = () => {
+      const dir = gitTheme()
+      fs.writeFileSync(path.join(dir, 'theme.json'), '{\n  "version": 3\n}\n')
+      const git = (...args: string[]) =>
+        execaSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=T', ...args], {
+          cwd: dir,
+        })
+      git('add', '-A')
+      git('commit', '-q', '-m', 'tj')
+      return dir
+    }
+
+    afterEach(() => {
+      styled.mockClear()
+      readFontFiles.mockClear()
+      download.mockClear()
+    })
+
+    it('writes the font files, theme.json and the manifest; a second run after committing writes nothing', async () => {
+      capture()
+      const cwd = stylesTheme()
+      await bakeCommand('local', opts, fontDeps(cwd))
+      expect(process.exitCode).toBeUndefined()
+      expect(readFontFiles).toHaveBeenCalledTimes(1)
+      const font = path.join(cwd, 'assets/fonts/inter-400.woff2')
+      expect(fs.readFileSync(font).equals(fontBytes('inter-400.woff2'))).toBe(true)
+      expect(fs.readFileSync(path.join(cwd, 'theme.json'), 'utf8')).toContain(
+        'file:./assets/fonts/inter-400.woff2'
+      )
+      expect(fs.existsSync(path.join(cwd, '.stratawp-bake.json'))).toBe(true)
+      expect(out()).toContain('Copied fonts:')
+
+      execaSync('git', ['add', '-A'], { cwd })
+      execaSync(
+        'git',
+        ['-c', 'user.email=t@example.com', '-c', 'user.name=T', 'commit', '-q', '-m', 'bake'],
+        { cwd }
+      )
+      const after = snapshotOf(cwd)
+      logged = []
+      await bakeCommand('local', opts, fontDeps(cwd))
+      expect(snapshotOf(cwd)).toEqual(after)
+      expect(out()).toContain('Nothing to bake.')
+      expect(process.exitCode).toBeUndefined()
+    })
+
+    it('--dry-run writes nothing, fetches nothing and prints the font paths and sources', async () => {
+      capture()
+      const cwd = stylesTheme()
+      const before = snapshotOf(cwd)
+      await bakeCommand('local', { ...opts, dryRun: true }, fontDeps(cwd))
+      expect(snapshotOf(cwd)).toEqual(before)
+      expect(readFontFiles).not.toHaveBeenCalled()
+      expect(download).not.toHaveBeenCalled()
+      expect(out()).toContain('assets/fonts/inter-400.woff2')
+      expect(out()).toContain('site file inter-400.woff2')
+      expect(out()).toMatch(/theme\.json top-level keys touched: .*settings/)
+      expect(process.exitCode).toBeUndefined()
+    })
+
+    it('a download failure flags the font, bakes the rest and does not change the exit code', async () => {
+      capture()
+      const remote = {
+        ...INTER,
+        faces: INTER.faces.map((f) => ({
+          ...f,
+          file: null,
+          src: `https://fonts.example.com/${f.file}`,
+        })),
+      }
+      const hosted = vi.fn(async () => ({ ...stylesSnapshot, fonts: [remote] }))
+      const cwd = stylesTheme()
+      await bakeCommand('local', opts, fontDeps(cwd, { readSite: hosted }))
+      expect(download).toHaveBeenCalled()
+      expect(out()).toContain('flag font inter')
+      expect(out()).toContain('no network in tests')
+      expect(fs.existsSync(path.join(cwd, 'assets/fonts'))).toBe(false)
+      expect(fs.existsSync(path.join(cwd, '.stratawp-bake.json'))).toBe(true)
+      expect(fs.readFileSync(path.join(cwd, 'theme.json'), 'utf8')).not.toContain('https://')
+      expect(process.exitCode).toBeUndefined()
+    })
+
+    it('a hosted font that failed to copy is still listed by the next plan', async () => {
+      capture()
+      const record = JSON.parse(STYLES_RECORD)
+      record.settings.typography.fontFamilies.custom = [
+        {
+          slug: 'lora',
+          name: 'Lora',
+          fontFamily: 'Lora, serif',
+          fontFace: [
+            {
+              fontFamily: 'Lora',
+              fontWeight: '400',
+              fontStyle: 'normal',
+              src: ['https://fonts.example.com/lora.woff2'],
+            },
+          ],
+        },
+      ]
+      record.styles.typography.fontFamily = 'var:preset|font-family|lora'
+      const hosted = vi.fn(async () => ({
+        ...stylesSnapshot,
+        globalStyles: { content: JSON.stringify(record), modifiedGmt: T },
+        fonts: [],
+      }))
+      const cwd = stylesTheme()
+      await bakeCommand('local', opts, fontDeps(cwd, { readSite: hosted }))
+      expect(out()).toContain('flag font lora')
+      expect(out()).toContain('still reference var:preset|font-family|lora')
+      expect(fs.readFileSync(path.join(cwd, 'theme.json'), 'utf8')).toContain(
+        'var:preset|font-family|lora'
+      )
+      execaSync('git', ['add', '-A'], { cwd })
+      execaSync(
+        'git',
+        ['-c', 'user.email=t@example.com', '-c', 'user.name=T', 'commit', '-q', '-m', 'bake'],
+        { cwd }
+      )
+
+      logged = []
+      await bakePlanCommand('local', { json: true }, fontDeps(cwd, { readSite: hosted }))
+      const plan = JSON.parse(logged[0])
+      expect(
+        plan.items.find((i: { key: string }) => i.key === 'styles').classification.status
+      ).toBe('in-step')
+      expect(plan.fonts.needed).toEqual(['assets/fonts/lora-400-normal.woff2'])
+    })
+
+    it('"show both" on a styles conflict prints the record and theme.json settings and styles', async () => {
+      capture()
+      const conflicted = vi.fn(async () => ({
+        ...snapshot,
+        templates: [],
+        globalStyles: {
+          content: '{"version": 3, "styles": {"color": {"background": "#abcdef"}}}',
+          modifiedGmt: T,
+        },
+      }))
+      const cwd = gitTheme()
+      fs.writeFileSync(
+        path.join(cwd, 'theme.json'),
+        '{"version": 3, "settings": {"layout": {"contentSize": "640px"}}}\n'
+      )
+      let shown = false
+      const ask = vi.fn(async (q: { kind: string }) => {
+        if (q.kind === 'confirm') return true
+        if (!shown) {
+          shown = true
+          return 'show' as const
+        }
+        return 'skip' as const
+      })
+      await bakeCommand(
+        'local',
+        { only: 'styles', dryRun: true },
+        deps(cwd, { readSite: conflicted, interactive: true, ask })
+      )
+      expect(shown).toBe(true)
+      const text = out()
+      expect(text).not.toContain('(not on the site)')
+      expect(text).toMatch(/database version \(local\)[\s\S]*"background": "#abcdef"/)
+      expect(text).toMatch(/file version \(theme\.json\)[\s\S]*"contentSize": "640px"/)
+      expect(text).not.toMatch(/file version \(theme\.json\)[\s\S]*"version": 3/)
+    })
+
+    it('flags URLs in the styles after a bake, and the next plan shows them by theme.json line', async () => {
+      capture()
+      const bg = 'https://example.com/wp-content/uploads/2026/01/bg.jpg'
+      const record = JSON.parse(STYLES_RECORD)
+      record.styles.background = { backgroundImage: { url: bg } }
+      const withBg = vi.fn(async () => ({
+        ...stylesSnapshot,
+        globalStyles: { content: JSON.stringify(record), modifiedGmt: T },
+      }))
+      const cwd = stylesTheme()
+      await bakeCommand('local', opts, fontDeps(cwd, { readSite: withBg }))
+      expect(out()).toContain(`flag styles: uploads-url database line 1: ${bg}`)
+      logged = []
+      await bakePlanCommand('local', {}, fontDeps(cwd, { readSite: withBg }))
+      const line = fs
+        .readFileSync(path.join(cwd, 'theme.json'), 'utf8')
+        .split('\n')
+        .findIndex((l) => l.includes(bg))
+      expect(out()).toContain(`  theme.json line ${line + 1}: uploads-url ${bg}`)
+    })
+
+    it('a failing site font read flags the fonts without aborting', async () => {
+      capture()
+      const failing = vi.fn(async () => {
+        throw new BakeError('wp eval failed')
+      })
+      const cwd = stylesTheme()
+      await bakeCommand('local', opts, fontDeps(cwd, { readFontFiles: failing }))
+      expect(out()).toContain('flag font inter')
+      expect(out()).toContain('wp eval failed')
+      expect(process.exitCode).toBeUndefined()
+    })
   })
 })

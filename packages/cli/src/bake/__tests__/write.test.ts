@@ -216,4 +216,59 @@ describe('applyWrites', () => {
     await applyWrites(linkRoot, [{ relPath: 'parts/new.html', content: 'ok' }])
     expect(read(dir, 'parts/new.html')).toBe('ok')
   })
+
+  it('writes a Buffer as raw bytes and a string as UTF-8', async () => {
+    const dir = setup()
+    const bytes = Buffer.from([0, 255, 10, 13])
+    await applyWrites(dir, [
+      { relPath: 'assets/fonts/a.woff2', content: bytes },
+      { relPath: 'parts/u.html', content: 'caf\u00e9' },
+    ])
+    expect(fs.readFileSync(path.join(dir, 'assets/fonts/a.woff2')).equals(bytes)).toBe(true)
+    expect(
+      fs.readFileSync(path.join(dir, 'parts/u.html')).equals(Buffer.from('caf\u00e9', 'utf8'))
+    ).toBe(true)
+    expect(fs.existsSync(path.join(dir, STAGING_DIR))).toBe(false)
+  })
+
+  it('restores a pre-existing font byte-identical and removes created folders on rollback', async () => {
+    const dir = setup()
+    const old = Buffer.from([1, 0, 255, 128, 13, 10])
+    fs.mkdirSync(path.join(dir, 'assets/fonts'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'assets/fonts/a.woff2'), old)
+    await expect(
+      applyWrites(
+        dir,
+        [
+          { relPath: 'assets/fonts/a.woff2', content: Buffer.from([9, 9, 9]) },
+          { relPath: 'assets/more/b.woff2', content: Buffer.from([8]) },
+          { relPath: 'bake.json', content: 'new-manifest' },
+        ],
+        failOn('rename', 3)
+      )
+    ).rejects.toThrow(/left unchanged/)
+    expect(fs.readFileSync(path.join(dir, 'assets/fonts/a.woff2')).equals(old)).toBe(true)
+    expect(fs.existsSync(path.join(dir, 'assets/more'))).toBe(false)
+    expect(read(dir, 'bake.json')).toBe('old-manifest')
+    expect(fs.existsSync(path.join(dir, STAGING_DIR))).toBe(false)
+  })
+
+  it('refuses a symlinked assets or assets/fonts folder', async () => {
+    const dir = setup()
+    const outside = tmp()
+    const font = [{ relPath: 'assets/fonts/a.woff2', content: Buffer.from([1]) }]
+    fs.mkdirSync(path.join(dir, 'assets'))
+    fs.symlinkSync(outside, path.join(dir, 'assets/fonts'))
+    await expect(applyWrites(dir, font)).rejects.toThrow(/symlink/)
+    fs.removeSync(path.join(dir, 'assets'))
+    fs.symlinkSync(outside, path.join(dir, 'assets'))
+    await expect(applyWrites(dir, font)).rejects.toThrow(/symlink/)
+    // A link that points back inside the theme is refused too.
+    fs.removeSync(path.join(dir, 'assets'))
+    fs.mkdirSync(path.join(dir, 'real'))
+    fs.symlinkSync(path.join(dir, 'real'), path.join(dir, 'assets'))
+    await expect(applyWrites(dir, font)).rejects.toThrow(/symlink/)
+    expect(fs.readdirSync(outside)).toEqual([])
+    expect(fs.readdirSync(path.join(dir, 'real'))).toEqual([])
+  })
 })

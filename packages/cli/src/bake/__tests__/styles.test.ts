@@ -83,6 +83,17 @@ describe('styles helpers', () => {
     expect(stylesInStep(arr!, theme)).toBe(false)
   })
 
+  it('treats a flat record preset list as the custom origin', () => {
+    const flat = (palette: unknown[]) =>
+      userStyles(JSON.stringify({ settings: { color: { palette } } }))!
+    // Present by slug with the same value: in step, even though theme.json has more entries.
+    const wide = {
+      settings: { color: { palette: [theme.settings.color.palette[0], { slug: 'b' }] } },
+    }
+    expect(stylesInStep(flat([{ slug: 'a', color: '#111' }]), wide)).toBe(true)
+    expect(stylesInStep(flat([{ slug: 'z', color: '#000' }]), wide)).toBe(false)
+  })
+
   it('treats a record with only empty objects as nothing customised', () => {
     expect(userStyles('{"styles":{"color":{}}}')).toBeNull()
   })

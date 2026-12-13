@@ -6,9 +6,15 @@ import { reviewTheme } from '@stratawp/theme-review'
 import {
   BakeError,
   MANIFEST_FILE,
-  STYLES_LATER_MESSAGE,
+  isPlainObject,
+  userStyles,
   applyWrites,
   buildPlan,
+  existingThemeFontSources,
+  fetchFontBytes,
+  fontNeeds,
+  readExistingFonts,
+  themeBlockFiles,
   decideResolutions,
   prepareBake,
   themeFilePath,
@@ -19,6 +25,8 @@ import {
   loadBakeEnvironment,
   readManifest,
   readSite,
+  readSiteFontFiles,
+  downloadFont,
   assertThemeDir,
 } from '../bake'
 import type { Ask, Asker, OnlyKind, PlanItem, SiteSnapshot } from '../bake'
@@ -37,6 +45,8 @@ export interface BakePlanDeps {
 }
 
 const VALID_ONLY = ['templates', 'parts', 'styles'] as const
+const FONTS_ONLY_MESSAGE =
+  'fonts are baked with the styles, templates and parts that use them; use --only styles, templates or parts'
 
 function parseOnly(value: string | undefined): OnlyKind[] | undefined {
   if (!value) return undefined
@@ -45,7 +55,7 @@ function parseOnly(value: string | undefined): OnlyKind[] | undefined {
     .map((p) => p.trim())
     .filter(Boolean)
   for (const part of parts) {
-    if (part === 'fonts') throw new BakeError('fonts arrive in a later bake phase')
+    if (part === 'fonts') throw new BakeError(FONTS_ONLY_MESSAGE)
     if (!(VALID_ONLY as readonly string[]).includes(part)) {
       throw new BakeError(`Unknown --only value "${part}". Valid values: ${VALID_ONLY.join(', ')}.`)
     }
@@ -74,7 +84,7 @@ async function loadPlan(
     committedAt: deps.committedAt ?? ((rel) => fileCommittedAt(cwd, rel)),
     inGit: deps.inGit ?? (() => isGitRepo(cwd)),
   })
-  return { plan, snapshot, manifest }
+  return { plan, snapshot, manifest, env }
 }
 
 function reportBakeError(error: unknown): void {
@@ -118,6 +128,9 @@ export interface BakeDeps extends BakePlanDeps {
   ask?: Asker
   interactive?: boolean
   now?: () => string
+  /** Test seams for the font fetchers: no network or `wp eval` in tests. */
+  readFontFiles?: typeof readSiteFontFiles
+  downloadFont?: typeof downloadFont
 }
 
 /** The default asker: prompts for a yes/no, or for bake / clear / skip / show both. */
@@ -140,12 +153,33 @@ const promptAsker: Asker = async (q: Ask) => {
   return r.v as 'bake' | 'clear' | 'skip' | 'show'
 }
 
+/** The `settings` and `styles` of a theme.json-shaped object as pretty JSON, for "show both". */
+function stylesJson(value: { settings?: unknown; styles?: unknown }): string {
+  return JSON.stringify({ settings: value.settings ?? {}, styles: value.styles ?? {} }, null, 2)
+}
+
 function showBothFor(
   snapshot: SiteSnapshot,
   environment: string,
   cwd: string
 ): (item: PlanItem) => Promise<void> {
   return async (item) => {
+    if (item.kind === 'styles') {
+      // The record against theme.json: their settings and styles, the parts a styles bake merges.
+      const user = snapshot.globalStyles ? userStyles(snapshot.globalStyles.content) : null
+      const text = await readOrNull(path.join(cwd, 'theme.json'))
+      let file: unknown = null
+      try {
+        file = text === null ? null : JSON.parse(text)
+      } catch {
+        file = null
+      }
+      console.log(`── database version (${environment}) ──`)
+      console.log(user ? stylesJson(user) : '(not on the site)')
+      console.log(`── file version (theme.json) ──`)
+      console.log(isPlainObject(file) ? stylesJson(file) : (text ?? '(no file)'))
+      return
+    }
     const site = snapshot.templates.find(
       (t) =>
         t.slug === item.slug &&
@@ -165,21 +199,29 @@ async function readOrNull(file: string): Promise<string | null> {
   return (await fs.pathExists(file)) ? fs.readFile(file, 'utf8') : null
 }
 
-const norm = (p: string) => path.posix.normalize(p.split(path.sep).join('/')).replace(/^\.\//, '')
-
-function parseBakeOnly(value: string | undefined): OnlyKind[] | undefined {
-  if (value) {
-    const parts = value.split(',').map((p) => p.trim())
-    if (parts.includes('styles') || parts.includes('fonts')) {
-      throw new BakeError(`${STYLES_LATER_MESSAGE}; --only accepts templates and parts.`)
+/** The top-level keys whose value differs between two theme.json texts. */
+function touchedKeys(before: string | null, after: string): string[] {
+  const parse = (text: string | null): Record<string, unknown> => {
+    try {
+      const value = text === null ? {} : JSON.parse(text)
+      return value && typeof value === 'object' ? value : {}
+    } catch {
+      return {}
     }
   }
-  return parseOnly(value)
+  const a = parse(before)
+  const b = parse(after)
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(
+    (k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])
+  )
 }
 
+const norm = (p: string) => path.posix.normalize(p.split(path.sep).join('/')).replace(/^\.\//, '')
+
 /**
- * Bakes Site Editor templates and parts into theme files. Reads the site, never writes to it:
- * database copies that were baked or cleared are only queued in the manifest for a later deploy.
+ * Bakes Site Editor templates and parts into theme files, and Global Styles into theme.json,
+ * copying the fonts they use into assets/fonts/. Reads the site, never writes to it: database
+ * copies that were baked or cleared are only queued in the manifest for a later deploy.
  */
 export async function bakeCommand(
   environment: string,
@@ -188,11 +230,9 @@ export async function bakeCommand(
 ): Promise<void> {
   const cwd = deps.cwd ?? process.cwd()
   try {
-    const only = parseBakeOnly(options.only)
-    const { plan, snapshot, manifest } = await loadPlan(environment, options, deps, cwd, only)
+    const only = parseOnly(options.only)
+    const { plan, snapshot, manifest, env } = await loadPlan(environment, options, deps, cwd, only)
     console.log(formatPlanText(plan))
-    if (plan.items.some((i) => i.kind === 'styles'))
-      console.log(`${STYLES_LATER_MESSAGE}; skipped.`)
 
     const decided = await decideResolutions(
       plan,
@@ -222,6 +262,27 @@ export async function bakeCommand(
       files.set(rel, await readOrNull(path.join(cwd, rel)))
     }
     const themeJson = await readOrNull(path.join(cwd, 'theme.json'))
+    const fontPlan = fontNeeds({
+      plan,
+      snapshot,
+      decisions: decided.decisions,
+      files: await themeBlockFiles(cwd),
+      themeJson,
+      themeFiles: await existingThemeFontSources(cwd, snapshot),
+    })
+    const existingFonts = await readExistingFonts(cwd, fontPlan)
+    // A dry run fetches nothing: each copy gets stand-in bytes so the plan shows what would be written.
+    const fontBytes = options.dryRun
+      ? new Map<string, Buffer | Error>(
+          fontPlan.copies.map((c) => [
+            c.relPath,
+            existingFonts.get(c.relPath) ?? Buffer.from('dry-run'),
+          ])
+        )
+      : await fetchFontBytes(env, fontPlan, {
+          readSiteFontFiles: deps.readFontFiles,
+          downloadFont: deps.downloadFont,
+        })
     const result = prepareBake({
       plan: plan,
       snapshot,
@@ -230,6 +291,8 @@ export async function bakeCommand(
       manifest,
       decisions: decided.decisions,
       now: (deps.now ?? (() => new Date().toISOString()))(),
+      fonts: { plan: fontPlan, bytes: fontBytes },
+      existingFonts,
     })
 
     const targets = result.writes.map((w) => w.relPath).filter((r) => r !== MANIFEST_FILE)
@@ -242,6 +305,28 @@ export async function bakeCommand(
     }
 
     for (const r of result.refused) console.log(chalk.yellow(`Refused ${r.key}: ${r.reason}`))
+    const fontTargets = new Set(fontPlan.copies.map((c) => c.relPath))
+    const sourceOf = (rel: string): string => {
+      const from = fontPlan.copies.find((c) => c.relPath === rel)?.from
+      return from && 'site' in from ? `site file ${from.site}` : `download ${from?.url ?? ''}`
+    }
+    /** Font, default-preset and variation notes. Flags never change the exit code. */
+    const fontReport = () => {
+      if (result.styleVariation) {
+        console.log(`Style variation "${result.styleVariation}" was active on the site.`)
+      }
+      for (const f of result.fontFlags) {
+        console.log(chalk.yellow(`  flag font ${f.slug}: ${f.detail}`))
+      }
+      if (result.unusedFonts.length > 0) {
+        console.log(`Unused installed fonts (not copied):`)
+        for (const slug of result.unusedFonts) console.log(`  ${slug}`)
+      }
+      if (result.reported.length > 0) {
+        console.log('Not baked (theme.json cannot hold these):')
+        for (const r of result.reported) console.log(`  ${r.path}: ${r.reason}`)
+      }
+    }
     const summaryLine = (dry = false) => {
       // A skip whose item prepare refused is counted only as refused: it has no summary entry.
       const skipped = result.summary.filter((s) => s.resolution === 'skip').length
@@ -262,6 +347,7 @@ export async function bakeCommand(
     if (result.writes.length === 0) {
       const blocked = decided.unresolved.length > 0 || result.refused.length > 0
       console.log(blocked ? 'Nothing written.' : 'Nothing to bake.')
+      fontReport()
       summaryLine(options.dryRun === true)
       return
     }
@@ -275,7 +361,17 @@ export async function bakeCommand(
           )
         )
       }
+      for (const rel of result.fonts) {
+        console.log(`  would copy font ${rel} (${sourceOf(rel)})`)
+      }
+      const themeJsonWrite = result.writes.find((w) => w.relPath === 'theme.json')
+      if (themeJsonWrite) {
+        console.log(
+          `  theme.json top-level keys touched: ${touchedKeys(themeJson, themeJsonWrite.content as string).join(', ') || 'none'}`
+        )
+      }
       for (const w of result.writes) {
+        if (fontTargets.has(w.relPath)) continue
         const current = await readOrNull(path.join(cwd, w.relPath))
         const state = current === null ? 'new' : current === w.content ? 'unchanged' : 'changed'
         console.log(`  would write ${w.relPath} (${state})`)
@@ -292,12 +388,14 @@ export async function bakeCommand(
         }
         if (s.note) console.log(chalk.yellow(`  note ${s.key}: ${s.note}`))
       }
+      fontReport()
       summaryLine(true)
       return
     }
 
     await applyWrites(cwd, result.writes)
     console.log(`Wrote ${result.writes.map((w) => w.relPath).join(', ')}`)
+    if (result.fonts.length > 0) console.log(`Copied fonts: ${result.fonts.join(', ')}`)
     for (const s of result.summary) {
       for (const f of s.flags)
         console.log(`  flag ${s.key}: ${f.kind} database line ${f.line}: ${f.detail}`)
@@ -324,6 +422,7 @@ export async function bakeCommand(
       const detail = error instanceof Error ? error.message : String(error)
       console.log(chalk.yellow(`Could not review the written files: ${detail}`))
     }
+    fontReport()
     summaryLine()
   } catch (error) {
     reportBakeError(error)

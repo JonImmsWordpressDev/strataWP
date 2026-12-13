@@ -605,7 +605,9 @@ describe('@stratawp/mcp capture_screenshots tool', () => {
 
 describe('@stratawp/mcp bake_plan tool', () => {
   const snapshot = {
-    readerVersion: 1 as const,
+    readerVersion: 2 as const,
+    styleVariation: null,
+    fonts: [],
     site: { homeUrl: 'https://example.com', wpVersion: '6.7', activeStylesheet: 'demo' },
     theme: 'demo',
     templates: [],

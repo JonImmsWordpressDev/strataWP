@@ -432,10 +432,10 @@ stratawp bake:plan local [--only templates,parts,styles] [--json] [--theme slug]
 
 ### Baking into the theme files
 
-`stratawp bake <environment>` pulls Site Editor edits of templates and template parts into the theme's `templates/` and `parts/` files. It reads the site and never writes to it. For each item it asks whether to bake the database copy into the file, clear the database copy, or skip it; baked files are made portable (menus inlined, site URLs and the `theme` attribute rewritten) and new files are registered in `theme.json`. A `.stratawp-bake.json` manifest records what was baked, so a second run finds everything in step and writes nothing. Database copies that were baked or cleared are only queued in the manifest; they are removed from the site by a later deploy phase, not by `bake`.
+`stratawp bake <environment>` pulls Site Editor edits of templates, template parts and Global Styles into the theme's `templates/`, `parts/` and `theme.json`, together with the fonts they use. It reads the site and never writes to it. For each item it asks whether to bake the database copy into the file, clear the database copy, or skip it; baked files are made portable (menus inlined, site URLs and the `theme` attribute rewritten) and new files are registered in `theme.json`. A `.stratawp-bake.json` manifest records what was baked, so a second run finds everything in step and writes nothing. Database copies that were baked or cleared are only queued in the manifest; they are removed from the site by a later deploy phase, not by `bake`.
 
 ```bash
-stratawp bake local [--only templates,parts] [--dry-run] [--yes-to-safe] [--accept-suggested] [--force] [--theme slug]
+stratawp bake local [--only templates,parts,styles] [--dry-run] [--yes-to-safe] [--accept-suggested] [--force] [--theme slug]
 ```
 
 - `--dry-run` prints what would be written, registered and queued, and writes nothing.
@@ -444,7 +444,12 @@ stratawp bake local [--only templates,parts] [--dry-run] [--yes-to-safe] [--acce
 - Interactively, non-conflict items get a yes/no question; only conflicts offer database / file / skip / show both. Without a TTY, conflicts, safe items without `--yes-to-safe` and suggestions without `--accept-suggested` are left unresolved (exit code 1).
 - A theme without `theme.json` still gets the baked file, but bake never creates `theme.json`; it prints the `templateParts` or `customTemplates` entry to add by hand.
 - `--force` writes even when a target file has uncommitted git changes. Without it, bake refuses and lists the files.
-- `--only styles` and `--only fonts` are rejected: Global Styles and fonts arrive in a later bake phase.
+- Global Styles are baked into `theme.json`, which must already exist with `"version": 3`; bake never creates it, and without it the styles item is refused with the reason. Only the `settings` and `styles` values are rewritten; the rest of the file, its indentation and its line endings stay as they are.
+- Fonts are baked with whatever uses them, so `--only fonts` is rejected: use `--only styles`, `templates` or `parts`. Only local font files are written. Font Library files are copied from the site into `assets/fonts/` and referenced as `file:./assets/fonts/<file>`; hosted fonts are downloaded over https (5 MiB a file, 25 MiB a run, `woff2`, `woff`, `ttf` or `otf` only; the run limit covers site files too). Font sources in `theme.json` never carry a remote URL. A source that already points at a font file in the theme, such as a style variation's `assets/fonts/<name>/` subfolder, is kept as it is.
+- Other URLs in the Global Styles record, such as a background image or a `url()` or `@import` in custom CSS, are flagged, not rewritten: they go into `theme.json` as they are, and the next `bake:plan` lists them under "Open flags" until they are gone from `theme.json`.
+- A font that cannot be copied (a failed download, a missing file, a file that already exists in the theme with different bytes) is flagged and its family is left out of `theme.json`; the flag says the styles still reference it. The next `bake:plan` lists the font under "Fonts to copy" again until it is copied or no longer used. Flags never change the exit code or stop the bake.
+- Parts of the Global Styles record that `theme.json` cannot hold, such as changes to WordPress default presets, are reported and not baked. Installed fonts that nothing uses are listed and not copied.
+- `--dry-run` fetches no font; it lists each font copy and where it comes from (site file or URL), the `theme.json` top-level keys it would change, the reported items and the unused fonts.
 
 Bake writes all files or none, then runs the theme review and prints findings for the files it wrote.
 

@@ -111,6 +111,12 @@ describe('parsed option shape', () => {
     })
   })
 
+  it('bake: the description names Global Styles and fonts, not only templates and parts', () => {
+    const bake = createProgram().commands.find((c) => c.name() === 'bake')
+    expect(bake?.description()).toMatch(/templates, parts and Global Styles/)
+    expect(bake?.description()).toMatch(/fonts/)
+  })
+
   it('bake: its six options reach the action', async () => {
     await run(
       'bake',

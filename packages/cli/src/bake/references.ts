@@ -1,3 +1,5 @@
+import { withoutFontFamilies } from './styles'
+
 export interface Reference {
   kind:
     | 'menu'
@@ -5,11 +7,13 @@ export interface Reference {
     | 'site-url'
     | 'image'
     | 'uploads-url'
+    | 'remote-url'
     | 'synced-pattern'
     | 'numeric-ref'
   line: number // 1-based line in the database content
   detail: string
-  fixable: boolean // true for menu, part-theme-attr and site-url; false = a flag
+  /** true for menu, part-theme-attr and a template's site-url; false = a flag */
+  fixable: boolean
 }
 
 export const BLOCK_COMMENT_RE =
@@ -74,6 +78,45 @@ export function collectStrings(value: unknown, out: string[]): void {
   else if (value && typeof value === 'object') {
     Object.values(value).forEach((v) => collectStrings(v, out))
   }
+}
+
+/** The 1-based line of `text` holding `url` (or its JSON form with escaped slashes), from `from` on. */
+function lineOf(text: string[], url: string, from: number): number {
+  const escaped = url.replace(/\//g, '\\/')
+  for (let i = from; i < text.length; i++) {
+    if (text[i].includes(url) || text[i].includes(escaped)) return i + 1
+  }
+  return from > 0 ? lineOf(text, url, 0) : 0
+}
+
+/**
+ * URLs in the string values of a theme.json-shaped object (a Global Styles record, or theme.json's
+ * `settings` and `styles`): background images, custom CSS `url()` and `@import`, any string URL.
+ * They are flagged, never rewritten: uploads URLs, own-site URLs and remote URLs alike. Font
+ * definitions are left out, because the font plan copies their sources into the theme. Each
+ * reference's line is where its URL appears in `text` (the record or theme.json as stored), or 1.
+ */
+export function scanStyleReferences(value: unknown, homeUrl: string, text: string): Reference[] {
+  const site = parseSite(homeUrl)
+  const strings: string[] = []
+  collectStrings(withoutFontFamilies(value), strings)
+  const lines = text.split('\n')
+  const next = new Map<string, number>() // url -> line index to search from
+  const refs: Reference[] = []
+  for (const value of strings) {
+    for (const match of value.matchAll(URL_RE)) {
+      const url = cleanUrlMatch(match[0])
+      const kind: Reference['kind'] = url.includes(UPLOADS)
+        ? 'uploads-url'
+        : isOwnUrl(url, site)
+          ? 'site-url'
+          : 'remote-url'
+      const line = lineOf(lines, url, next.get(url) ?? 0)
+      if (line > 0) next.set(url, line)
+      refs.push({ kind, line: line || 1, detail: url, fixable: false })
+    }
+  }
+  return refs
 }
 
 export function scanReferences(content: string, homeUrl: string): Reference[] {

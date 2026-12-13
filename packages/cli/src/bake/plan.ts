@@ -2,12 +2,18 @@ import fs from 'fs-extra'
 import path from 'path'
 import { BakeError } from './errors'
 import { classifyItem } from './classify'
+import {
+  existingThemeFontSources,
+  fontPlanFor,
+  themeBlockFiles,
+  themeJsonObject,
+} from './font-needs'
 import { normalise, sha256, stableStringify } from './hash'
 import type { BakeManifest } from './manifest'
-import { scanReferences } from './references'
+import { scanReferences, scanStyleReferences } from './references'
 import type { Reference } from './references'
 import type { SiteItem, SiteSnapshot } from './reader'
-import { stylesDbHash, stylesFileHash, stylesInStep, userStyles } from './styles'
+import { isPlainObject, stylesDbHash, stylesFileHash, stylesInStep, userStyles } from './styles'
 import type { Classification, ItemKind } from './types'
 
 export interface PlanItem {
@@ -35,6 +41,10 @@ export interface BakePlan {
   openFlags: Array<{ key: string; file: string; kind: string; line: number; detail: string }>
   driftCount: number // items whose status is not in-step
   warnings: string[]
+  /** Font files a bake of the items shown would copy (relPaths), and installed fonts used nowhere (slugs). Not drift. */
+  fonts: { needed: string[]; unused: string[] }
+  /** The style variation the site's Global Styles record names, else null. */
+  styleVariation: string | null
 }
 
 /** The plural spellings match the `--only=templates,parts,styles` flag. */
@@ -80,6 +90,23 @@ async function readThemeJson(themeDir: string): Promise<Record<string, unknown>>
 
 async function readFileOrNull(file: string): Promise<string | null> {
   return (await fs.pathExists(file)) ? fs.readFile(file, 'utf8') : null
+}
+
+/** The fonts a bake of the items whose status is `bake` would copy, and the unused ones. */
+async function planFontNeeds(
+  themeDir: string,
+  snapshot: SiteSnapshot,
+  items: PlanItem[]
+): Promise<BakePlan['fonts']> {
+  const fonts = fontPlanFor({
+    items,
+    isBaked: (item) => item.classification.status === 'bake',
+    snapshot,
+    files: await themeBlockFiles(themeDir),
+    themeJson: themeJsonObject(await readFileOrNull(path.join(themeDir, 'theme.json'))),
+    themeFiles: await existingThemeFontSources(themeDir, snapshot),
+  })
+  return { needed: fonts.copies.map((c) => c.relPath), unused: fonts.unused }
 }
 
 export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
@@ -175,12 +202,34 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
           classification,
           dbModifiedGmt: snapshot.globalStyles.modifiedGmt,
           fileCommittedAt: committed,
-          references: [],
+          references: scanStyleReferences(
+            user,
+            snapshot.site.homeUrl,
+            snapshot.globalStyles.content
+          ),
           origin: null,
           plugin: null,
         },
         true
       )
+    }
+  }
+
+  // Open styles flags: the URLs still in theme.json's settings and styles, by theme.json line.
+  if (wanted(only, 'styles') && flaggedKeys.has('styles')) {
+    const text = await readFileOrNull(path.join(themeDir, 'theme.json'))
+    const parsed = themeJsonObject(text)
+    if (text !== null && isPlainObject(parsed)) {
+      const values = { settings: parsed.settings, styles: parsed.styles }
+      for (const r of scanStyleReferences(values, snapshot.site.homeUrl, text)) {
+        openFlags.push({
+          key: 'styles',
+          file: 'theme.json',
+          kind: r.kind,
+          line: r.line,
+          detail: r.detail,
+        })
+      }
     }
   }
 
@@ -215,5 +264,7 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
     openFlags,
     driftCount: items.filter((i) => i.classification.status !== 'in-step').length,
     warnings,
+    fonts: await planFontNeeds(themeDir, snapshot, items),
+    styleVariation: snapshot.styleVariation,
   }
 }

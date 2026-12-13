@@ -65,6 +65,8 @@ const plan: BakePlan = {
   openFlags: [],
   driftCount: 2,
   warnings: [],
+  fonts: { needed: [], unused: [] },
+  styleVariation: null,
 }
 
 describe('formatPlanText', () => {
@@ -76,6 +78,29 @@ describe('formatPlanText', () => {
     expect(text).toContain('Drift: 2 item(s) differ from the theme.')
     // eslint-disable-next-line no-control-regex
     expect(text).not.toMatch(/\u001b/)
+  })
+
+  it('labels remote and own-site URLs that are flagged, not fixed', () => {
+    const text = formatPlanText({
+      ...plan,
+      items: [
+        {
+          ...plan.items[0],
+          references: [
+            {
+              kind: 'remote-url',
+              line: 1,
+              detail: 'https://cdn.example.net/a.css',
+              fixable: false,
+            },
+            { kind: 'site-url', line: 1, detail: 'https://example.com/a.png', fixable: false },
+          ],
+        },
+      ],
+      driftCount: 1,
+    })
+    expect(text).toContain('⚑ remote URL https://cdn.example.net/a.css (line 1)')
+    expect(text).toContain('⚑ https://example.com/a.png only exists on this site (line 1)')
   })
 
   it('labels plugin templates', () => {
@@ -128,5 +153,27 @@ describe('formatPlanText', () => {
       `menu 6 "Main menu" (inlined into parts/header.html): menu edited since it was inlined; bake can't refresh it yet. Edit the part in the Site Editor, then re-run bake.`
     )
     expect(text).not.toContain('re-inline')
+  })
+
+  it('prints the active style variation and the fonts, without counting them as drift', () => {
+    const text = formatPlanText({
+      ...plan,
+      styleVariation: 'Midnight',
+      fonts: {
+        needed: ['assets/fonts/inter-400.woff2', 'assets/fonts/inter-700.woff2'],
+        unused: ['mono'],
+      },
+    })
+    expect(text).toContain('style variation "Midnight" was active')
+    expect(text).toContain(
+      'Fonts to copy:\n  assets/fonts/inter-400.woff2\n  assets/fonts/inter-700.woff2'
+    )
+    expect(text).toContain('Unused installed fonts:\n  mono')
+    expect(text).toContain('Drift: 2 item(s) differ from the theme.')
+
+    const plain = formatPlanText(plan)
+    expect(plain).not.toContain('style variation')
+    expect(plain).not.toContain('Fonts to copy')
+    expect(plain).not.toContain('Unused installed fonts')
   })
 })

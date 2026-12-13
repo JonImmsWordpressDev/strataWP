@@ -10,7 +10,7 @@
 
 export const START_MARKER = '<<<STRATAWP-BAKE>>>'
 export const END_MARKER = '<<<END-STRATAWP-BAKE>>>'
-export const READER_VERSION = 1
+export const READER_VERSION = 2
 
 export const READER_PHP = String.raw`
 $stratawp_theme = __THEME__;
@@ -74,7 +74,8 @@ foreach ( array( 'wp_template', 'wp_template_part' ) as $type ) {
 	}
 }
 
-$global_styles = null;
+$global_styles   = null;
+$style_variation = null;
 // Same pick as core: newest first, one post (ID breaks ties).
 $styles_posts  = $themed(
 	'wp_global_styles',
@@ -92,6 +93,84 @@ if ( ! empty( $styles_posts ) ) {
 		'content'     => $styles_posts[0]->post_content,
 		'modifiedGmt' => $iso( $styles_posts[0]->post_modified_gmt ),
 	);
+	// Core titles the default record "Custom Styles" (untranslated), the Site Editor shows that
+	// title translated, and choosing its "Default" variation stores the translated "Default" as
+	// the content title. Each of those, in English or in the site's language, means no
+	// variation. Any other title names one; failing that, a selected variation leaves its own
+	// title key in the stored settings.
+	$plain_titles = array( 'Custom Styles', translate( 'Custom Styles', 'default' ), 'Default', translate( 'Default', 'default' ) );
+	$styles_title = trim( (string) $styles_posts[0]->post_title );
+	if ( '' !== $styles_title && ! in_array( $styles_title, $plain_titles, true ) ) {
+		$style_variation = $styles_title;
+	} else {
+		$styles_data = json_decode( $styles_posts[0]->post_content, true );
+		if ( is_array( $styles_data ) && isset( $styles_data['title'] ) && is_string( $styles_data['title'] ) ) {
+			$inner_title = trim( $styles_data['title'] );
+			if ( '' !== $inner_title && ! in_array( $inner_title, $plain_titles, true ) ) {
+				$style_variation = $inner_title;
+			}
+		}
+	}
+}
+
+$fonts = array();
+if ( function_exists( 'wp_get_font_dir' ) ) {
+	$font_dir  = wp_get_font_dir();
+	$font_base = rtrim( (string) ( $font_dir['url'] ?? '' ), '/' ) . '/';
+	foreach ( get_posts(
+		array(
+			'post_type'        => 'wp_font_family',
+			'post_status'      => 'publish',
+			'numberposts'      => -1,
+			'orderby'          => 'ID',
+			'order'            => 'ASC',
+			'suppress_filters' => true,
+		)
+	) as $family_post ) {
+		$family = json_decode( $family_post->post_content, true );
+		if ( ! is_array( $family ) || ! isset( $family['fontFamily'] ) || ! is_string( $family['fontFamily'] ) ) {
+			continue;
+		}
+		$faces = array();
+		foreach ( get_posts(
+			array(
+				'post_type'        => 'wp_font_face',
+				'post_status'      => 'publish',
+				'post_parent'      => $family_post->ID,
+				'numberposts'      => -1,
+				'orderby'          => 'ID',
+				'order'            => 'ASC',
+				'suppress_filters' => true,
+			)
+		) as $face_post ) {
+			$face = json_decode( $face_post->post_content, true );
+			if ( ! is_array( $face ) ) {
+				continue;
+			}
+			$src = $face['src'] ?? '';
+			if ( is_array( $src ) ) {
+				$src = reset( $src );
+			}
+			$src  = is_string( $src ) ? $src : '';
+			$file = null;
+			if ( '' !== $src && str_starts_with( $src, $font_base ) ) {
+				$path = wp_parse_url( $src, PHP_URL_PATH );
+				$file = is_string( $path ) && '' !== basename( $path ) ? basename( $path ) : null;
+			}
+			$faces[] = array(
+				'fontWeight' => isset( $face['fontWeight'] ) ? (string) $face['fontWeight'] : '400',
+				'fontStyle'  => isset( $face['fontStyle'] ) ? (string) $face['fontStyle'] : 'normal',
+				'src'        => $src,
+				'file'       => $file,
+			);
+		}
+		$fonts[] = array(
+			'slug'       => isset( $family['slug'] ) && is_string( $family['slug'] ) ? $family['slug'] : $family_post->post_name,
+			'name'       => isset( $family['name'] ) && is_string( $family['name'] ) ? $family['name'] : $family_post->post_title,
+			'fontFamily' => $family['fontFamily'],
+			'faces'      => $faces,
+		);
+	}
 }
 
 $navigation = array();
@@ -172,6 +251,8 @@ echo __START__ . wp_json_encode(
 		'theme'          => $stratawp_theme,
 		'templates'      => $templates,
 		'globalStyles'   => $global_styles,
+		'styleVariation' => $style_variation,
+		'fonts'          => $fonts,
 		'navigation'     => $navigation,
 		'syncedPatterns' => $synced,
 		'otherThemes'    => $other,

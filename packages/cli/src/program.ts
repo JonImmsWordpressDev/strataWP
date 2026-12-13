@@ -250,9 +250,9 @@ export function createProgram(): Command {
   program
     .command('bake <environment>')
     .description(
-      'Bake Site Editor templates and parts into the theme files (never writes to the site)'
+      'Bake Site Editor templates, parts and Global Styles into the theme files, copying the fonts they use (never writes to the site)'
     )
-    .option('--only <kinds>', 'Limit to templates and/or parts (comma-separated)')
+    .option('--only <kinds>', 'Limit to templates, parts and/or styles (comma-separated)')
     .option('--dry-run', 'Show what would be written without writing anything')
     .option('--yes-to-safe', 'Apply every safe item without asking')
     .option('--accept-suggested', 'Accept suggested resolutions without asking')

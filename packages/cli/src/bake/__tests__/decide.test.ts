@@ -40,6 +40,8 @@ const plan = (...items: PlanItem[]): BakePlan => ({
   openFlags: [],
   driftCount: 0,
   warnings: [],
+  fonts: { needed: [], unused: [] },
+  styleVariation: null,
 })
 
 function scripted(...answers: Array<Awaited<ReturnType<Asker>> | Error>) {
@@ -171,21 +173,53 @@ describe('decideResolutions', () => {
     expect(r.decisions.size).toBe(2)
   })
 
-  it('never asks about in-step, skipped or styles items', async () => {
+  it('never asks about in-step or skipped items', async () => {
     const { ask, asked } = scripted()
     const r = await decideResolutions(
-      plan(
-        mk('a', 'in-step'),
-        mk('b', 'skipped'),
-        mk('c', 'bake', 'manifest', 'styles'),
-        mk('d', 'conflict', 'manifest', 'styles')
-      ),
+      plan(mk('a', 'in-step'), mk('b', 'skipped'), mk('s', 'in-step', 'equal', 'styles')),
       base(),
       ask
     )
     expect(asked).toHaveLength(0)
     expect(r.decisions.size).toBe(0)
     expect(r.unresolved).toEqual([])
+  })
+
+  it('decides the styles item like templates and parts', async () => {
+    const safe = await decideResolutions(
+      plan(mk('styles', 'bake', 'manifest', 'styles')),
+      { ...base(), yesToSafe: true },
+      scripted().ask
+    )
+    expect([...safe.decisions]).toEqual([['styles', 'bake']])
+
+    const suggested = scripted(true)
+    const r = await decideResolutions(
+      plan(mk('styles', 'clear', 'first-contact', 'styles')),
+      { ...base(), yesToSafe: true },
+      suggested.ask
+    )
+    expect(suggested.asked).toHaveLength(1)
+    expect(suggested.asked[0]).toMatchObject({ kind: 'confirm' })
+    expect(suggested.asked[0].message).toContain('theme.json')
+    expect(suggested.asked[0].message).toContain('Suggested: clear')
+    expect([...r.decisions]).toEqual([['styles', 'clear']])
+
+    const conflict = scripted('clear')
+    const c = await decideResolutions(
+      plan(mk('styles', 'conflict', 'manifest', 'styles')),
+      base(),
+      conflict.ask
+    )
+    expect(conflict.asked[0]).toMatchObject({ kind: 'conflict' })
+    expect([...c.decisions]).toEqual([['styles', 'clear']])
+
+    const offline = await decideResolutions(
+      plan(mk('styles', 'bake', 'first-contact', 'styles')),
+      { ...base(), interactive: false, yesToSafe: true },
+      scripted().ask
+    )
+    expect(offline.unresolved).toEqual(['styles'])
   })
 
   it('stops when the asker throws: earlier decisions kept, rest unresolved', async () => {

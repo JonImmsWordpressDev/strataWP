@@ -23,7 +23,9 @@ const HEADER_DB =
   '<!-- wp:navigation {"ref":6} /-->\n<!-- wp:paragraph --><p>Header</p><!-- /wp:paragraph -->'
 
 export const snapshot: SiteSnapshot = {
-  readerVersion: 1,
+  readerVersion: 2,
+  styleVariation: null,
+  fonts: [],
   site: { homeUrl: 'https://example.com', wpVersion: '6.7.1', activeStylesheet: 'example-theme' },
   theme: 'example-theme',
   templates: [
