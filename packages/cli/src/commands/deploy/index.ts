@@ -17,10 +17,11 @@ import { SnapshotManager } from '@stratawp/sync'
 
 export interface DeployOptions {
   build?: boolean
-  'dry-run'?: boolean
+  dryRun?: boolean
   force?: boolean
   fresh?: boolean
-  'no-backup'?: boolean
+  /** false when --no-backup is passed */
+  backup?: boolean
   verbose?: boolean
 }
 
@@ -146,8 +147,8 @@ export async function deployCommand(environment: string, options: DeployOptions 
   // Define themeDir early so it's available for snapshot creation
   const themeDir = process.cwd()
 
-  // Create pre-deploy snapshot (unless --no-backup)
-  if (!options['no-backup']) {
+  // Create pre-deploy snapshot (unless --no-backup, or a dry run, which writes nothing)
+  if (options.backup !== false && !options.dryRun) {
     const snapshotSpinner = ora('Creating pre-deploy snapshot...').start()
 
     try {
@@ -248,7 +249,7 @@ export async function deployCommand(environment: string, options: DeployOptions 
     }
 
     // Dry run mode
-    if (options['dry-run']) {
+    if (options.dryRun) {
       console.log(chalk.cyan('\n🔍 Dry Run Mode - No files will be deployed\n'))
       console.log(chalk.white('Files to deploy:'))
       const filesToDeploy = [...changes.added, ...changes.modified]
@@ -290,7 +291,7 @@ export async function deployCommand(environment: string, options: DeployOptions 
     // Deploy with full lifecycle (upload → post-deploy → validation)
     console.log(chalk.yellow('\n🚀 Deploying...\n'))
 
-    const createBackup = !options['no-backup'] && envConfig.backup?.enabled !== false
+    const createBackup = options.backup !== false && envConfig.backup?.enabled !== false
     const filesToDeploy = [...changes.added, ...changes.modified]
     const result = await deployer.deploy(filesToDeploy, {
       createBackup,

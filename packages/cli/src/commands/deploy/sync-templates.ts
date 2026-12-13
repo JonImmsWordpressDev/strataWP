@@ -14,9 +14,9 @@ import { SSHDeployer } from '../../deployers/ssh'
 export interface SyncTemplatesOptions {
   template?: string
   all?: boolean
-  'dry-run'?: boolean
-  'wp-path'?: string
-  'wp-cli'?: string
+  dryRun?: boolean
+  wpPath?: string
+  wpCli?: string
   verbose?: boolean
 }
 
@@ -166,7 +166,7 @@ export async function syncTemplatesCommand(
 
   // Detect local WP-CLI
   const wpCliSpinner = ora('Detecting local WP-CLI...').start()
-  const wpCliPath = await detectLocalWpCli(envConfig.localWpCli)
+  const wpCliPath = await detectLocalWpCli(options.wpCli ?? envConfig.localWpCli)
 
   if (!wpCliPath) {
     wpCliSpinner.fail(chalk.red('WP-CLI not found locally'))
@@ -182,7 +182,7 @@ export async function syncTemplatesCommand(
   wpCliSpinner.succeed(chalk.green(`WP-CLI found: ${wpCliPath}`))
 
   // Get local WordPress path
-  const wpPath = getLocalWpPath(options['wp-path'])
+  const wpPath = getLocalWpPath(options.wpPath)
   console.log(chalk.white(`WordPress: ${chalk.cyan(wpPath)}`))
 
   // List local templates
@@ -224,7 +224,7 @@ export async function syncTemplatesCommand(
   }
 
   // Dry run
-  if (options['dry-run']) {
+  if (options.dryRun) {
     console.log(chalk.cyan('\n🔍 Dry Run Mode - No templates will be synced\n'))
     return
   }
@@ -317,7 +317,7 @@ export async function syncTemplatesCommand(
  */
 export async function listTemplatesCommand(
   environment: string,
-  options: { 'wp-path'?: string; 'wp-cli'?: string } = {}
+  options: { wpPath?: string; wpCli?: string } = {}
 ) {
   console.log(chalk.cyan('\n📋 WordPress FSE Templates\n'))
 
@@ -330,9 +330,9 @@ export async function listTemplatesCommand(
   }
 
   // Local templates
-  const wpCliPath = await detectLocalWpCli(envConfig.localWpCli)
+  const wpCliPath = await detectLocalWpCli(options.wpCli ?? envConfig.localWpCli)
   if (wpCliPath) {
-    const wpPath = getLocalWpPath(options['wp-path'])
+    const wpPath = getLocalWpPath(options.wpPath)
     console.log(chalk.white('Local templates:'))
     try {
       const localTemplates = await getLocalTemplates(wpCliPath, wpPath)
