@@ -31,10 +31,10 @@ const posts = (name) => {
   assert.ok(start !== -1 && end > start, `${file(name)} holds a post dump`)
   return JSON.parse(text.slice(start + '<<<STRATAWP-POSTS>>>'.length, end))
 }
-const lines = (name) =>
-  readText(name)
-    .replace(/\u001b\[[0-9;]*m/g, '')
-    .split(/\r?\n/)
+// Colour codes (ESC [ … m) from the CLI's output. Built from the code point so no control
+// character sits in a regex literal.
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g')
+const lines = (name) => readText(name).replace(ANSI, '').split(/\r?\n/)
 const ids = (name) =>
   readText(name)
     .split(/\r?\n/)
