@@ -8,9 +8,9 @@ Delivery: one spec, **four PRs** (phases 1 to 4 below), each with its own plan.
 
 | Field | Answer | Score |
 | --- | --- | --- |
-| **User + evidence** | Jon (dogfood), on his StrataWP-derived sites, and later the agencies and admins who maintain client sites built with StrataWP. Evidence comes from a read-only check of Jon's local jonimms.com database (2026-12-13). It holds Site Editor copies of 4 templates (front-page, page, single, archive) and 3 parts (header, footer, sidebar). All 6 that have a theme file differ from that file. In 3 of them the database copy is newer than the file (page, header and footer: editor work not in git). In the other 3 the file is newer (single, archive and front-page: the Nov 19 call-to-action fix and the Nov 10 subscribe band are hidden behind an Aug 9 database copy). The header copy also references menu post 6, and the sidebar links an image in `wp-content/uploads`. No client site was available to check. | 2 |
+| **User + evidence** | Jon (dogfood), on his StrataWP-derived sites, and later the agencies and admins who maintain client sites built with StrataWP. Evidence comes from a read-only `bake:plan` run against Jon's local jonimms.com database (2026-12-13). 4 Site Editor items for jonimms-theme differ from the theme. 1 database copy is newer than its file (page). 2 are older than their files (single and archive: they hide the Nov 10 and Nov 19 fixes). 1 is a new part with no file (sidebar), which links an image in `wp-content/uploads`. 3 further database copies (the front-page template and the header and footer parts) belong to the previous theme and never render, so bake ignores them. No client site was available to check. | 2 |
 | **Metric** | Drift count: the number of Site Editor items (templates, parts, Global Styles) on a site whose database copy differs from the theme's file. `bake:plan` reports it. | 2 |
-| **Baseline → target** | Baseline: jonimms.com local is 6 drifted out of 6 compared. Production is unknown; measure it first with `bake:plan` against the production environment, which is phase 1's deliverable and read-only. Target: 0 drifted items on jonimms.com production after one bake and deploy cycle, and each later cycle returns it to 0. | 2 |
+| **Baseline → target** | Baseline: local 4 drifted items (measured by `bake:plan`, 2026-12-13). Production: not measured yet (needs Jon's go-ahead); measure it with `bake:plan` against the production environment, which is read-only. Target: 0 drifted items on jonimms.com production after one bake and deploy cycle, and each later cycle returns it to 0. | 2 |
 | **Riskiest assumption** | That production carries the same kind of drift the local copy shows. If production matches the theme files, bake has nothing to do there and only the drift report is worth shipping. Cheap test: phase 1 ships `bake:plan` alone (read-only). Run it against jonimms.com production, and against stratawpseo.com if its host allows SSH. If both report 0 drift, stop after phase 1. | 2 |
 | **Hours** | Proposed, needs Jon's confirmation. Build: phase 1 about 8h, phase 2 about 12h, phase 3 about 6h, phase 4 about 4h, so about 30h in total. Maintenance: about 2h per quarter, to follow changes in how WordPress stores Site Editor data (template, Global Styles and Font Library storage have changed in several recent releases). | 1 |
 | **AI builds only** | Not applicable: no model calls at runtime. | n/a |
@@ -149,7 +149,7 @@ Hashes are taken over normalised content: line endings unified and trailing whit
 - Once an item is baked, cleared or skipped, it has a manifest entry and is classified exactly from then on.
 - `--accept-suggested` applies the suggestions without asking. It exists for the end-to-end tests and for scripted runs, and is documented as bypassing the confirm step.
 
-On jonimms.com's local data this suggests bake for page, header and footer, and clear for single, archive and front-page, which matches the drift found by hand.
+On jonimms.com's local data this suggests bake for page and the new sidebar part, and clear for single and archive; the previous theme's items are ignored.
 
 ### Site-specific references (Jon's choice: make portable, flag the rest)
 
@@ -221,6 +221,7 @@ Removing the database copy is the only write bake's workflow makes to a site, an
 - The `wp eval` reader script for the SSH and local readers, the item model, the manifest format (read only), normalising and hashing, plan computation, plan output (text and `--json`), and the MCP `bake_plan` tool.
 - Detects the flags but doesn't transform anything.
 - Riskiest-assumption test: run it against jonimms.com production (read-only) and record the drift count in this spec. If production shows 0 drift and Jon has no client site to check, stop here.
+- Local result (2026-12-13): drift 4. `template:page` is bake (suggested); `template:archive` and `template:single` are clear (suggested); `part:sidebar` is bake (suggested, new in the Site Editor, with an uploads image flag). The Global Styles record is empty, so it is not listed. Production is still to be measured.
 
 **Phase 2 (PR 2): `bake` for templates and parts.**
 - The interactive apply, conflict handling, `--dry-run`, `--yes-to-safe` and `--force`.
