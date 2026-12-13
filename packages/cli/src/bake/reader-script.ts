@@ -93,16 +93,20 @@ if ( ! empty( $styles_posts ) ) {
 		'content'     => $styles_posts[0]->post_content,
 		'modifiedGmt' => $iso( $styles_posts[0]->post_modified_gmt ),
 	);
-	// WordPress titles the default record "Custom Styles". Any other title names a variation; failing
-	// that, a selected variation leaves its own title key in the stored settings.
+	// Core titles the default record "Custom Styles" (untranslated), the Site Editor shows that
+	// title translated, and choosing its "Default" variation stores the translated "Default" as
+	// the content title. Each of those, in English or in the site's language, means no
+	// variation. Any other title names one; failing that, a selected variation leaves its own
+	// title key in the stored settings.
+	$plain_titles = array( 'Custom Styles', translate( 'Custom Styles', 'default' ), 'Default', translate( 'Default', 'default' ) );
 	$styles_title = trim( (string) $styles_posts[0]->post_title );
-	if ( '' !== $styles_title && 'Custom Styles' !== $styles_title ) {
+	if ( '' !== $styles_title && ! in_array( $styles_title, $plain_titles, true ) ) {
 		$style_variation = $styles_title;
 	} else {
 		$styles_data = json_decode( $styles_posts[0]->post_content, true );
 		if ( is_array( $styles_data ) && isset( $styles_data['title'] ) && is_string( $styles_data['title'] ) ) {
 			$inner_title = trim( $styles_data['title'] );
-			if ( '' !== $inner_title && 'Custom Styles' !== $inner_title ) {
+			if ( '' !== $inner_title && ! in_array( $inner_title, $plain_titles, true ) ) {
 				$style_variation = $inner_title;
 			}
 		}

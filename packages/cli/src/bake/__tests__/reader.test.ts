@@ -91,6 +91,16 @@ describe('reader script constants', () => {
     expect(code).toContain("'styleVariation'")
   })
 
+  it('treats the default record title, in English or translated, as no variation', () => {
+    const code = buildReaderCode('example-theme')
+    for (const title of ['Custom Styles', 'Default']) {
+      expect(code).toContain(`'${title}'`)
+      expect(code).toContain(`translate( '${title}', 'default' )`)
+    }
+    expect(code).toMatch(/! in_array\( \$styles_title, \$plain_titles, true \)/)
+    expect(code).toMatch(/! in_array\( \$inner_title, \$plain_titles, true \)/)
+  })
+
   it('picks Global Styles newest first like core', () => {
     expect(buildReaderCode('example-theme')).toMatch(/'date' => 'DESC'/)
   })
