@@ -125,3 +125,15 @@ Entry format:
 - **Context:** Final review of `bake:plan` (phase 1) settled four behaviours that differ from, or go beyond, the spec.
 - **Decision:** (1) `stylesFileHash` hashes theme.json's `settings` and `styles` as a whole, independent of which leaves the admin set. This differs from the spec's "only baked keys"; revisit when phase 3 writes styles entries. (2) The reader finds Global Styles by a `wp_theme` term query, never `get_user_global_styles_post_id()`, because that function can insert a post. (3) `wp eval` loads plugins, which the plugin template origin needs. (4) The MCP `bake_plan` tool loads no `.env` and reads local environments only.
 - **Key Learning:** A read-only reader must not call core helpers that create records on a miss.
+
+### 2026-12-13 — Bake phase 2 (`stratawp bake`)
+
+- **Decision:** `bake` writes only theme files and the `.stratawp-bake.json` manifest; it never writes to a site. Clears are queued in the manifest for phase 4 (deploy).
+- **Decision:** Safe writes stage everything in `.stratawp-bake-staging/`, back up originals, and roll back only what was replaced (atomic renames). An incomplete rollback keeps the staging folder with the originals; a leftover staging folder makes the next run refuse.
+- **Decision:** Bake refuses to write over uncommitted changes unless `--force`; any git failure other than "not a repository" or "git not installed" also refuses.
+- **Decision:** Symlinked `templates/` or `parts/` folders and symlinked target files are refused; a symlinked theme root works.
+- **Decision:** Bake never creates `theme.json`. Without one it writes the file and prints the registration to add.
+- **Decision:** A `clear` for an item with no theme file is refused (it would delete the only copy at deploy).
+- **Decision:** Own-site URLs become root-relative only in block attributes and in `href`/`src`/`srcset`; visible text and uploads URLs are left as they are and flagged. An empty menu post is not inlined.
+- **Decision:** New templates are registered in `customTemplates` when the slug is not a WordPress hierarchy slug or is already listed there; plugin templates are never registered.
+

@@ -230,6 +230,8 @@ Removing the database copy is the only write bake's workflow makes to a site, an
 - New custom templates and parts registered in `theme.json`.
 - Staged writing with rollback, and the manifest written.
 
+- Phase 2 dry run on the local site (2026-12-13, `bake local --dry-run --accept-suggested --yes-to-safe` on jonimms.com): bake `templates/page.html` (theme attribute removed) and `parts/sidebar.html` (new, registered in `templateParts`, uploads image flagged); clear `archive` and `single` (queued for the next deploy); no other file. Nothing was written.
+
 **Phase 3 (PR 3): Global Styles and fonts.**
 - The `theme.json` merge.
 - Font Library fonts copied into `assets/fonts`.
