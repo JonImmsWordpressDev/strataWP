@@ -204,8 +204,9 @@ function blockAttributes(source: string): Array<Record<string, any>> {
   for (const m of clean.matchAll(/<!--\s+wp:[a-z0-9/-]+\s+(\{.*?\})\s+\/?-->/gs)) {
     try {
       parsed.push(JSON.parse(m[1]))
-    } catch {
-      // WordPress ignores a comment whose JSON is invalid, so its attributes are empty.
+    } catch (error) {
+      // WordPress drops every attribute of a comment whose JSON is invalid, so fail loudly.
+      throw new Error(`Unparseable block comment JSON: ${m[1].slice(0, 120)} (${error})`)
     }
   }
   return parsed
