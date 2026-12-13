@@ -86,6 +86,7 @@ export default function Edit({ attributes, setAttributes }: EditProps) {
             <RichText
               tagName="span"
               className="hero-button"
+              allowedFormats={['core/bold', 'core/italic']}
               value={attributes.buttonText}
               onChange={(buttonText) => setAttributes({ buttonText })}
               placeholder={__('Button text...', 'strata-store')}

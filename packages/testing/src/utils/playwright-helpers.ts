@@ -3,7 +3,7 @@
  * Helper functions for WordPress E2E testing with Playwright
  */
 
-import type { Page, Locator } from '@playwright/test'
+import type { Page, Locator, Frame } from '@playwright/test'
 
 /**
  * WordPress login helper
@@ -231,4 +231,97 @@ export function setupConsoleErrorTracking(page: Page): string[] {
   })
 
   return errors
+}
+
+/**
+ * URL of the post editor for a post ID
+ */
+export function postEditorUrl(postId: number): string {
+  return `/wp-admin/post.php?post=${postId}&action=edit`
+}
+
+/**
+ * URL of the Site Editor canvas for a template or template part
+ */
+export function siteEditorUrl(opts: {
+  postType: 'wp_template' | 'wp_template_part'
+  postId: string
+}): string {
+  return `/wp-admin/site-editor.php?postType=${opts.postType}&postId=${encodeURIComponent(opts.postId)}&canvas=edit`
+}
+
+/** How long each editor readiness wait may take before the test fails */
+export const EDITOR_READY_TIMEOUT = 30_000
+
+/**
+ * Resolve the editor canvas with one wait for either the editor-canvas
+ * iframe or a non-iframed `.editor-styles-wrapper` in the page: the content
+ * frame when the iframe matched, otherwise the page itself. Times out after
+ * EDITOR_READY_TIMEOUT instead of falling back silently.
+ */
+export async function editorCanvas(page: Page): Promise<Frame | Page> {
+  const handle = await page.waitForSelector(
+    'iframe[name="editor-canvas"], .editor-styles-wrapper',
+    {
+      state: 'attached',
+      timeout: EDITOR_READY_TIMEOUT,
+    }
+  )
+  const iframed = await handle.evaluate((element) => element.tagName === 'IFRAME')
+  if (!iframed) return page
+  const frame = await handle.contentFrame()
+  if (!frame) throw new Error('The editor-canvas iframe has no content frame')
+  return frame
+}
+
+/**
+ * True once every stylesheet link in the document has loaded (has a sheet).
+ * Runs in the browser through waitForFunction, so it must stay self-contained.
+ */
+export function stylesheetsLoaded(doc: Document = document): boolean {
+  return Array.from(
+    doc.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]:not([disabled])')
+  ).every((link) => link.sheet !== null)
+}
+
+/**
+ * Close welcome guides and other editor modals (Escape, at most 3 times)
+ */
+export async function dismissEditorModals(page: Page): Promise<void> {
+  for (let i = 0; i < 3; i++) {
+    if (!(await page.isVisible('.components-modal__screen-overlay'))) return
+    await page.keyboard.press('Escape')
+  }
+}
+
+async function readyCanvas(page: Page, blocks: string): Promise<Frame | Page> {
+  const canvas = await editorCanvas(page)
+  await canvas.waitForSelector(`.editor-styles-wrapper ${blocks}`, {
+    state: 'attached',
+    timeout: EDITOR_READY_TIMEOUT,
+  })
+  await canvas.waitForFunction(stylesheetsLoaded, undefined, { timeout: EDITOR_READY_TIMEOUT })
+  await dismissEditorModals(page)
+  return canvas
+}
+
+/**
+ * Open the post editor and return its canvas once post content blocks have
+ * rendered and every canvas stylesheet has loaded
+ */
+export async function openPostEditor(page: Page, postId: number): Promise<Frame | Page> {
+  await page.goto(postEditorUrl(postId))
+  return readyCanvas(page, '.wp-block-post-content [data-block]')
+}
+
+/**
+ * Open the Site Editor for a template or part and return its canvas once
+ * blocks have rendered and every canvas stylesheet has loaded
+ */
+export async function openSiteEditor(
+  page: Page,
+  opts: { postType: 'wp_template' | 'wp_template_part'; postId: string }
+): Promise<Frame | Page> {
+  await page.goto(siteEditorUrl(opts))
+  return readyCanvas(page, '[data-block]')
 }

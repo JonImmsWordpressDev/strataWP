@@ -510,9 +510,15 @@ pnpm test:smoke
 # Baselines must be recorded on CI first (Visual workflow, mode record); the first run without them fails
 cd examples/basic-theme && pnpm test:visual
 
+# Editor parity (needs a running wp-env with the theme active): seed the pattern pages, then compare
+# computed styles between the front end and the block editor. Report-only
+pnpm parity:seed && pnpm test:parity
+
 # Theme review of all three examples and all three templates
 pnpm build && pnpm review
 ```
+
+`pnpm parity:seed` creates (or reuses) one page per pattern and prints their IDs. `pnpm test:parity` opens each page on the front end and in the block editor and compares computed styles. The merged report in `parity-results/` lists every element and property where the editor differs from the front end; a mismatch means the editor does not look like the site. Phase 2 is report-only: tests pass even with mismatches, and only `STRATAWP_PARITY_STRICT=1` fails on them. The `parity.yml` workflow runs it per theme and WordPress version (6.7 and latest) as a non-blocking job until editor parity phase 3.
 
 `pnpm review` must report **0 errors and 0 warnings** for every theme. That is the current state and it is expected to stay that way; CI blocks on errors only, so treat any new warning as a regression to fix in the theme (or in the rule), never by adding `review.rules` or `review.ignore` to an example or template.
 

@@ -1,0 +1,161 @@
+name: Editor parity
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parity-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parity:
+    name: Parity ${{ matrix.theme }} (WP ${{ matrix.wp }})
+    runs-on: ubuntu-latest
+    # Report-only until editor parity phase 3: mismatches are reported, not
+    # enforced, and this job must not block a merge.
+    continue-on-error: true
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        theme: [basic-theme, advanced-theme, store-theme]
+        wp: ['6.7', 'latest']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: pnpm
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build the Vite plugin and the testing package
+        run: |
+          pnpm --filter @stratawp/vite-plugin build
+          pnpm --filter @stratawp/testing build
+
+      - name: Prepare the theme (copy core into vendor, build assets)
+        working-directory: examples/${{ matrix.theme }}
+        env:
+          # Copy the path-repo `stratawp/core` into vendor/ instead of
+          # symlinking, so it resolves inside the wp-env container.
+          COMPOSER_MIRROR_PATH_REPOS: '1'
+        run: |
+          composer install --no-interaction --no-progress
+          pnpm build
+
+      - name: Pin WordPress and plugins
+        env:
+          WP_VERSION: ${{ matrix.wp }}
+          THEME: ${{ matrix.theme }}
+        # WooCommerce latest-stable requires a newer WordPress than 6.7, and
+        # wp-env start fails when the plugin cannot activate. The 6.7 cell
+        # pins 10.3.9, the last release that supports WordPress 6.7 (10.4.0
+        # requires 6.8). The latest cell keeps latest-stable.
+        run: |
+          node -e '
+            const config = {}
+            const is67 = process.env.WP_VERSION === "6.7"
+            if (is67) config.core = "WordPress/WordPress#6.7"
+            if (process.env.THEME === "store-theme") {
+              const woocommerce = is67 ? "woocommerce.10.3.9.zip" : "woocommerce.latest-stable.zip"
+              config.plugins = ["https://downloads.wordpress.org/plugin/" + woocommerce]
+            }
+            require("fs").writeFileSync(".wp-env.override.json", JSON.stringify(config, null, 2))
+          '
+          cat .wp-env.override.json
+
+      - name: Start WordPress (wp-env)
+        run: pnpm exec wp-env start
+
+      - name: Activate the theme
+        run: pnpm exec wp-env run cli wp theme activate ${{ matrix.theme }}
+
+      # Same permalink setup as the performance workflow: pretty permalinks
+      # plus an .htaccess, which wp-env does not ship.
+      - name: Use pretty permalinks
+        run: |
+          pnpm exec wp-env run cli wp rewrite structure '/%postname%/'
+          pnpm exec wp-env run cli bash -c 'printf "apache_modules:\n  - mod_rewrite\n" > wp-cli.yml && wp rewrite flush --hard && rm wp-cli.yml && test -f .htaccess'
+
+      - name: Wait for WordPress to be ready
+        run: node scripts/wait-for-http.mjs http://localhost:8888/ 120000
+
+      # The seed must be idempotent: a second run reuses the same pages.
+      - name: Seed the parity pages (twice, checking idempotency)
+        run: |
+          seed() {
+            pnpm parity:seed || { echo "Parity seed failed:"; cat e2e/parity/.seeded.txt; exit 1; }
+            grep -q PARITY_JSON_BEGIN e2e/parity/.seeded.txt || { echo "Parity seed output has no PARITY_JSON_BEGIN marker:"; cat e2e/parity/.seeded.txt; exit 1; }
+          }
+          seed
+          cp e2e/parity/.seeded.txt /tmp/first.txt
+          seed
+          node -e '
+            const fs = require("fs")
+            const parse = (file) => {
+              const text = fs.readFileSync(file, "utf8")
+              const start = text.indexOf("PARITY_JSON_BEGIN")
+              const end = text.indexOf("PARITY_JSON_END")
+              if (start === -1 || end === -1) throw new Error(file + " has no PARITY_JSON markers")
+              return JSON.parse(text.slice(start + "PARITY_JSON_BEGIN".length, end).trim())
+            }
+            const ids = (seed) => seed.pages.map((page) => page.id).sort((a, b) => a - b)
+            const firstSeed = parse("/tmp/first.txt")
+            if (!Array.isArray(firstSeed.pages) || firstSeed.pages.length === 0) {
+              console.error("Seed returned no pages on the first run; nothing was seeded")
+              process.exit(1)
+            }
+            const first = ids(firstSeed)
+            const second = ids(parse("e2e/parity/.seeded.txt"))
+            if (first.length !== second.length || first.some((id, i) => id !== second[i])) {
+              console.error("Seed is not idempotent:", first, second)
+              process.exit(1)
+            }
+            console.log("Seed is idempotent:", first.length, "pages")
+          '
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Editor parity
+        env:
+          STRATAWP_PARITY_THEME: ${{ matrix.theme }}
+          STRATAWP_PARITY_WP: ${{ matrix.wp }}
+        run: pnpm test:parity
+
+      - name: Warn when the parity report is missing
+        if: ${{ !cancelled() }}
+        run: |
+          if [ ! -f parity-results/parity-report.json ]; then
+            echo "::warning::parity-results/parity-report.json was not written; the parity run produced no report"
+          fi
+
+      - name: Upload parity results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-${{ matrix.theme }}-wp${{ matrix.wp }}
+          path: |
+            parity-results/
+            playwright-report/
+          retention-days: 14
+          if-no-files-found: warn

@@ -44,6 +44,11 @@ pnpm test:e2e
 
 - `pnpm test:perf` runs Lighthouse CI (`.lighthouserc.cjs`) — use it when a change could affect loading behavior (enqueue order, resource hints, conditional styles).
 
+## Editor Parity
+
+- `pnpm parity:seed` seeds one page per pattern in wp-env; `pnpm test:parity` compares computed styles between the front end and the block editor and writes a merged report to `parity-results/`.
+- Report-only: tests pass with mismatches. Set `STRATAWP_PARITY_STRICT=1` to fail on them. CI runs it in `parity.yml` (non-blocking until editor parity phase 3).
+
 ## Definition of Done
 
 A change is test-complete when:

@@ -75,6 +75,7 @@ export default function Edit({ attributes, setAttributes }: BlockEditProps<HeroA
             <RichText
               tagName="span"
               className="hero-button"
+              allowedFormats={['core/bold', 'core/italic']}
               value={attributes.buttonText}
               onChange={(buttonText) => setAttributes({ buttonText })}
               placeholder={__('Button text...', 'strata-basic')}

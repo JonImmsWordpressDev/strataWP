@@ -256,3 +256,70 @@ describe('strataWPBlocks dist build', () => {
     expect(send).not.toHaveBeenCalled()
   })
 })
+
+describe('strataWPBlocks dev resilience', () => {
+  let rootDir: string
+  let okDir: string
+  let brokenDir: string
+
+  const entry = (name: string) => `import { registerBlockType } from '@wordpress/blocks'
+registerBlockType('test/${name}', { edit: () => null, save: () => null })
+`
+
+  beforeEach(async () => {
+    rootDir = await mkdtemp(join(tmpdir(), 'stratawp-blocks-dev-'))
+    await mkdir(join(rootDir, 'inc'), { recursive: true })
+    okDir = join(rootDir, 'src/blocks/ok')
+    brokenDir = join(rootDir, 'src/blocks/broken')
+    for (const [dir, name] of [
+      [brokenDir, 'broken'],
+      [okDir, 'ok'],
+    ] as const) {
+      await mkdir(dir, { recursive: true })
+      await writeFile(
+        join(dir, 'block.json'),
+        JSON.stringify({
+          name: `test/${name}`,
+          title: name,
+          attributes: {},
+          editorScript: 'file:./index.tsx',
+        })
+      )
+    }
+    await writeFile(join(okDir, 'index.tsx'), entry('ok'))
+    await writeFile(join(brokenDir, 'index.tsx'), entry('broken'))
+    await mkdir(join(rootDir, 'src/js'), { recursive: true })
+    await writeFile(join(rootDir, 'src/js/editor.ts'), "import '@wordpress/blocks'\n")
+    // Broken sorts first, so a fail-fast build would never reach the others.
+    globResult = [join(brokenDir, 'block.json'), join(okDir, 'block.json')]
+  })
+
+  afterEach(async () => {
+    await rm(rootDir, { recursive: true, force: true })
+  })
+
+  it('keeps building other blocks when one fails in dev and skips the reload', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const plugin = strataWPBlocks() as any
+    await plugin.configResolved({ root: rootDir, command: 'serve' })
+
+    const watcher = Object.assign(new EventEmitter(), { add: vi.fn() })
+    const send = vi.fn()
+    await plugin.configureServer({ watcher, ws: { send } })
+    expect(existsSync(join(rootDir, 'dist/blocks/broken/index.js'))).toBe(true)
+
+    // Clear the first build so only the rebuild can recreate these.
+    await rm(join(rootDir, 'dist'), { recursive: true, force: true })
+
+    // Break the block, then trigger a rebuild.
+    await writeFile(join(brokenDir, 'index.tsx'), 'const = ;;\n')
+    watcher.emit('change', join(brokenDir, 'index.tsx'))
+    await vi.waitFor(() => expect(error).toHaveBeenCalled(), { timeout: 10000, interval: 50 })
+    await new Promise((resolve) => setTimeout(resolve, 500))
+
+    expect(existsSync(join(rootDir, 'dist/blocks/ok/index.js'))).toBe(true)
+    expect(existsSync(join(rootDir, 'dist/editor/editor.js'))).toBe(true)
+    expect(send).not.toHaveBeenCalledWith({ type: 'full-reload' })
+    error.mockRestore()
+  })
+})

@@ -79,3 +79,8 @@ DEVELOPMENT_NOTES.md
 
 # Lighthouse CI reports (perf workflow)
 lighthouse-reports/
+
+# Editor parity (seed output, results, local wp-env overrides)
+parity-results/
+.wp-env.override.json
+e2e/parity/.seeded.txt

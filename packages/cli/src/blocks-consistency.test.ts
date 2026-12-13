@@ -114,4 +114,24 @@ describe('theme blocks', () => {
       )
     }
   )
+
+  it.each(blockDirs.filter((b) => b.name === 'hero'))(
+    'hero button text allows only bold and italic: $label',
+    ({ dir }) => {
+      const source = read(path.join(dir, 'edit.tsx'))
+      const start = source.indexOf(
+        '<RichText',
+        source.lastIndexOf('<RichText', source.indexOf('attributes.buttonText'))
+      )
+      const end = source.indexOf('/>', start)
+      expect(source.slice(start, end)).toContain("allowedFormats={['core/bold', 'core/italic']}")
+    }
+  )
+
+  it.each(THEME_DIRS.map((dir) => ({ label: path.relative(repoRoot, dir), dir })))(
+    'editor.ts does not log to the console: $label',
+    ({ dir }) => {
+      expect(read(path.join(dir, 'src', 'js', 'editor.ts'))).not.toContain('console.log')
+    }
+  )
 })
