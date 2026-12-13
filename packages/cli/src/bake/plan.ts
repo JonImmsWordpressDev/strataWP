@@ -10,6 +10,7 @@ import {
 } from './font-needs'
 import { normalise, sha256, stableStringify } from './hash'
 import type { BakeManifest } from './manifest'
+import { themeFilePath } from './write'
 import { scanReferences, scanStyleReferences } from './references'
 import type { Reference } from './references'
 import type { SiteItem, SiteSnapshot } from './reader'
@@ -88,6 +89,15 @@ async function readThemeJson(themeDir: string): Promise<Record<string, unknown>>
     // falls through to the error below
   }
   throw new BakeError(`theme.json in ${themeDir} is not a valid JSON object.`)
+}
+
+/** The theme file for a key's slug, or null when the slug is not a plain one (manifest keys are untrusted). */
+function safeThemeFile(kind: 'template' | 'part', slug: string): string | null {
+  try {
+    return themeFilePath(kind, slug)
+  } catch {
+    return null
+  }
 }
 
 async function readFileOrNull(file: string): Promise<string | null> {
@@ -217,9 +227,10 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
   for (const key of flaggedKeys) {
     const m = /^(template|part):(.+)$/.exec(key)
     if (!m) continue
-    const kind = m[1] as ItemKind
+    const kind = m[1] as 'template' | 'part'
     if (!wanted(only, kind)) continue
-    const file = `${kind === 'template' ? 'templates' : 'parts'}/${m[2]}.html`
+    const file = safeThemeFile(kind, m[2])
+    if (!file) continue // a manifest key with an unsafe slug is ignored, never read
     const fileContent = await readFileOrNull(path.join(themeDir, file))
     if (fileContent === null) continue
     for (const r of scanReferences(fileContent, snapshot.site.homeUrl)) {
@@ -295,7 +306,7 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
   const pendingKeys = new Set((manifestEnv?.pendingClear ?? []).map((c) => c.key))
   const isCleared = (file: string): boolean => {
     const m = /^(templates|parts)\/(.+)\.html$/.exec(file)
-    if (!m) return false
+    if (!m || !safeThemeFile(m[1] === 'templates' ? 'template' : 'part', m[2])) return false
     const key = `${m[1] === 'templates' ? 'template' : 'part'}:${m[2]}`
     return !siteKeys.has(key) && !pendingKeys.has(key)
   }
