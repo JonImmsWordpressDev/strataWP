@@ -693,6 +693,7 @@ describe('bakeClearCommand', () => {
     expect(out()).toContain('template:page: edited on the site since the bake')
     expect(out()).toContain('template:old-landing: not on the site')
     expect(out()).toContain('Commit .stratawp-bake.json.')
+    expect(out()).toContain('Flush any page cache on local so visitors get the theme files.')
     // The backup of the styles record is printed only with --verbose.
     expect(out()).not.toContain('#101010')
   })
@@ -726,16 +727,31 @@ describe('bakeClearCommand', () => {
     capture()
     const cwd = clearTheme()
     const before = fs.readFileSync(path.join(cwd, '.stratawp-bake.json'), 'utf8')
-    const ask = vi.fn(async () => false)
+    const ask = vi.fn(async (_message: string) => false)
     await bakeClearCommand('local', {}, deps(cwd, { interactive: true, ask }))
     expect(ask).toHaveBeenCalledTimes(1)
+    expect(ask).toHaveBeenCalledWith(
+      'Clear 3 database copies on local? Templates and parts go to the trash; Global Styles is reset.'
+    )
     expect(allCleared).not.toHaveBeenCalled()
     expect(fs.readFileSync(path.join(cwd, '.stratawp-bake.json'), 'utf8')).toBe(before)
+    expect(out()).not.toContain('Flush any page cache')
 
     ask.mockResolvedValueOnce(true)
     await bakeClearCommand('local', {}, deps(cwd, { interactive: true, ask }))
     expect(allCleared).toHaveBeenCalledTimes(1)
     expect(process.exitCode).toBeUndefined()
+  })
+
+  it('mentions Global Styles in the question only when the styles reset is ready', async () => {
+    capture()
+    const ask = vi.fn(async (_message: string) => false)
+    await bakeClearCommand('local', {}, deps(clearTheme([pending[0]]), { interactive: true, ask }))
+    await bakeClearCommand('local', {}, deps(clearTheme([pending[2]]), { interactive: true, ask }))
+    expect(ask.mock.calls.map((c) => c[0])).toEqual([
+      'Clear 1 database copy on local? Templates and parts go to the trash.',
+      'Clear 1 database copy on local? Global Styles is reset.',
+    ])
   })
 
   it('prints "Nothing to clear." without reading the site when nothing is queued', async () => {
@@ -763,8 +779,11 @@ describe('bakeClearCommand', () => {
     expect(allCleared).not.toHaveBeenCalled()
     expect(fs.readFileSync(path.join(cwd, '.stratawp-bake.json'), 'utf8')).toBe(before)
     expect(out()).toContain(
-      'none of the queued items were found on the site for theme wrong-theme; check --theme and the environment'
+      'none of the queued items were found on the site for theme wrong-theme; check --theme and the environment. ' +
+        'If they really are gone (an interrupted clear, or a template reset in the Site Editor), remove these keys from ' +
+        'environments.local.pendingClear in .stratawp-bake.json by hand, then commit it: template:old-landing, part:old-footer'
     )
+    expect(process.exitCode).toBe(1)
   })
 
   it('keeps a failed item queued, reports it, and exits 1', async () => {

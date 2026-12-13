@@ -8,6 +8,7 @@ import ora from 'ora'
 import prompts from 'prompts'
 import { execa } from 'execa'
 import { DeployConfigManager } from '../../utils/deploy-config'
+import type { EnvironmentConfig } from '../../utils/deploy-config'
 import { FileFilter } from '../../utils/file-filter'
 import { ManifestManager } from '../../utils/manifest'
 import { FTPDeployer } from '../../deployers/ftp'
@@ -29,10 +30,23 @@ export interface DeployOptions {
   clearBaked?: boolean
 }
 
-/** Test seams: the clear and the TTY check. */
+/** Test seams: the clear, the TTY check and the cache flush after a clear. */
 export interface DeployDeps {
   clearBaked?: typeof clearBaked
   interactive?: boolean
+  /** Flushes the WordPress cache on the environment; true when it worked. */
+  flushCache?: (envConfig: EnvironmentConfig) => Promise<boolean>
+}
+
+/** The post-deploy cache flush, run again on its own connection. */
+async function flushCacheAgain(envConfig: EnvironmentConfig): Promise<boolean> {
+  const deployer = new SSHDeployer(envConfig)
+  try {
+    await deployer.connect()
+    return await deployer.flushWordPressCache()
+  } finally {
+    await deployer.disconnect().catch(() => {})
+  }
 }
 
 /** Deploy environment types bake can run `wp eval` through (over SSH). */
@@ -59,11 +73,12 @@ async function queuedClears(themeDir: string, environment: string): Promise<numb
  */
 async function clearQueuedCopies(
   environment: string,
-  envType: string,
+  envConfig: EnvironmentConfig,
   themeDir: string,
   options: DeployOptions,
   deps: DeployDeps
 ): Promise<void> {
+  const envType = envConfig.type
   const queued = await queuedClears(themeDir, environment)
   if (queued === 0) return
   if (!BAKE_ENV_TYPES.includes(envType)) {
@@ -94,6 +109,22 @@ async function clearQueuedCopies(
     if (result.failed > 0) {
       console.log(
         chalk.yellow(`${copies(result.failed)} could not be cleared; the deploy itself succeeded.`)
+      )
+    }
+    // The cleared copies change how the site renders, after the post-deploy flush: flush again.
+    if (result.cleared > 0 && envType === 'ssh' && envConfig.postDeploy?.clearCache !== false) {
+      let flushed = false
+      try {
+        flushed = await (deps.flushCache ?? flushCacheAgain)(envConfig)
+      } catch {
+        flushed = false
+      }
+      console.log(
+        flushed
+          ? chalk.green('  ✓ WordPress cache flushed again after the clear')
+          : chalk.yellow(
+              '  Could not flush the WordPress cache after the clear; run wp cache flush on the site. The deploy itself succeeded.'
+            )
       )
     }
   } catch (error) {
@@ -367,7 +398,7 @@ export async function deployCommand(
       if (filesToDeploy.length > 10) {
         console.log(chalk.gray(`  ... and ${filesToDeploy.length - 10} more`))
       }
-      await clearQueuedCopies(environment, envConfig.type, themeDir, options, deps)
+      await clearQueuedCopies(environment, envConfig, themeDir, options, deps)
       console.log('')
       return
     }
@@ -477,7 +508,7 @@ export async function deployCommand(
           )
         }
       } else {
-        await clearQueuedCopies(environment, envConfig.type, themeDir, options, deps)
+        await clearQueuedCopies(environment, envConfig, themeDir, options, deps)
       }
     } else {
       progressSpinner.fail(chalk.red('Deployment failed'))

@@ -33,7 +33,15 @@ import {
   runClear,
   serializeManifest,
 } from '../bake'
-import type { Ask, Asker, BakeManifest, OnlyKind, PlanItem, SiteSnapshot } from '../bake'
+import type {
+  Ask,
+  Asker,
+  BakeManifest,
+  ClearCandidate,
+  OnlyKind,
+  PlanItem,
+  SiteSnapshot,
+} from '../bake'
 
 export interface BakePlanOptions {
   only?: string
@@ -479,6 +487,8 @@ export interface ClearBakedResult {
   failed: number
   /** Items ready to clear that were left alone: a dry run, `confirm: 'never'`, or a no. */
   waiting: number
+  /** Set when no queued key was found on the site: those keys, all kept in the queue. */
+  notFound?: string[]
 }
 
 const askYesNo = async (message: string): Promise<boolean> => {
@@ -487,6 +497,14 @@ const askYesNo = async (message: string): Promise<boolean> => {
 }
 
 const copies = (n: number) => `${n} database ${n === 1 ? 'copy' : 'copies'}`
+
+/** What the clear does to the candidates, for the confirmation question. */
+function clearEffects(ready: ClearCandidate[]): string {
+  const styles = ready.some((c) => c.type === 'wp_global_styles')
+  const posts = ready.some((c) => c.type !== 'wp_global_styles')
+  if (posts && styles) return 'Templates and parts go to the trash; Global Styles is reset.'
+  return styles ? 'Global Styles is reset.' : 'Templates and parts go to the trash.'
+}
 
 /** The record's content on one line, for the --verbose backup: compact JSON when it parses. */
 function oneLine(content: string): string {
@@ -560,10 +578,12 @@ export async function clearBaked(
   if (gone.length > 0 && gone.length === new Set(pending.map((e) => e.key)).size) {
     console.log(
       chalk.yellow(
-        `none of the queued items were found on the site for theme ${slug}; check --theme and the environment`
+        `none of the queued items were found on the site for theme ${slug}; check --theme and the environment. ` +
+          `If they really are gone (an interrupted clear, or a template reset in the Site Editor), remove these keys from ` +
+          `environments.${environment}.pendingClear in ${MANIFEST_FILE} by hand, then commit it: ${gone.join(', ')}`
       )
     )
-    return counts
+    return { ...counts, notFound: gone }
   }
   if (options.dryRun) {
     console.log('Dry run: nothing was cleared.')
@@ -572,7 +592,7 @@ export async function clearBaked(
   if (options.confirm === 'never') return { ...counts, waiting: ready.length }
   if (ready.length > 0 && options.confirm === 'ask') {
     const yes = await (deps.ask ?? askYesNo)(
-      `Clear ${copies(ready.length)} on ${environment}? Templates and parts go to the trash; Global Styles is reset.`
+      `Clear ${copies(ready.length)} on ${environment}? ${clearEffects(ready)}`
     )
     if (!yes) {
       console.log('Not cleared.')
@@ -659,7 +679,10 @@ export async function bakeClearCommand(
       console.log('Not cleared: run with --yes to clear without a prompt.')
       process.exitCode = 1
     }
-    if (result.failed > 0) process.exitCode = 1
+    if (result.cleared > 0) {
+      console.log(`Flush any page cache on ${environment} so visitors get the theme files.`)
+    }
+    if (result.failed > 0 || (result.notFound?.length ?? 0) > 0) process.exitCode = 1
   } catch (error) {
     reportBakeError(error)
   }

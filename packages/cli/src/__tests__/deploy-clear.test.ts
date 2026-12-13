@@ -10,6 +10,9 @@ const m = vi.hoisted(() => ({
   envConfig: { current: {} as Record<string, unknown> },
   deploy: vi.fn(),
   prompts: vi.fn(),
+  connect: vi.fn(),
+  flush: vi.fn(),
+  disconnect: vi.fn(),
 }))
 
 vi.mock('ora', () => ({
@@ -47,6 +50,9 @@ vi.mock('../deployers/ssh', () => ({
   SSHDeployer: class {
     setProgressCallback = () => {}
     deploy = m.deploy
+    connect = m.connect
+    flushWordPressCache = m.flush
+    disconnect = m.disconnect
   },
 }))
 vi.mock('../deployers/ftp', () => ({
@@ -94,6 +100,9 @@ beforeEach(async () => {
   })
   m.prompts.mockResolvedValue({ confirm: true })
   clearBaked.mockResolvedValue({ cleared: 2, skipped: 0, failed: 0, waiting: 0 })
+  m.connect.mockResolvedValue(undefined)
+  m.flush.mockResolvedValue(true)
+  m.disconnect.mockResolvedValue(undefined)
 })
 
 afterEach(async () => {
@@ -198,6 +207,85 @@ describe('deploy and the baked database copies', () => {
     clearBaked.mockResolvedValue({ cleared: 1, skipped: 0, failed: 1, waiting: 0 })
     await deployCommand('production', { ...base, force: true, clearBaked: true }, { clearBaked })
     expect(out()).toMatch(/1 database copy could not be cleared; the deploy itself succeeded/)
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('flushes the WordPress cache again after a clear that cleared something', async () => {
+    await deployCommand('production', { ...base, force: true, clearBaked: true }, { clearBaked })
+    expect(m.connect).toHaveBeenCalledTimes(1)
+    expect(m.flush).toHaveBeenCalledTimes(1)
+    expect(m.disconnect).toHaveBeenCalledTimes(1)
+    expect(m.connect.mock.invocationCallOrder[0]).toBeLessThan(m.flush.mock.invocationCallOrder[0])
+    expect(m.flush.mock.invocationCallOrder[0]).toBeLessThan(
+      m.disconnect.mock.invocationCallOrder[0]
+    )
+    expect(out()).toContain('WordPress cache flushed again after the clear')
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('does not flush again when nothing was cleared, the cache flush is off, or the environment is sftp', async () => {
+    const flushCache = vi.fn(async () => true)
+    clearBaked.mockResolvedValue({ cleared: 0, skipped: 1, failed: 0, waiting: 0 })
+    await deployCommand(
+      'production',
+      { ...base, force: true, clearBaked: true },
+      { clearBaked, flushCache }
+    )
+    clearBaked.mockResolvedValue({ cleared: 2, skipped: 0, failed: 0, waiting: 0 })
+    m.envConfig.current = {
+      type: 'ssh',
+      host: 'example.test',
+      remotePath: '/r',
+      postDeploy: { clearCache: false },
+    }
+    await deployCommand(
+      'production',
+      { ...base, force: true, clearBaked: true },
+      { clearBaked, flushCache }
+    )
+    m.envConfig.current = { type: 'sftp', host: 'example.test', remotePath: '/r' }
+    await deployCommand(
+      'production',
+      { ...base, force: true, clearBaked: true },
+      { clearBaked, flushCache }
+    )
+    expect(clearBaked).toHaveBeenCalledTimes(3)
+    expect(flushCache).not.toHaveBeenCalled()
+  })
+
+  it('a flush after the clear that fails is reported, and the deploy still succeeds', async () => {
+    const flushCache = vi.fn(async () => {
+      throw new Error('connection reset')
+    })
+    await deployCommand(
+      'production',
+      { ...base, force: true, clearBaked: true },
+      { clearBaked, flushCache }
+    )
+    expect(flushCache).toHaveBeenCalledWith(m.envConfig.current)
+    expect(out()).toContain(
+      'Could not flush the WordPress cache after the clear; run wp cache flush on the site. The deploy itself succeeded.'
+    )
+    expect(out()).toContain('Deployment successful!')
+    expect(process.exitCode).toBeUndefined()
+
+    logged = []
+    m.flush.mockResolvedValue(false)
+    await deployCommand('production', { ...base, force: true, clearBaked: true }, { clearBaked })
+    expect(out()).toContain('Could not flush the WordPress cache after the clear')
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('keeps exit code 0 when none of the queued items were found on the site', async () => {
+    clearBaked.mockResolvedValue({
+      cleared: 0,
+      skipped: 2,
+      failed: 0,
+      waiting: 0,
+      notFound: ['template:single', 'styles'],
+    })
+    await deployCommand('production', { ...base, force: true, clearBaked: true }, { clearBaked })
+    expect(out()).toContain('Deployment successful!')
     expect(process.exitCode).toBeUndefined()
   })
 
