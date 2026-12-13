@@ -19,6 +19,7 @@ export interface FontPlan {
   copies: FontCopy[] // deduplicated by relPath
   unused: string[] // slugs activated or installed but used nowhere
   flags: Array<{ slug: string; detail: string }>
+  themeSources: string[] // the theme.json's own file: srcs, trusted as they are
 }
 
 type Json = Record<string, unknown>
@@ -141,10 +142,11 @@ function resolveSrc(
   slug: string,
   weight: string,
   style: string,
-  src: string
+  src: string,
+  trusted: ReadonlySet<string>
 ): Resolved | { problem: string } {
   if (src.startsWith(LOCAL_PREFIX)) {
-    if (isThemeFontSrc(src)) return { relPath: '', from: null, src }
+    if (isThemeFontSrc(src) || trusted.has(src)) return { relPath: '', from: null, src }
     return { problem: `src "${src}" is not a file directly in ${FONT_DIR}` }
   }
   let url: URL
@@ -167,11 +169,11 @@ function resolveSrc(
   return { relPath: FONT_DIR + name, from: { url: src }, src: `${LOCAL_PREFIX}${FONT_DIR}${name}` }
 }
 
-function hasOnlyLocalSources(entry: unknown): boolean {
+function hasOnlyLocalSources(entry: unknown, trusted: ReadonlySet<string>): boolean {
   if (!isPlainObject(entry) || !Array.isArray(entry.fontFace)) return true
   return entry.fontFace.every((face) => {
     const f = toFace(face)
-    return f !== null && f.srcs.every(isThemeFontSrc)
+    return f !== null && f.srcs.every((src) => isThemeFontSrc(src) || trusted.has(src))
   })
 }
 
@@ -213,7 +215,20 @@ export function planFonts(input: {
     if (isPlainObject(entry) && typeof entry.slug === 'string') themeBySlug.set(entry.slug, entry)
   }
 
-  const plan: FontPlan = { families: [], copies: [], unused: [], flags: [] }
+  const trusted = new Set<string>()
+  for (const entry of themeBySlug.values()) {
+    if (!isPlainObject(entry) || !Array.isArray(entry.fontFace)) continue
+    for (const face of entry.fontFace) {
+      for (const src of toFace(face)?.srcs ?? []) if (src.startsWith(LOCAL_PREFIX)) trusted.add(src)
+    }
+  }
+  const plan: FontPlan = {
+    families: [],
+    copies: [],
+    unused: [],
+    flags: [],
+    themeSources: [...trusted],
+  }
   const copyFrom = new Map<string, string>() // relPath -> JSON of its source
 
   for (const slug of [...new Set([...library.keys(), ...record.keys()])].sort()) {
@@ -224,10 +239,16 @@ export function planFonts(input: {
     const lib = library.get(slug)
     const rec = record.get(slug)
     const inTheme = themeBySlug.get(slug)
-    if (inTheme !== undefined && hasOnlyLocalSources(inTheme) && (hasFaces(inTheme) || !lib)) {
+    if (
+      inTheme !== undefined &&
+      hasOnlyLocalSources(inTheme, trusted) &&
+      (hasFaces(inTheme) || !lib)
+    ) {
       continue
     }
-    const recNeedsBake = rec?.faces.some((f) => f.srcs.some((s) => !isThemeFontSrc(s)))
+    const recNeedsBake = rec?.faces.some((f) =>
+      f.srcs.some((s) => !isThemeFontSrc(s) && !trusted.has(s))
+    )
     if (!lib && !recNeedsBake) continue
 
     const problems: string[] = []
@@ -267,7 +288,7 @@ export function planFonts(input: {
         }
         let firstProblem: string | null = null
         for (const candidate of candidates) {
-          const resolved = resolveSrc(slug, weight, style, candidate)
+          const resolved = resolveSrc(slug, weight, style, candidate, trusted)
           if ('problem' in resolved) {
             firstProblem ??= resolved.problem
             continue
@@ -331,6 +352,7 @@ export function dropUnbakedFamilies(user: UserStyles, plan: FontPlan): UserStyle
   if (list === undefined) return user
   const baked = new Map(plan.families.map((f) => [f.slug, f]))
   const unused = new Set(plan.unused)
+  const trusted = new Set(plan.themeSources)
 
   const rewrite = (entries: unknown[]): unknown[] => {
     const out: unknown[] = []
@@ -339,7 +361,7 @@ export function dropUnbakedFamilies(user: UserStyles, plan: FontPlan): UserStyle
       const bakedEntry = slug === null ? undefined : baked.get(slug)
       if (bakedEntry) out.push(JSON.parse(JSON.stringify(bakedEntry)))
       else if (slug !== null && unused.has(slug)) continue
-      else if (hasOnlyLocalSources(entry)) out.push(JSON.parse(JSON.stringify(entry)))
+      else if (hasOnlyLocalSources(entry, trusted)) out.push(JSON.parse(JSON.stringify(entry)))
     }
     return out
   }

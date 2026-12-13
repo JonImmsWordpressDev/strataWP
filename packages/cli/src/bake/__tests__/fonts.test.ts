@@ -281,3 +281,66 @@ describe('dropUnbakedFamilies', () => {
     expect(dropUnbakedFamilies(bare, plan)).toEqual(bare)
   })
 })
+
+describe('theme-owned font sources', () => {
+  const sub = 'file:./assets/fonts/inter/Inter.woff2'
+  const themeJson = {
+    settings: {
+      typography: {
+        fontFamilies: {
+          theme: [
+            {
+              slug: 'inter',
+              name: 'Inter',
+              fontFamily: 'Inter',
+              fontFace: [
+                { fontFamily: 'Inter', fontWeight: '400', fontStyle: 'normal', src: [sub] },
+              ],
+            },
+          ],
+        },
+      },
+    },
+  }
+  const entry = (src: string, slug = 'inter') => ({
+    slug,
+    name: slug,
+    fontFamily: slug,
+    fontFace: [{ fontFamily: slug, fontWeight: '400', fontStyle: 'normal', src: [src] }],
+  })
+
+  it('counts a subfolder theme font as carried', () => {
+    const plan = planFonts({
+      snapshotFonts: [],
+      user: null,
+      usedText: ['var:preset|font-family|inter'],
+      themeJson,
+    })
+    expect(plan.families).toEqual([])
+    expect(plan.flags).toEqual([])
+    expect(plan.themeSources).toEqual([sub])
+  })
+
+  it('keeps a record theme-origin entry that uses the theme src', () => {
+    const u: UserStyles = {
+      settings: { typography: { fontFamilies: { theme: [entry(sub)] } } },
+    }
+    const plan = planFonts({ snapshotFonts: [], user: u, usedText: [], themeJson })
+    const out = dropUnbakedFamilies(u, plan)
+    expect((out.settings as any).typography.fontFamilies.theme).toHaveLength(1)
+  })
+
+  it('still flags and drops an unknown subfolder src from the record', () => {
+    const bad = entry('file:./assets/fonts/other/X.woff2', 'x')
+    const u = user([bad])
+    const plan = planFonts({
+      snapshotFonts: [],
+      user: u,
+      usedText: ['var:preset|font-family|x'],
+      themeJson,
+    })
+    expect(plan.flags.map((f) => f.slug)).toEqual(['x'])
+    const out = dropUnbakedFamilies(u, plan)
+    expect((out.settings as any).typography.fontFamilies.custom).toEqual([])
+  })
+})
