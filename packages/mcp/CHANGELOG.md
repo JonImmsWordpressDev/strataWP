@@ -1,5 +1,29 @@
 # @stratawp/mcp
 
+## 0.1.11
+
+### Patch Changes
+
+- Updated dependencies [ec55014]
+- Updated dependencies [b82d016]
+- Updated dependencies [541d550]
+- Updated dependencies [6d5f2cf]
+- Updated dependencies [68f0d6a]
+- Updated dependencies [d0f3874]
+- Updated dependencies [3ae861e]
+- Updated dependencies [9dc5716]
+- Updated dependencies [12b350b]
+- Updated dependencies [45e5936]
+- Updated dependencies [4dd58cf]
+- Updated dependencies [4dbc46b]
+- Updated dependencies [c90e1c0]
+- Updated dependencies [91c01b5]
+- Updated dependencies [019234d]
+- Updated dependencies [d198455]
+  - @stratawp/cli@2.5.0
+  - @stratawp/testing@0.4.0
+  - @stratawp/theme-review@0.2.0
+
 ## 0.1.10
 
 ### Patch Changes

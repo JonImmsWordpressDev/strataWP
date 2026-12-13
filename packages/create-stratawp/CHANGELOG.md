@@ -1,5 +1,32 @@
 # create-stratawp
 
+## 2.5.0
+
+### Minor Changes
+
+- 9dc5716: `create-stratawp` now asks whether the site is a standard WordPress site or headless. Headless keeps the theme as the CMS (with the core `Headless` component and the design token export turned on) and creates a Next.js App Router frontend next to it in `<slug>-frontend/`: pages and posts from the REST API with a block renderer that falls back to WordPress's HTML, draft preview from the editor's Preview button, signed on-publish revalidation, `sitemap.xml`, `robots.txt`, per-page metadata, and `pnpm tokens` to copy the theme's design tokens.
+
+### Patch Changes
+
+- c90e1c0: The headless Next.js frontend now matches a URL against the whole permalink, not only its last segment. Child pages that share a slug under different parents (`/about-us/team` and `/services/team`) each render their own page, and a path that only ends in a real slug (`/no-such-parent/team`, `/anything/hello-world`) is a 404 instead of a duplicate of that page with its own canonical URL.
+- Updated dependencies [ec55014]
+- Updated dependencies [b82d016]
+- Updated dependencies [541d550]
+- Updated dependencies [6d5f2cf]
+- Updated dependencies [68f0d6a]
+- Updated dependencies [d0f3874]
+- Updated dependencies [3ae861e]
+- Updated dependencies [9dc5716]
+- Updated dependencies [12b350b]
+- Updated dependencies [45e5936]
+- Updated dependencies [4dd58cf]
+- Updated dependencies [4dbc46b]
+- Updated dependencies [c90e1c0]
+- Updated dependencies [91c01b5]
+- Updated dependencies [019234d]
+- Updated dependencies [d198455]
+  - @stratawp/cli@2.5.0
+
 ## 2.4.2
 
 ### Patch Changes
