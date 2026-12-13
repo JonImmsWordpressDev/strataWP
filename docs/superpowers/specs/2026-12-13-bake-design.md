@@ -229,6 +229,8 @@ Removing the database copy is the only write bake's workflow makes to a site, an
 - The menu, template-part and URL transforms, and the flags.
 - New custom templates and parts registered in `theme.json`.
 - Staged writing with rollback, and the manifest written.
+- Two departures from the design above: the staging folder is not git-ignored, so a folder left after an incomplete rollback stays visible on purpose; and custom templates are registered without `postTypes`, so WordPress's page default applies.
+- Before phase 4, bake must be able to refresh an item whose inlined menu changed, because clearing makes the stale links permanent.
 
 - Phase 2 dry run on the local site (2026-12-13, `bake local --dry-run --accept-suggested --yes-to-safe` on jonimms.com): bake `templates/page.html` (theme attribute removed) and `parts/sidebar.html` (new, registered in `templateParts`, uploads image flagged); clear `archive` and `single` (queued for the next deploy); no other file. Nothing was written.
 
