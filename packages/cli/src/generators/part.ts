@@ -3,6 +3,7 @@
  * No process.exit, console.*, ora, fs, or process.cwd() calls.
  */
 import { generatePartHTML } from '../utils/templates'
+import { setTopLevelValue } from '../utils/theme-json-edit'
 import { slugify } from '../utils/validation'
 import type { GeneratedFile, GenerateResult } from './types'
 
@@ -45,65 +46,6 @@ function toTitle(name: string): string {
     .join(' ')
 }
 
-/** Index just past the JSON string that opens at `start`. */
-function skipString(text: string, start: number): number {
-  let i = start + 1
-  while (i < text.length && text[i] !== '"') {
-    i += text[i] === '\\' ? 2 : 1
-  }
-  return i + 1
-}
-
-/** Index just past the JSON value that starts at `start`. */
-function skipValue(text: string, start: number): number {
-  let depth = 0
-  let i = start
-  while (i < text.length) {
-    const ch = text[i]
-    if (ch === '"') {
-      i = skipString(text, i)
-      if (depth === 0) return i
-      continue
-    }
-    if (ch === '{' || ch === '[') {
-      depth++
-    } else if (ch === '}' || ch === ']') {
-      if (depth === 0) return i
-      depth--
-      if (depth === 0) return i + 1
-    } else if (depth === 0 && (ch === ',' || /\s/.test(ch))) {
-      return i
-    }
-    i++
-  }
-  return i
-}
-
-/** The [start, end) span of a top-level key's value in valid JSON object text. */
-function findTopLevelValue(text: string, key: string): [number, number] | null {
-  let depth = 0
-  let lastKey: string | null = null
-  let i = 0
-  while (i < text.length) {
-    const ch = text[i]
-    if (ch === '"') {
-      const end = skipString(text, i)
-      if (depth === 1) lastKey = JSON.parse(text.slice(i, end)) as string
-      i = end
-      continue
-    }
-    if (ch === ':' && depth === 1 && lastKey === key) {
-      let start = i + 1
-      while (/\s/.test(text[start])) start++
-      return [start, skipValue(text, start)]
-    }
-    if (ch === '{' || ch === '[') depth++
-    else if (ch === '}' || ch === ']') depth--
-    i++
-  }
-  return null
-}
-
 /**
  * Add a part to theme.json `templateParts`, or replace the entry with the same
  * name in place. Only the `templateParts` value is rewritten: the rest of the file keeps
@@ -134,26 +76,7 @@ export function registerTemplatePart(themeJson: string, entry: TemplatePartEntry
     templateParts[index] = registered
   }
 
-  const indentMatch = themeJson.match(/\n([ \t]+)\S/)
-  const indent = indentMatch ? indentMatch[1] : '  '
-  // The value sits one level deep, so continuation lines get one extra indent.
-  const value = JSON.stringify(templateParts, null, indent).split('\n').join(`\n${indent}`)
-
-  const span = findTopLevelValue(themeJson, 'templateParts')
-  if (span) {
-    return themeJson.slice(0, span[0]) + value + themeJson.slice(span[1])
-  }
-
-  // No templateParts yet: add it as the last top-level key.
-  const close = themeJson.lastIndexOf('}')
-  let last = close - 1
-  while (last >= 0 && /\s/.test(themeJson[last])) last--
-  const comma = themeJson[last] === '{' ? '' : ','
-  return (
-    themeJson.slice(0, last + 1) +
-    `${comma}\n${indent}"templateParts": ${value}\n` +
-    themeJson.slice(close)
-  )
+  return setTopLevelValue(themeJson, 'templateParts', templateParts)
 }
 
 export function generatePart(options: GeneratePartOptions): GenerateResult {
