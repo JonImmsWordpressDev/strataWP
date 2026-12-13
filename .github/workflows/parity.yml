@@ -89,6 +89,22 @@ jobs:
       - name: Activate the theme
         run: pnpm exec wp-env run cli wp theme activate ${{ matrix.theme }}
 
+      # A theme that fails to activate still leaves a default theme running, and
+      # the seed and comparison would then measure that theme. Fail loudly, with
+      # WP-CLI debug output that shows why activation did not happen.
+      - name: Verify the active theme
+        run: |
+          active=$(pnpm exec wp-env run cli wp option get stylesheet 2>/dev/null | tr -d '\r' | sed 's/[[:space:]]*$//' | grep -x '${{ matrix.theme }}' || true)
+          if [ -z "$active" ]; then
+            echo "::error::Expected ${{ matrix.theme }} to be the active theme"
+            pnpm exec wp-env run cli wp option get stylesheet || true
+            pnpm exec wp-env run cli wp theme list || true
+            pnpm exec wp-env run cli wp plugin list || true
+            pnpm exec wp-env run cli wp theme activate ${{ matrix.theme }} --debug || true
+            exit 1
+          fi
+          echo "Active theme: $active"
+
       # Same permalink setup as the performance workflow: pretty permalinks
       # plus an .htaccess, which wp-env does not ship.
       - name: Use pretty permalinks
