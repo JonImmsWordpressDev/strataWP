@@ -3,6 +3,7 @@
 // Set EXPECT_WP_PREFIX (for example "6.7") to also check the WordPress version.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import path from 'node:path'
 
 const [planFile, seededFile, afterFile] = process.argv.slice(2)
 if (!planFile || !seededFile || !afterFile) {
@@ -35,6 +36,19 @@ assert.ok(
 const styles = plan.items.find((candidate) => candidate.kind === 'styles')
 assert.ok(styles, 'styles is in the plan')
 assert.notEqual(styles.classification.status, 'in-step', 'styles drifted')
+
+// The seeded record is titled "Custom Styles", so no style variation is named.
+assert.equal(plan.styleVariation, null, 'styleVariation is null for the default record')
+
+// The seeded Library font is used by the record's typography, so a bake would copy its file.
+const seededFont = JSON.parse(
+  fs.readFileSync(path.join(import.meta.dirname, 'seed-content.json'), 'utf8')
+).font
+assert.deepEqual(
+  plan.fonts.needed,
+  [`assets/fonts/${seededFont.file}`],
+  'fonts.needed lists the seeded font file'
+)
 
 const prefix = process.env.EXPECT_WP_PREFIX
 if (prefix) {

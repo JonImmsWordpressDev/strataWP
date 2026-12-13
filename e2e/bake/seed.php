@@ -6,8 +6,10 @@
  * Builds Site Editor data for the `basic-theme` theme so `stratawp bake:plan`
  * has drift to report: a changed copy of the `index` template, a custom
  * `landing` template with no file, a `header` part that references a
- * navigation menu, and a Global Styles record that adds a palette colour.
- * Idempotent: earlier posts with the same slugs are deleted first.
+ * navigation menu, a Global Styles record (one changed theme palette colour,
+ * a custom colour, a typography font family from the Font Library), and a
+ * Font Library family with one face and its font file.
+ * Idempotent: earlier posts and the font file with the same slugs are deleted first.
  *
  * @package StrataWP
  */
@@ -20,6 +22,74 @@ if ( ! is_array( $stratawp_bake_shared ) ) {
 	WP_CLI::error( 'Bake seed: seed-content.json is missing or not valid JSON.' );
 }
 $stratawp_bake_home = untrailingslashit( home_url() );
+
+
+// Font Library family and Global Styles record. The record's `theme` origin palette
+// is the theme's own palette from theme.json with one colour changed (a record's theme
+// origin list replaces the file's list whole), `custom` adds a colour, and the font is
+// the one the Font Library holds, with its face src under the site's font folder.
+$stratawp_bake_font     = $stratawp_bake_shared['font'];
+$stratawp_bake_font_dir = wp_get_font_dir();
+$stratawp_bake_font_url = rtrim( $stratawp_bake_font_dir['url'], '/' ) . '/' . $stratawp_bake_font['file'];
+$stratawp_bake_font_bytes = base64_decode( $stratawp_bake_font['base64'], true );
+if ( false === $stratawp_bake_font_bytes ) {
+	WP_CLI::error( 'Bake seed: the font bytes in seed-content.json are not valid base64.' );
+}
+
+$stratawp_bake_theme_json = json_decode( (string) file_get_contents( wp_get_theme( $stratawp_bake_theme )->get_stylesheet_directory() . '/theme.json' ), true );
+$stratawp_bake_palette    = $stratawp_bake_theme_json['settings']['color']['palette'] ?? null;
+if ( ! is_array( $stratawp_bake_palette ) || array() === $stratawp_bake_palette ) {
+	WP_CLI::error( 'Bake seed: the theme has no settings.color.palette in theme.json.' );
+}
+$stratawp_bake_changed = false;
+foreach ( $stratawp_bake_palette as $stratawp_bake_key => $stratawp_bake_entry ) {
+	if ( ( $stratawp_bake_entry['slug'] ?? '' ) === $stratawp_bake_shared['paletteChange']['slug'] ) {
+		$stratawp_bake_palette[ $stratawp_bake_key ]['color'] = $stratawp_bake_shared['paletteChange']['color'];
+		$stratawp_bake_changed                                 = true;
+	}
+}
+if ( ! $stratawp_bake_changed ) {
+	WP_CLI::error( 'Bake seed: the palette slug to change is not in the theme.' );
+}
+
+$stratawp_bake_styles_json = wp_json_encode(
+	array(
+		'version'                      => 3,
+		'isGlobalStylesUserThemeJSON'  => true,
+		'settings'                     => array(
+			'color'      => array(
+				'palette' => array(
+					'theme'  => array_values( $stratawp_bake_palette ),
+					'custom' => array( $stratawp_bake_shared['customColor'] ),
+				),
+			),
+			'typography' => array(
+				'fontFamilies' => array(
+					'custom' => array(
+						array(
+							'slug'       => $stratawp_bake_font['slug'],
+							'name'       => $stratawp_bake_font['name'],
+							'fontFamily' => $stratawp_bake_font['fontFamily'],
+							'fontFace'   => array(
+								array(
+									'fontFamily' => $stratawp_bake_font['fontFamily'],
+									'fontWeight' => '400',
+									'fontStyle'  => 'normal',
+									'src'        => array( $stratawp_bake_font_url ),
+								),
+							),
+						),
+					),
+				),
+			),
+		),
+		'styles'                       => array(
+			'typography' => array(
+				'fontFamily' => 'var:preset|font-family|' . $stratawp_bake_font['slug'],
+			),
+		),
+	)
+);
 
 $stratawp_bake_posts = array(
 	array(
@@ -46,7 +116,7 @@ $stratawp_bake_posts = array(
 		'type'    => 'wp_global_styles',
 		'name'    => 'wp-global-styles-' . $stratawp_bake_theme,
 		'title'   => 'Custom Styles',
-		'content' => '{"version":3,"isGlobalStylesUserThemeJSON":true,"settings":{"color":{"palette":{"theme":[{"slug":"bake-test","color":"#123456","name":"Bake test"}]}}}}',
+		'content' => $stratawp_bake_styles_json,
 		'terms'   => array( 'wp_theme' => $stratawp_bake_theme ),
 	),
 );
@@ -82,6 +152,35 @@ foreach ( $stratawp_bake_cleanup as $stratawp_bake_target ) {
 	foreach ( get_posts( $stratawp_bake_query ) as $stratawp_bake_old_id ) {
 		wp_delete_post( $stratawp_bake_old_id, true );
 	}
+}
+
+// Earlier runs' Font Library family, its faces and its font file.
+foreach ( get_posts(
+	array(
+		'post_type'      => 'wp_font_family',
+		'name'           => $stratawp_bake_font['slug'],
+		'post_status'    => 'any',
+		'posts_per_page' => -1,
+		'fields'         => 'ids',
+		'no_found_rows'  => true,
+	)
+) as $stratawp_bake_old_family ) {
+	foreach ( get_posts(
+		array(
+			'post_type'      => 'wp_font_face',
+			'post_parent'    => $stratawp_bake_old_family,
+			'post_status'    => 'any',
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+		)
+	) as $stratawp_bake_old_face ) {
+		wp_delete_post( $stratawp_bake_old_face, true );
+	}
+	wp_delete_post( $stratawp_bake_old_family, true );
+}
+if ( file_exists( $stratawp_bake_font_dir['path'] . '/' . $stratawp_bake_font['file'] ) ) {
+	unlink( $stratawp_bake_font_dir['path'] . '/' . $stratawp_bake_font['file'] );
 }
 
 $stratawp_bake_nav_id = 0;
@@ -127,5 +226,54 @@ if ( is_wp_error( $stratawp_bake_part_id ) ) {
 }
 wp_set_object_terms( $stratawp_bake_part_id, $stratawp_bake_theme, 'wp_theme' );
 wp_set_object_terms( $stratawp_bake_part_id, 'header', 'wp_template_part_area' );
+
+// The Font Library family (its settings are the post content), one face, and the font file.
+if ( ! wp_mkdir_p( $stratawp_bake_font_dir['path'] ) || false === file_put_contents( $stratawp_bake_font_dir['path'] . '/' . $stratawp_bake_font['file'], $stratawp_bake_font_bytes ) ) {
+	WP_CLI::error( 'Bake seed: could not write the font file into ' . $stratawp_bake_font_dir['path'] );
+}
+$stratawp_bake_family_id = wp_insert_post(
+	wp_slash(
+		array(
+			'post_type'    => 'wp_font_family',
+			'post_name'    => $stratawp_bake_font['slug'],
+			'post_title'   => $stratawp_bake_font['name'],
+			'post_content' => wp_json_encode(
+				array(
+					'name'       => $stratawp_bake_font['name'],
+					'slug'       => $stratawp_bake_font['slug'],
+					'fontFamily' => $stratawp_bake_font['fontFamily'],
+				)
+			),
+			'post_status'  => 'publish',
+		)
+	),
+	true
+);
+if ( is_wp_error( $stratawp_bake_family_id ) ) {
+	WP_CLI::error( 'Bake seed: ' . $stratawp_bake_family_id->get_error_message() );
+}
+$stratawp_bake_face_id = wp_insert_post(
+	wp_slash(
+		array(
+			'post_type'    => 'wp_font_face',
+			'post_parent'  => $stratawp_bake_family_id,
+			'post_name'    => $stratawp_bake_font['slug'] . '-400-normal',
+			'post_title'   => $stratawp_bake_font['name'] . ' 400 normal',
+			'post_content' => wp_json_encode(
+				array(
+					'fontFamily' => $stratawp_bake_font['fontFamily'],
+					'fontWeight' => '400',
+					'fontStyle'  => 'normal',
+					'src'        => $stratawp_bake_font_url,
+				)
+			),
+			'post_status'  => 'publish',
+		)
+	),
+	true
+);
+if ( is_wp_error( $stratawp_bake_face_id ) ) {
+	WP_CLI::error( 'Bake seed: ' . $stratawp_bake_face_id->get_error_message() );
+}
 
 WP_CLI::success( 'Bake seed done (navigation ' . (int) $stratawp_bake_nav_id . ', header part ' . (int) $stratawp_bake_part_id . ').' );

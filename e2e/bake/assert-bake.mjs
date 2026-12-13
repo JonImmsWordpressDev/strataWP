@@ -68,13 +68,13 @@ for (const [name, content] of Object.entries({ index, landing, header })) {
   assert.ok(!content.includes('localhost:8888'), `${name} has no localhost:8888`)
 }
 
-// The manifest records the three baked items and queues their copies for clearing.
+// The manifest records the baked items and queues their copies for clearing.
 const manifest = JSON.parse(readText(themeFile('.stratawp-bake.json')))
 assert.equal(manifest.version, 1, 'manifest version')
 const envs = Object.values(manifest.environments)
 assert.equal(envs.length, 1, 'manifest has one environment')
 const env = envs[0]
-const keys = ['template:index', 'template:landing', 'part:header']
+const keys = ['template:index', 'template:landing', 'part:header', 'styles']
 for (const key of keys) {
   assert.ok(env.items[key], `manifest has an entry for ${key}`)
   assert.ok(
@@ -83,16 +83,73 @@ for (const key of keys) {
   )
 }
 
-// A second plan reports every template and part in step; only styles remains
-// (Global Styles are a later bake phase).
+// Global Styles: the changed theme palette colour in place, the custom colour, and the font.
+const palette = themeJson.settings?.color?.palette
+assert.ok(Array.isArray(palette), 'theme.json has a flat settings.color.palette')
+const changed = palette.find((entry) => entry.slug === seeded.paletteChange.slug)
+assert.ok(changed, `theme.json palette still has ${seeded.paletteChange.slug}`)
+assert.equal(changed.color, seeded.paletteChange.color, 'the changed palette colour is baked')
+assert.ok(palette.length > 2, 'the theme palette was not wiped')
+const custom = palette.find((entry) => entry.slug === seeded.customColor.slug)
+assert.ok(custom, 'theme.json palette has the custom colour')
+assert.equal(custom.color, seeded.customColor.color, 'the custom colour value')
+assert.equal(
+  themeJson.styles?.typography?.fontFamily,
+  `var:preset|font-family|${seeded.font.slug}`,
+  'styles.typography.fontFamily is baked'
+)
+
+const fontFamilies = themeJson.settings?.typography?.fontFamilies
+const familyList = Array.isArray(fontFamilies) ? fontFamilies : (fontFamilies?.theme ?? [])
+const family = familyList.find((entry) => entry.slug === seeded.font.slug)
+assert.ok(family, 'theme.json has the baked font family')
+assert.equal(family.fontFace?.length, 1, 'the baked family has one face')
+assert.deepEqual(
+  family.fontFace[0].src,
+  [`file:./assets/fonts/${seeded.font.file}`],
+  'the face src is the baked theme file'
+)
+
+// The font file is byte-identical to the seeded bytes.
+const fontBytes = fs.readFileSync(themeFile('assets', 'fonts', seeded.font.file))
+assert.ok(
+  fontBytes.equals(Buffer.from(seeded.font.base64, 'base64')),
+  'assets/fonts file is byte-identical to the seeded font'
+)
+
+// No remote address and no font source outside the theme's font folder.
+const themeJsonText = readText(themeFile('theme.json'))
+assert.ok(!themeJsonText.includes('localhost:8888'), 'theme.json has no localhost:8888')
+const fontSrcs = []
+;(function collect(node) {
+  if (Array.isArray(node)) return node.forEach(collect)
+  if (node && typeof node === 'object') {
+    for (const [key, value] of Object.entries(node)) {
+      if (key === 'fontFace' && Array.isArray(value)) {
+        for (const face of value) fontSrcs.push(...[].concat(face.src ?? []))
+      } else collect(value)
+    }
+  }
+})(themeJson)
+for (const src of fontSrcs) {
+  assert.ok(src.startsWith('file:./assets/fonts/'), `fontFace src ${src} is a theme font file`)
+}
+
+// A second plan reports every item in step, styles included, and no font left to copy.
 const plan = JSON.parse(readText(planFile))
 const files = plan.items.filter((item) => item.kind === 'template' || item.kind === 'part')
 assert.ok(files.length >= keys.length, 'plan2 lists the templates and parts')
 for (const item of files) {
   assert.equal(item.classification.status, 'in-step', `${item.key} is in step in plan2`)
 }
-assert.equal(plan.driftCount, 1, 'plan2 driftCount (only styles)')
-const styles = plan.items.find((item) => item.kind === 'styles')
-assert.ok(styles && styles.classification.status !== 'in-step', 'styles is the one drifted item')
+assert.equal(plan.driftCount, 0, 'plan2 driftCount')
+for (const item of plan.items) {
+  assert.equal(item.classification.status, 'in-step', `${item.key} is in step in plan2`)
+}
+assert.ok(
+  plan.items.some((item) => item.kind === 'styles'),
+  'plan2 lists styles'
+)
+assert.deepEqual(plan.fonts.needed, [], 'plan2 has no font left to copy')
 
 console.log('bake assertions passed')
