@@ -73,9 +73,6 @@ export interface BakeOutput {
   styleVariation: string | null
 }
 
-/** Printed by the command until it handles styles and fonts itself. */
-export const STYLES_LATER_MESSAGE = 'Global Styles and fonts arrive in a later bake phase'
-
 function listedCustomTemplate(themeJson: string | null, slug: string): boolean {
   if (themeJson === null) return false
   const list = parseThemeJson(themeJson).customTemplates

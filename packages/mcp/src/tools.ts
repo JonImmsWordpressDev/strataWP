@@ -352,6 +352,8 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
         ),
         driftCount: z.number(),
         warnings: z.array(z.string()),
+        fonts: z.object({ needed: z.array(z.string()), unused: z.array(z.string()) }),
+        styleVariation: z.string().nullable(),
       },
     },
     async ({ themeDir, environment, only }) => {

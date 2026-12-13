@@ -212,6 +212,28 @@
           "items": {
             "type": "string"
           }
+        },
+        "fonts": {
+          "type": "object",
+          "properties": {
+            "needed": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "unused": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["needed", "unused"],
+          "additionalProperties": false
+        },
+        "styleVariation": {
+          "type": ["string", "null"]
         }
       },
       "required": [
@@ -224,7 +246,9 @@
         "openMenus",
         "openFlags",
         "driftCount",
-        "warnings"
+        "warnings",
+        "fonts",
+        "styleVariation"
       ],
       "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
