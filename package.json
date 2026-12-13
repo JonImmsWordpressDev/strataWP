@@ -22,7 +22,7 @@
     "lint:fix": "eslint . --fix",
     "lint:php": "node scripts/lint-php.mjs",
     "review": "node scripts/review-themes.mjs",
-    "lint:css": "stylelint --config stylelint.config.js \"examples/*/src/**/*.{css,scss}\" \"packages/cli/templates/*/src/**/*.{css,scss}\"",
+    "lint:css": "stylelint --config stylelint.config.js \"examples/*/src/**/*.{css,scss}\" \"packages/cli/templates/*/src/**/*.{css,scss}\" \"examples/*/assets/css/**/*.css\" \"packages/cli/templates/*/assets/css/**/*.css\"",
     "test:e2e": "cd examples/basic-theme && pnpm exec playwright test --config playwright.a11y.config.ts",
     "test:smoke": "cd examples/basic-theme && pnpm exec playwright test --config playwright.smoke.config.ts",
     "parity:seed": "wp-env run cli wp eval-file wp-content/stratawp-parity/seed.php > e2e/parity/.seeded.txt",

@@ -1,0 +1,14 @@
+/**
+ * Social icons block (core/social-links): hover lift and colour.
+ *
+ * Loaded with wp_enqueue_block_style in the editor and on the front end.
+ */
+
+.wp-block-social-links a {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.wp-block-social-links a:hover {
+  transform: scale(1.15) rotate(-5deg);
+  color: var(--wp--preset--color--primary);
+}

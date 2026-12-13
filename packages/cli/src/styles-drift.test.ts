@@ -21,6 +21,10 @@ export const SHARED_FILES: string[] = [
   'src/scss/editor.scss',
   'src/scss/_variables.scss',
   'src/scss/_typography.scss',
+  'assets/css/blocks/core/template-part.css',
+  'assets/css/blocks/core/navigation.css',
+  'assets/css/blocks/core/button.css',
+  'assets/css/blocks/core/social-links.css',
 ]
 
 /**
@@ -28,7 +32,15 @@ export const SHARED_FILES: string[] = [
  * The basic example keeps its own look (spec, phase 3).
  */
 export const INTENTIONAL_DIFFERENCES: Record<string, string[]> = {
-  'basic-theme': ['src/scss/_base.scss', 'src/scss/_variables.scss', 'src/scss/_typography.scss'],
+  'basic-theme': [
+    'src/scss/_base.scss',
+    'src/scss/_variables.scss',
+    'src/scss/_typography.scss',
+    'assets/css/blocks/core/template-part.css',
+    'assets/css/blocks/core/navigation.css',
+    'assets/css/blocks/core/button.css',
+    'assets/css/blocks/core/social-links.css',
+  ],
 }
 
 /** Line endings, trailing whitespace and the `@package` slug don't count as drift. */

@@ -1,14 +1,10 @@
 /**
  * Header Styles
- * Minimal Frost-inspired header
+ *
+ * Classic header markup only. The block header's chrome lives on the group
+ * in parts/header.html, and the sticky wrapper in
+ * assets/css/blocks/core/template-part.css.
  */
-
-.site-header {
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  background-color: var(--wp--preset--color--base);
-}
 
 .site-branding {
   margin-bottom: var(--spacing-md);

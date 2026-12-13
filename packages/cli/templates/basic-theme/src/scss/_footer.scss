@@ -1,14 +1,11 @@
 /**
  * Footer Styles
+ *
+ * Classic footer markup only. The block footer's chrome lives on the group
+ * in parts/footer.html, its wrapper and list rules in
+ * assets/css/blocks/core/template-part.css, and the social icon hover in
+ * assets/css/blocks/core/social-links.css.
  */
-
-.site-footer {
-  margin-top: auto;
-  padding: var(--spacing-xl) var(--spacing-lg);
-  background-color: var(--color-bg-alt);
-  border-top: 1px solid var(--color-border);
-  text-align: center;
-}
 
 .site-info {
   max-width: var(--container-width);
@@ -37,32 +34,4 @@
 .strata-badge {
   font-weight: 600;
   margin-top: var(--spacing-sm);
-}
-
-// Footer list styles
-.site-footer .is-style-no-bullets {
-  list-style: none;
-  padding-left: 0;
-
-  li {
-    margin-bottom: 0.5rem;
-  }
-}
-
-// Social links hover effects
-.wp-block-social-links a {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-
-  &:hover {
-    transform: scale(1.15) rotate(-5deg);
-    color: var(--color-primary) !important;
-  }
-}
-
-// Responsive
-@media (max-width: 768px) {
-  // Stack footer columns on mobile
-  .site-footer .wp-block-columns {
-    flex-direction: column;
-  }
 }

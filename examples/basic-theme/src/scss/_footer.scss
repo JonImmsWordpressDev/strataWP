@@ -1,14 +1,10 @@
 /**
  * Footer Styles
- * Minimal Frost-inspired footer
+ *
+ * Classic footer markup only. The block footer's chrome lives on the group
+ * in parts/footer.html, and its wrapper and list rules in
+ * assets/css/blocks/core/template-part.css.
  */
-
-.site-footer {
-  margin-top: auto;
-  padding: var(--spacing-xl) var(--spacing-lg);
-  background-color: var(--wp--preset--color--neutral);
-  text-align: center;
-}
 
 .site-info {
   max-width: var(--container-width);
@@ -27,22 +23,5 @@
     &:hover {
       text-decoration: underline;
     }
-  }
-}
-
-// Footer list styles
-.site-footer .is-style-no-bullets {
-  list-style: none;
-  padding-left: 0;
-
-  li {
-    margin-bottom: 0.5rem;
-  }
-}
-
-// Responsive
-@media (max-width: 768px) {
-  .site-footer .wp-block-columns {
-    flex-direction: column;
   }
 }
