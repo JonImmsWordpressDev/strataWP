@@ -95,3 +95,9 @@ Entry format:
 - **Context:** Nothing checked that the block editor looks like the front end; the old `block-editor.spec.ts` never ran in CI and checked no styling.
 - **Decision:** Parity is computed-style comparison on seeded pattern pages (`pnpm parity:seed`, then `pnpm test:parity`), per theme on WordPress 6.7 and latest, in `parity.yml`. It is report-only: tests pass even with mismatches, and only `STRATAWP_PARITY_STRICT=1` fails on them. The job is `continue-on-error` until editor parity phase 3. The stale `block-editor.spec.ts` (example and template) is retired.
 - **Key Learning:** The seed must be idempotent (CI seeds twice and compares page IDs), so reruns compare the same pages.
+
+### 📅 2026-12-13 - Editor parity baseline
+
+- **Context:** The first `parity.yml` run (PR #100, run 49054940067) measured editor vs front-end mismatches before any styling change.
+- **Decision:** The baseline is recorded in the editor parity spec's Product gate. Basic: 518 mismatches of 1461 checks on WordPress latest (518 of 1452 on 6.7). Advanced: 516 of 1461 (521 of 1452 on 6.7). Both pass the riskiest-assumption check, flagging the root font and colour on every page and the content width on 40-43 pages. Store is not measured yet: `wp theme activate store-theme` printed nothing and the seed ran against a default theme. `parity.yml` now checks the active theme after activation and fails with WP-CLI debug output when it is wrong.
+- **Key Learning:** A report-only job needs its own guard on the setup it depends on: a theme that silently fails to activate still produces a plausible-looking report. The advanced example renders in Times New Roman on the front end, because its SCSS uses an undefined `--font-body`. Phase 3 covers that.
