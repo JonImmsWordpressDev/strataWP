@@ -76,6 +76,7 @@ describe('checkPendingClears', () => {
           type: 'wp_template',
           slug: 'single',
           modifiedGmt: '2026-08-09T12:00:00Z',
+          contentHash: sha256('single db'),
           title: 'single',
         },
         {
@@ -83,6 +84,8 @@ describe('checkPendingClears', () => {
           type: 'wp_global_styles',
           slug: null,
           modifiedGmt: '2026-09-01T08:00:00Z',
+          // The record's raw content, as the PHP hashes post_content.
+          contentHash: sha256(STYLES_DB),
           title: 'Global Styles',
         },
       ],
@@ -99,6 +102,7 @@ describe('checkPendingClears', () => {
         type: 'wp_template_part',
         slug: 'footer',
         modifiedGmt: '2026-11-20T12:00:00Z',
+        contentHash: sha256('footer db'),
         title: 'footer',
       },
     ])
@@ -212,6 +216,17 @@ describe('checkPendingClears', () => {
     expect(result.gone).toEqual([])
   })
 
+  it('hashes the raw content, not the normalised one, so the PHP can compare post_content', async () => {
+    const raw = 'single db  \r\n'
+    const result = await check([{ key: 'template:single', dbHash: hashOf(raw) }], {
+      snapshot: {
+        ...snap,
+        templates: snap.templates.map((t) => (t.slug === 'single' ? { ...t, content: raw } : t)),
+      },
+    })
+    expect(result.ready.map((c) => c.contentHash)).toEqual([sha256(raw)])
+  })
+
   it('returns nothing when the environment has no pending clears', async () => {
     const result = await checkPendingClears({
       environment: 'production',
@@ -231,6 +246,7 @@ describe('runClear', () => {
     type: 'wp_template',
     slug: 'single',
     modifiedGmt: '2026-08-09T12:00:00Z',
+    contentHash: sha256('single db'),
     title: 'single',
   }
   const styles: ClearCandidate = {
@@ -238,6 +254,7 @@ describe('runClear', () => {
     type: 'wp_global_styles',
     slug: null,
     modifiedGmt: '2026-09-01T08:00:00Z',
+    contentHash: sha256(STYLES_DB),
     title: 'Global Styles',
   }
   const wrap = (data: unknown) =>
@@ -323,6 +340,36 @@ describe('runClear', () => {
         BakeError
       )
     }
+  })
+
+  it('says some items may already be in the trash when the clear fails after it started', async () => {
+    const failures = [
+      vi.fn(async () => 'Error: something broke'),
+      vi.fn(async () => {
+        throw Object.assign(new Error('timed out'), { timedOut: true })
+      }),
+      vi.fn(async () => {
+        throw Object.assign(new Error('exit 1'), { stderr: 'PHP Fatal error' })
+      }),
+    ]
+    for (const exec of failures) {
+      const error = await runClear(env, 'example-theme', [single], { exec }).catch((e) => e)
+      expect(error).toBeInstanceOf(BakeError)
+      expect(error.message).toMatch(/Some items may already be in the trash/)
+      expect(error.message).toContain(
+        'wp post list --post_type=wp_template,wp_template_part --post_status=trash'
+      )
+      // Clear wording, never the reader's.
+      expect(error.message).not.toMatch(/Could not read|Reading environment/)
+    }
+    const timedOut = await runClear(env, 'example-theme', [single], {
+      exec: failures[1],
+    }).catch((e) => e)
+    expect(timedOut.message).toMatch(/^Clearing environment "local" timed out after 120 s\./)
+    const fatal = await runClear(env, 'example-theme', [single], { exec: failures[2] }).catch(
+      (e) => e
+    )
+    expect(fatal.message).toMatch(/^Could not clear environment "local": PHP Fatal error/)
   })
 
   it('refuses candidates that fail validation before running anything', async () => {

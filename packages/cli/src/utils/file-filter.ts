@@ -132,8 +132,17 @@ export class FileFilter {
    * Check if a file should be excluded
    */
   private shouldExclude(filePath: string): boolean {
-    // Common exclusions that should always apply
-    const alwaysExclude = ['.git', '.git/', 'node_modules', 'node_modules/', '.DS_Store']
+    // Common exclusions that should always apply. The bake manifest and staging folder are
+    // local bookkeeping and never belong on a site.
+    const alwaysExclude = [
+      '.git',
+      '.git/',
+      'node_modules',
+      'node_modules/',
+      '.DS_Store',
+      '.stratawp-bake.json',
+      '.stratawp-bake-staging/',
+    ]
 
     // Check always excluded paths
     if (alwaysExclude.some((pattern) => filePath.includes(pattern))) {

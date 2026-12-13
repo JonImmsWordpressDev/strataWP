@@ -12,6 +12,7 @@ const handlers = vi.hoisted(() => ({
   syncDbPush: vi.fn(),
   bakePlan: vi.fn(),
   bake: vi.fn(),
+  bakeClear: vi.fn(),
 }))
 
 vi.mock('@stratawp/explorer', () => ({ startCommand: vi.fn() }))
@@ -32,6 +33,7 @@ vi.mock('../commands/sync', () => ({
 vi.mock('../commands/bake', () => ({
   bakePlanCommand: handlers.bakePlan,
   bakeCommand: handlers.bake,
+  bakeClearCommand: handlers.bakeClear,
 }))
 
 import { createProgram } from '../program'
@@ -63,6 +65,12 @@ describe('parsed option shape', () => {
   it('deploy: backup and build default to true', async () => {
     await run('deploy', 'production')
     expect(optionsOf(handlers.deploy)).toMatchObject({ backup: true, build: true })
+  })
+
+  it('deploy: --clear-baked, and no Command object where the deps go', async () => {
+    await run('deploy', 'production', '--clear-baked')
+    expect(optionsOf(handlers.deploy)).toMatchObject({ clearBaked: true })
+    expect(handlers.deploy.mock.calls[0]).toHaveLength(2)
   })
 
   it('sync:templates: --dry-run, --wp-path and --wp-cli', async () => {
@@ -139,5 +147,17 @@ describe('parsed option shape', () => {
       force: true,
       theme: 'my-theme',
     })
+  })
+
+  it('bake:clear: its four options reach the action', async () => {
+    await run('bake:clear', 'production', '--yes', '--dry-run', '--verbose', '--theme', 'my-theme')
+    expect(handlers.bakeClear.mock.calls[0][0]).toBe('production')
+    expect(optionsOf(handlers.bakeClear)).toEqual({
+      yes: true,
+      dryRun: true,
+      verbose: true,
+      theme: 'my-theme',
+    })
+    expect(handlers.bakeClear.mock.calls[0]).toHaveLength(2)
   })
 })

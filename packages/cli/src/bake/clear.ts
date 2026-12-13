@@ -105,6 +105,8 @@ export async function checkPendingClears(input: CheckPendingClearsInput): Promis
         type: 'wp_global_styles',
         slug: null,
         modifiedGmt: record?.modifiedGmt ?? '',
+        // The raw content: the PHP hashes post_content as it is.
+        contentHash: record ? sha256(record.content) : '',
         title: 'Global Styles',
       }
     } else {
@@ -116,6 +118,7 @@ export async function checkPendingClears(input: CheckPendingClearsInput): Promis
         type,
         slug: target.slug,
         modifiedGmt: site?.modifiedGmt ?? '',
+        contentHash: site ? sha256(site.content) : '',
         title: site?.title || target.slug,
       }
     }
@@ -203,6 +206,11 @@ export function parseClearOutput(
   return result
 }
 
+/** Added to a failure once the clear script may have run: part of it may have taken effect. */
+export const CLEAR_MAY_HAVE_RUN =
+  'Some items may already be in the trash (and Global Styles reset); check with: ' +
+  'wp post list --post_type=wp_template,wp_template_part --post_status=trash'
+
 /**
  * Trashes the template and part posts and resets the styles record of `candidates` on the site,
  * each only after the PHP checks it again. Nothing runs for no candidates.
@@ -215,6 +223,11 @@ export async function runClear(
 ): Promise<ClearResult> {
   const code = buildClearCode(themeSlug, candidates)
   if (candidates.length === 0) return { cleared: [], failed: [] }
-  const stdout = await runWpEval(env, code, deps)
-  return parseClearOutput(stdout, env.name, candidates)
+  try {
+    const stdout = await runWpEval(env, code, deps, 'clear')
+    return parseClearOutput(stdout, env.name, candidates)
+  } catch (error) {
+    if (!(error instanceof BakeError)) throw error
+    throw new BakeError(`${error.message} ${CLEAR_MAY_HAVE_RUN}`)
+  }
 }

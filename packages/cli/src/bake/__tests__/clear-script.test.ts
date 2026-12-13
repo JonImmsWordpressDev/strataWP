@@ -13,6 +13,7 @@ const single: ClearCandidate = {
   type: 'wp_template',
   slug: 'single',
   modifiedGmt: '2026-08-09T12:00:00Z',
+  contentHash: 'a'.repeat(64),
   title: 'Single',
 }
 const header: ClearCandidate = {
@@ -20,6 +21,7 @@ const header: ClearCandidate = {
   type: 'wp_template_part',
   slug: 'header',
   modifiedGmt: '2026-08-09T12:00:00Z',
+  contentHash: 'b'.repeat(64),
   title: 'Header',
 }
 const styles: ClearCandidate = {
@@ -27,6 +29,7 @@ const styles: ClearCandidate = {
   type: 'wp_global_styles',
   slug: null,
   modifiedGmt: '2026-08-09T12:00:00Z',
+  contentHash: 'c'.repeat(64),
   title: 'Global Styles',
 }
 
@@ -54,18 +57,21 @@ describe('buildClearCode', () => {
           type: 'wp_template',
           slug: 'single',
           modifiedGmt: '2026-08-09T12:00:00Z',
+          contentHash: 'a'.repeat(64),
         },
         {
           key: 'part:header',
           type: 'wp_template_part',
           slug: 'header',
           modifiedGmt: '2026-08-09T12:00:00Z',
+          contentHash: 'b'.repeat(64),
         },
         {
           key: 'styles',
           type: 'wp_global_styles',
           slug: null,
           modifiedGmt: '2026-08-09T12:00:00Z',
+          contentHash: 'c'.repeat(64),
         },
       ],
     })
@@ -94,6 +100,7 @@ describe('buildClearCode', () => {
         'function_exists',
         'get_posts',
         'gmdate',
+        'hash',
         'if',
         'in_array',
         'is_array',
@@ -152,6 +159,7 @@ describe('buildClearCode', () => {
       `$stratawp_iso( $stratawp_post->post_modified_gmt ) !== $stratawp_modified`,
       `in_array( $stratawp_theme, $stratawp_names, true )`,
       `$stratawp_type !== $stratawp_post->post_type`,
+      `hash( 'sha256', $stratawp_post->post_content ) !== $stratawp_hash`,
     ]) {
       expect(code.indexOf(check), check).toBeGreaterThan(-1)
       expect(code.indexOf(check), check).toBeLessThan(firstWrite)
@@ -160,7 +168,10 @@ describe('buildClearCode', () => {
 
   it('validates each decoded candidate in PHP as well', () => {
     const code = buildClearCode('example-theme', [single])
-    expect(code).toContain(`'/^[A-Za-z0-9][A-Za-z0-9_-]*$/'`)
+    // \z, not $: a trailing newline must not match.
+    expect(code).toContain(`'/^[A-Za-z0-9][A-Za-z0-9_-]*\\z/'`)
+    expect(code).not.toContain(`_-]*$/'`)
+    expect(code).toContain(`'/^[0-9a-f]{64}\\z/'`)
     expect(code).toContain(`'invalid candidate'`)
     expect(code).toContain(`$stratawp_out['error'] = 'invalid input';`)
   })
@@ -192,6 +203,10 @@ describe('buildClearCode', () => {
       { modifiedGmt: "2026'" },
       { modifiedGmt: '2026-08-09 12:00:00' },
       { type: 'wp_navigation' as ClearCandidate['type'] },
+      { slug: null, key: 'template:null' }, // String(null) would pass the slug rule
+      { contentHash: '' },
+      { contentHash: 'A'.repeat(64) },
+      { contentHash: "a'".repeat(32) },
     ]
     for (const change of bad) {
       expect(() => buildClearCode('example-theme', [{ ...single, ...change }])).toThrow(BakeError)

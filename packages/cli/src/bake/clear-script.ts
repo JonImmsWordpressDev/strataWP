@@ -6,7 +6,8 @@
  *
  * The PHP resolves each post itself, with the reader's query (published, the type, the slug, the
  * theme's `wp_theme` term; for styles the theme's newest record), then checks the type, the theme
- * term and that `post_modified_gmt` still equals what the check read. Any mismatch is reported in
+ * term, that `post_modified_gmt` still equals what the check read and that the sha256 of
+ * `post_content` still equals the hash of the content the check read. Any mismatch is reported in
  * `failed` and the post is left alone.
  *
  * All input reaches the PHP as one JSON literal, built after the TypeScript checks below and
@@ -32,11 +33,14 @@ export interface ClearCandidate {
   slug: string | null
   /** The post_modified_gmt the check read, as the reader prints it ('' for a zero date). */
   modifiedGmt: string
+  /** sha256 (lowercase hex) of the raw post_content the check read, not normalised. */
+  contentHash: string
   title: string
 }
 
 const THEME_SLUG = /^[A-Za-z0-9._-]+$/ // the reader's rule
 const MODIFIED = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)?$/
+const CONTENT_HASH = /^[0-9a-f]{64}$/
 
 function invalid(candidate: ClearCandidate, problem: string): BakeError {
   return new BakeError(`Refusing to clear "${String(candidate.key)}": ${problem}.`)
@@ -49,7 +53,8 @@ function checkCandidate(c: ClearCandidate): void {
     }
   } else if (c.type === 'wp_template' || c.type === 'wp_template_part') {
     const kind = c.type === 'wp_template' ? 'template' : 'part'
-    themeFilePath(kind, String(c.slug)) // throws on anything but a plain slug
+    if (typeof c.slug !== 'string') throw invalid(c, `a ${kind} candidate needs a slug`)
+    themeFilePath(kind, c.slug) // throws on anything but a plain slug
     if (c.key !== `${kind}:${c.slug}`) {
       throw invalid(c, `the key does not match the ${kind} "${c.slug}"`)
     }
@@ -58,6 +63,9 @@ function checkCandidate(c: ClearCandidate): void {
   }
   if (typeof c.modifiedGmt !== 'string' || !MODIFIED.test(c.modifiedGmt)) {
     throw invalid(c, `the modified time "${String(c.modifiedGmt)}" is not an ISO UTC time`)
+  }
+  if (typeof c.contentHash !== 'string' || !CONTENT_HASH.test(c.contentHash)) {
+    throw invalid(c, 'the content hash is not a lowercase sha256')
   }
 }
 
@@ -102,14 +110,15 @@ foreach ( $stratawp_input['candidates'] as $stratawp_candidate ) {
 	$stratawp_type     = is_array( $stratawp_candidate ) && isset( $stratawp_candidate['type'] ) && is_string( $stratawp_candidate['type'] ) ? $stratawp_candidate['type'] : '';
 	$stratawp_slug     = is_array( $stratawp_candidate ) && isset( $stratawp_candidate['slug'] ) ? $stratawp_candidate['slug'] : null;
 	$stratawp_modified = is_array( $stratawp_candidate ) && isset( $stratawp_candidate['modifiedGmt'] ) ? $stratawp_candidate['modifiedGmt'] : null;
+	$stratawp_hash     = is_array( $stratawp_candidate ) && isset( $stratawp_candidate['contentHash'] ) ? $stratawp_candidate['contentHash'] : null;
 	$stratawp_styles   = 'wp_global_styles' === $stratawp_type;
 
 	if ( $stratawp_styles ) {
 		$stratawp_valid = 'styles' === $stratawp_key && null === $stratawp_slug;
 	} else {
-		$stratawp_valid = isset( $stratawp_prefixes[ $stratawp_type ] ) && is_string( $stratawp_slug ) && 1 === preg_match( '/^[A-Za-z0-9][A-Za-z0-9_-]*$/', $stratawp_slug ) && $stratawp_prefixes[ $stratawp_type ] . $stratawp_slug === $stratawp_key;
+		$stratawp_valid = isset( $stratawp_prefixes[ $stratawp_type ] ) && is_string( $stratawp_slug ) && 1 === preg_match( '/^[A-Za-z0-9][A-Za-z0-9_-]*\z/', $stratawp_slug ) && $stratawp_prefixes[ $stratawp_type ] . $stratawp_slug === $stratawp_key;
 	}
-	if ( ! $stratawp_valid || ! is_string( $stratawp_modified ) ) {
+	if ( ! $stratawp_valid || ! is_string( $stratawp_modified ) || ! is_string( $stratawp_hash ) || 1 !== preg_match( '/^[0-9a-f]{64}\z/', $stratawp_hash ) ) {
 		$stratawp_out['failed'][] = array( 'key' => $stratawp_key, 'reason' => 'invalid candidate' );
 		continue;
 	}
@@ -174,6 +183,11 @@ foreach ( $stratawp_input['candidates'] as $stratawp_candidate ) {
 		$stratawp_out['failed'][] = array( 'key' => $stratawp_key, 'reason' => 'edited on the site since the check' );
 		continue;
 	}
+	// The modified time has one-second resolution; the content itself must match too.
+	if ( hash( 'sha256', $stratawp_post->post_content ) !== $stratawp_hash ) {
+		$stratawp_out['failed'][] = array( 'key' => $stratawp_key, 'reason' => 'edited on the site since the check' );
+		continue;
+	}
 
 	if ( $stratawp_styles ) {
 		$stratawp_result = wp_update_post( wp_slash( array( 'ID' => $stratawp_id, 'post_content' => $stratawp_reset ) ), true );
@@ -229,6 +243,7 @@ export function buildClearCode(themeSlug: string, candidates: ClearCandidate[]):
       type: c.type,
       slug: c.slug,
       modifiedGmt: c.modifiedGmt,
+      contentHash: c.contentHash,
     })),
   })
   const values: Record<string, string> = {

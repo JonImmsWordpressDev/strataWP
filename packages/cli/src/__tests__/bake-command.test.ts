@@ -3,8 +3,9 @@ import fs from 'fs-extra'
 import os from 'os'
 import path from 'path'
 import { execaSync } from 'execa'
-import { bakeCommand, bakePlanCommand } from '../commands/bake'
-import { BakeError } from '../bake'
+import { bakeClearCommand, bakeCommand, bakePlanCommand, clearBaked } from '../commands/bake'
+import { BakeError, normalise, sha256, stylesDbHash, userStyles } from '../bake'
+import type { ClearCandidate, ClearResult, SiteSnapshot } from '../bake'
 import { committedAt, snapshot } from '../bake/__tests__/fixtures/snapshot'
 import { INTER, STYLES_RECORD, fontBytes, stylesSnapshot } from '../bake/__tests__/fixtures/bake'
 
@@ -596,5 +597,234 @@ describe('bakeCommand', () => {
       expect(out()).toContain('wp eval failed')
       expect(process.exitCode).toBeUndefined()
     })
+  })
+})
+
+describe('bakeClearCommand', () => {
+  // Pretty-printed, so the --verbose backup has to be put on one line.
+  const STYLES_DB = JSON.stringify(
+    { version: 3, isGlobalStylesUserThemeJSON: true, styles: { color: { background: '#101010' } } },
+    null,
+    2
+  )
+  const site: SiteSnapshot = {
+    ...snapshot,
+    globalStyles: { content: STYLES_DB, modifiedGmt: '2026-09-01T08:00:00Z' },
+  }
+  const siteReader = vi.fn(async () => site)
+  const hashOf = (content: string) => sha256(normalise(content))
+  const pending = [
+    { key: 'template:single', dbHash: hashOf('single db') },
+    { key: 'part:footer', dbHash: hashOf('footer db') },
+    { key: 'styles', dbHash: stylesDbHash(userStyles(STYLES_DB)!) },
+    { key: 'template:page', dbHash: hashOf('page db, as it was at the bake') }, // edited since
+    { key: 'template:old-landing', dbHash: hashOf('old landing') }, // gone from the site
+  ]
+  const manifestText = (pendingClear: Array<{ key: string; dbHash: string }>) =>
+    JSON.stringify(
+      {
+        version: 1,
+        environments: { local: { items: {}, menus: {}, pendingClear, openFlags: [] } },
+      },
+      null,
+      2
+    ) + '\n'
+  const clearTheme = (pendingClear = pending) =>
+    theme({
+      'theme.json': '{"version": 3}\n',
+      '.stratawp-bake.json': manifestText(pendingClear),
+    })
+  const manifestOf = (cwd: string) =>
+    JSON.parse(fs.readFileSync(path.join(cwd, '.stratawp-bake.json'), 'utf8'))
+  const allCleared = vi.fn(
+    async (_env: unknown, _slug: string, candidates: ClearCandidate[]): Promise<ClearResult> => ({
+      cleared: candidates.map((c, i) => ({
+        key: c.key,
+        postId: 41 + i,
+        action: c.type === 'wp_global_styles' ? ('reset' as const) : ('trashed' as const),
+      })),
+      failed: [],
+    })
+  )
+  const deps = (cwd: string, extra = {}) => ({
+    readSite: siteReader,
+    runClear: allCleared,
+    committedAt,
+    inGit: async () => false,
+    cwd,
+    interactive: false,
+    ...extra,
+  })
+  afterEach(() => {
+    siteReader.mockClear()
+    allCleared.mockClear()
+  })
+
+  it('--yes clears the ready items, drops them and the gone ones from the queue, and touches no other file', async () => {
+    capture()
+    const cwd = clearTheme()
+    const before = snapshotOf(cwd)
+    await bakeClearCommand('local', { yes: true }, deps(cwd))
+    expect(process.exitCode).toBeUndefined()
+    expect(siteReader).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'local', kind: 'local' }),
+      path.basename(cwd)
+    )
+    expect(allCleared).toHaveBeenCalledTimes(1)
+    const [env, slug, candidates] = allCleared.mock.calls[0]
+    expect(env).toMatchObject({ name: 'local', kind: 'local' })
+    expect(slug).toBe(path.basename(cwd))
+    expect(candidates.map((c) => c.key)).toEqual(['template:single', 'part:footer', 'styles'])
+    expect(manifestOf(cwd).environments.local.pendingClear).toEqual([
+      { key: 'template:page', dbHash: hashOf('page db, as it was at the bake') },
+    ])
+    const after = snapshotOf(cwd)
+    delete before['.stratawp-bake.json']
+    delete after['.stratawp-bake.json']
+    expect(after).toEqual(before)
+    expect(out()).toContain(
+      'trashed template:single (post 41) — restore with: wp post untrash 41 && wp post update 41 --post_status=publish'
+    )
+    expect(out()).toContain(
+      'trashed part:footer (post 42) — restore with: wp post untrash 42 && wp post update 42 --post_status=publish'
+    )
+    expect(out()).toContain('reset Global Styles (post 43)')
+    expect(out()).toContain('template:page: edited on the site since the bake')
+    expect(out()).toContain('template:old-landing: not on the site')
+    expect(out()).toContain('Commit .stratawp-bake.json.')
+    // The backup of the styles record is printed only with --verbose.
+    expect(out()).not.toContain('#101010')
+  })
+
+  it('--dry-run lists the items and neither clears nor writes the manifest', async () => {
+    capture()
+    const cwd = clearTheme()
+    const before = fs.readFileSync(path.join(cwd, '.stratawp-bake.json'), 'utf8')
+    await bakeClearCommand('local', { dryRun: true }, deps(cwd))
+    expect(allCleared).not.toHaveBeenCalled()
+    expect(fs.readFileSync(path.join(cwd, '.stratawp-bake.json'), 'utf8')).toBe(before)
+    expect(out()).toContain('template:single')
+    expect(out()).toContain('template:page: edited on the site since the bake')
+    expect(out()).not.toContain('Commit .stratawp-bake.json.')
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('without a TTY and without --yes, lists the items, clears nothing and exits 1', async () => {
+    capture()
+    const cwd = clearTheme()
+    const before = fs.readFileSync(path.join(cwd, '.stratawp-bake.json'), 'utf8')
+    await bakeClearCommand('local', {}, deps(cwd))
+    expect(allCleared).not.toHaveBeenCalled()
+    expect(fs.readFileSync(path.join(cwd, '.stratawp-bake.json'), 'utf8')).toBe(before)
+    expect(out()).toContain('template:single')
+    expect(out()).toContain('Not cleared: run with --yes to clear without a prompt.')
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('asks with a TTY, and clears nothing when the answer is no', async () => {
+    capture()
+    const cwd = clearTheme()
+    const before = fs.readFileSync(path.join(cwd, '.stratawp-bake.json'), 'utf8')
+    const ask = vi.fn(async () => false)
+    await bakeClearCommand('local', {}, deps(cwd, { interactive: true, ask }))
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(allCleared).not.toHaveBeenCalled()
+    expect(fs.readFileSync(path.join(cwd, '.stratawp-bake.json'), 'utf8')).toBe(before)
+
+    ask.mockResolvedValueOnce(true)
+    await bakeClearCommand('local', {}, deps(cwd, { interactive: true, ask }))
+    expect(allCleared).toHaveBeenCalledTimes(1)
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('prints "Nothing to clear." without reading the site when nothing is queued', async () => {
+    capture()
+    const cwd = clearTheme([])
+    await bakeClearCommand('local', { yes: true }, deps(cwd))
+    expect(out()).toContain('Nothing to clear.')
+    expect(siteReader).not.toHaveBeenCalled()
+    expect(process.exitCode).toBeUndefined()
+
+    const bare = theme()
+    await bakeClearCommand('local', { yes: true }, deps(bare))
+    expect(siteReader).not.toHaveBeenCalled()
+    expect(fs.existsSync(path.join(bare, '.stratawp-bake.json'))).toBe(false)
+  })
+
+  it('drops nothing and warns when none of the queued items are on the site', async () => {
+    capture()
+    const cwd = clearTheme([
+      { key: 'template:old-landing', dbHash: hashOf('x') },
+      { key: 'part:old-footer', dbHash: hashOf('y') },
+    ])
+    const before = fs.readFileSync(path.join(cwd, '.stratawp-bake.json'), 'utf8')
+    await bakeClearCommand('local', { yes: true, theme: 'wrong-theme' }, deps(cwd))
+    expect(allCleared).not.toHaveBeenCalled()
+    expect(fs.readFileSync(path.join(cwd, '.stratawp-bake.json'), 'utf8')).toBe(before)
+    expect(out()).toContain(
+      'none of the queued items were found on the site for theme wrong-theme; check --theme and the environment'
+    )
+  })
+
+  it('keeps a failed item queued, reports it, and exits 1', async () => {
+    capture()
+    const cwd = clearTheme()
+    const someFail = vi.fn(
+      async (): Promise<ClearResult> => ({
+        cleared: [{ key: 'template:single', postId: 41, action: 'trashed' }],
+        failed: [
+          { key: 'part:footer', reason: 'edited on the site since the check' },
+          { key: 'styles', reason: 'other theme' },
+        ],
+      })
+    )
+    await bakeClearCommand('local', { yes: true }, deps(cwd, { runClear: someFail }))
+    expect(process.exitCode).toBe(1)
+    expect(out()).toContain('failed part:footer: edited on the site since the check')
+    expect(
+      manifestOf(cwd).environments.local.pendingClear.map((e: { key: string }) => e.key)
+    ).toEqual(['part:footer', 'styles', 'template:page'])
+  })
+
+  it('leaves the manifest alone and exits 1 when the clear itself fails', async () => {
+    capture()
+    const cwd = clearTheme()
+    const before = fs.readFileSync(path.join(cwd, '.stratawp-bake.json'), 'utf8')
+    const broken = vi.fn(async () => {
+      throw new BakeError('Could not clear environment "local": boom')
+    })
+    await bakeClearCommand('local', { yes: true }, deps(cwd, { runClear: broken }))
+    expect(process.exitCode).toBe(1)
+    expect(out()).toContain('Could not clear environment "local": boom')
+    expect(fs.readFileSync(path.join(cwd, '.stratawp-bake.json'), 'utf8')).toBe(before)
+  })
+
+  it('--verbose prints the reset styles record on one line', async () => {
+    capture()
+    const cwd = clearTheme()
+    await bakeClearCommand('local', { yes: true, verbose: true }, deps(cwd))
+    const line = logged.find((l) => l.includes('#101010'))
+    expect(line).toBe(
+      `previous Global Styles content (post 43): ${JSON.stringify(JSON.parse(STYLES_DB))}`
+    )
+  })
+
+  it('refuses to run outside a theme directory', async () => {
+    capture()
+    const cwd = theme({ 'style.css': '/* nope */' })
+    await bakeClearCommand('local', { yes: true }, deps(cwd))
+    expect(process.exitCode).toBe(1)
+    expect(out()).toMatch(/theme directory/)
+    expect(siteReader).not.toHaveBeenCalled()
+  })
+
+  it('clearBaked returns the counts', async () => {
+    capture()
+    const cwd = clearTheme()
+    const result = await clearBaked(
+      { environment: 'local', themeDir: cwd, confirm: 'yes' },
+      deps(cwd)
+    )
+    expect(result).toMatchObject({ cleared: 3, skipped: 2, failed: 0 })
   })
 })

@@ -1,7 +1,7 @@
 /**
  * Run PHP through `wp eval`, locally (argv, no shell) or over SSH, with one timeout and one error
- * translation. Shared by the snapshot reader and the font-bytes reader. Read-only by contract: the
- * callers pass scripts that only read.
+ * translation. Shared by the snapshot reader, the font-bytes reader and the clear. Only the clear
+ * script writes, and it passes the 'clear' action so its errors say so.
  */
 
 import { execa } from 'execa'
@@ -58,11 +58,15 @@ function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`
 }
 
-/** Run `code` with `wp eval` in `env` and return stdout. Failures become a BakeError. */
+/**
+ * Run `code` with `wp eval` in `env` and return stdout. Failures become a BakeError worded for
+ * `action`: reading (the default) or clearing.
+ */
 export async function runWpEval(
   env: BakeEnvironment,
   code: string,
-  deps: WpEvalDeps = {}
+  deps: WpEvalDeps = {},
+  action: 'read' | 'clear' = 'read'
 ): Promise<string> {
   try {
     if (env.kind === 'local') {
@@ -82,7 +86,7 @@ export async function runWpEval(
     const e = error as { timedOut?: boolean; stderr?: unknown; message?: string; code?: unknown }
     if (e?.timedOut) {
       throw new BakeError(
-        `Reading environment "${env.name}" timed out after ${(deps.timeoutMs ?? TIMEOUT_MS) / 1000} s.`
+        `${action === 'clear' ? 'Clearing' : 'Reading'} environment "${env.name}" timed out after ${(deps.timeoutMs ?? TIMEOUT_MS) / 1000} s.`
       )
     }
     if (env.kind === 'local' && e?.code === 'ENOENT') {
@@ -93,6 +97,8 @@ export async function runWpEval(
     // Never echo the command line: it carries the whole PHP script.
     const stderr = typeof e?.stderr === 'string' ? e.stderr.trim() : ''
     const reason = stderr || (env.kind === 'ssh' ? e?.message : undefined) || 'the command failed'
-    throw new BakeError(`Could not read environment "${env.name}": ${reason.slice(0, 500)}`)
+    throw new BakeError(
+      `Could not ${action === 'clear' ? 'clear' : 'read'} environment "${env.name}": ${reason.slice(0, 500)}`
+    )
   }
 }
