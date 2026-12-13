@@ -194,4 +194,50 @@ describe('buildPlan', () => {
       { id: 6, title: 'Main menu', inlinedInto: ['parts/header.html'] },
     ])
   })
+
+  it('rescans files with open flags and reports what is still site-specific, by file line', async () => {
+    const header = [
+      '<!-- wp:group -->',
+      '<!-- wp:navigation {"ref":12} /-->',
+      '<!-- wp:image {"id":4} -->',
+      '<figure class="wp-block-image"><img src="https://example.com/wp-content/uploads/a.png" alt=""/></figure>',
+      '<!-- /wp:image -->',
+    ].join('\n')
+    const dir = themeDir({
+      'parts/header.html': header,
+      'parts/footer.html': '<a href="https://example.com/x/">x</a>',
+    })
+    const withFlags = (openFlags: BakeManifest['environments'][string]['openFlags']) =>
+      ({
+        version: 1,
+        environments: { local: { items: {}, menus: {}, pendingClear: [], openFlags } },
+      }) as BakeManifest
+    const flagged = withFlags([
+      { key: 'part:header', kind: 'menu', line: 1, detail: 'menu 12 not found on the site' },
+      { key: 'template:page', kind: 'site-url', line: 4 }, // older entry without detail; since fixed
+    ])
+    const plan = await buildPlan({
+      environment: 'local',
+      themeDir: dir,
+      snapshot,
+      manifest: flagged,
+      committedAt,
+    })
+    expect(plan.openFlags).toEqual([
+      { key: 'part:header', file: 'parts/header.html', kind: 'menu', line: 2, detail: 'menu 12' },
+      { key: 'part:header', file: 'parts/header.html', kind: 'image', line: 3, detail: 'image 4' },
+    ])
+    const without = await buildPlan({
+      environment: 'local',
+      themeDir: dir,
+      snapshot,
+      manifest: withFlags([]),
+      committedAt,
+    })
+    expect(without.openFlags).toEqual([])
+    expect(plan.driftCount).toBe(without.driftCount)
+    expect(formatPlanText(plan)).toContain(
+      'Open flags (still site-specific in the theme):\n  parts/header.html line 2: menu menu 12'
+    )
+  })
 })

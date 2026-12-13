@@ -14,25 +14,32 @@
 
 $stratawp_bake_theme = 'basic-theme';
 
+// Template content shared with assert-bake.mjs. {HOME} becomes this site's home URL.
+$stratawp_bake_shared = json_decode( (string) file_get_contents( __DIR__ . '/seed-content.json' ), true );
+if ( ! is_array( $stratawp_bake_shared ) ) {
+	WP_CLI::error( 'Bake seed: seed-content.json is missing or not valid JSON.' );
+}
+$stratawp_bake_home = untrailingslashit( home_url() );
+
 $stratawp_bake_posts = array(
 	array(
 		'type'    => 'wp_navigation',
 		'name'    => 'bake-test-menu',
 		'title'   => 'Bake test menu',
-		'content' => '<!-- wp:navigation-link {"label":"Home","type":"custom","url":"https://example.com/","kind":"custom"} /-->',
+		'content' => '<!-- wp:navigation-link {"label":"Home","type":"custom","id":42,"url":"https://example.com/","kind":"custom"} /-->',
 	),
 	array(
 		'type'    => 'wp_template',
 		'name'    => 'index',
 		'title'   => 'Index',
-		'content' => '<!-- wp:paragraph --><p>Bake test: index edited in the Site Editor.</p><!-- /wp:paragraph -->',
+		'content' => str_replace( '{HOME}', $stratawp_bake_home, $stratawp_bake_shared['index'] ),
 		'terms'   => array( 'wp_theme' => $stratawp_bake_theme ),
 	),
 	array(
 		'type'    => 'wp_template',
 		'name'    => 'landing',
 		'title'   => 'Landing',
-		'content' => '<!-- wp:paragraph --><p>Bake test: a template with no file.</p><!-- /wp:paragraph -->',
+		'content' => str_replace( '{HOME}', $stratawp_bake_home, $stratawp_bake_shared['landing'] ),
 		'terms'   => array( 'wp_theme' => $stratawp_bake_theme ),
 	),
 	array(

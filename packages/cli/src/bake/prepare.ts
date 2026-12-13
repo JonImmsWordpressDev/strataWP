@@ -1,0 +1,203 @@
+import { BakeError } from './errors'
+import { normalise, sha256 } from './hash'
+import {
+  MANIFEST_FILE,
+  cancelClear,
+  emptyManifest,
+  queueClear,
+  recordItem,
+  recordMenu,
+  serializeManifest,
+  setOpenFlags,
+} from './manifest'
+import type { BakeManifest } from './manifest'
+import type { BakePlan, PlanItem } from './plan'
+import type { Reference } from './references'
+import {
+  isHierarchySlug,
+  partArea,
+  registerCustomTemplate,
+  registerTemplatePart,
+} from './registration'
+import type { SiteItem, SiteSnapshot } from './reader'
+import { makePortable } from './transforms'
+import { themeFilePath } from './write'
+import type { FileWrite } from './write'
+import { parseThemeJson } from '../utils/theme-json-edit'
+
+export type Resolution = 'bake' | 'clear' | 'skip'
+
+export interface BakeInput {
+  plan: BakePlan
+  snapshot: SiteSnapshot
+  themeJson: string | null // current theme.json text; null when the theme has none
+  files: Map<string, string | null> // relPath → current file content (null = no file)
+  manifest: BakeManifest | null
+  decisions: Map<string, Resolution> // item key → resolution; items with no decision are untouched
+  now: string // ISO timestamp for bakedAt
+}
+
+export interface BakeSummaryItem {
+  key: string
+  resolution: Resolution
+  file: string
+  inlinedMenus: number[]
+  flags: Reference[]
+  registered?: 'customTemplates' | 'templateParts'
+  /** Something the user must do by hand, for example register a part without a theme.json. */
+  note?: string
+}
+
+export interface BakeOutput {
+  writes: FileWrite[] // theme files, then theme.json (if changed), then the manifest last
+  manifest: BakeManifest
+  summary: BakeSummaryItem[]
+  refused: Array<{ key: string; reason: string }>
+}
+
+export const STYLES_LATER_MESSAGE = 'Global Styles and fonts arrive in a later bake phase'
+
+function listedCustomTemplate(themeJson: string | null, slug: string): boolean {
+  if (themeJson === null) return false
+  const list = parseThemeJson(themeJson).customTemplates
+  return (
+    Array.isArray(list) &&
+    list.some((e) => e && typeof e === 'object' && (e as { name?: unknown }).name === slug)
+  )
+}
+
+/**
+ * Turns the user's decisions into the exact file writes, the updated manifest and a summary.
+ * Pure: it reads nothing and writes nothing. The manifest is the last write.
+ */
+export function prepareBake(input: BakeInput): BakeOutput {
+  const { plan, snapshot, files, decisions, now } = input
+  const env = plan.environment
+  const writes: FileWrite[] = []
+  const summary: BakeSummaryItem[] = []
+  const refused: BakeOutput['refused'] = []
+  let manifest = input.manifest ?? emptyManifest()
+  let themeJson: string | null = input.themeJson
+  const navigation = new Map(snapshot.navigation.map((n) => [n.id, n]))
+  const navigationContent = new Map(snapshot.navigation.map((n) => [n.id, { content: n.content }]))
+  let handled = 0
+
+  for (const item of plan.items as PlanItem[]) {
+    const resolution = decisions.get(item.key)
+    if (!resolution) continue
+    if (item.kind === 'styles') {
+      refused.push({ key: item.key, reason: STYLES_LATER_MESSAGE })
+      continue
+    }
+    if (item.classification.status === 'in-step') continue
+    const slug = item.slug ?? ''
+    let relPath: string
+    try {
+      relPath = themeFilePath(item.kind, slug)
+    } catch (err) {
+      refused.push({ key: item.key, reason: err instanceof BakeError ? err.message : String(err) })
+      continue
+    }
+    if (!files.has(relPath)) throw new BakeError(`internal: no file state for ${relPath}`)
+    const before = files.get(relPath) ?? null
+    if (resolution === 'clear' && before === null) {
+      refused.push({
+        key: item.key,
+        reason: `clearing would leave no copy (the theme has no ${relPath})`,
+      })
+      continue
+    }
+    const site: SiteItem | undefined = snapshot.templates.find(
+      (t) =>
+        t.slug === slug &&
+        t.type === (item.kind === 'template' ? 'wp_template' : 'wp_template_part')
+    )
+    if (!site) {
+      refused.push({ key: item.key, reason: `${item.key} is not in the site snapshot` })
+      continue
+    }
+
+    const dbHash = sha256(normalise(site.content))
+    const entry: BakeSummaryItem = {
+      key: item.key,
+      resolution,
+      file: relPath,
+      inlinedMenus: [],
+      flags: [],
+    }
+
+    if (resolution === 'bake') {
+      const portable = makePortable(site.content, {
+        homeUrl: snapshot.site.homeUrl,
+        navigation: navigationContent,
+      })
+      writes.push({ relPath, content: portable.content })
+      manifest = recordItem(manifest, env, item.key, {
+        dbHash,
+        fileHash: sha256(normalise(portable.content)),
+        bakedAt: now,
+        resolution: 'bake',
+      })
+      manifest = queueClear(manifest, env, item.key, dbHash)
+      for (const id of portable.inlinedMenus) {
+        const menu = navigation.get(id)
+        if (menu) manifest = recordMenu(manifest, env, id, sha256(normalise(menu.content)), relPath)
+      }
+      manifest = setOpenFlags(manifest, env, item.key, portable.flags)
+      entry.inlinedMenus = portable.inlinedMenus
+      entry.flags = portable.flags
+
+      if (before === null) {
+        try {
+          const title = site.title || slug
+          if (item.kind === 'part') {
+            const entryJson = { name: slug, title, area: partArea(site.area) }
+            if (themeJson === null) {
+              entry.note = `theme.json not found: add ${JSON.stringify(entryJson)} to its templateParts`
+            } else {
+              themeJson = registerTemplatePart(themeJson, entryJson)
+              entry.registered = 'templateParts'
+            }
+          } else if (
+            !item.plugin &&
+            (!isHierarchySlug(slug) || listedCustomTemplate(themeJson, slug))
+          ) {
+            if (themeJson === null) {
+              entry.note = `theme.json not found: add ${JSON.stringify({ name: slug, title })} to its customTemplates`
+            } else {
+              themeJson = registerCustomTemplate(themeJson, { name: slug, title })
+              entry.registered = 'customTemplates'
+            }
+          }
+        } catch (err) {
+          if (err instanceof BakeError) throw err
+          const detail = err instanceof Error ? err.message : String(err)
+          throw new BakeError(
+            detail.startsWith('theme.json') ? detail : `theme.json is not valid JSON: ${detail}`
+          )
+        }
+      }
+    } else {
+      manifest = recordItem(manifest, env, item.key, {
+        dbHash,
+        fileHash: before === null ? null : sha256(normalise(before)),
+        bakedAt: now,
+        resolution,
+      })
+      // A skip keeps the database copy, so it also cancels a clear an earlier bake queued.
+      manifest =
+        resolution === 'clear'
+          ? queueClear(manifest, env, item.key, dbHash)
+          : cancelClear(manifest, env, item.key)
+    }
+    summary.push(entry)
+    handled++
+  }
+
+  if (handled > 0) {
+    if (themeJson !== null && themeJson !== input.themeJson)
+      writes.push({ relPath: 'theme.json', content: themeJson })
+    writes.push({ relPath: MANIFEST_FILE, content: serializeManifest(manifest) })
+  }
+  return { writes, manifest, summary, refused }
+}

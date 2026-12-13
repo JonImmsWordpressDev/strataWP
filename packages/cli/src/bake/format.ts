@@ -58,7 +58,14 @@ export function formatPlanText(plan: BakePlan): string {
   }
   for (const m of plan.openMenus) {
     const where = m.inlinedInto.length ? m.inlinedInto.join(', ') : 'a theme file'
-    lines.push(`menu ${m.id} "${m.title}" edited since it was inlined into ${where} → re-inline`)
+    lines.push(
+      `menu ${m.id} "${m.title}" (inlined into ${where}): menu edited since it was inlined; ` +
+        "bake can't refresh it yet. Edit the part in the Site Editor, then re-run bake."
+    )
+  }
+  if (plan.openFlags.length > 0) {
+    lines.push('Open flags (still site-specific in the theme):')
+    for (const f of plan.openFlags) lines.push(`  ${f.file} line ${f.line}: ${f.kind} ${f.detail}`)
   }
   for (const w of plan.warnings) lines.push(`Warning: ${w}`)
 

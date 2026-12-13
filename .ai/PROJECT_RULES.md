@@ -125,3 +125,16 @@ Entry format:
 - **Context:** Final review of `bake:plan` (phase 1) settled four behaviours that differ from, or go beyond, the spec.
 - **Decision:** (1) `stylesFileHash` hashes theme.json's `settings` and `styles` as a whole, independent of which leaves the admin set. This differs from the spec's "only baked keys"; revisit when phase 3 writes styles entries. (2) The reader finds Global Styles by a `wp_theme` term query, never `get_user_global_styles_post_id()`, because that function can insert a post. (3) `wp eval` loads plugins, which the plugin template origin needs. (4) The MCP `bake_plan` tool loads no `.env` and reads local environments only.
 - **Key Learning:** A read-only reader must not call core helpers that create records on a miss.
+
+### 2026-12-13 — Bake phase 2 (`stratawp bake`)
+
+- **Decision:** `bake` writes only theme files and the `.stratawp-bake.json` manifest; it never writes to a site. Clears are queued in the manifest for phase 4 (deploy).
+- **Decision:** Safe writes stage everything in `.stratawp-bake-staging/`, back up originals, and roll back only what was replaced (atomic renames). An incomplete rollback keeps the staging folder with the originals; a leftover staging folder makes the next run refuse.
+- **Decision:** Bake refuses to write over uncommitted changes unless `--force`; any git failure other than "not a repository" or "git not installed" also refuses.
+- **Decision:** Symlinked `templates/` or `parts/` folders and symlinked target files are refused; a symlinked theme root works.
+- **Decision:** Bake never creates `theme.json`. Without one it writes the file and prints the registration to add.
+- **Decision:** A `clear` for an item with no theme file is refused (it would delete the only copy at deploy).
+- **Decision:** Own-site URLs become root-relative only in block attributes, in `href`/`src`/`srcset`, and in `url(...)` inside `style` values; visible text and uploads URLs are left as they are and flagged. Links inside `wp:code`, `wp:preformatted` and `wp:html` content are text, not markup, and stay as they are. An empty menu post is not inlined.
+- **Decision:** A block's attribute JSON and its own HTML must never disagree, or the editor marks the block invalid. `core/embed` is never relativised (it stays as it is, flagged). Any other block whose relativised attribute URL would still appear absolute in its own HTML (between its opener and closer, nested blocks excluded) is left entirely as it was and flagged "left absolute so the block stays valid".
+- **Decision:** A `skip` cancels that item's queued clear in `pendingClear`, so a later deploy never clears a database copy the user chose to keep. `bake:plan` rescans the theme file of every item with open flags and lists what is still site-specific, by file line, without counting it as drift; flags printed right after a bake give database lines.
+- **Decision:** New templates are registered in `customTemplates` when the slug is not a WordPress hierarchy slug or is already listed there; plugin templates are never registered.

@@ -31,6 +31,8 @@ export interface BakePlan {
   notBaked: Array<{ kind: 'synced-pattern'; title: string }>
   otherThemes: SiteSnapshot['otherThemes']
   openMenus: Array<{ id: number; title: string; inlinedInto: string[] }> // manifest menus whose hash changed
+  /** References still site-specific in a baked file whose manifest entry has open flags; `line` is the file's. */
+  openFlags: Array<{ key: string; file: string; kind: string; line: number; detail: string }>
   driftCount: number // items whose status is not in-step
   warnings: string[]
 }
@@ -91,6 +93,8 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
   }
 
   const items: PlanItem[] = []
+  const openFlags: BakePlan['openFlags'] = []
+  const flaggedKeys = new Set((manifestEnv?.openFlags ?? []).map((f) => f.key))
   const filesWithoutDate: boolean[] = [] // one entry per non-equal item whose file exists
 
   const addItem = (item: PlanItem, fileExists: boolean): void => {
@@ -108,6 +112,11 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
     const key = `${kind}:${t.slug}`
     const fileContent = await readFileOrNull(path.join(themeDir, file))
     const committed = fileContent === null ? null : await committedAt(file)
+    if (fileContent !== null && flaggedKeys.has(key)) {
+      for (const r of scanReferences(fileContent, snapshot.site.homeUrl)) {
+        openFlags.push({ key, file, kind: r.kind, line: r.line, detail: r.detail })
+      }
+    }
     const classification = classifyItem({
       dbContent: t.content,
       dbModifiedGmt: t.modifiedGmt,
@@ -203,6 +212,7 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
     })),
     otherThemes: snapshot.otherThemes,
     openMenus,
+    openFlags,
     driftCount: items.filter((i) => i.classification.status !== 'in-step').length,
     warnings,
   }

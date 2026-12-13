@@ -11,6 +11,7 @@ const handlers = vi.hoisted(() => ({
   syncDbPull: vi.fn(),
   syncDbPush: vi.fn(),
   bakePlan: vi.fn(),
+  bake: vi.fn(),
 }))
 
 vi.mock('@stratawp/explorer', () => ({ startCommand: vi.fn() }))
@@ -28,7 +29,10 @@ vi.mock('../commands/sync', () => ({
   syncDbPushCommand: handlers.syncDbPush,
 }))
 
-vi.mock('../commands/bake', () => ({ bakePlanCommand: handlers.bakePlan }))
+vi.mock('../commands/bake', () => ({
+  bakePlanCommand: handlers.bakePlan,
+  bakeCommand: handlers.bake,
+}))
 
 import { createProgram } from '../program'
 
@@ -103,6 +107,30 @@ describe('parsed option shape', () => {
     expect(optionsOf(handlers.bakePlan)).toMatchObject({
       only: 'parts,styles',
       json: true,
+      theme: 'my-theme',
+    })
+  })
+
+  it('bake: its six options reach the action', async () => {
+    await run(
+      'bake',
+      'local',
+      '--only',
+      'parts',
+      '--dry-run',
+      '--yes-to-safe',
+      '--accept-suggested',
+      '--force',
+      '--theme',
+      'my-theme'
+    )
+    expect(handlers.bake.mock.calls[0][0]).toBe('local')
+    expect(optionsOf(handlers.bake)).toMatchObject({
+      only: 'parts',
+      dryRun: true,
+      yesToSafe: true,
+      acceptSuggested: true,
+      force: true,
       theme: 'my-theme',
     })
   })

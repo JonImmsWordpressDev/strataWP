@@ -222,6 +222,12 @@ describe('scanReferences', () => {
     expect(scanReferences('<a href="//example.com.evil.net/about/">x</a>', home)).toEqual([])
   })
 
+  it('matches an upper-case scheme', () => {
+    expect(scanReferences('<a href="HTTPS://EXAMPLE.COM/y">x</a>', home)).toEqual([
+      { kind: 'site-url', line: 1, detail: 'HTTPS://EXAMPLE.COM/y', fixable: true },
+    ])
+  })
+
   it('ignores other root-relative paths', () => {
     expect(scanReferences('<a href="/about/">x</a>', home)).toEqual([])
   })
