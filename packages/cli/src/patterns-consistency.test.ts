@@ -212,6 +212,79 @@ function blockAttributes(source: string): Array<Record<string, any>> {
   return parsed
 }
 
+type ImageAttrs = {
+  aspectRatio?: string
+  scale?: string
+  width?: string | number
+  height?: string | number
+}
+
+const px = (value: string | number) => (typeof value === 'number' ? `${value}px` : value)
+
+/** Serialises a style object the way React does: kebab-case, `;`-joined, empty values left out. */
+function styleString(style: Record<string, string | number | undefined>): string {
+  return Object.entries(style)
+    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .map(
+      ([key, value]) =>
+        `${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}:${px(value as string | number)}`
+    )
+    .join(';')
+}
+
+/** The `<img>` style that core/image `save()` writes in WordPress 6.7 (the floor). */
+export function imageStyle67(attrs: ImageAttrs): string {
+  const { aspectRatio, scale, width, height } = attrs
+  return styleString({ aspectRatio, objectFit: scale, width, height })
+}
+
+/**
+ * The `<img>` style that core/image `save()` writes in current WordPress,
+ * which adds `height:auto` whenever a width is set without a height.
+ */
+export function imageStyleCurrent(attrs: ImageAttrs): string {
+  const { aspectRatio, scale, width, height } = attrs
+  const style: Record<string, string | number | undefined> = { aspectRatio, objectFit: scale }
+  if (width !== undefined || height !== undefined) {
+    if (width !== undefined) style.width = width
+    style.height = height === undefined ? 'auto' : height
+  }
+  return styleString(style)
+}
+
+/**
+ * Every core/image block in the sized shape (a string `width` attribute and
+ * the size in the `<img>` style) with its parsed attributes and that style.
+ * The older shape (a number `width` and `width`/`height` HTML attributes) is
+ * matched by a deprecation in every supported version and is not listed.
+ */
+function sizedImages(source: string): Array<{ attrs: ImageAttrs; style: string | undefined }> {
+  const clean = source.replace(/<\?php.*?\?>/gs, 'X')
+  const images: Array<{ attrs: ImageAttrs; style: string | undefined }> = []
+  for (const m of clean.matchAll(
+    /<!--\s+wp:image\s+(\{.*?\})\s+-->\s*<figure[^>]*>\s*(?:<a[^>]*>\s*)?<img([^>]*)>/gs
+  )) {
+    const attrs = JSON.parse(m[1]) as ImageAttrs
+    if (typeof attrs.width !== 'string' && typeof attrs.height !== 'string') continue
+    images.push({ attrs, style: /\bstyle="([^"]*)"/.exec(m[2])?.[1] })
+  }
+  return images
+}
+
+describe('image save styles', () => {
+  it('6.7 writes no height when only a width is set; current WordPress adds height:auto', () => {
+    const attrs = { aspectRatio: '1', width: '100%' }
+    expect(imageStyle67(attrs)).toBe('aspect-ratio:1;width:100%')
+    expect(imageStyleCurrent(attrs)).toBe('aspect-ratio:1;width:100%;height:auto')
+  })
+
+  it('both write height:auto when the height attribute is auto', () => {
+    const attrs = { aspectRatio: '8/5', width: '100%', height: 'auto' }
+    expect(imageStyle67(attrs)).toBe('aspect-ratio:8/5;width:100%;height:auto')
+    expect(imageStyleCurrent(attrs)).toBe('aspect-ratio:8/5;width:100%;height:auto')
+  })
+})
+
 const DEAD_CLASSES = [
   'site-content',
   'stacked',
@@ -244,6 +317,22 @@ describe.each(THEME_DIRS)('$label markup', ({ label, dir }) => {
         expect(literal, `${where} literal style.color.text`).toBe(false)
       }
     }
+  })
+
+  // The editor marks a block invalid when its saved markup differs from what
+  // save() writes. Sized images must match the save() of both the 6.7 floor
+  // and current WordPress, so neither version flags them.
+  it(`${label} sized images match the image save() of WordPress 6.7 and current`, () => {
+    let count = 0
+    for (const file of files) {
+      for (const { attrs, style } of sizedImages(read(file))) {
+        const where = `${path.relative(dir, file)} ${JSON.stringify(attrs)}`
+        expect(style, `${where} (6.7)`).toBe(imageStyle67(attrs))
+        expect(style, `${where} (current)`).toBe(imageStyleCurrent(attrs))
+        count++
+      }
+    }
+    expect(count).toBeGreaterThan(0)
   })
 
   it(`${label} has no dead classNames`, () => {
