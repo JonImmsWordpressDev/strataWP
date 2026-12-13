@@ -94,6 +94,15 @@ export function prepareBake(input: BakeInput): BakeOutput {
       refused.push({ key: item.key, reason: err instanceof BakeError ? err.message : String(err) })
       continue
     }
+    if (!files.has(relPath)) throw new BakeError(`internal: no file state for ${relPath}`)
+    const before = files.get(relPath) ?? null
+    if (resolution === 'clear' && before === null) {
+      refused.push({
+        key: item.key,
+        reason: `clearing would leave no copy (the theme has no ${relPath})`,
+      })
+      continue
+    }
     const site: SiteItem | undefined = snapshot.templates.find(
       (t) =>
         t.slug === slug &&
@@ -104,7 +113,6 @@ export function prepareBake(input: BakeInput): BakeOutput {
       continue
     }
 
-    const before = files.get(relPath) ?? null
     const dbHash = sha256(normalise(site.content))
     const entry: BakeSummaryItem = {
       key: item.key,
@@ -136,20 +144,28 @@ export function prepareBake(input: BakeInput): BakeOutput {
       entry.flags = portable.flags
 
       if (before === null) {
-        const title = site.title || slug
-        if (item.kind === 'part') {
-          themeJson = registerTemplatePart(themeJson, {
-            name: slug,
-            title,
-            area: partArea(site.area),
-          })
-          entry.registered = 'templateParts'
-        } else if (
-          !item.plugin &&
-          (!isHierarchySlug(slug) || listedCustomTemplate(themeJson, slug))
-        ) {
-          themeJson = registerCustomTemplate(themeJson, { name: slug, title })
-          entry.registered = 'customTemplates'
+        try {
+          const title = site.title || slug
+          if (item.kind === 'part') {
+            themeJson = registerTemplatePart(themeJson, {
+              name: slug,
+              title,
+              area: partArea(site.area),
+            })
+            entry.registered = 'templateParts'
+          } else if (
+            !item.plugin &&
+            (!isHierarchySlug(slug) || listedCustomTemplate(themeJson, slug))
+          ) {
+            themeJson = registerCustomTemplate(themeJson, { name: slug, title })
+            entry.registered = 'customTemplates'
+          }
+        } catch (err) {
+          if (err instanceof BakeError) throw err
+          const detail = err instanceof Error ? err.message : String(err)
+          throw new BakeError(
+            detail.startsWith('theme.json') ? detail : `theme.json is not valid JSON: ${detail}`
+          )
         }
       }
     } else {

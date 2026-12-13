@@ -5,7 +5,8 @@ import path from 'path'
 import { buildPlan } from '../plan'
 import { prepareBake } from '../prepare'
 import type { BakeInput, Resolution } from '../prepare'
-import { MANIFEST_FILE } from '../manifest'
+import { BakeError } from '../errors'
+import { MANIFEST_FILE, recordItem, recordMenu, queueClear, setOpenFlags } from '../manifest'
 import type { BakeManifest } from '../manifest'
 import type { SiteSnapshot } from '../reader'
 import { item } from './fixtures/snapshot'
@@ -46,7 +47,7 @@ async function input(overrides: Partial<BakeInput> = {}): Promise<BakeInput> {
     plan,
     snapshot: bakeSnapshot,
     themeJson: BAKE_THEME_JSON,
-    files: toFiles(BAKE_FILES),
+    files: toFiles(BAKE_FILES).set('parts/sidebar.html', null).set('templates/landing.html', null),
     manifest: null,
     decisions: decide([
       ['template:page', 'bake'],
@@ -129,7 +130,7 @@ describe('prepareBake', () => {
       await input({
         plan,
         snapshot,
-        files: new Map(),
+        files: new Map([['templates/single-product.html', null]]),
         decisions: decide([['template:single-product', 'bake']]),
       })
     )
@@ -150,7 +151,7 @@ describe('prepareBake', () => {
     const base = {
       plan,
       snapshot,
-      files: new Map<string, string | null>(),
+      files: new Map<string, string | null>([['templates/page-wide.html', null]]),
       decisions: decide([['template:page-wide', 'bake']]),
     }
 
@@ -181,7 +182,7 @@ describe('prepareBake', () => {
       await input({
         plan,
         snapshot,
-        files: new Map(),
+        files: new Map([['templates/landing.html', null]]),
         decisions: decide([['template:landing', 'bake']]),
       })
     )
@@ -277,6 +278,7 @@ describe('prepareBake', () => {
       expect(plan.items.find((i) => i.key === key)?.classification.status, key).toBe('in-step')
     }
     expect(plan.driftCount).toBe(0)
+    expect(plan.openMenus).toEqual([])
     const second = prepareBake({
       plan,
       snapshot: bakeSnapshot,
@@ -287,5 +289,68 @@ describe('prepareBake', () => {
       now: NOW,
     })
     expect(second.writes).toEqual([])
+  })
+
+  it('rethrows an invalid theme.json as a BakeError', async () => {
+    await expect(async () => prepareBake(await input({ themeJson: '{ nope' }))).rejects.toThrow(
+      BakeError
+    )
+    await expect(async () => prepareBake(await input({ themeJson: '{ nope' }))).rejects.toThrow(
+      /theme\.json is not valid JSON/
+    )
+  })
+
+  it('throws when a handled item has no file state', async () => {
+    const files = toFiles(BAKE_FILES)
+    files.delete('templates/page.html')
+    await expect(async () => prepareBake(await input({ files }))).rejects.toThrow(
+      'internal: no file state for templates/page.html'
+    )
+  })
+
+  it('refuses a clear when the theme has no file', async () => {
+    const out = prepareBake(
+      await input({
+        decisions: decide([['template:landing', 'clear']]),
+        files: toFiles({ ...BAKE_FILES, 'templates/landing.html': '' }).set(
+          'templates/landing.html',
+          null
+        ),
+      })
+    )
+    expect(out.refused).toEqual([
+      {
+        key: 'template:landing',
+        reason: 'clearing would leave no copy (the theme has no templates/landing.html)',
+      },
+    ])
+    expect(out.writes).toEqual([])
+  })
+
+  it('keeps earlier manifest state through a partial run', async () => {
+    let prior = recordItem({ version: 1, environments: {} }, 'prod', 'part:footer', {
+      dbHash: 'a',
+      fileHash: 'b',
+      bakedAt: 'x',
+      resolution: 'bake',
+    })
+    prior = recordItem(prior, 'local', 'part:footer', {
+      dbHash: 'c',
+      fileHash: 'd',
+      bakedAt: 'x',
+      resolution: 'bake',
+    })
+    prior = recordMenu(prior, 'local', 3, 'h', 'parts/footer.html')
+    prior = queueClear(prior, 'local', 'part:footer', 'c')
+    prior = setOpenFlags(prior, 'local', 'part:footer', [{ kind: 'menu', line: 2 }])
+    const out = prepareBake(
+      await input({ manifest: prior, decisions: decide([['template:page', 'bake']]) })
+    )
+    expect(out.manifest.environments.prod).toEqual(prior.environments.prod)
+    const env = out.manifest.environments.local
+    expect(env.items['part:footer']).toEqual(prior.environments.local.items['part:footer'])
+    expect(env.menus['3']).toEqual({ hash: 'h', inlinedInto: ['parts/footer.html'] })
+    expect(env.pendingClear.map((c) => c.key).sort()).toEqual(['part:footer', 'template:page'])
+    expect(env.openFlags).toContainEqual({ key: 'part:footer', kind: 'menu', line: 2 })
   })
 })
