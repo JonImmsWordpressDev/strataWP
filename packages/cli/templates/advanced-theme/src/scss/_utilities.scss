@@ -1,7 +1,5 @@
 /**
  * Utility Classes & Components
- *
- * Sitecore-inspired enhancements
  */
 
 // Button & CTA Styles
@@ -49,15 +47,6 @@
   background-clip: text;
 }
 
-// Shadow utilities
-.is-style-shadow-light {
-  box-shadow: var(--wp--preset--shadow--light);
-}
-
-.is-style-shadow-solid {
-  box-shadow: var(--wp--preset--shadow--solid);
-}
-
 // Code block styling
 *:not(.wp-block-code) > code {
   background-color: var(--wp--preset--color--neutral);
@@ -70,19 +59,5 @@
   :root {
     --spacing-lg: 1rem;
     --spacing-xl: 2rem;
-  }
-}
-
-// Mobile utilities
-@media only screen and (max-width: 600px) {
-  .is-style-hidden-mobile {
-    display: none !important;
-  }
-}
-
-// Column reverse on mobile
-@media only screen and (max-width: 782px) {
-  .is-style-columns-reverse {
-    flex-direction: column-reverse;
   }
 }

@@ -102,6 +102,7 @@ StrataWP uses a component-based architecture inspired by a prior-art WordPress s
    - **Setup**: Theme supports, post thumbnails, menus
    - **Assets**: Enqueue scripts/styles, manifest integration
    - **Blocks**: Block registration and patterns
+   - **BlockStyles**: The `columns-reverse`, `shadow-light`, `shadow-solid` and `hidden-mobile` block styles, plus per-block core CSS, in both the editor canvas and the front end
    - **Performance**: Resource hints (filter-driven), async/defer scripts, WP bloat removal
    - **Accessibility**: Skip link focus fix, aria-current on nav items, screen-reader styles
    - **ConditionalStyles**: Non-render-blocking conditional CSS via preload/onload swap
@@ -109,6 +110,7 @@ StrataWP uses a component-based architecture inspired by a prior-art WordPress s
    - **Updates**: GitHub-based theme update notifications in WordPress dashboard
 
 4. **Theme initialization** (in `functions.php`):
+
    ```php
    require_once __DIR__ . '/vendor/autoload.php';
    $theme = new \StrataWP\Theme([
@@ -117,6 +119,8 @@ StrataWP uses a component-based architecture inspired by a prior-art WordPress s
    ]);
    $theme->initialize();
    ```
+
+5. **Block styles and per-block core CSS** (`packages/core/src/Components/BlockStyles.php`): plain CSS for a core block goes in `assets/css/blocks/core/<block>.css` (for example `navigation.css` styles `core/navigation`). BlockStyles enqueues each file with `wp_enqueue_block_style` (handle `stratawp-core-<block>`, or `stratawp-child-core-<block>` for a child theme's copy, which loads after the parent's), so WordPress loads it only with the block and in the editor canvas as well as on the front end. The four block styles carry their CSS inline through `register_block_style`; add, change or remove styles with the `stratawp_block_styles` filter, which receives a list of `blocks`, `name`, `label` and `inline_style` entries. The built editor stylesheet reaches the canvas only through `add_editor_style` (Assets); nothing is enqueued page-level in wp-admin.
 
 ### Component Extensibility
 
