@@ -31,20 +31,10 @@ class WooCommerceIntegration implements ComponentInterface {
 
 		// Customization hooks
 		add_filter( 'woocommerce_product_thumbnails_columns', array( $this, 'thumbnail_columns' ) );
-		add_filter( 'woocommerce_product_related_products_args', array( $this, 'related_products_args' ) );
 
-		// Product loop customization
+		// Product loop: the archive template's product collection inherits the main shop query, which runs these filters
 		add_filter( 'loop_shop_columns', array( $this, 'loop_columns' ) );
 		add_filter( 'loop_shop_per_page', array( $this, 'products_per_page' ) );
-
-		// Cart customization
-		add_action( 'woocommerce_before_cart', array( $this, 'cart_notice' ) );
-
-		// Checkout customization
-		add_filter( 'woocommerce_checkout_fields', array( $this, 'customize_checkout_fields' ) );
-
-		// Enqueue WooCommerce styles
-		add_action( 'wp_enqueue_scripts', array( $this, 'woocommerce_scripts' ), 20 );
 	}
 
 	/**
@@ -83,18 +73,6 @@ class WooCommerceIntegration implements ComponentInterface {
 	}
 
 	/**
-	 * Modify related products arguments
-	 *
-	 * @param array $args Related products args.
-	 * @return array Modified args.
-	 */
-	public function related_products_args( array $args ): array {
-		$args['posts_per_page'] = 4;
-		$args['columns']        = 4;
-		return $args;
-	}
-
-	/**
 	 * Set product loop columns
 	 *
 	 * @return int Number of columns.
@@ -110,152 +88,6 @@ class WooCommerceIntegration implements ComponentInterface {
 	 */
 	public function products_per_page(): int {
 		return 12;
-	}
-
-	/**
-	 * Display cart notice
-	 */
-	public function cart_notice(): void {
-		if ( is_cart() && WC()->cart->get_cart_contents_count() === 0 ) {
-			return;
-		}
-
-		$free_shipping_threshold = 100; // Set your threshold
-		$current_total           = WC()->cart->get_subtotal();
-		$remaining               = $free_shipping_threshold - $current_total;
-
-		if ( $remaining > 0 ) {
-			wc_print_notice(
-				sprintf(
-					/* translators: %s: Remaining amount for free shipping */
-					__( 'Add %s more to get FREE shipping!', 'strata-store' ),
-					wc_price( $remaining )
-				),
-				'notice'
-			);
-		} else {
-			wc_print_notice(
-				__( 'You qualify for FREE shipping!', 'strata-store' ),
-				'success'
-			);
-		}
-	}
-
-	/**
-	 * Customize checkout fields
-	 *
-	 * @param array $fields Checkout fields.
-	 * @return array Modified fields.
-	 */
-	public function customize_checkout_fields( array $fields ): array {
-		// Make phone optional
-		$fields['billing']['billing_phone']['required'] = false;
-
-		// Add placeholder text
-		$fields['billing']['billing_email']['placeholder'] = __( 'you@example.com', 'strata-store' );
-
-		// Reorder fields (optional)
-		$fields['billing']['billing_email']['priority'] = 25;
-
-		return $fields;
-	}
-
-	/**
-	 * Enqueue WooCommerce styles
-	 */
-	public function woocommerce_scripts(): void {
-		if ( ! class_exists( 'WooCommerce' ) ) {
-			return;
-		}
-
-		// Add custom WooCommerce styles
-		$custom_css = $this->get_custom_woocommerce_css();
-		if ( ! empty( $custom_css ) ) {
-			wp_add_inline_style( 'woocommerce-general', $custom_css );
-		}
-	}
-
-	/**
-	 * Get custom WooCommerce CSS
-	 *
-	 * @return string Custom CSS.
-	 */
-	private function get_custom_woocommerce_css(): string {
-		return '
-            /* Product Grid Enhancements */
-            .woocommerce ul.products li.product {
-                transition: transform 0.3s ease, box-shadow 0.3s ease;
-            }
-
-            .woocommerce ul.products li.product:hover {
-                transform: translateY(-5px);
-                box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-            }
-
-            /* Product Image Styling */
-            .woocommerce ul.products li.product img {
-                transition: opacity 0.3s ease;
-            }
-
-            .woocommerce ul.products li.product:hover img {
-                opacity: 0.9;
-            }
-
-            /* Button Styling */
-            .woocommerce a.button,
-            .woocommerce button.button,
-            .woocommerce input.button,
-            .woocommerce #respond input#submit {
-                border-radius: 4px;
-                padding: 12px 24px;
-                font-weight: 600;
-                transition: all 0.3s ease;
-            }
-
-            .woocommerce a.button:hover,
-            .woocommerce button.button:hover,
-            .woocommerce input.button:hover {
-                transform: translateY(-2px);
-                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-            }
-
-            /* Price Styling */
-            .woocommerce div.product p.price,
-            .woocommerce div.product span.price {
-                font-size: 1.5em;
-                font-weight: 700;
-            }
-
-            /* Sale Badge */
-            .woocommerce span.onsale {
-                min-height: 3em;
-                min-width: 3em;
-                padding: 0.5em;
-                font-size: 1em;
-                font-weight: 700;
-                border-radius: 50%;
-            }
-
-            /* Cart Table */
-            .woocommerce-cart table.cart td.actions .coupon {
-                margin-bottom: 1em;
-            }
-
-            /* Checkout Form */
-            .woocommerce form.checkout {
-                padding: 2em;
-                background: #f9f9f9;
-                border-radius: 8px;
-            }
-
-            /* Mobile Optimizations */
-            @media (max-width: 768px) {
-                .woocommerce ul.products[class*="columns-"] li.product {
-                    width: 100% !important;
-                    margin: 0 0 2em !important;
-                }
-            }
-        ';
 	}
 
 	/**

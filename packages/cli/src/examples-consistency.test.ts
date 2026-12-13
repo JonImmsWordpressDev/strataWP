@@ -155,3 +155,34 @@ describe.each(THEME_DIRS)('$label', ({ label, dir }) => {
     }
   })
 })
+
+describe('store theme WooCommerce integration', () => {
+  const copies = [
+    path.join(examplesDir, 'store-theme/inc/Components/WooCommerceIntegration.php'),
+    path.join(
+      __dirname,
+      '..',
+      'templates',
+      'store-theme/inc/Components/WooCommerceIntegration.php'
+    ),
+  ]
+
+  it('store theme registers no classic-only WooCommerce hooks', () => {
+    // Kept on purpose: the archive-product template's product collection inherits the main
+    // shop query, and WooCommerce 10.3.9 runs loop_shop_per_page (class-wc-query.php) and
+    // loop_shop_columns (wc_get_default_products_per_row) for it.
+    const classicOnly = [
+      'woocommerce_product_related_products_args',
+      'woocommerce_before_cart',
+      'woocommerce_checkout_fields',
+      'get_custom_woocommerce_css',
+    ]
+    for (const file of copies) {
+      const source = fs.readFileSync(file, 'utf-8')
+      for (const name of classicOnly) {
+        expect(source, `${file} mentions ${name}`).not.toContain(name)
+      }
+      expect(source).toContain('woocommerce_product_thumbnails_columns')
+    }
+  })
+})
