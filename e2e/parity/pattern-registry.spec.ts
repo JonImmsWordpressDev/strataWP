@@ -82,6 +82,11 @@ test.describe('editor pattern registry', () => {
       .map((pattern) => `${pattern.name} (source: ${pattern.source})`)
 
     expect(unexpected, 'core or Pattern Directory patterns in the registry').toEqual([])
+
+    const wrongSource = themePatterns
+      .filter((pattern) => pattern.source !== 'theme')
+      .map((pattern) => `${pattern.name} (source: ${pattern.source})`)
+    expect(wrongSource, 'theme patterns whose source is not theme').toEqual([])
   })
 
   test('every theme pattern is in a registered category', () => {

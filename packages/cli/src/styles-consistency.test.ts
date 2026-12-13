@@ -142,9 +142,17 @@ describe.each(THEME_DIRS)('$label', ({ label, dir }) => {
   it(`${label} base leaves page-level, heading and classic selectors alone`, () => {
     for (const selector of baseSelectors()) {
       expect(selector, selector).not.toMatch(/(^|[^\w-])(body|html|h[1-6])(?![\w-])/)
-      for (const forbidden of [':root', '.site', '.main-navigation', '.menu']) {
+      for (const forbidden of [
+        ':root',
+        '.main-navigation',
+        '.menu',
+        '.entry-title',
+        '.entry-meta',
+        '.entry-thumbnail',
+      ]) {
         expect(selector, selector).not.toContain(forbidden)
       }
+      expect(selector, selector).not.toMatch(/\.site(?![\w-])/)
     }
   })
 

@@ -6,7 +6,7 @@ A professional Block Theme (FSE) built on the StrataWP design system, showcasing
 
 ### StrataWP Design System
 
-- Built on StrataWP's own design system
+- Built on the theme's design system
 - 50 professional patterns (headers, footers, heroes, CTAs, testimonials, pricing tables)
 - Light and dark mode variants
 - Responsive design system with fluid typography
@@ -54,7 +54,7 @@ A professional Block Theme (FSE) built on the StrataWP design system, showcasing
 
 ### Patterns (50)
 
-StrataWP's own patterns:
+The bundled patterns:
 
 - **Headers**: default, notification bar (+ dark variants)
 - **Footers**: default, mega, stacked, three-columns (+ dark variants)

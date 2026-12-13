@@ -150,6 +150,14 @@ final class SetupTest extends TestCase {
         $this->assertSame(720, $GLOBALS['content_width']);
     }
 
+    public function test_child_theme_without_theme_json_falls_back_to_parent(): void {
+        $this->use_dirs($this->make_theme_dir(null, false), $this->make_theme_dir('720px'));
+
+        (new Setup())->setup_content_width();
+
+        $this->assertSame(720, $GLOBALS['content_width']);
+    }
+
     public function test_content_width_filter_still_applies(): void {
         $dir = $this->make_theme_dir('720px');
         $this->use_dirs($dir, $dir);

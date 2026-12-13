@@ -4,5 +4,5 @@
  *
  * The block templates in `templates/` render the site, so this file stays empty.
  *
- * @package ForgeBasic
+ * @package StrataBasic
  */
