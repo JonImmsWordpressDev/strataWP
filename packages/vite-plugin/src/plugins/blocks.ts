@@ -115,9 +115,11 @@ export function strataWPBlocks(options: BlockOptions = {}): Plugin {
       const editorEntry = editorScript === false ? null : resolve(rootDir, editorScript)
       let queue: Promise<void> = Promise.resolve()
       let timer: ReturnType<typeof setTimeout> | null = null
+      let buildFailed = false
 
       const rebuild = (): Promise<void> => {
         queue = queue.then(async () => {
+          buildFailed = false
           try {
             const found = await discoverBlocks(rootDir, dir, pattern)
             blocks = found.blocks
@@ -125,8 +127,13 @@ export function strataWPBlocks(options: BlockOptions = {}): Plugin {
               console.warn(pc.yellow(`  Failed to parse block.json at ${failed}`))
             }
             if (autoRegister && blocks.length > 0) await writeBlockRegistration(rootDir, blocks)
-            await buildBlocks(rootDir, blocks, editorScript)
+            const failures = await buildBlocks(rootDir, blocks, editorScript, { keepGoing: true })
+            for (const failure of failures) {
+              console.error(pc.red(`  ✗ Block build failed (${failure.label}): ${failure.message}`))
+            }
+            buildFailed = failures.length > 0
           } catch (error) {
+            buildFailed = true
             console.error(pc.red(`  ✗ Block build failed: ${(error as Error).message}`))
           }
         })
@@ -146,6 +153,7 @@ export function strataWPBlocks(options: BlockOptions = {}): Plugin {
         timer = setTimeout(() => {
           timer = null
           void rebuild().then(() => {
+            if (buildFailed) return
             console.log(pc.cyan('  ⚒️  Blocks rebuilt, reloading...'))
             server.ws.send({ type: 'full-reload' })
           })
@@ -224,46 +232,72 @@ async function writeBlockRegistration(
 export async function buildBlocks(
   root: string,
   blocks: Array<BlockMetadata & { _dir: string }>,
-  editorScript: string | false
-): Promise<void> {
+  editorScript: string | false,
+  options: { keepGoing?: boolean } = {}
+): Promise<BuildFailure[]> {
+  const failures: BuildFailure[] = []
+  // With keepGoing (dev), a failing unit is recorded and skipped so the
+  // others still build. Without it (production), the first failure throws.
+  const attempt = async (label: string, run: () => Promise<void>): Promise<void> => {
+    try {
+      await run()
+    } catch (error) {
+      if (!options.keepGoing) throw error
+      failures.push({ label, message: (error as Error).message })
+    }
+  }
+
   for (const block of blocks) {
-    const meta: Record<string, unknown> = { ...block }
-    delete meta._dir
-    delete meta._path
-    const srcDir = join(root, block._dir)
-    const outDir = join(root, 'dist/blocks', basename(block._dir))
-    const plan = planBlockJson(meta)
-
-    await rm(outDir, { recursive: true, force: true })
-    await mkdir(outDir, { recursive: true })
-
-    for (const script of plan.scripts) {
-      await compileWpScript({
-        root,
-        entry: join(srcDir, script.src),
-        outFile: join(outDir, script.out),
-      })
-    }
-
-    for (const copy of plan.copies) {
-      const target = join(outDir, copy)
-      await mkdir(dirname(target), { recursive: true })
-      await copyFile(join(srcDir, copy), target)
-    }
-
-    await writeFile(
-      join(outDir, 'block.json'),
-      JSON.stringify(plan.blockJson, null, 2) + '\n',
-      'utf-8'
-    )
+    await attempt(block.name, () => buildBlock(root, block))
   }
 
   if (editorScript !== false) {
     const entry = resolve(root, editorScript)
     if (existsSync(entry)) {
-      await compileWpScript({ root, entry, outFile: join(root, 'dist/editor/editor.js') })
+      await attempt('editor script', async () => {
+        await compileWpScript({ root, entry, outFile: join(root, 'dist/editor/editor.js') })
+      })
     }
   }
+
+  return failures
+}
+
+interface BuildFailure {
+  label: string
+  message: string
+}
+
+async function buildBlock(root: string, block: BlockMetadata & { _dir: string }): Promise<void> {
+  const meta: Record<string, unknown> = { ...block }
+  delete meta._dir
+  delete meta._path
+  const srcDir = join(root, block._dir)
+  const outDir = join(root, 'dist/blocks', basename(block._dir))
+  const plan = planBlockJson(meta)
+
+  await rm(outDir, { recursive: true, force: true })
+  await mkdir(outDir, { recursive: true })
+
+  for (const script of plan.scripts) {
+    await compileWpScript({
+      root,
+      entry: join(srcDir, script.src),
+      outFile: join(outDir, script.out),
+    })
+  }
+
+  for (const copy of plan.copies) {
+    const target = join(outDir, copy)
+    await mkdir(dirname(target), { recursive: true })
+    await copyFile(join(srcDir, copy), target)
+  }
+
+  await writeFile(
+    join(outDir, 'block.json'),
+    JSON.stringify(plan.blockJson, null, 2) + '\n',
+    'utf-8'
+  )
 }
 
 /**
