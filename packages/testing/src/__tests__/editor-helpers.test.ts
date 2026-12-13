@@ -8,6 +8,7 @@ import {
   openPostEditor,
   openSiteEditor,
   stylesheetsLoaded,
+  patternsResolved,
   EDITOR_READY_TIMEOUT,
 } from '../utils/playwright-helpers'
 
@@ -73,6 +74,23 @@ describe('editor helpers', () => {
     expect(stylesheetsLoaded(doc([]))).toBe(true)
   })
 
+  it('treats pattern blocks as resolved only once no core/pattern placeholder is left in the canvas', () => {
+    const selectors: string[] = []
+    const doc = (placeholder: object | null) =>
+      ({
+        querySelector: (selector: string) => {
+          selectors.push(selector)
+          return placeholder
+        },
+      }) as unknown as Document
+    expect(patternsResolved(doc(null))).toBe(true)
+    expect(patternsResolved(doc({}))).toBe(false)
+    expect(selectors).toEqual([
+      '.editor-styles-wrapper [data-type="core/pattern"]',
+      '.editor-styles-wrapper [data-type="core/pattern"]',
+    ])
+  })
+
   it('presses Escape until no modal overlay is visible, at most 3 times', async () => {
     const visible = [true, true, false]
     const page = {
@@ -108,7 +126,7 @@ describe('editor helpers', () => {
     return { frame, page }
   }
 
-  it('opens the post editor and waits for rendered post content and loaded stylesheets', async () => {
+  it('opens the post editor and waits for rendered post content, resolved patterns and loaded stylesheets', async () => {
     const { frame, page } = fakeEditor()
     expect(await openPostEditor(asPage(page), 7)).toBe(frame)
     expect(page.goto).toHaveBeenCalledWith('/wp-admin/post.php?post=7&action=edit')
@@ -116,12 +134,15 @@ describe('editor helpers', () => {
       '.editor-styles-wrapper .wp-block-post-content [data-block]',
       { state: 'attached', timeout: EDITOR_READY_TIMEOUT }
     )
+    expect(frame.waitForFunction).toHaveBeenCalledWith(patternsResolved, undefined, {
+      timeout: EDITOR_READY_TIMEOUT,
+    })
     expect(frame.waitForFunction).toHaveBeenCalledWith(stylesheetsLoaded, undefined, {
       timeout: EDITOR_READY_TIMEOUT,
     })
   })
 
-  it('opens the Site Editor and waits for any rendered block and loaded stylesheets', async () => {
+  it('opens the Site Editor and waits for any rendered block, resolved patterns and loaded stylesheets', async () => {
     const { frame, page } = fakeEditor()
     expect(await openSiteEditor(asPage(page), { postType: 'wp_template', postId: 'a//b' })).toBe(
       frame
@@ -131,6 +152,9 @@ describe('editor helpers', () => {
     )
     expect(frame.waitForSelector).toHaveBeenCalledWith('.editor-styles-wrapper [data-block]', {
       state: 'attached',
+      timeout: EDITOR_READY_TIMEOUT,
+    })
+    expect(frame.waitForFunction).toHaveBeenCalledWith(patternsResolved, undefined, {
       timeout: EDITOR_READY_TIMEOUT,
     })
     expect(frame.waitForFunction).toHaveBeenCalledWith(stylesheetsLoaded, undefined, {
