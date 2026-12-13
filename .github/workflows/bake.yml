@@ -209,12 +209,6 @@ jobs:
           pnpm exec wp-env run cli wp eval-file wp-content/stratawp-bake/dump-posts.php > posts-dry.raw
           node e2e/bake/assert-clear.mjs unchanged baked=posts-baked.raw edited=posts-edited.raw before=posts-edited.raw after=posts-dry.raw log=clear-dry.log manifestBefore=manifest-baked.json manifestAfter=examples/basic-theme/.stratawp-bake.json
 
-      - name: Show the posts the clear will see
-        run: node -e "const t=require('fs').readFileSync('posts-edited.raw','utf8');const a=t.indexOf('<<<STRATAWP-POSTS>>>')+20;const b=t.indexOf('<<<END');for(const r of JSON.parse(t.slice(a,b)))console.log(JSON.stringify({...r,content:undefined}))"
-
-      - name: Debug the clear query
-        run: pnpm exec wp-env run cli wp eval-file wp-content/stratawp-bake/debug-query.php
-
       - name: Exercise the clear's own checks with stale candidates
         working-directory: examples/basic-theme
         run: node ../../e2e/bake/clear-guards.mjs ci basic-theme
