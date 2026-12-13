@@ -48,7 +48,7 @@ pnpm test:e2e
 
 - `pnpm parity:seed` seeds one page per pattern in wp-env; `pnpm test:parity` compares computed styles between the front end and the block editor and writes a merged report to `parity-results/`.
 - The editor side waits until every `core/pattern` block in the canvas has resolved into its blocks. Each side waits for fonts and running CSS animations (two-second cap), then reads the first visible match of each element (not `display: none` or `opacity: 0` on it or an ancestor, not `visibility: hidden`). Social links are compared through `.wp-block-social-link` (the editor renders the anchor as a button). The seed opens comments on the comments pattern's page and adds one approved comment so both sides render comments.
-- Report-only: tests pass with mismatches. Set `STRATAWP_PARITY_STRICT=1` to fail on them. CI runs it in `parity.yml` (non-blocking until editor parity phase 3).
+- Locally report-only: tests pass with mismatches unless `STRATAWP_PARITY_STRICT=1` is set. CI runs it strictly in `parity.yml` (all three themes, WordPress 6.7 and latest) and blocks the merge at 0 mismatches. Triage a failure from the `parity-report.json` in the failing cell's artifact; fix it in the theme or with a like-for-like harness readiness/visibility rule, never by skipping pages or ignoring properties.
 
 ## Definition of Done
 
