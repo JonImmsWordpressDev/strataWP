@@ -42,6 +42,7 @@ class Assets implements ComponentInterface {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_fonts' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_editor_assets' ) );
+		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_editor_script' ) );
 		add_action( 'after_setup_theme', array( $this, 'register_editor_styles' ) );
 	}
 
@@ -114,11 +115,41 @@ class Assets implements ComponentInterface {
 
 		// The scaffolded vite.config defines editor as a JS entry, so the compiled
 		// CSS lands in the entry's `css` array rather than a standalone manifest
-		// key. Styles only — Assets does not load editor JS in admin.
+		// key. Styles only; the compiled editor script is loaded by
+		// enqueue_editor_script() on enqueue_block_editor_assets.
 		if ( isset( $manifest['src/js/editor.ts'] ) ) {
 			$entry = $manifest['src/js/editor.ts'];
 			$this->enqueue_entry_css( 'stratawp-editor', $entry, $this->entry_version( $entry ) );
 		}
+	}
+
+	/**
+	 * Enqueue the theme's compiled editor script
+	 *
+	 * Loads dist/editor/editor.js with the dependencies and version from the
+	 * WordPress asset file built next to it. Skipped when the theme has not
+	 * been built.
+	 */
+	public function enqueue_editor_script(): void {
+		$asset_file = get_template_directory() . '/dist/editor/editor.asset.php';
+
+		if ( ! file_exists( $asset_file ) ) {
+			return;
+		}
+
+		$asset = include $asset_file;
+
+		if ( ! is_array( $asset ) ) {
+			return;
+		}
+
+		wp_enqueue_script(
+			'stratawp-editor-script',
+			get_template_directory_uri() . '/dist/editor/editor.js',
+			$asset['dependencies'] ?? array(),
+			$asset['version'] ?? false,
+			true
+		);
 	}
 
 	/**
