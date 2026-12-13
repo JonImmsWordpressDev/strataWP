@@ -257,6 +257,7 @@ Commands in `packages/cli/src/commands/`:
 - **deploy/**: Deployment system (SFTP/FTP/SSH, setup, test, list, post-deploy hooks, validation)
 - **deploy/sync-templates.ts**: FSE template sync via WP-CLI over SSH (`stratawp sync:templates`)
 - **sync.ts**: Database sync between environments (`stratawp sync:db:pull`, `sync:db:push`)
+- **bake.ts**: Plan how Site Editor edits differ from theme files (`stratawp bake:plan`)
 - **rollback.ts**: Snapshot management (`stratawp rollback:list`, `rollback:diff`, `rollback:mark-stable`)
 - **update.ts**: Package updates (`stratawp update`, `stratawp update --check`)
 - **theme-review.ts**: Review a theme against the WordPress.org guidelines (`stratawp theme:review [dir] --json --strict --type`)
@@ -277,6 +278,14 @@ Located in `packages/cli/src/deployers/`:
 - **ftp.ts**: SFTP/FTP deployment via `ssh2-sftp-client` and `basic-ftp`
 - **ssh.ts**: SSH/rsync deployment via `node-ssh` with post-deploy hooks, validation, backup cleanup, and template sync
 - **git.ts**: Git-based deployment (future)
+
+Environments can also be `type: "local"`, which bake reads through a local WP-CLI: `wpCli` is the command (split on whitespace, for example `wp` or `npx wp-env run cli wp`) and `wpPath` is optional. `stratawp deploy` refuses a `local` environment.
+
+```bash
+stratawp bake:plan production [--only templates,parts,styles] [--json] [--theme slug]
+```
+
+`bake:plan` is read-only and runs from a theme directory (never the monorepo root). It reads Site Editor templates, template parts and Global Styles with `wp eval` and reports where they differ from the theme files. `wp eval` loads the site's plugins, so their notices can appear in the output; the reader takes its JSON from between markers. The building blocks are exported from `@stratawp/cli/bake`.
 
 Supported deployment types:
 
