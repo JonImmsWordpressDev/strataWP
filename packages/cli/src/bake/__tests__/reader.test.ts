@@ -1,8 +1,23 @@
 import { describe, expect, it, vi } from 'vitest'
+import { execFileSync } from 'child_process'
 import { BakeError } from '../errors'
 import { buildReaderCode, parseReaderOutput, readSite, READER_VERSION } from '../reader'
+import { END_MARKER, START_MARKER } from '../reader-script'
 import type { BakeEnvironment } from '../environment'
 import type { EnvironmentConfig } from '../../utils/deploy-config'
+
+const sshStub = vi.hoisted(() => ({
+  connect: vi.fn(),
+  disconnect: vi.fn(),
+  executeCommand: vi.fn(),
+}))
+vi.mock('../../deployers/ssh', () => ({
+  SSHDeployer: class {
+    connect = sshStub.connect
+    disconnect = sshStub.disconnect
+    executeCommand = sshStub.executeCommand
+  },
+}))
 
 const snapshot = {
   readerVersion: 1,
@@ -46,6 +61,21 @@ describe('buildReaderCode', () => {
     expect(code).not.toMatch(
       /wp_insert_post|wp_update_post|update_option|add_option|delete_option|wp_delete_post|update_post_meta|set_theme_mod/
     )
+  })
+})
+
+describe('reader script constants', () => {
+  it('builds the PHP from the shared markers and version', () => {
+    const code = buildReaderCode('example-theme')
+    expect(code).toContain(`'${START_MARKER}'`)
+    expect(code).toContain(`'${END_MARKER}'`)
+    expect(code).toContain(`'readerVersion'  => ${READER_VERSION}`)
+    expect(code).not.toContain('__')
+    expect(code).toContain('JSON_HEX_TAG')
+  })
+
+  it('picks Global Styles newest first like core', () => {
+    expect(buildReaderCode('example-theme')).toMatch(/'date' => 'DESC'/)
   })
 })
 
@@ -110,13 +140,59 @@ describe('readSite', () => {
     expect(command.endsWith(" --path='/var/www'")).toBe(true)
   })
 
-  it('escapes single quotes in the remote command', async () => {
+  it('round-trips the remote command through a shell unchanged', async () => {
     const runRemote = vi.fn().mockResolvedValue(wrap(snapshot))
     const config = { type: 'ssh', host: 'example.com' } as unknown as EnvironmentConfig
-    await readSite({ name: 'p', kind: 'ssh', config }, 'example-theme', { runRemote })
+    const wpPath = "/var/it's here/wp"
+    await readSite({ name: 'p', kind: 'ssh', config, wpPath }, 'example-theme', { runRemote })
     const command: string = runRemote.mock.calls[0][1]
     const code = buildReaderCode('example-theme')
-    expect(command).toBe(`wp eval '${code.replace(/'/g, `'\\''`)}'`)
+    expect(code).toContain("'")
+    expect(code).toContain('\\')
+    expect(code).toContain('\n')
+    const out = execFileSync('sh', ['-c', `wp() { printf '%s\\0' "$@"; }; ${command}`], {
+      encoding: 'utf8',
+    })
+    expect(out.split('\0').slice(0, -1)).toEqual(['eval', code, `--path=${wpPath}`])
+  })
+
+  it('disconnects the default remote runner when the command throws', async () => {
+    sshStub.connect.mockResolvedValue(undefined)
+    sshStub.disconnect.mockResolvedValue(undefined)
+    sshStub.executeCommand.mockRejectedValue(new Error('boom'))
+    const config = { type: 'ssh', host: 'example.com' } as unknown as EnvironmentConfig
+    await expect(
+      readSite({ name: 'production', kind: 'ssh', config }, 'example-theme')
+    ).rejects.toThrow(/production.*boom/)
+    expect(sshStub.disconnect).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports stderr, not the command line, when a local run fails', async () => {
+    const exec = vi
+      .fn()
+      .mockRejectedValue(
+        Object.assign(new Error('Command failed: wp eval <?php'), { stderr: 'Error: no WordPress' })
+      )
+    const err = await readSite({ name: 'local', kind: 'local', wpCli: ['wp'] }, 'example-theme', {
+      exec,
+    }).catch((e) => e)
+    expect(err).toBeInstanceOf(BakeError)
+    expect(err.message).toMatch(/local.*no WordPress/)
+    expect(err.message).not.toMatch(/Command failed/)
+  })
+
+  it('reports a timeout by environment name', async () => {
+    const exec = vi.fn().mockRejectedValue(Object.assign(new Error('x'), { timedOut: true }))
+    await expect(
+      readSite({ name: 'local', kind: 'local', wpCli: ['wp'] }, 'example-theme', { exec })
+    ).rejects.toThrow(/local.*timed out/)
+  })
+
+  it('rejects a snapshot with the wrong shape', async () => {
+    const exec = vi.fn().mockResolvedValue(wrap({ ...snapshot, templates: 'nope' }))
+    await expect(
+      readSite({ name: 'local', kind: 'local', wpCli: ['wp'] }, 'example-theme', { exec })
+    ).rejects.toThrow(/local.*unexpected shape/)
   })
 
   it('names the environment when remote output has no markers', async () => {

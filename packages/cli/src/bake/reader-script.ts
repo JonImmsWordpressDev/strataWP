@@ -2,12 +2,13 @@
  * The PHP that `wp eval` runs on a site. It only reads: get_posts, get_block_template,
  * the post terms and a few site facts. Nothing is created, updated or deleted.
  *
- * `__THEME__` is replaced with a JSON string literal after the slug check in buildReaderCode.
+ * `__THEME__`, `__START__`, `__END__` and `__VERSION__` are replaced with a JSON string literal after the slug check in buildReaderCode.
  * Compatible with PHP 8.1 and WordPress 6.7+.
  */
 
 export const START_MARKER = '<<<STRATAWP-BAKE>>>'
 export const END_MARKER = '<<<END-STRATAWP-BAKE>>>'
+export const READER_VERSION = 1
 
 export const READER_PHP = String.raw`
 $stratawp_theme = __THEME__;
@@ -20,9 +21,9 @@ $iso = static function ( $gmt ) {
 	return false === $time ? '' : gmdate( 'Y-m-d\TH:i:s\Z', $time );
 };
 
-$themed = static function ( $type, $theme ) {
+$themed = static function ( $type, $theme, $extra = array() ) {
 	return get_posts(
-		array(
+		$extra + array(
 			'post_type'        => $type,
 			'post_status'      => 'publish',
 			'numberposts'      => -1,
@@ -72,7 +73,18 @@ foreach ( array( 'wp_template', 'wp_template_part' ) as $type ) {
 }
 
 $global_styles = null;
-$styles_posts  = $themed( 'wp_global_styles', $stratawp_theme );
+// Same pick as core: newest first, one post (ID breaks ties).
+$styles_posts  = $themed(
+	'wp_global_styles',
+	$stratawp_theme,
+	array(
+		'numberposts' => 1,
+		'orderby'     => array(
+			'date' => 'DESC',
+			'ID'   => 'DESC',
+		),
+	)
+);
 if ( ! empty( $styles_posts ) ) {
 	$global_styles = array(
 		'content'     => $styles_posts[0]->post_content,
@@ -110,6 +122,9 @@ foreach ( get_posts(
 		'suppress_filters' => true,
 	)
 ) as $post ) {
+	if ( 'unsynced' === get_post_meta( $post->ID, 'wp_pattern_sync_status', true ) ) {
+		continue;
+	}
 	$synced[] = array(
 		'id'    => (int) $post->ID,
 		'title' => $post->post_title,
@@ -144,9 +159,9 @@ foreach ( array( 'wp_template', 'wp_template_part', 'wp_global_styles' ) as $typ
 	}
 }
 
-echo '<<<STRATAWP-BAKE>>>' . wp_json_encode(
+echo '__START__' . wp_json_encode(
 	array(
-		'readerVersion'  => 1,
+		'readerVersion'  => __VERSION__,
 		'site'           => array(
 			'homeUrl'          => home_url(),
 			'wpVersion'        => get_bloginfo( 'version' ),
@@ -158,6 +173,7 @@ echo '<<<STRATAWP-BAKE>>>' . wp_json_encode(
 		'navigation'     => $navigation,
 		'syncedPatterns' => $synced,
 		'otherThemes'    => $other,
-	)
-) . '<<<END-STRATAWP-BAKE>>>';
+	),
+	JSON_HEX_TAG
+) . '__END__';
 `

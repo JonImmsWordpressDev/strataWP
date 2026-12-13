@@ -8,9 +8,11 @@ import { SSHDeployer } from '../deployers/ssh'
 import type { EnvironmentConfig } from '../utils/deploy-config'
 import type { BakeEnvironment } from './environment'
 import { BakeError } from './errors'
-import { END_MARKER, READER_PHP, START_MARKER } from './reader-script'
+import { END_MARKER, READER_PHP, READER_VERSION, START_MARKER } from './reader-script'
 
-export const READER_VERSION = 1
+export { READER_VERSION }
+
+const TIMEOUT_MS = 120_000
 
 export interface SiteItem {
   type: 'wp_template' | 'wp_template_part'
@@ -45,13 +47,20 @@ export function buildReaderCode(themeSlug: string): string {
       `Theme slug "${themeSlug}" has characters outside A-Z, a-z, 0-9, ".", "_" and "-".`
     )
   }
-  return READER_PHP.replace('__THEME__', () => JSON.stringify(themeSlug))
+  return READER_PHP.split('__THEME__')
+    .join(JSON.stringify(themeSlug))
+    .split('__START__')
+    .join(START_MARKER)
+    .split('__END__')
+    .join(END_MARKER)
+    .split('__VERSION__')
+    .join(String(READER_VERSION))
 }
 
 export function parseReaderOutput(stdout: string, environment: string): SiteSnapshot {
   const start = stdout.indexOf(START_MARKER)
-  const end = stdout.indexOf(END_MARKER, start + START_MARKER.length)
-  if (start === -1 || end === -1) {
+  const end = stdout.lastIndexOf(END_MARKER)
+  if (start === -1 || end < start + START_MARKER.length) {
     throw new BakeError(
       `Environment "${environment}" returned no bake data. Check that WP-CLI can load WordPress there.`
     )
@@ -69,11 +78,20 @@ export function parseReaderOutput(stdout: string, environment: string): SiteSnap
       )}; this CLI reads version ${READER_VERSION}.`
     )
   }
+  const d = data as unknown as Record<string, unknown>
+  const arrays = ['templates', 'navigation', 'syncedPatterns', 'otherThemes']
+  if (
+    typeof d.site !== 'object' ||
+    d.site === null ||
+    arrays.some((key) => !Array.isArray(d[key]))
+  ) {
+    throw new BakeError(`Environment "${environment}" returned bake data with an unexpected shape.`)
+  }
   return data
 }
 
 const defaultExec: Exec = async (cmd, args) => {
-  const result = await execa(cmd, args, { shell: false })
+  const result = await execa(cmd, args, { shell: false, timeout: TIMEOUT_MS })
   return result.stdout
 }
 
@@ -85,6 +103,17 @@ const defaultRunRemote: RunRemote = async (config, command) => {
   } finally {
     await deployer.disconnect()
   }
+}
+
+function withTimeout<T>(promise: Promise<T>, environment: string): Promise<T> {
+  let timer: NodeJS.Timeout
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new BakeError(`Reading environment "${environment}" timed out after 120 s.`)),
+      TIMEOUT_MS
+    )
+  })
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
 }
 
 function shellQuote(value: string): string {
@@ -111,13 +140,18 @@ export async function readSite(
     } else {
       const runRemote = deps.runRemote ?? defaultRunRemote
       const command = `wp eval ${shellQuote(code)}${env.wpPath ? ` --path=${shellQuote(env.wpPath)}` : ''}`
-      stdout = await runRemote(env.config, command)
+      stdout = await withTimeout(runRemote(env.config, command), env.name)
     }
   } catch (error) {
     if (error instanceof BakeError) throw error
-    throw new BakeError(
-      `Could not read environment "${env.name}": ${error instanceof Error ? error.message : String(error)}`
-    )
+    const e = error as { timedOut?: boolean; stderr?: unknown; message?: string }
+    if (e?.timedOut) {
+      throw new BakeError(`Reading environment "${env.name}" timed out after 120 s.`)
+    }
+    // Never echo the command line: it carries the whole PHP script.
+    const stderr = typeof e?.stderr === 'string' ? e.stderr.trim() : ''
+    const reason = stderr || (env.kind === 'ssh' ? e?.message : undefined) || 'the command failed'
+    throw new BakeError(`Could not read environment "${env.name}": ${reason.slice(0, 500)}`)
   }
   return parseReaderOutput(stdout, env.name)
 }
