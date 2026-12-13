@@ -178,6 +178,54 @@ describe('scanReferences', () => {
     ])
   })
 
+  it('flags a root-relative uploads path inside an image block without an id', () => {
+    const content = [
+      '<!-- wp:image {"sizeSlug":"thumbnail"} -->',
+      '<figure class="wp-block-image size-thumbnail"><img src="/wp-content/uploads/2025/07/example-logo.png" alt=""/></figure>',
+      '<!-- /wp:image -->',
+    ].join('\n')
+    expect(scanReferences(content, home)).toEqual([
+      {
+        kind: 'uploads-url',
+        line: 2,
+        detail: '/wp-content/uploads/2025/07/example-logo.png',
+        fixable: false,
+      },
+    ])
+  })
+
+  it('reports a root-relative uploads path in an id image only as the image', () => {
+    const content = [
+      '<!-- wp:image {"id":42} -->',
+      '<figure><img src="/wp-content/uploads/a.jpg"/></figure>',
+      '<!-- /wp:image -->',
+    ].join('\n')
+    expect(scanReferences(content, home)).toEqual([
+      { kind: 'image', line: 1, detail: 'image 42', fixable: false },
+    ])
+  })
+
+  it('flags a root-relative uploads path in an attribute value', () => {
+    const content = '<!-- wp:foo {"src":"\\/wp-content\\/uploads\\/a.png"} /-->'
+    expect(scanReferences(content, home)).toMatchObject([
+      { kind: 'uploads-url', detail: '/wp-content/uploads/a.png' },
+    ])
+  })
+
+  it('handles protocol-relative URLs', () => {
+    expect(
+      scanReferences('<img src="//example.com/wp-content/uploads/a.jpg">', home)
+    ).toMatchObject([{ kind: 'uploads-url', detail: '//example.com/wp-content/uploads/a.jpg' }])
+    expect(scanReferences('<a href="//example.com/about/">x</a>', home)).toEqual([
+      { kind: 'site-url', line: 1, detail: '//example.com/about/', fixable: true },
+    ])
+    expect(scanReferences('<a href="//example.com.evil.net/about/">x</a>', home)).toEqual([])
+  })
+
+  it('ignores other root-relative paths', () => {
+    expect(scanReferences('<a href="/about/">x</a>', home)).toEqual([])
+  })
+
   it('returns an empty list for clean content', () => {
     expect(
       scanReferences('<!-- wp:paragraph -->\n<p>Hello</p>\n<!-- /wp:paragraph -->', home)

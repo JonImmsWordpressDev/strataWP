@@ -13,7 +13,9 @@ export interface Reference {
 }
 
 const COMMENT_RE = /<!--\s+(\/)?wp:([a-z0-9-]+(?:\/[a-z0-9-]+)?)\s*(\{.*?\})?\s*(\/)?-->/g
-const URL_RE = /https?:\/\/[^\s"'<>)\\]+/g
+// absolute, protocol-relative (//host/...) or root-relative uploads (/wp-content/uploads/...) URLs
+const URL_RE =
+  /(?:https?:\/\/|(?<![\w:/.-])\/\/)[^\s"'<>)\\]+|(?<![\w:/.-])\/wp-content\/uploads\/[^\s"'<>)\\]*/g
 const IMAGE_BLOCKS = new Set(['image', 'cover', 'media-text'])
 const FILE_BLOCKS = new Set(['file', 'video', 'audio'])
 const SPECIFIC_BLOCKS = new Set(['navigation', 'block', 'template-part', ...IMAGE_BLOCKS])
@@ -27,7 +29,7 @@ interface Site {
 }
 
 function splitUrl(url: string): { host: string; tail: string } | null {
-  const m = /^https?:\/\/([^/?#]*)(.*)$/i.exec(url)
+  const m = /^(?:https?:)?\/\/([^/?#]*)(.*)$/i.exec(url)
   if (!m) return null
   const host = m[1].toLowerCase().replace(/:(80|443)$/, '')
   return { host, tail: m[2] }
