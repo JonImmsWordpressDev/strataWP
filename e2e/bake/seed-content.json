@@ -1,0 +1,5 @@
+{
+  "_comment": "Shared by seed.php (writes it to the site) and assert-bake.mjs (expects it in the baked files). {HOME} is the site's home URL without a trailing slash: the seed fills it in, and a baked file has it removed (links become root-relative).",
+  "index": "<!-- wp:paragraph --><p>Bake test: index edited in the Site Editor.</p><!-- /wp:paragraph -->",
+  "landing": "<!-- wp:paragraph --><p>Bake test: a template with no file. <a href=\"{HOME}/about/\">About</a></p><!-- /wp:paragraph -->"
+}

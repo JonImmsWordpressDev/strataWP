@@ -26,19 +26,23 @@ assert.equal(
   'bake wrote to the site (post fingerprints differ)'
 )
 
-// templates/index.html holds the seeded database copy, made portable.
-const index = readText(themeFile('templates', 'index.html'))
-assert.ok(
-  index.includes('Bake test: index edited in the Site Editor.'),
-  'templates/index.html holds the seeded copy'
-)
+// The seeded content comes from the same fixture seed.php reads. {HOME} is the
+// site's home URL in the database copy; made portable, the links are root-relative.
+const seeded = JSON.parse(readText(path.join(import.meta.dirname, 'seed-content.json')))
+const portable = (content) => content.replaceAll('{HOME}', '')
 
-// templates/landing.html exists and is registered in theme.json.
+// templates/index.html is exactly the seeded database copy, made portable.
+const index = readText(themeFile('templates', 'index.html'))
+assert.equal(index.trimEnd(), portable(seeded.index).trimEnd(), 'templates/index.html content')
+
+// templates/landing.html is exactly the seeded copy, made portable, and registered in theme.json.
 const landing = readText(themeFile('templates', 'landing.html'))
-assert.ok(
-  landing.includes('Bake test: a template with no file.'),
-  'templates/landing.html holds the seeded copy'
+assert.equal(
+  landing.trimEnd(),
+  portable(seeded.landing).trimEnd(),
+  'templates/landing.html content'
 )
+assert.ok(landing.includes('href="/about/"'), 'landing link is root-relative')
 const themeJson = JSON.parse(readText(themeFile('theme.json')))
 assert.ok(
   Array.isArray(themeJson.customTemplates) &&
@@ -49,7 +53,16 @@ assert.ok(
 // parts/header.html has the menu links inline and no reference to the menu post.
 const header = readText(themeFile('parts', 'header.html'))
 assert.ok(header.includes('https://example.com/'), 'parts/header.html has the menu link inline')
+assert.ok(
+  header.includes('<!-- wp:navigation-link'),
+  'parts/header.html has the navigation-link block'
+)
 assert.ok(!header.includes('"ref":'), 'parts/header.html has no "ref":')
+
+// No baked file keeps the local site's address.
+for (const [name, content] of Object.entries({ index, landing, header })) {
+  assert.ok(!content.includes('localhost:8888'), `${name} has no localhost:8888`)
+}
 
 // The manifest records the three baked items and queues their copies for clearing.
 const manifest = JSON.parse(readText(themeFile('.stratawp-bake.json')))
