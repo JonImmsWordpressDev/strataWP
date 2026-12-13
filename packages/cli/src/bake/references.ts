@@ -12,18 +12,19 @@ export interface Reference {
   fixable: boolean // true for menu, part-theme-attr and site-url; false = a flag
 }
 
-const COMMENT_RE = /<!--\s+(\/)?wp:([a-z0-9-]+(?:\/[a-z0-9-]+)?)\s*(\{.*?\})?\s*(\/)?-->/g
+export const BLOCK_COMMENT_RE =
+  /<!--\s+(\/)?wp:([a-z0-9-]+(?:\/[a-z0-9-]+)?)\s*(\{.*?\})?\s*(\/)?-->/g
 // absolute, protocol-relative (//host/...) or root-relative uploads (/wp-content/uploads/...) URLs
-const URL_RE =
+export const URL_RE =
   /(?:https?:\/\/|(?<![\w:/.-])\/\/)[^\s"'<>)\\]+|(?<![\w:/.-])\/wp-content\/uploads\/[^\s"'<>)\\]*/g
 const IMAGE_BLOCKS = new Set(['image', 'cover', 'media-text'])
 const FILE_BLOCKS = new Set(['file', 'video', 'audio'])
 const SPECIFIC_BLOCKS = new Set(['navigation', 'block', 'template-part', ...IMAGE_BLOCKS])
-const UPLOADS = '/wp-content/uploads/'
+export const UPLOADS = '/wp-content/uploads/'
 
 const isNumber = (value: unknown): value is number => typeof value === 'number'
 
-interface Site {
+export interface Site {
   host: string
   path: string
 }
@@ -35,17 +36,29 @@ function splitUrl(url: string): { host: string; tail: string } | null {
   return { host, tail: m[2] }
 }
 
-function parseSite(homeUrl: string): Site {
+export function parseSite(homeUrl: string): Site {
   const parts = splitUrl(homeUrl.replace(/\/+$/, ''))
   return parts ? { host: parts.host, path: parts.tail } : { host: '', path: '' }
 }
 
-function isOwnUrl(url: string, site: Site): boolean {
+export function isOwnUrl(url: string, site: Site): boolean {
   const parts = splitUrl(url)
   if (!parts || !site.host || parts.host !== site.host) return false
   if (!parts.tail.startsWith(site.path)) return false
   const next = parts.tail.charAt(site.path.length)
   return next === '' || next === '/' || next === '?' || next === '#'
+}
+
+/** The URL proper out of a `URL_RE` match: cut at an entity start, minus trailing punctuation. */
+export function cleanUrlMatch(raw: string): string {
+  return raw.split(/&(?:amp;)?(?:quot|#)/)[0].replace(/[.,;:!?]+$/, '')
+}
+
+/** Root-relative form of an own-site URL (path, query and fragment kept); the bare home URL becomes `/`. */
+export function toRootRelative(url: string): string {
+  const parts = splitUrl(url)
+  if (!parts) return url
+  return /^[?#]/.test(parts.tail) || parts.tail === '' ? `/${parts.tail}` : parts.tail
 }
 
 function collectStrings(value: unknown, out: string[]): void {
@@ -67,7 +80,7 @@ export function scanReferences(content: string, homeUrl: string): Reference[] {
 
     const scanUrls = (source: string, suppressUploads: boolean): void => {
       for (const match of source.matchAll(URL_RE)) {
-        const url = match[0].split(/&(?:amp;)?(?:quot|#)/)[0].replace(/[.,;:!?]+$/, '')
+        const url = cleanUrlMatch(match[0])
         if (url.includes(UPLOADS)) {
           if (!suppressUploads)
             refs.push({ kind: 'uploads-url', line, detail: url, fixable: false })
@@ -81,7 +94,7 @@ export function scanReferences(content: string, homeUrl: string): Reference[] {
     }
 
     let last = 0
-    for (const m of text.matchAll(COMMENT_RE)) {
+    for (const m of text.matchAll(BLOCK_COMMENT_RE)) {
       scanOwn(text.slice(last, m.index))
       last = (m.index as number) + m[0].length
       const [, closing, name, json, selfClosing] = m
