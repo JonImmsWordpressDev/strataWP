@@ -214,8 +214,9 @@ The `@stratawp/vite-plugin` provides WordPress-specific features:
 
 1. **Block auto-registration**:
    - Scans `src/blocks/` for `block.json` files
-   - Generates `inc/blocks-generated.php` with registration code
+   - Generates `inc/blocks-generated.php` as a data file (a returned array of block directories under `dist/blocks`), which core registers inside the `init` callback; an old-style generated file that registers blocks itself keeps working
    - Matches entry points to block.json files
+   - Maps `@wordpress/*` imports to the `wp.*` globals with an in-house externals mapping, and builds each block as an IIFE into `dist/blocks/[block-name]/`
 
 2. **PHP Hot Module Replacement**:
    - WebSocket server in Vite dev mode
@@ -408,7 +409,9 @@ Themes follow WordPress Block Theme conventions:
      - `block.json`: Block metadata
      - `index.tsx`: Edit component (editor)
      - `save.tsx`: Save component (frontend render)
-   - Compiled to `dist/blocks/[block-name]/`
+   - Compiled to `dist/blocks/[block-name]/` (`index.js`, `block.json`, `render.php`), so registration reads from `dist`
+   - Blocks stay dynamic: `render.php` renders on the server and `save` returns `null`
+   - `src/js/editor.ts` is loaded in the block editor as well as the front end entry points
 
 3. **Output**:
    - Builds to `dist/` directory

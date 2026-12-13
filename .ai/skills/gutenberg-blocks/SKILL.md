@@ -24,7 +24,9 @@ This creates `src/blocks/hero/` with:
 
 1. The Vite plugin scans `src/blocks/**/block.json`.
 2. It generates `inc/blocks-generated.php` with the registration code. **Never edit this file** — it is regenerated on every build.
-3. Entry points are matched to their `block.json` and compiled to `dist/blocks/[block-name]/`.
+3. Entry points are matched to their `block.json` and compiled as IIFE bundles to `dist/blocks/[block-name]/` (`index.js`, `block.json`, `render.php`). `@wordpress/*` imports resolve to the `wp.*` globals through the plugin's in-house externals mapping.
+   `inc/blocks-generated.php` is a data file (a returned list of block directories); core registers them on `init`. Old-style generated files still work.
+   The theme's compiled `src/js/editor.ts` is also loaded in the block editor.
 4. WordPress enqueues editor/front-end assets through the generated manifest.
 
 ## Authoring Rules
