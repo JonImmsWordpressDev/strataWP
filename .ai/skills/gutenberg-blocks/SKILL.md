@@ -16,24 +16,27 @@ stratawp block:new hero --styleFramework=tailwind
 This creates `src/blocks/hero/` with:
 
 - `block.json` — metadata (apiVersion 3, theme-slug namespace like `forge-basic/hero`)
-- `index.tsx` — Edit component (editor)
-- `save.tsx` — Save component (static frontend render)
-- styles per the chosen framework
+- `index.tsx` — registers the block (`registerBlockType` with `edit` and `save: () => null`)
+- `edit.tsx` — Edit component (the editor UI)
+- `render.php` — front-end output, rendered on the server
+- `style.css` — block styles (utility classes per the chosen framework)
 
 ## Auto-Registration Flow
 
 1. The Vite plugin scans `src/blocks/**/block.json`.
 2. It generates `inc/blocks-generated.php` with the registration code. **Never edit this file** — it is regenerated on every build.
-3. Entry points are matched to their `block.json` and compiled to `dist/blocks/[block-name]/`.
-4. WordPress enqueues editor/front-end assets through the generated manifest.
+3. Entry points are matched to their `block.json` and compiled as IIFE bundles to `dist/blocks/[block-name]/` (`index.js`, `block.json`, `render.php`). `@wordpress/*` imports resolve to the `wp.*` globals through the plugin's in-house externals mapping.
+   `inc/blocks-generated.php` is a data file (a returned list of block directories); core registers them on `init`. Old-style generated files still work.
+   The theme's compiled `src/js/editor.ts` is loaded only in the block editor, never on the front end.
+4. WordPress enqueues each block's scripts and styles from the compiled `dist/blocks/[block-name]/block.json`, with dependencies and versions from the `*.asset.php` file written next to each script. The theme manifest is not involved.
 
 ## Authoring Rules
 
 - **apiVersion 3** for all new blocks.
 - **Namespace = theme slug.** Never use `core/` or generic namespaces.
-- **Dynamic vs static:** static output belongs in `save.tsx`; if output depends on runtime data, use a `render.php` + `"render"` in `block.json` and return `null` from save where appropriate.
-- **Attribute changes need deprecations.** If you change attributes or save output of a shipped block, add a `deprecated` entry so existing content doesn't break. See `.claude/skills/wp-block-development/` for the full deprecation workflow.
-- **Interactivity:** front-end behavior should prefer the Interactivity API (`viewScriptModule`, `data-wp-*` directives) over ad-hoc scripts. See `.claude/skills/wp-interactivity-api/`.
+- **Blocks are dynamic.** Front-end output lives in `render.php` (`"render": "file:./render.php"` in `block.json`) and `save` returns `null`, so no markup is saved and changing the output never triggers block recovery.
+- **Attribute changes need deprecations.** If you change attributes of a shipped block, add a `deprecated` entry so existing content doesn't break. See `.claude/skills/wp-block-development/` for the full deprecation workflow.
+- **Front-end scripts:** use `viewScript` (`"viewScript": "file:./view.ts"`). A `file:` source in `viewScriptModule` is not supported yet: the build compiles classic scripts, not script modules, so it fails with an error. An Interactivity API store (behind `data-wp-*` directives) is loaded as a script module, which the build cannot produce yet. See `.claude/skills/wp-interactivity-api/` for the API itself.
 
 ## Block Patterns (patterns/\*.php)
 

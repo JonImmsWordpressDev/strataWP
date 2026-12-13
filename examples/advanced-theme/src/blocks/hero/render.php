@@ -28,14 +28,14 @@ $wrapper_attributes = get_block_wrapper_attributes(
 
 	<div class="hero-content">
 		<h1 class="hero-title">
-			<?php echo esc_html( $block_title ); ?>
+			<?php echo wp_kses_post( $block_title ); ?>
 		</h1>
 		<p class="hero-description">
-			<?php echo esc_html( $description ); ?>
+			<?php echo wp_kses_post( $description ); ?>
 		</p>
 		<div class="hero-button-wrapper">
 			<a href="<?php echo esc_url( $button_url ); ?>" class="hero-button">
-				<?php echo esc_html( $button_text ); ?>
+				<?php echo wp_kses_post( $button_text ); ?>
 			</a>
 		</div>
 	</div>

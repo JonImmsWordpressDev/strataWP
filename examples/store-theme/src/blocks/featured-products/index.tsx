@@ -1,13 +1,28 @@
 import { registerBlockType } from '@wordpress/blocks'
 import { InspectorControls, useBlockProps } from '@wordpress/block-editor'
-import { PanelBody, RangeControl, SelectControl } from '@wordpress/components'
+import { PanelBody, Placeholder, RangeControl, SelectControl } from '@wordpress/components'
 import { __ } from '@wordpress/i18n'
+import ServerSideRender from '@wordpress/server-side-render'
 
 interface Attributes {
   columns: number
   limit: number
   orderBy: string
   order: string
+}
+
+/** Shown in the editor when render.php returns no markup. */
+function EmptyResponsePlaceholder() {
+  return (
+    <Placeholder
+      icon="star-filled"
+      label={__('Featured Products', 'strata-store')}
+      instructions={__(
+        'No featured products yet. Mark some products as featured under Products.',
+        'strata-store'
+      )}
+    />
+  )
 }
 
 registerBlockType('strata-store/featured-products', {
@@ -69,17 +84,11 @@ registerBlockType('strata-store/featured-products', {
         </InspectorControls>
 
         <div {...blockProps}>
-          <div className="block-placeholder">
-            <span className="dashicon dashicons-star-filled"></span>
-            <h3>{__('Featured Products', 'strata-store')}</h3>
-            <p>
-              {__('Displaying ', 'strata-store')}
-              {attributes.limit}
-              {__(' featured products in ', 'strata-store')}
-              {attributes.columns}
-              {__(' columns', 'strata-store')}
-            </p>
-          </div>
+          <ServerSideRender
+            block="strata-store/featured-products"
+            attributes={attributes}
+            EmptyResponsePlaceholder={EmptyResponsePlaceholder}
+          />
         </div>
       </>
     )

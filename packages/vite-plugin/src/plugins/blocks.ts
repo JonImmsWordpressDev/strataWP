@@ -1,10 +1,17 @@
 import type { Plugin } from 'vite'
 import fg from 'fast-glob'
-import { readFile, writeFile } from 'fs/promises'
-import { join, dirname, relative } from 'path'
+import { existsSync } from 'fs'
+import { copyFile, mkdir, readFile, rm, writeFile } from 'fs/promises'
+import { join, dirname, relative, resolve, basename, isAbsolute } from 'path'
 import pc from 'picocolors'
 import type { BlockOptions, BlockMetadata } from '../types'
 import { generateBlockAttributeTypes, generateBlockTypesBundle } from './block-types'
+import { compileWpScript } from './compile-wp-script'
+import { planBlockJson } from './wp-scripts'
+
+type DiscoveredBlock = BlockMetadata & { _path: string; _dir: string }
+
+const REBUILD_DEBOUNCE_MS = 100
 
 /**
  * Auto-discover and register WordPress blocks
@@ -13,51 +20,28 @@ export function strataWPBlocks(options: BlockOptions = {}): Plugin {
   const {
     dir = 'src/blocks',
     autoRegister = true,
-    namespace = 'stratawp',
     pattern = '**/block.json',
     exportTypes = false,
+    editorScript = 'src/js/editor.ts',
   } = options
 
-  let blocks: BlockMetadata[] = []
+  let blocks: DiscoveredBlock[] = []
   let rootDir: string
+  let isBuild = false
 
   return {
     name: 'stratawp:blocks',
 
     async configResolved(config) {
       rootDir = config.root
+      isBuild = config.command === 'build'
     },
 
     async buildStart() {
-      // Discover blocks
-      const blockJsonFiles = await fg(join(dir, pattern), {
-        cwd: rootDir,
-        absolute: true,
-      })
-
-      // fast-glob returns readdir order, which varies by filesystem and
-      // platform — sort so generated output (a committed file) is
-      // deterministic across machines.
-      blockJsonFiles.sort()
-
-      blocks = []
-
-      for (const blockJsonPath of blockJsonFiles) {
-        try {
-          const content = await readFile(blockJsonPath, 'utf-8')
-          const blockMeta: BlockMetadata = JSON.parse(content)
-
-          blocks.push({
-            ...blockMeta,
-            _path: relative(rootDir, blockJsonPath),
-            _dir: relative(rootDir, dirname(blockJsonPath)),
-          } as BlockMetadata & { _path: string; _dir: string })
-
-          this.addWatchFile(blockJsonPath)
-        } catch (error) {
-          this.warn(`Failed to parse block.json at ${blockJsonPath}`)
-        }
-      }
+      const found = await discoverBlocks(rootDir, dir, pattern)
+      blocks = found.blocks
+      for (const block of blocks) this.addWatchFile(join(rootDir, block._path))
+      for (const failed of found.failed) this.warn(`Failed to parse block.json at ${failed}`)
 
       if (blocks.length > 0) {
         console.log(pc.cyan(`\n  ⚒️  Found ${blocks.length} block(s):`))
@@ -80,14 +64,9 @@ export function strataWPBlocks(options: BlockOptions = {}): Plugin {
 
       if (!autoRegister || blocks.length === 0) return
 
-      // Generate PHP registration file
-      const phpCode = generateBlockRegistration(blocks, namespace)
-
-      // Write to inc/blocks.php
-      const outputPath = join(rootDir, 'inc/blocks-generated.php')
-      await writeFile(outputPath, phpCode, 'utf-8')
-
-      console.log(pc.green(`  ✓ Generated block registration: inc/blocks-generated.php`))
+      if (await writeBlockRegistration(rootDir, blocks)) {
+        console.log(pc.green(`  ✓ Generated block registration: inc/blocks-generated.php`))
+      }
 
       // Generate committed TypeScript attribute types next to each block.
       // These live in src/blocks/<block>/block-attributes.ts (NOT in dist/),
@@ -95,10 +74,9 @@ export function strataWPBlocks(options: BlockOptions = {}): Plugin {
       // contracts:types:check drift gate.
       let typesWritten = 0
       for (const block of blocks) {
-        const blockData = block as BlockMetadata & { _dir: string }
         try {
           const { fileName, content } = generateBlockAttributeTypes(block)
-          const typesPath = join(rootDir, blockData._dir, fileName)
+          const typesPath = join(rootDir, block._dir, fileName)
 
           // Only write when content changes to avoid needless churn / watcher loops.
           let existing: string | null = null
@@ -122,48 +100,179 @@ export function strataWPBlocks(options: BlockOptions = {}): Plugin {
       }
     },
 
-    // Hot reload blocks during development
-    configureServer(server) {
-      server.watcher.add(join(rootDir, dir, '**/*.json'))
+    // Compile blocks and the editor script into dist/ after a production build.
+    // In dev, Vite also calls closeBundle when the server closes, so skip it there.
+    async closeBundle() {
+      if (!isBuild) return
+      await buildBlocks(rootDir, blocks, editorScript)
+      console.log(pc.green(`  ✓ Compiled ${blocks.length} block(s) into dist/blocks`))
+    },
 
-      server.watcher.on('change', async (file) => {
-        if (file.includes('block.json')) {
-          console.log(pc.cyan('  ⚒️  Block configuration changed, reloading...'))
-          server.ws.send({ type: 'full-reload' })
-        }
-      })
+    // Compile once when the dev server starts, so the editor is never empty on
+    // a fresh clone, then recompile (debounced) on changes under the blocks dir.
+    async configureServer(server) {
+      const blocksRoot = resolve(rootDir, dir)
+      const editorEntry = editorScript === false ? null : resolve(rootDir, editorScript)
+      let queue: Promise<void> = Promise.resolve()
+      let timer: ReturnType<typeof setTimeout> | null = null
+
+      const rebuild = (): Promise<void> => {
+        queue = queue.then(async () => {
+          try {
+            const found = await discoverBlocks(rootDir, dir, pattern)
+            blocks = found.blocks
+            for (const failed of found.failed) {
+              console.warn(pc.yellow(`  Failed to parse block.json at ${failed}`))
+            }
+            if (autoRegister && blocks.length > 0) await writeBlockRegistration(rootDir, blocks)
+            await buildBlocks(rootDir, blocks, editorScript)
+          } catch (error) {
+            console.error(pc.red(`  ✗ Block build failed: ${(error as Error).message}`))
+          }
+        })
+        return queue
+      }
+
+      const isWatched = (file: string): boolean => {
+        const abs = resolve(file)
+        if (editorEntry !== null && abs === editorEntry) return true
+        const rel = relative(blocksRoot, abs)
+        return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
+      }
+
+      const onFileEvent = (file: string): void => {
+        if (!isWatched(file)) return
+        if (timer) clearTimeout(timer)
+        timer = setTimeout(() => {
+          timer = null
+          void rebuild().then(() => {
+            console.log(pc.cyan('  ⚒️  Blocks rebuilt, reloading...'))
+            server.ws.send({ type: 'full-reload' })
+          })
+        }, REBUILD_DEBOUNCE_MS)
+      }
+
+      server.watcher.add(blocksRoot)
+      server.watcher.on('change', onFileEvent)
+      server.watcher.on('add', onFileEvent)
+      server.watcher.on('unlink', onFileEvent)
+
+      await rebuild()
     },
   }
 }
 
 /**
- * Generate PHP code for block registration
+ * Find and parse every block.json under `dir`, sorted by path so generated
+ * output is deterministic across machines.
  */
-function generateBlockRegistration(blocks: BlockMetadata[], _namespace: string): string {
-  const blockDirs = blocks.map((block) => {
-    const blockData = block as BlockMetadata & { _dir: string }
-    return blockData._dir
-  })
+async function discoverBlocks(
+  rootDir: string,
+  dir: string,
+  pattern: string
+): Promise<{ blocks: DiscoveredBlock[]; failed: string[] }> {
+  const blockJsonFiles = await fg(join(dir, pattern), { cwd: rootDir, absolute: true })
 
-  return `<?php
-/**
- * Auto-generated block registration
- *
- * Generated by StrataWP Vite Plugin
- * Do not edit this file manually
- *
- * @package stratawp
- */
+  // fast-glob returns readdir order, which varies by filesystem and
+  // platform — sort so generated output (a committed file) is
+  // deterministic across machines.
+  blockJsonFiles.sort()
 
-namespace StrataWP\\Blocks;
+  const blocks: DiscoveredBlock[] = []
+  const failed: string[] = []
 
-/**
- * Register all blocks
- */
-function register_blocks() {
-  ${blockDirs.map((dir) => `register_block_type( get_template_directory() . '/${dir}' );`).join('\n  ')}
+  for (const blockJsonPath of blockJsonFiles) {
+    try {
+      const blockMeta: BlockMetadata = JSON.parse(await readFile(blockJsonPath, 'utf-8'))
+      blocks.push({
+        ...blockMeta,
+        _path: relative(rootDir, blockJsonPath),
+        _dir: relative(rootDir, dirname(blockJsonPath)),
+      })
+    } catch {
+      failed.push(blockJsonPath)
+    }
+  }
+
+  return { blocks, failed }
 }
 
-add_action( 'init', __NAMESPACE__ . '\\register_blocks' );
-`
+/** Write `inc/blocks-generated.php` when its content changes. Returns true when written. */
+async function writeBlockRegistration(
+  rootDir: string,
+  blocks: DiscoveredBlock[]
+): Promise<boolean> {
+  const outputPath = join(rootDir, 'inc/blocks-generated.php')
+  const content = generateBlockRegistration(blocks)
+  let existing: string | null = null
+  try {
+    existing = await readFile(outputPath, 'utf-8')
+  } catch {
+    existing = null
+  }
+  if (existing === content) return false
+  await mkdir(dirname(outputPath), { recursive: true })
+  await writeFile(outputPath, content, 'utf-8')
+  return true
+}
+
+/**
+ * Compile each block into `dist/blocks/<name>/` (rewritten block.json, compiled
+ * scripts with `.asset.php` files, and copies of render/style files), and the
+ * theme's editor script into `dist/editor/editor.js` when the entry exists.
+ */
+export async function buildBlocks(
+  root: string,
+  blocks: Array<BlockMetadata & { _dir: string }>,
+  editorScript: string | false
+): Promise<void> {
+  for (const block of blocks) {
+    const meta: Record<string, unknown> = { ...block }
+    delete meta._dir
+    delete meta._path
+    const srcDir = join(root, block._dir)
+    const outDir = join(root, 'dist/blocks', basename(block._dir))
+    const plan = planBlockJson(meta)
+
+    await rm(outDir, { recursive: true, force: true })
+    await mkdir(outDir, { recursive: true })
+
+    for (const script of plan.scripts) {
+      await compileWpScript({
+        root,
+        entry: join(srcDir, script.src),
+        outFile: join(outDir, script.out),
+      })
+    }
+
+    for (const copy of plan.copies) {
+      const target = join(outDir, copy)
+      await mkdir(dirname(target), { recursive: true })
+      await copyFile(join(srcDir, copy), target)
+    }
+
+    await writeFile(
+      join(outDir, 'block.json'),
+      JSON.stringify(plan.blockJson, null, 2) + '\n',
+      'utf-8'
+    )
+  }
+
+  if (editorScript !== false) {
+    const entry = resolve(root, editorScript)
+    if (existsSync(entry)) {
+      await compileWpScript({ root, entry, outFile: join(root, 'dist/editor/editor.js') })
+    }
+  }
+}
+
+/**
+ * Generate `inc/blocks-generated.php`: a data file returning the sorted block
+ * directory names that core registers from `dist/blocks/<name>`.
+ */
+function generateBlockRegistration(blocks: DiscoveredBlock[]): string {
+  const names = [...new Set(blocks.map((block) => basename(block._dir)))].sort()
+  const list = names.map((name) => `'${name}'`).join(', ')
+  const array = names.length > 0 ? `array( ${list} )` : 'array()'
+  return `<?php\n// Generated by @stratawp/vite-plugin. Do not edit.\nreturn ${array};\n`
 }

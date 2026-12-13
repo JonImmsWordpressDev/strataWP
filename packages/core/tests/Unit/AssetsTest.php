@@ -70,6 +70,7 @@ final class AssetsTest extends TestCase {
         Monkey\Actions\expectAdded('after_setup_theme')->once();
         Monkey\Actions\expectAdded('wp_enqueue_scripts')->twice();
         Monkey\Actions\expectAdded('admin_enqueue_scripts')->once();
+        Monkey\Actions\expectAdded('enqueue_block_editor_assets')->once();
 
         (new FakeManifestAssets())->initialize();
         $this->addToAssertionCount(1);
@@ -169,6 +170,50 @@ final class AssetsTest extends TestCase {
         Functions\expect('wp_style_add_data')->once()->with('stratawp-main-0', 'precache', true);
 
         $assets->callEnqueue('stratawp-main', 'src/js/main.ts', 'script');
+        $this->addToAssertionCount(1);
+    }
+
+    public function test_editor_script_enqueued_with_asset_dependencies(): void {
+        $dir = sys_get_temp_dir() . '/stratawp-editor-' . uniqid();
+        mkdir($dir . '/dist/editor', 0777, true);
+        file_put_contents(
+            $dir . '/dist/editor/editor.asset.php',
+            "<?php return array( 'dependencies' => array( 'wp-blocks' ), 'version' => 'v1' );"
+        );
+        Functions\when('get_template_directory')->justReturn($dir);
+        Functions\when('get_template_directory_uri')->justReturn('https://example.test/t');
+
+        Functions\expect('wp_enqueue_script')
+            ->once()
+            ->with('stratawp-editor-script', 'https://example.test/t/dist/editor/editor.js', array('wp-blocks'), 'v1', true);
+
+        (new FakeManifestAssets())->enqueue_editor_script();
+
+        unlink($dir . '/dist/editor/editor.asset.php');
+        rmdir($dir . '/dist/editor');
+        rmdir($dir . '/dist');
+        rmdir($dir);
+        $this->addToAssertionCount(1);
+    }
+
+    public function test_editor_script_skipped_when_not_built(): void {
+        Functions\when('get_template_directory')->justReturn('/nonexistent/stratawp-theme');
+        Functions\when('get_template_directory_uri')->justReturn('https://example.test/t');
+
+        Functions\expect('wp_enqueue_script')->never();
+
+        (new FakeManifestAssets())->enqueue_editor_script();
+        $this->addToAssertionCount(1);
+    }
+
+    public function test_editor_script_hooked_on_block_editor_assets(): void {
+        $assets = new FakeManifestAssets();
+
+        Monkey\Actions\expectAdded('enqueue_block_editor_assets')
+            ->once()
+            ->with(array($assets, 'enqueue_editor_script'));
+
+        $assets->initialize();
         $this->addToAssertionCount(1);
     }
 }

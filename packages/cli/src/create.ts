@@ -9,8 +9,10 @@ import { fileURLToPath } from 'url'
 import { dirname } from 'path'
 import validatePackageName from 'validate-npm-package-name'
 import { customizeTheme, type ThemeConfig } from './customize-theme.js'
-import { getCliVersion } from './version.js'
+import { getCliVersion, getTemplateDependencies } from './version.js'
 import { setupCompanionPlugin } from './utils/companion-plugin.js'
+import { buildMinimalFunctionsPhp } from './minimal-functions.js'
+import { buildMinimalPackageJson } from './minimal-package-json.js'
 import {
   HEADLESS_TEMPLATES,
   enableHeadlessComponent,
@@ -18,6 +20,8 @@ import {
   frontendDirName,
   scaffoldHeadlessFrontend,
 } from './utils/headless.js'
+
+export { buildMinimalFunctionsPhp }
 
 /** Bundled template directory for each template choice (`minimal` is built from scratch). */
 const TEMPLATE_DIRS = {
@@ -410,38 +414,10 @@ async function detectWordPressSites(): Promise<WordPressSite[]> {
 
 async function createBasicStructure(themePath: string, config: ThemeConfig) {
   // Create package.json
-  const packageJson = {
-    name: config.slug,
-    version: '1.0.0',
-    description: config.description,
-    author: config.author,
-    license: 'GPL-3.0-or-later',
-    type: 'module',
-    scripts: {
-      dev: 'vite',
-      build: 'vite build',
-      preview: 'vite preview',
-    },
-    dependencies: {
-      '@wordpress/block-editor': '^12.19.0',
-      '@wordpress/blocks': '^12.28.0',
-      '@wordpress/components': '^27.0.0',
-      '@wordpress/element': '^5.28.0',
-      '@wordpress/i18n': '^4.51.0',
-    },
-    devDependencies: {
-      '@stratawp/cli': '^0.2.0',
-      '@stratawp/vite-plugin': '^0.2.0',
-      '@vitejs/plugin-react': '^4.2.1',
-      vite: '^5.0.10',
-      typescript: config.typescript ? '^5.3.3' : undefined,
-    },
-    stratawp: {
-      createdWith: getCliVersion(),
-      template: config.template,
-      createdAt: new Date().toISOString(),
-    },
-  }
+  const packageJson = buildMinimalPackageJson(config, {
+    cliVersion: getCliVersion(),
+    templateDependencies: getTemplateDependencies(),
+  })
 
   await fs.writeJson(path.join(themePath, 'package.json'), packageJson, { spaces: 2 })
 
@@ -533,18 +509,7 @@ export default defineConfig({
   await fs.writeFile(path.join(themePath, 'vite.config.ts'), viteConfig)
 
   // Create functions.php
-  const functionsPhp = `<?php
-/**
- * Theme functions
- */
-
-if (!defined('ABSPATH')) {
-    exit;
-}
-
-// Load Vite assets
-require_once get_template_directory() . '/inc/vite-assets.php';
-`
+  const functionsPhp = buildMinimalFunctionsPhp(config.slug)
 
   await fs.writeFile(path.join(themePath, 'functions.php'), functionsPhp)
 

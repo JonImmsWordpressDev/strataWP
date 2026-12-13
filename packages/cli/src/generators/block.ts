@@ -5,7 +5,8 @@
  * Every StrataWP block is dynamic: it renders on the front end via a
  * server-side `render.php` callback (declared as `render` in block.json). The
  * framework ships no static (save.js / save.tsx) blocks, so the generator
- * always emits a render.php and never a save component.
+ * always emits a render.php; index.tsx registers the editor `edit` component
+ * with `save: () => null`, so no saved markup exists.
  */
 import type { GeneratedFile, GenerateResult } from './types'
 
@@ -34,11 +35,23 @@ function buildBlockConfig(name: string, slug: string, namespace: string, categor
       align: true,
     },
     attributes: {},
-    editorScript: 'file:./edit.tsx',
+    editorScript: 'file:./index.tsx',
     render: 'file:./render.php',
     style: 'file:./style.css',
   }
   return JSON.stringify(config, null, 2)
+}
+
+function buildBlockIndex(): string {
+  return `import { registerBlockType } from '@wordpress/blocks'
+import metadata from './block.json'
+import Edit from './edit'
+
+registerBlockType(metadata.name, {
+  edit: Edit,
+  save: () => null, // Dynamic block, rendered by render.php
+})
+`
 }
 
 function buildBlockEdit(name: string, framework: string): string {
@@ -64,7 +77,8 @@ export default function Edit() {
 function buildBlockRender(name: string, namespace: string, framework: string): string {
   const useTailwind = framework === 'tailwind'
   const useUno = framework === 'unocss'
-  const classes = useTailwind || useUno ? ' class="p-4 bg-gray-100 rounded-lg"' : ''
+  const wrapperArgs =
+    useTailwind || useUno ? "array( 'class' => 'p-4 bg-gray-100 rounded-lg' )" : ''
   const headingClasses = useTailwind || useUno ? ' class="text-2xl font-bold mb-2"' : ''
 
   return `<?php
@@ -76,10 +90,10 @@ function buildBlockRender(name: string, namespace: string, framework: string): s
  * @return string Rendered block
  */
 
-$block_wrapper_attributes = get_block_wrapper_attributes();
+$block_wrapper_attributes = get_block_wrapper_attributes(${wrapperArgs ? ` ${wrapperArgs} ` : ''});
 ?>
 
-<div <?php echo $block_wrapper_attributes; ?>${classes}>
+<div <?php echo $block_wrapper_attributes; ?>>
   <h3${headingClasses}><?php echo esc_html__( '${name}', '${namespace}' ); ?></h3>
   <!-- Add your dynamic content here -->
 </div>
@@ -131,6 +145,10 @@ export function generateBlock(options: GenerateBlockOptions): GenerateResult {
       content: buildBlockConfig(name, slug, namespace, category),
     },
     {
+      path: `${dir}/index.tsx`,
+      content: buildBlockIndex(),
+    },
+    {
       path: `${dir}/edit.tsx`,
       content: buildBlockEdit(name, styleFramework),
     },
@@ -147,6 +165,7 @@ export function generateBlock(options: GenerateBlockOptions): GenerateResult {
   const messages = [
     `Block "${name}" created!`,
     `  ${dir}/block.json`,
+    `  ${dir}/index.tsx`,
     `  ${dir}/edit.tsx`,
     `  ${dir}/render.php`,
     `  ${dir}/style.css`,

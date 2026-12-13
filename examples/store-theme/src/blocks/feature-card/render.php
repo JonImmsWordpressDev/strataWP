@@ -25,9 +25,9 @@ $wrapper_attributes = get_block_wrapper_attributes(
 		</span>
 	</div>
 	<h3 class="feature-title">
-		<?php echo esc_html( $block_title ); ?>
+		<?php echo wp_kses_post( $block_title ); ?>
 	</h3>
 	<p class="feature-description">
-		<?php echo esc_html( $description ); ?>
+		<?php echo wp_kses_post( $description ); ?>
 	</p>
 </div>

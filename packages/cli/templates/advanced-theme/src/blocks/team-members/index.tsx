@@ -1,13 +1,25 @@
 import { registerBlockType } from '@wordpress/blocks'
 import { InspectorControls, useBlockProps } from '@wordpress/block-editor'
-import { PanelBody, RangeControl, ToggleControl } from '@wordpress/components'
+import { PanelBody, Placeholder, RangeControl, ToggleControl } from '@wordpress/components'
 import { __ } from '@wordpress/i18n'
+import ServerSideRender from '@wordpress/server-side-render'
 
 interface Attributes {
   columns: number
   postsPerPage: number
   department: string
   showBio: boolean
+}
+
+/** Shown in the editor when render.php returns no markup. */
+function EmptyResponsePlaceholder() {
+  return (
+    <Placeholder
+      icon="groups"
+      label={__('Team Members', 'strata-advanced')}
+      instructions={__('No team members yet. Add some under Team.', 'strata-advanced')}
+    />
+  )
 }
 
 registerBlockType('strata-advanced/team-members', {
@@ -52,15 +64,11 @@ registerBlockType('strata-advanced/team-members', {
         </InspectorControls>
 
         <div {...blockProps}>
-          <div className="block-placeholder">
-            <span className="dashicon dashicons-groups"></span>
-            <h3>{__('Team Members', 'strata-advanced')}</h3>
-            <p>
-              {__('Displaying team members in ', 'strata-advanced')}
-              {attributes.columns}
-              {__(' columns', 'strata-advanced')}
-            </p>
-          </div>
+          <ServerSideRender
+            block="strata-advanced/team-members"
+            attributes={attributes}
+            EmptyResponsePlaceholder={EmptyResponsePlaceholder}
+          />
         </div>
       </>
     )

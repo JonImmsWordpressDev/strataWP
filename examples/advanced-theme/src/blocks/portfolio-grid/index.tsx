@@ -1,7 +1,8 @@
 import { registerBlockType } from '@wordpress/blocks'
 import { InspectorControls, useBlockProps } from '@wordpress/block-editor'
-import { PanelBody, RangeControl, SelectControl } from '@wordpress/components'
+import { PanelBody, Placeholder, RangeControl, SelectControl } from '@wordpress/components'
 import { __ } from '@wordpress/i18n'
+import ServerSideRender from '@wordpress/server-side-render'
 
 interface Attributes {
   columns: number
@@ -9,6 +10,17 @@ interface Attributes {
   category: string
   orderBy: string
   order: string
+}
+
+/** Shown in the editor when render.php returns no markup. */
+function EmptyResponsePlaceholder() {
+  return (
+    <Placeholder
+      icon="portfolio"
+      label={__('Portfolio Grid', 'strata-advanced')}
+      instructions={__('No portfolio items yet. Add some under Portfolio.', 'strata-advanced')}
+    />
+  )
 }
 
 registerBlockType('strata-advanced/portfolio-grid', {
@@ -67,17 +79,11 @@ registerBlockType('strata-advanced/portfolio-grid', {
         </InspectorControls>
 
         <div {...blockProps}>
-          <div className="block-placeholder">
-            <span className="dashicon dashicons-portfolio"></span>
-            <h3>{__('Portfolio Grid', 'strata-advanced')}</h3>
-            <p>
-              {__('Displaying ', 'strata-advanced')}
-              {attributes.postsPerPage}
-              {__(' portfolio items in ', 'strata-advanced')}
-              {attributes.columns}
-              {__(' columns', 'strata-advanced')}
-            </p>
-          </div>
+          <ServerSideRender
+            block="strata-advanced/portfolio-grid"
+            attributes={attributes}
+            EmptyResponsePlaceholder={EmptyResponsePlaceholder}
+          />
         </div>
       </>
     )

@@ -11,6 +11,7 @@ describe('generateBlock', () => {
     })
     const paths = result.files.map((f) => f.path)
     expect(paths).toContain('src/blocks/hero/block.json')
+    expect(paths).toContain('src/blocks/hero/index.tsx')
     expect(paths).toContain('src/blocks/hero/edit.tsx')
     expect(paths).toContain('src/blocks/hero/render.php')
     expect(paths).toContain('src/blocks/hero/style.css')
@@ -109,5 +110,33 @@ describe('generateBlock', () => {
         styleFramework: 'none',
       })
     ).not.toThrow()
+  })
+
+  const opts = (styleFramework: 'none' | 'tailwind' | 'unocss') => ({
+    name: 'Hero',
+    namespace: 'my-theme',
+    category: 'common',
+    styleFramework,
+  })
+  const file = (r: ReturnType<typeof generateBlock>, p: string) =>
+    r.files.find((f) => f.path.endsWith(p))!.content
+
+  it('index.tsx registers the block dynamically', () => {
+    const index = file(generateBlock(opts('none')), '/index.tsx')
+    expect(index).toContain('registerBlockType(metadata.name')
+    expect(index).toContain('save: () => null')
+  })
+
+  it('block.json editorScript is the index entry', () => {
+    const json = JSON.parse(file(generateBlock(opts('none')), '/block.json'))
+    expect(json.editorScript).toBe('file:./index.tsx')
+  })
+
+  it('framework classes go through get_block_wrapper_attributes, never a second class attribute', () => {
+    const render = file(generateBlock(opts('tailwind')), '/render.php')
+    expect(render).toContain(
+      "get_block_wrapper_attributes( array( 'class' => 'p-4 bg-gray-100 rounded-lg' ) )"
+    )
+    expect(render).not.toMatch(/attributes; \?>\s+class=/)
   })
 })
