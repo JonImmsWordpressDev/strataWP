@@ -84,6 +84,29 @@
         }
     }
 
+    /* Add to cart button printed by the add-to-cart-form block */
+    button.button {
+        border-radius: 4px;
+        padding: 12px 24px;
+        font-weight: 600;
+        transition: all 0.3s ease;
+
+        &:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+    }
+
+    /* Sale flash printed by the product-image-gallery block */
+    span.onsale {
+        min-height: 3em;
+        min-width: 3em;
+        padding: 0.5em;
+        font-size: 1em;
+        font-weight: 700;
+        border-radius: 50%;
+    }
+
     /* Checkout Page */
     form.checkout {
         .woocommerce-checkout-review-order {
