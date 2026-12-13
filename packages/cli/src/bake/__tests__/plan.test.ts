@@ -361,15 +361,19 @@ describe('buildPlan', () => {
 
     it('ignores a manifest key with an unsafe slug without reading outside the theme', async () => {
       const dir = themeDir()
-      fs.outputFileSync(path.join(dir, '..', 'x.html'), upload)
-      const manifest = manifestWith({
-        openFlags: [{ key: 'part:../x', kind: 'uploads-url', line: 1, detail: 'a' }],
-        menus: { '6': { hash: 'stale', inlinedInto: ['parts/../x.html'] } },
-      })
-      const result = await plan(dir, manifest)
-      expect(result.openFlags).toEqual([])
-      expect(result.openMenus).toHaveLength(1)
-      fs.removeSync(path.join(dir, '..', 'x.html'))
+      const outside = path.join(dir, '..', 'x.html')
+      fs.outputFileSync(outside, upload)
+      try {
+        const manifest = manifestWith({
+          openFlags: [{ key: 'part:../../x', kind: 'uploads-url', line: 1, detail: 'a' }],
+          menus: { '6': { hash: 'stale', inlinedInto: ['parts/../../x.html'] } },
+        })
+        const result = await plan(dir, manifest)
+        expect(result.openFlags).toEqual([])
+        expect(result.openMenus).toHaveLength(1)
+      } finally {
+        fs.removeSync(outside)
+      }
     })
 
     it('drops a menu whose only inlined file was cleared, keeps one still pending', async () => {
