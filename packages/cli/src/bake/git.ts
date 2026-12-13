@@ -22,3 +22,16 @@ export async function fileCommittedAt(themeDir: string, relPath: string): Promis
     return null
   }
 }
+
+/** True when `themeDir` is inside a git work tree. */
+export async function isGitRepo(themeDir: string): Promise<boolean> {
+  try {
+    const result = await execa('git', ['rev-parse', '--is-inside-work-tree'], {
+      cwd: themeDir,
+      shell: false,
+    })
+    return result.stdout.trim() === 'true'
+  } catch {
+    return false
+  }
+}

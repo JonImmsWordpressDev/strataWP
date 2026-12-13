@@ -3,7 +3,7 @@ import { execFileSync } from 'child_process'
 import fs from 'fs-extra'
 import os from 'os'
 import path from 'path'
-import { fileCommittedAt } from '../git'
+import { fileCommittedAt, isGitRepo } from '../git'
 
 const dirs: string[] = []
 const tmp = () => {
@@ -25,7 +25,22 @@ describe('fileCommittedAt', () => {
     fs.writeFileSync(path.join(dir, 'a.html'), 'one')
     git(dir, ['add', 'a.html'])
     const date = '2026-11-19T10:00:00+00:00'
-    git(dir, ['commit', '-q', '-m', 'a'], { GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date })
+    git(
+      dir,
+      [
+        '-c',
+        'commit.gpgsign=false',
+        '-c',
+        'user.name=t',
+        '-c',
+        'user.email=t@example.com',
+        'commit',
+        '-q',
+        '-m',
+        'a',
+      ],
+      { GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date }
+    )
 
     const got = await fileCommittedAt(dir, 'a.html')
     expect(got).not.toBeNull()
@@ -39,5 +54,14 @@ describe('fileCommittedAt', () => {
     const dir = tmp()
     fs.writeFileSync(path.join(dir, 'a.html'), 'one')
     expect(await fileCommittedAt(dir, 'a.html')).toBeNull()
+  })
+})
+
+describe('isGitRepo', () => {
+  it('is true inside a work tree and false outside one', async () => {
+    const dir = tmp()
+    expect(await isGitRepo(dir)).toBe(false)
+    git(dir, ['init', '-q'])
+    expect(await isGitRepo(dir)).toBe(true)
   })
 })

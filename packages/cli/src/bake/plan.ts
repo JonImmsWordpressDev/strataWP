@@ -45,6 +45,8 @@ export interface BuildPlanInput {
   manifest: BakeManifest | null
   only?: OnlyKind[]
   committedAt: (relPath: string) => Promise<string | null>
+  /** Whether the theme folder is in a git work tree. Assumed true when not given. */
+  inGit?: () => Promise<boolean>
 }
 
 function wanted(only: OnlyKind[] | undefined, kind: ItemKind): boolean {
@@ -174,7 +176,12 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
   }
 
   if (filesWithoutDate.length > 0 && filesWithoutDate.every(Boolean)) {
-    warnings.push('the theme folder is not in git, so no date suggestions can be made')
+    const inGit = input.inGit ? await input.inGit() : true
+    warnings.push(
+      inGit
+        ? 'no listed theme file has a commit date (uncommitted changes?)'
+        : 'the theme folder is not in git, so no date suggestions can be made'
+    )
   }
 
   const openMenus: BakePlan['openMenus'] = []

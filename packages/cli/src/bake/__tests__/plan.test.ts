@@ -58,12 +58,26 @@ describe('buildPlan', () => {
       snapshot: { ...snapshot, site: { ...snapshot.site, activeStylesheet: 'other' } },
       manifest: null,
       committedAt: async () => null,
+      inGit: async () => false,
     })
     expect(plan.warnings).toEqual([
       "the site's active theme is other; planning for example-theme",
       'the theme folder is not in git, so no date suggestions can be made',
     ])
     expect(plan.items.every((i) => i.classification.status === 'conflict')).toBe(true)
+    expect(plan.items[0].classification.reason).toBe('file has no commit date')
+  })
+
+  it('says uncommitted changes, not "not in git", when the folder is in git', async () => {
+    const plan = await buildPlan({
+      environment: 'local',
+      themeDir: themeDir(),
+      snapshot,
+      manifest: null,
+      committedAt: async () => null,
+      inGit: async () => true,
+    })
+    expect(plan.warnings).toEqual(['no listed theme file has a commit date (uncommitted changes?)'])
     expect(plan.items[0].classification.reason).toBe('file has no commit date')
   })
 
