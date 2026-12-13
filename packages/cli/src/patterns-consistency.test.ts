@@ -180,6 +180,81 @@ describe.each(THEME_DIRS)('$label', ({ label, theme, dir }) => {
   })
 })
 
+/** Block markup files of a theme: patterns, block templates and parts. */
+function blockMarkupFiles(dir: string): string[] {
+  const walk = (d: string): string[] =>
+    fs.readdirSync(d, { withFileTypes: true }).flatMap((entry) => {
+      const full = path.join(d, entry.name)
+      return entry.isDirectory() ? walk(full) : [full]
+    })
+  const under = (sub: string, ext: string) =>
+    fs.existsSync(path.join(dir, sub))
+      ? walk(path.join(dir, sub)).filter((f) => f.endsWith(ext))
+      : []
+  const flat = (sub: string, ext: string) =>
+    under(sub, ext).filter((f) => path.dirname(f) === path.join(dir, sub))
+  return [...under('patterns', '.php'), ...flat('templates', '.html'), ...flat('parts', '.html')]
+}
+
+/** The parsed JSON of every block comment in some markup (PHP tags become "X"). */
+function blockAttributes(source: string): Array<Record<string, any>> {
+  // PHP inside a JSON string becomes plain text; PHP standing alone becomes a string.
+  const clean = source.replace(/(?<=")<\?php.*?\?>(?=")/gs, 'X').replace(/<\?php.*?\?>/gs, '"X"')
+  const parsed: Array<Record<string, any>> = []
+  for (const m of clean.matchAll(/<!--\s+wp:[a-z0-9/-]+\s+(\{.*?\})\s+\/?-->/gs)) {
+    try {
+      parsed.push(JSON.parse(m[1]))
+    } catch {
+      // WordPress ignores a comment whose JSON is invalid, so its attributes are empty.
+    }
+  }
+  return parsed
+}
+
+const DEAD_CLASSES = [
+  'site-content',
+  'stacked',
+  'welcome',
+  'post-meta',
+  'entry-footer',
+  'entry-comments',
+  'is-style-outline-background',
+]
+
+describe.each(THEME_DIRS)('$label markup', ({ label, dir }) => {
+  const files = blockMarkupFiles(dir)
+
+  it(`${label} uses only named spacing presets`, () => {
+    for (const file of files) {
+      const source = read(file)
+      expect(source, path.relative(dir, file)).not.toMatch(/var:preset\|spacing\|\d/)
+      expect(source, path.relative(dir, file)).not.toMatch(/--wp--preset--spacing--\d/)
+    }
+  })
+
+  it(`${label} keeps colours in block attributes, not in style`, () => {
+    for (const file of files) {
+      for (const attrs of blockAttributes(read(file))) {
+        const style = attrs.style ?? {}
+        const where = path.relative(dir, file)
+        expect(style.backgroundColor, `${where} style.backgroundColor`).toBeUndefined()
+        const text = style.color?.text
+        const literal = typeof text === 'string' && !text.startsWith('var:preset|')
+        expect(literal, `${where} literal style.color.text`).toBe(false)
+      }
+    }
+  })
+
+  it(`${label} has no dead classNames`, () => {
+    const dead = new RegExp(
+      `(?:"className":"[^"]*|\\bclass="[^"]*)(?<![\\w-])(?:${DEAD_CLASSES.join('|')})(?![\\w-])`
+    )
+    for (const file of files) {
+      expect(read(file), path.relative(dir, file)).not.toMatch(dead)
+    }
+  })
+})
+
 describe('packaging', () => {
   it('release zip and deploy ship styles/', () => {
     const release = read(path.join(repoRoot, '.github', 'workflows', 'release-theme.yml'))

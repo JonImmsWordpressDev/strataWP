@@ -14,8 +14,8 @@
 			<!-- wp:group {"tagName":"header","style":{"spacing":{"blockGap":"10px"}},"className":"entry-header"} -->
 			<header class="wp-block-group entry-header">
 				<!-- wp:post-title {"isLink":true} /-->
-				<!-- wp:group {"style":{"spacing":{"blockGap":"5px","margin":{"bottom":"30px"}},"typography":{"fontSize":"18px"}},"className":"post-meta","layout":{"type":"flex"}} -->
-				<div class="wp-block-group post-meta" style="margin-bottom:30px;font-size:18px">
+				<!-- wp:group {"style":{"spacing":{"blockGap":"5px","margin":{"bottom":"30px"}},"typography":{"fontSize":"18px"}},"layout":{"type":"flex"}} -->
+				<div class="wp-block-group" style="margin-bottom:30px;font-size:18px">
 					<!-- wp:post-date /-->
 					<!-- wp:paragraph -->
 					<p>·</p>
