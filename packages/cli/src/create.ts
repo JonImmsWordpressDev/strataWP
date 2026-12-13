@@ -11,6 +11,7 @@ import validatePackageName from 'validate-npm-package-name'
 import { customizeTheme, type ThemeConfig } from './customize-theme.js'
 import { getCliVersion } from './version.js'
 import { setupCompanionPlugin } from './utils/companion-plugin.js'
+import { buildMinimalFunctionsPhp } from './minimal-functions.js'
 import {
   HEADLESS_TEMPLATES,
   enableHeadlessComponent,
@@ -18,6 +19,8 @@ import {
   frontendDirName,
   scaffoldHeadlessFrontend,
 } from './utils/headless.js'
+
+export { buildMinimalFunctionsPhp }
 
 /** Bundled template directory for each template choice (`minimal` is built from scratch). */
 const TEMPLATE_DIRS = {
@@ -486,9 +489,6 @@ Built with [StrataWP](https://github.com/JonImmsWordpressDev/StrataWP)
   const viteConfig = `import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { strataWP } from '@stratawp/vite-plugin'
-import { buildMinimalFunctionsPhp } from './minimal-functions'
-
-export { buildMinimalFunctionsPhp }
 
 export default defineConfig({
   plugins: [
