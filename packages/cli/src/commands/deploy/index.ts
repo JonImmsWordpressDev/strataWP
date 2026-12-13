@@ -15,7 +15,7 @@ import { SSHDeployer } from '../../deployers/ssh'
 import type { BaseDeployer, PostDeployResult, ValidationCheck } from '../../deployers/base'
 import { SnapshotManager } from '@stratawp/sync'
 import { readManifest } from '../../bake/manifest'
-import { clearBaked } from '../bake'
+import { ClearManifestError, clearBaked } from '../bake'
 
 export interface DeployOptions {
   build?: boolean
@@ -98,12 +98,24 @@ async function clearQueuedCopies(
     }
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
-    console.log(chalk.red(`Clearing the baked database copies failed: ${detail}`))
-    console.log(
-      chalk.yellow(
-        `The deploy itself succeeded. Run stratawp bake:clear ${environment} to try the clear again.`
+    if (options.dryRun) {
+      console.log(chalk.yellow(`Could not list the queued database copies: ${detail}`))
+    } else if (error instanceof ClearManifestError) {
+      // The clear ran: re-running bake:clear is not the fix, editing the manifest is.
+      console.log(chalk.red(detail))
+      console.log(
+        chalk.yellow(
+          'The deploy itself succeeded and the clear ran; only the manifest is out of date.'
+        )
       )
-    )
+    } else {
+      console.log(chalk.red(`Clearing the baked database copies failed: ${detail}`))
+      console.log(
+        chalk.yellow(
+          `The deploy itself succeeded. Run stratawp bake:clear ${environment} to try the clear again.`
+        )
+      )
+    }
   }
 }
 

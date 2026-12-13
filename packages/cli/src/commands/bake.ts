@@ -450,6 +450,27 @@ export interface ClearBakedDeps {
   inGit?: () => Promise<boolean>
   /** Asks the yes/no question when `confirm` is 'ask'. */
   ask?: (message: string) => Promise<boolean>
+  /** Writes the updated manifest (default: an atomic write in the theme folder). */
+  writeManifest?: (themeDir: string, manifest: BakeManifest) => Promise<void>
+}
+
+/**
+ * The clear ran on the site but `.stratawp-bake.json` could not be updated. `keys` are the
+ * entries to remove from the environment's pendingClear by hand.
+ */
+export class ClearManifestError extends BakeError {
+  constructor(
+    readonly environment: string,
+    readonly keys: string[],
+    detail: string
+  ) {
+    super(
+      `The clear ran, but ${MANIFEST_FILE} could not be updated (${detail}). ` +
+        `Remove these keys from environments.${environment}.pendingClear by hand, then commit it: ` +
+        keys.join(', ')
+    )
+    this.name = 'ClearManifestError'
+  }
 }
 
 export interface ClearBakedResult {
@@ -563,11 +584,8 @@ export async function clearBaked(
     ready.length > 0
       ? await (deps.runClear ?? runClear)(env, slug, ready)
       : { cleared: [], failed: [] }
-  const drop = [...result.cleared.map((c) => c.key), ...gone]
-  if (drop.length > 0) {
-    await writeManifestAtomic(themeDir, clearedManifest(manifest, environment, drop))
-  }
-
+  // Print what was cleared before the manifest write, so a failed write never hides the post
+  // IDs, the restore commands or the styles backup.
   for (const c of result.cleared) {
     if (c.action === 'reset') {
       console.log(`reset Global Styles (post ${c.postId})`)
@@ -583,7 +601,20 @@ export async function clearBaked(
     }
   }
   for (const f of result.failed) console.log(chalk.red(`failed ${f.key}: ${f.reason}`))
-  if (drop.length > 0) console.log('Commit .stratawp-bake.json.')
+
+  const drop = [...result.cleared.map((c) => c.key), ...gone]
+  if (drop.length > 0) {
+    try {
+      await (deps.writeManifest ?? writeManifestAtomic)(
+        themeDir,
+        clearedManifest(manifest, environment, drop)
+      )
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      throw new ClearManifestError(environment, drop, detail)
+    }
+    console.log('Commit .stratawp-bake.json.')
+  }
   return { ...counts, cleared: result.cleared.length, failed: result.failed.length }
 }
 

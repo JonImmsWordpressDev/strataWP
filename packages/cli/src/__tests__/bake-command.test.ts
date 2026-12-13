@@ -799,6 +799,32 @@ describe('bakeClearCommand', () => {
     expect(fs.readFileSync(path.join(cwd, '.stratawp-bake.json'), 'utf8')).toBe(before)
   })
 
+  it('prints what it cleared even when the manifest cannot be written, lists the keys, and exits 1', async () => {
+    capture()
+    const cwd = clearTheme()
+    const before = fs.readFileSync(path.join(cwd, '.stratawp-bake.json'), 'utf8')
+    const writeManifest = vi.fn(async () => {
+      throw new Error('EACCES: permission denied')
+    })
+    await bakeClearCommand('local', { yes: true, verbose: true }, deps(cwd, { writeManifest }))
+    expect(writeManifest).toHaveBeenCalledTimes(1)
+    expect(process.exitCode).toBe(1)
+    expect(out()).toContain(
+      'trashed template:single (post 41) — restore with: wp post untrash 41 && wp post update 41 --post_status=publish'
+    )
+    expect(out()).toContain('reset Global Styles (post 43)')
+    expect(out()).toContain('previous Global Styles content (post 43): ')
+    expect(out()).toContain(
+      'The clear ran, but .stratawp-bake.json could not be updated (EACCES: permission denied). ' +
+        'Remove these keys from environments.local.pendingClear by hand, then commit it: ' +
+        'template:single, part:footer, styles, template:old-landing'
+    )
+    expect(out()).not.toContain('Commit .stratawp-bake.json.')
+    // The results come before the error.
+    expect(out().indexOf('trashed template:single')).toBeLessThan(out().indexOf('The clear ran'))
+    expect(fs.readFileSync(path.join(cwd, '.stratawp-bake.json'), 'utf8')).toBe(before)
+  })
+
   it('--verbose prints the reset styles record on one line', async () => {
     capture()
     const cwd = clearTheme()

@@ -58,6 +58,7 @@ vi.mock('../deployers/ftp', () => ({
 vi.mock('@stratawp/sync', () => ({ SnapshotManager: class {} }))
 
 import { deployCommand } from '../commands/deploy/index'
+import { ClearManifestError } from '../commands/bake'
 
 const manifest = (pendingClear: Array<{ key: string; dbHash: string }>) => ({
   version: 1,
@@ -165,6 +166,31 @@ describe('deploy and the baked database copies', () => {
     expect(out()).toContain('Could not clear environment "production": boom')
     expect(out()).toMatch(/The deploy itself succeeded/)
     expect(out()).toContain('Deployment successful!')
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('a clear that ran but could not update the manifest says so, and the deploy still succeeds', async () => {
+    clearBaked.mockRejectedValue(
+      new ClearManifestError('production', ['template:single', 'styles'], 'EACCES')
+    )
+    await deployCommand('production', { ...base, force: true, clearBaked: true }, { clearBaked })
+    expect(out()).toContain(
+      'Remove these keys from environments.production.pendingClear by hand, then commit it: template:single, styles'
+    )
+    expect(out()).toContain(
+      'The deploy itself succeeded and the clear ran; only the manifest is out of date.'
+    )
+    expect(out()).not.toMatch(/Clearing the baked database copies failed|try the clear again/)
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('a dry-run listing that fails is worded as a listing failure', async () => {
+    clearBaked.mockRejectedValue(new Error('Could not read environment "production": boom'))
+    await deployCommand('production', { ...base, dryRun: true }, { clearBaked })
+    expect(out()).toContain(
+      'Could not list the queued database copies: Could not read environment "production": boom'
+    )
+    expect(out()).not.toMatch(/Clearing the baked database copies failed/)
     expect(process.exitCode).toBeUndefined()
   })
 
