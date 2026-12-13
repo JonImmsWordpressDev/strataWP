@@ -141,11 +141,6 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
     const key = `${kind}:${t.slug}`
     const fileContent = await readFileOrNull(path.join(themeDir, file))
     const committed = fileContent === null ? null : await committedAt(file)
-    if (fileContent !== null && flaggedKeys.has(key)) {
-      for (const r of scanReferences(fileContent, snapshot.site.homeUrl)) {
-        openFlags.push({ key, file, kind: r.kind, line: r.line, detail: r.detail })
-      }
-    }
     const classification = classifyItem({
       dbContent: t.content,
       dbModifiedGmt: t.modifiedGmt,
@@ -217,6 +212,21 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
     }
   }
 
+  // Open flags of templates and parts come from the manifest, not the snapshot: a cleared database
+  // copy leaves the key flagged until the theme file is fixed. A key whose file is gone has none.
+  for (const key of flaggedKeys) {
+    const m = /^(template|part):(.+)$/.exec(key)
+    if (!m) continue
+    const kind = m[1] as ItemKind
+    if (!wanted(only, kind)) continue
+    const file = `${kind === 'template' ? 'templates' : 'parts'}/${m[2]}.html`
+    const fileContent = await readFileOrNull(path.join(themeDir, file))
+    if (fileContent === null) continue
+    for (const r of scanReferences(fileContent, snapshot.site.homeUrl)) {
+      openFlags.push({ key, file, kind: r.kind, line: r.line, detail: r.detail })
+    }
+  }
+
   // Open styles flags: the URLs still in theme.json's settings and styles, by theme.json line.
   if (wanted(only, 'styles') && flaggedKeys.has('styles')) {
     const text = await readFileOrNull(path.join(themeDir, 'theme.json'))
@@ -275,8 +285,24 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
       refreshed.add(`${menu.id}:${item.file}`)
     }
   }
+  // A file whose key was cleared (no database copy, nothing pending) can no longer be refreshed
+  // from the site, so it does not keep the menu open.
+  const siteKeys = new Set(
+    (snapshot.templates as SiteItem[]).map(
+      (t) => `${t.type === 'wp_template' ? 'template' : 'part'}:${t.slug}`
+    )
+  )
+  const pendingKeys = new Set((manifestEnv?.pendingClear ?? []).map((c) => c.key))
+  const isCleared = (file: string): boolean => {
+    const m = /^(templates|parts)\/(.+)\.html$/.exec(file)
+    if (!m) return false
+    const key = `${m[1] === 'templates' ? 'template' : 'part'}:${m[2]}`
+    return !siteKeys.has(key) && !pendingKeys.has(key)
+  }
   const openMenus = editedMenus.filter(
-    (m) => m.inlinedInto.length === 0 || m.inlinedInto.some((f) => !refreshed.has(`${m.id}:${f}`))
+    (m) =>
+      m.inlinedInto.length === 0 ||
+      m.inlinedInto.some((f) => !refreshed.has(`${m.id}:${f}`) && !isCleared(f))
   )
 
   return {

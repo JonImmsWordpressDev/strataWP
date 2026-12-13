@@ -323,6 +323,51 @@ describe('buildPlan', () => {
     )
   })
 
+  describe('after the database copy is cleared', () => {
+    const upload = '<img src="https://example.com/wp-content/uploads/a.png" alt=""/>'
+    const manifestWith = (extra: Partial<BakeManifest['environments'][string]>): BakeManifest => ({
+      version: 1,
+      environments: {
+        local: {
+          items: {},
+          menus: {},
+          pendingClear: [],
+          openFlags: [{ key: 'part:sidebar', kind: 'uploads', line: 1, detail: 'a' }],
+          ...extra,
+        },
+      },
+    })
+    const plan = (dir: string, manifest: BakeManifest, only?: Array<'templates' | 'parts'>) =>
+      buildPlan({ environment: 'local', themeDir: dir, snapshot, manifest, committedAt, only })
+
+    it('keeps listing flags for a file whose item is no longer on the site', async () => {
+      const result = await plan(themeDir({ 'parts/sidebar.html': upload }), manifestWith({}))
+      expect(result.openFlags).toEqual([
+        {
+          key: 'part:sidebar',
+          file: 'parts/sidebar.html',
+          kind: 'uploads-url',
+          line: 1,
+          detail: expect.any(String),
+        },
+      ])
+    })
+
+    it('lists nothing when the file is gone, and respects --only', async () => {
+      expect((await plan(themeDir(), manifestWith({}))).openFlags).toEqual([])
+      const dir = themeDir({ 'parts/sidebar.html': upload })
+      expect((await plan(dir, manifestWith({}), ['templates'])).openFlags).toEqual([])
+    })
+
+    it('drops a menu whose only inlined file was cleared, keeps one still pending', async () => {
+      const menus = { '6': { hash: 'stale', inlinedInto: ['parts/sidebar.html'] } }
+      const dir = themeDir({ 'parts/sidebar.html': upload })
+      expect((await plan(dir, manifestWith({ menus }))).openMenus).toEqual([])
+      const pending = manifestWith({ menus, pendingClear: [{ key: 'part:sidebar', dbHash: 'h' }] })
+      expect((await plan(dir, pending)).openMenus).toHaveLength(1)
+    })
+  })
+
   it('lists URLs in the Global Styles record as flags, and rescans theme.json for open styles flags', async () => {
     const bg = 'https://example.com/wp-content/uploads/2026/01/bg.jpg'
     const record = JSON.stringify({
