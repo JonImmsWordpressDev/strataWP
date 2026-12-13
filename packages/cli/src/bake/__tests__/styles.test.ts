@@ -32,6 +32,48 @@ describe('styles helpers', () => {
     expect(stylesInStep(user!, theme)).toBe(true)
   })
 
+  it('compares the theme origin of a preset list with the flat theme.json array', () => {
+    const inStep = userStyles(
+      JSON.stringify({
+        settings: { color: { palette: { theme: [{ slug: 'a', color: '#111' }] } } },
+      })
+    )
+    expect(stylesInStep(inStep!, theme)).toBe(true)
+    const changed = userStyles(
+      JSON.stringify({
+        settings: { color: { palette: { theme: [{ slug: 'a', color: '#999' }] } } },
+      })
+    )
+    expect(stylesInStep(changed!, theme)).toBe(false)
+    const custom = userStyles(
+      JSON.stringify({
+        settings: { color: { palette: { custom: [{ slug: 'z', color: '#000' }] } } },
+      })
+    )
+    expect(stylesInStep(custom!, theme)).toBe(false)
+  })
+
+  it('handles preset lists under blocks and a theme key in theme.json', () => {
+    const user = userStyles(
+      JSON.stringify({
+        settings: {
+          blocks: {
+            'core/button': { color: { palette: { theme: [{ slug: 'a', color: '#111' }] } } },
+          },
+        },
+      })
+    )
+    const file = {
+      settings: {
+        blocks: {
+          'core/button': { color: { palette: { theme: [{ slug: 'a', color: '#111' }] } } },
+        },
+      },
+    }
+    expect(stylesInStep(user!, file)).toBe(true)
+    expect(stylesInStep(user!, { settings: { blocks: {} } })).toBe(false)
+  })
+
   it('is not in step when a value differs', () => {
     const user = userStyles(JSON.stringify({ styles: { color: { text: '#333' } } }))
     expect(stylesInStep(user!, theme)).toBe(false)

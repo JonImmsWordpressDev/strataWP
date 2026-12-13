@@ -76,4 +76,14 @@ describe('formatPlanText', () => {
     // eslint-disable-next-line no-control-regex
     expect(text).not.toMatch(/\u001b/)
   })
+
+  it('labels plugin templates', () => {
+    const text = formatPlanText({
+      ...plan,
+      items: [{ ...plan.items[0], plugin: 'example-plugin' }],
+      driftCount: 1,
+    })
+    expect(text).toContain('(plugin template (example-plugin))')
+    expect(formatPlanText(plan)).not.toContain('plugin template')
+  })
 })

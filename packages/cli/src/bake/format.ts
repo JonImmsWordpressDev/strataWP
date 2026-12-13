@@ -72,6 +72,7 @@ function itemLines(item: PlanItem, fileWidth: number, reasonWidth: number): stri
   if (c.suggested) {
     line += ` (suggested, first contact: database ${day(item.dbModifiedGmt)}, file ${day(item.fileCommittedAt)})`
   }
+  if (item.plugin) line += ` (plugin template (${item.plugin}))`
   const notes = [...new Set(item.references.filter((r) => r.fixable).map(fixNote))]
   if (notes.length) line += ` (${notes.join(', ')})`
   const out = [line]

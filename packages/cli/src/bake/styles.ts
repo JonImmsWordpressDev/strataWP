@@ -48,11 +48,54 @@ function getAt(root: unknown, p: string[]): unknown {
   return cur
 }
 
-/** True when every leaf of `user` equals the same path in `themeJson`. Arrays compare whole. */
+const PRESET_PATHS = [
+  'color.palette',
+  'color.gradients',
+  'color.duotone',
+  'typography.fontSizes',
+  'typography.fontFamilies',
+  'spacing.spacingSizes',
+  'shadow.presets',
+].map((p) => p.split('.'))
+
+const ORIGINS = ['theme', 'custom', 'default']
+
+/**
+ * If `p` is a leaf inside a preset list of a Global Styles record, which has one array per
+ * origin (`settings.color.palette.theme`), the path of the list and the origin. Preset lists
+ * also exist under `settings.blocks.<name>`.
+ */
+function presetOrigin(p: string[]): { list: string[]; origin: string } | null {
+  if (p[0] !== 'settings' || p.length < 4) return null
+  const origin = p[p.length - 1]
+  if (!ORIGINS.includes(origin)) return null
+  const list = p.slice(0, -1)
+  const rel = list.slice(1)
+  const inner = rel[0] === 'blocks' ? rel.slice(2) : rel
+  return PRESET_PATHS.some((pp) => pp.length === inner.length && pp.every((k, i) => k === inner[i]))
+    ? { list, origin }
+    : null
+}
+
+/**
+ * True when every leaf of `user` equals the same path in `themeJson`. Arrays compare whole.
+ * Preset lists in a Global Styles record sit under origin keys while theme.json has a flat
+ * array: the `theme` origin is compared with that array (or theme.json's own `theme` key),
+ * and `custom` and `default` origins are customisations theme.json cannot hold.
+ */
 export function stylesInStep(user: UserStyles, themeJson: object): boolean {
   return leafPaths(user)
     .filter((p) => p.length > 0)
-    .every((p) => stableStringify(getAt(user, p)) === stableStringify(getAt(themeJson, p)))
+    .every((p) => {
+      const preset = presetOrigin(p)
+      if (preset) {
+        if (preset.origin !== 'theme') return false
+        const file = getAt(themeJson, preset.list)
+        const fileList = isPlainObject(file) ? file.theme : file
+        return stableStringify(getAt(user, p)) === stableStringify(fileList)
+      }
+      return stableStringify(getAt(user, p)) === stableStringify(getAt(themeJson, p))
+    })
 }
 
 /** Drops empty objects, recursively, so they never change a hash. */
