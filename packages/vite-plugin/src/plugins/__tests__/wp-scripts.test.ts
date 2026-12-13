@@ -64,4 +64,21 @@ describe('planBlockJson', () => {
     expect(plan.blockJson.editorScript).toBe('my-handle')
     expect(plan.scripts).toEqual([{ src: 'front.js', out: 'front.js' }])
   })
+  it('rejects a file: viewScriptModule instead of compiling it as a classic script', () => {
+    expect(() => planBlockJson({ name: 'a/b', viewScriptModule: 'file:./view.ts' })).toThrow(
+      /a\/b.*viewScriptModule.*not supported yet.*viewScript/s
+    )
+    expect(() =>
+      planBlockJson({
+        name: 'a/b',
+        viewScriptModule: ['@wordpress/interactivity', 'file:./view.ts'],
+      })
+    ).toThrow(/viewScriptModule/)
+  })
+  it('leaves a viewScriptModule module id untouched and compiles nothing for it', () => {
+    const plan = planBlockJson({ name: 'a/b', viewScriptModule: '@my/module' })
+    expect(plan.blockJson.viewScriptModule).toBe('@my/module')
+    expect(plan.scripts).toEqual([])
+    expect(plan.copies).toEqual([])
+  })
 })

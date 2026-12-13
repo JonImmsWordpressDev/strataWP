@@ -54,7 +54,14 @@ export function renderAssetPhp(dependencies: string[], version: string): string 
   return `<?php return array( 'dependencies' => ${depsPhp}, 'version' => '${version}' );\n`
 }
 
-const SCRIPT_FIELDS = ['editorScript', 'script', 'viewScript', 'viewScriptModule'] as const
+const SCRIPT_FIELDS = ['editorScript', 'script', 'viewScript'] as const
+/**
+ * Script-module fields. Their sources must compile to ES modules that import
+ * other script modules (for example `@wordpress/interactivity`), which the
+ * classic-script compiler cannot produce, so a `file:` source here fails the
+ * build instead of shipping an IIFE that breaks on the front end.
+ */
+const MODULE_FIELDS = ['viewScriptModule'] as const
 const COPY_FIELDS = ['render', 'style', 'editorStyle', 'viewStyle'] as const
 
 const FILE_PREFIX = 'file:./'
@@ -89,6 +96,20 @@ export function planBlockJson(meta: Record<string, unknown>): {
     const out = compiledName(src)
     if (!scripts.some((s) => s.src === src)) scripts.push({ src, out })
     return `${FILE_PREFIX}${out}`
+  }
+
+  for (const field of MODULE_FIELDS) {
+    const value = meta[field]
+    const values = Array.isArray(value) ? value : [value]
+    const file = values.find((v) => relativePath(v) !== null)
+    if (file !== undefined) {
+      const name = typeof meta.name === 'string' ? meta.name : 'unknown block'
+      throw new Error(
+        `[stratawp:blocks] ${name}: block.json "${field}": "${String(file)}" is not supported yet. ` +
+          'StrataWP compiles block scripts as classic scripts, not script modules. ' +
+          'Use "viewScript" for front-end code.'
+      )
+    }
   }
 
   for (const field of SCRIPT_FIELDS) {
