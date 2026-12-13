@@ -353,6 +353,17 @@ describe.each(THEME_DIRS)('$label markup', ({ label, dir }) => {
     }
   })
 
+  // core/button save() has written both classes since WordPress 6.1. The
+  // older shape is still accepted through a deprecation, so the editor shows
+  // and saves the new markup while the front end keeps the old one.
+  it(`${label} button links carry the wp-element-button class`, () => {
+    for (const file of files) {
+      for (const m of read(file).matchAll(/\bclass="([^"]*\bwp-block-button__link\b[^"]*)"/g)) {
+        expect(m[1].split(/\s+/), path.relative(dir, file)).toContain('wp-element-button')
+      }
+    }
+  })
+
   it(`${label} has no dead classNames`, () => {
     const dead = new RegExp(
       `(?:"className":"[^"]*|\\bclass="[^"]*)(?<![\\w-])(?:${DEAD_CLASSES.join('|')})(?![\\w-])`
