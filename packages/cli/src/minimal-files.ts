@@ -37,7 +37,7 @@ export function buildMinimalHeaderPart(): string {
 <div class="wp-block-group" style="padding-top:2rem;padding-bottom:2rem">
     <!-- wp:group {"layout":{"type":"flex","flexWrap":"nowrap","justifyContent":"space-between"}} -->
     <div class="wp-block-group">
-        <!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|x-small"}},"layout":{"type":"flex","flexWrap":"nowrap","verticalAlignment":"center"}} -->
+        <!-- wp:group {"style":{"spacing":{"blockGap":"0.5rem"}},"layout":{"type":"flex","flexWrap":"nowrap","verticalAlignment":"center"}} -->
         <div class="wp-block-group">
             <!-- wp:site-logo {"width":48} /-->
             <!-- wp:site-title /-->
