@@ -1,6 +1,5 @@
 /**
  * Typography Styles
- * Minimal Frost-inspired typography
  */
 
 // Headings use theme.json styles - minimal overrides only
@@ -26,20 +25,5 @@ blockquote {
 
   p:last-child {
     margin-bottom: 0;
-  }
-}
-
-// Code - minimal styling
-code {
-  font-size: 0.875em;
-}
-
-pre {
-  overflow-x: auto;
-  margin: 1rem 0;
-
-  code {
-    padding: 0;
-    background: none;
   }
 }

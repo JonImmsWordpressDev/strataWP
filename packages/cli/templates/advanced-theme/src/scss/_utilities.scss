@@ -47,13 +47,6 @@
   background-clip: text;
 }
 
-// Code block styling
-*:not(.wp-block-code) > code {
-  background-color: var(--wp--preset--color--neutral);
-  font-size: var(--wp--preset--font-size--small);
-  padding: 5px 8px;
-}
-
 // Responsive utility adjustments
 @media (max-width: 768px) {
   :root {
