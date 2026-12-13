@@ -1,6 +1,7 @@
 {
-  "_comment": "Shared by seed.php (writes it to the site) and assert-bake.mjs (expects it in the baked files). {HOME} is the site's home URL without a trailing slash: the seed fills it in, and a baked file has it removed (links become root-relative). paletteChange, customColor and font are the Global Styles and Font Library data: the seed writes them to the site, and the assert expects them in theme.json and assets/fonts.",
+  "_comment": "Shared by seed.php (writes it to the site) and assert-bake.mjs (expects it in the baked files). The sidebar part holds a root-relative uploads URL, which bake flags and never rewrites. {HOME} is the site's home URL without a trailing slash: the seed fills it in, and a baked file has it removed (links become root-relative). paletteChange, customColor and font are the Global Styles and Font Library data: the seed writes them to the site, and the assert expects them in theme.json and assets/fonts.",
   "index": "<!-- wp:paragraph --><p>Bake test: index edited in the Site Editor.</p><!-- /wp:paragraph -->",
+  "sidebar": "<!-- wp:image {\"sizeSlug\":\"large\",\"linkDestination\":\"none\"} --><figure class=\"wp-block-image size-large\"><img src=\"/wp-content/uploads/2026/01/bake-sidebar.png\" alt=\"Bake sidebar\"/></figure><!-- /wp:image -->",
   "landing": "<!-- wp:paragraph --><p>Bake test: a template with no file. <a href=\"{HOME}/about/\">About</a></p><!-- /wp:paragraph -->",
   "paletteChange": {
     "slug": "primary",

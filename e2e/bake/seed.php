@@ -6,7 +6,7 @@
  * Builds Site Editor data for the `basic-theme` theme so `stratawp bake:plan`
  * has drift to report: a changed copy of the `index` template, a custom
  * `landing` template with no file, a `header` part that references a
- * navigation menu, a Global Styles record (one changed theme palette colour,
+ * navigation menu, a `sidebar` part with an uploads image, a Global Styles record (one changed theme palette colour,
  * a custom colour, a typography font family from the Font Library), and a
  * Font Library family with one face and its font file.
  * Idempotent: earlier posts and the font file with the same slugs are deleted first.
@@ -137,6 +137,7 @@ foreach ( $stratawp_bake_posts as $stratawp_bake_spec ) {
 	$stratawp_bake_cleanup[] = array( $stratawp_bake_spec['type'], $stratawp_bake_spec['name'] );
 }
 $stratawp_bake_cleanup[] = array( 'wp_template_part', 'header' );
+$stratawp_bake_cleanup[] = array( 'wp_template_part', 'sidebar' );
 foreach ( $stratawp_bake_cleanup as $stratawp_bake_target ) {
 	$stratawp_bake_query = array(
 		'post_type'      => $stratawp_bake_target[0],
@@ -226,6 +227,26 @@ if ( is_wp_error( $stratawp_bake_part_id ) ) {
 }
 wp_set_object_terms( $stratawp_bake_part_id, $stratawp_bake_theme, 'wp_theme' );
 wp_set_object_terms( $stratawp_bake_part_id, 'header', 'wp_template_part_area' );
+
+// A sidebar part whose image points into the uploads folder: bake flags the URL and never
+// rewrites it, so the flag stays open after the database copy is cleared.
+$stratawp_bake_sidebar_id = wp_insert_post(
+	wp_slash(
+		array(
+			'post_type'    => 'wp_template_part',
+			'post_name'    => 'sidebar',
+			'post_title'   => 'Sidebar',
+			'post_content' => $stratawp_bake_shared['sidebar'],
+			'post_status'  => 'publish',
+		)
+	),
+	true
+);
+if ( is_wp_error( $stratawp_bake_sidebar_id ) ) {
+	WP_CLI::error( 'Bake seed: ' . $stratawp_bake_sidebar_id->get_error_message() );
+}
+wp_set_object_terms( $stratawp_bake_sidebar_id, $stratawp_bake_theme, 'wp_theme' );
+wp_set_object_terms( $stratawp_bake_sidebar_id, 'uncategorized', 'wp_template_part_area' );
 
 // The Font Library family (its settings are the post content), one face, and the font file.
 if ( ! wp_mkdir_p( $stratawp_bake_font_dir['path'] ) || false === file_put_contents( $stratawp_bake_font_dir['path'] . '/' . $stratawp_bake_font['file'], $stratawp_bake_font_bytes ) ) {
