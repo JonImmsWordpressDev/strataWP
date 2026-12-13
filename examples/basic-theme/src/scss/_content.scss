@@ -58,8 +58,6 @@ article {
 }
 
 .entry-content {
-  line-height: var(--wp--custom--line-height--body);
-
   > * + * {
     margin-top: 1.5rem;
   }

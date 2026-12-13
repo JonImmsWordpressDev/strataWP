@@ -91,6 +91,14 @@ const OWNED_BY_THEME_JSON: Array<{ elements: string[]; props: string[] }> = [
     elements: ['body'],
     props: ['font-family', 'font-size', 'line-height', 'color', 'background-color'],
   },
+  // The post-content wrapper (`core/post-content` renders it with the
+  // `entry-content` class on both sides) inherits the root typography. The
+  // editor never loads the front-end SCSS, so a value set here shows only on
+  // the front end and overrides Global Styles there.
+  {
+    elements: ['.entry-content'],
+    props: ['font-family', 'font-size', 'line-height', 'color'],
+  },
   {
     elements: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'],
     props: ['font-family', 'font-size', 'font-weight', 'line-height', 'color'],
