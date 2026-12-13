@@ -1,7 +1,17 @@
 import { describe, it, expect } from 'vitest'
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 // create.ts runs its CLI on import, so the builder lives in its own module
 // (create.ts re-exports it).
 import { buildMinimalFunctionsPhp } from '../minimal-functions'
+import {
+  buildMinimalThemeJson,
+  buildMinimalMainCss,
+  buildMinimalHeaderPart,
+  buildMinimalFooterPart,
+} from '../minimal-files'
 import { buildMinimalPackageJson } from '../minimal-package-json'
 import { getCliVersion, getTemplateDependencies } from '../version'
 
@@ -12,6 +22,51 @@ describe('minimal template functions.php', () => {
     expect(php).toContain('/inc/blocks-generated.php')
     expect(php).toContain('/dist/blocks/')
     expect(php).toContain('file_exists')
+  })
+
+  it('functions.php declares editor styles and registers the editor entry CSS', () => {
+    const php = buildMinimalFunctionsPhp('my-theme')
+    expect(php).toContain("add_theme_support( 'editor-styles' )")
+    expect(php).toContain('add_editor_style(')
+    expect(php).toContain("'src/js/editor.ts'")
+  })
+
+  it('functions.php stays valid PHP', () => {
+    let hasPhp = true
+    try {
+      execFileSync('php', ['-v'], { stdio: 'ignore' })
+    } catch {
+      hasPhp = false
+    }
+    if (!hasPhp) return
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'minimal-fn-'))
+    const file = path.join(dir, 'functions.php')
+    fs.writeFileSync(file, buildMinimalFunctionsPhp('my-theme'))
+    expect(() => execFileSync('php', ['-l', file], { stdio: 'pipe' })).not.toThrow()
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+})
+
+describe('minimal template files', () => {
+  it('writes theme.json version 3 with base typography', () => {
+    const json = buildMinimalThemeJson() as Record<string, any>
+    expect(json.version).toBe(3)
+    expect(json.settings.layout).toEqual({ contentSize: '800px', wideSize: '1200px' })
+    expect(json.settings.typography.fontFamilies).toEqual([
+      { slug: 'system-font', name: 'System Font', fontFamily: 'system-ui, sans-serif' },
+    ])
+    expect(json.styles.typography.fontFamily).toBe('var:preset|font-family|system-font')
+  })
+
+  it('main.css has no body font rule', () => {
+    const css = buildMinimalMainCss('My Theme')
+    expect(css).toContain('/* Main stylesheet for My Theme */')
+    expect(css).not.toMatch(/body\s*\{/)
+  })
+
+  it('parts render one landmark each', () => {
+    expect(buildMinimalHeaderPart()).not.toContain('"tagName"')
+    expect(buildMinimalFooterPart()).not.toContain('"tagName"')
   })
 })
 

@@ -12,6 +12,12 @@ import { customizeTheme, type ThemeConfig } from './customize-theme.js'
 import { getCliVersion, getTemplateDependencies } from './version.js'
 import { setupCompanionPlugin } from './utils/companion-plugin.js'
 import { buildMinimalFunctionsPhp } from './minimal-functions.js'
+import {
+  buildMinimalThemeJson,
+  buildMinimalMainCss,
+  buildMinimalHeaderPart,
+  buildMinimalFooterPart,
+} from './minimal-files.js'
 import { buildMinimalPackageJson } from './minimal-package-json.js'
 import {
   HEADLESS_TEMPLATES,
@@ -514,17 +520,7 @@ export default defineConfig({
   await fs.writeFile(path.join(themePath, 'functions.php'), functionsPhp)
 
   // Create theme.json
-  const themeJson = {
-    $schema: 'https://schemas.wp.org/trunk/theme.json',
-    version: 2,
-    settings: {
-      appearanceTools: true,
-      layout: {
-        contentSize: '800px',
-        wideSize: '1200px',
-      },
-    },
-  }
+  const themeJson = buildMinimalThemeJson()
 
   await fs.writeJson(path.join(themePath, 'theme.json'), themeJson, { spaces: 2 })
 
@@ -547,10 +543,7 @@ export default defineConfig({
   await fs.writeFile(path.join(themePath, 'src/js/editor.ts'), `import '../css/editor.css'\n`)
 
   // Create main.css
-  await fs.writeFile(
-    path.join(themePath, 'src/css/main.css'),
-    `/* Main stylesheet for ${config.name} */\n\nbody {\n  font-family: system-ui, sans-serif;\n}\n`
-  )
+  await fs.writeFile(path.join(themePath, 'src/css/main.css'), buildMinimalMainCss(config.name))
 
   // Create editor.css
   await fs.writeFile(path.join(themePath, 'src/css/editor.css'), `/* Editor stylesheet */\n`)
@@ -631,31 +624,12 @@ add_action('wp_enqueue_scripts', 'load_vite_assets');
   await fs.writeFile(path.join(themePath, 'templates/index.html'), indexTemplate)
 
   // Create header template part
-  const headerTemplate = `<!-- wp:group {"tagName":"header","style":{"spacing":{"padding":{"top":"2rem","bottom":"2rem"}}},"layout":{"type":"constrained"}} -->
-<header class="wp-block-group" style="padding-top:2rem;padding-bottom:2rem">
-    <!-- wp:group {"layout":{"type":"flex","flexWrap":"nowrap","justifyContent":"space-between"}} -->
-    <div class="wp-block-group">
-        <!-- wp:site-title /-->
-        <!-- wp:navigation /-->
-    </div>
-    <!-- /wp:group -->
-</header>
-<!-- /wp:group -->`
+  const headerTemplate = buildMinimalHeaderPart()
 
   await fs.writeFile(path.join(themePath, 'parts/header.html'), headerTemplate)
 
   // Create footer template part
-  const footerTemplate = `<!-- wp:group {"tagName":"footer","style":{"spacing":{"padding":{"top":"2rem","bottom":"2rem"}}},"layout":{"type":"constrained"}} -->
-<footer class="wp-block-group" style="padding-top:2rem;padding-bottom:2rem">
-    <!-- wp:group {"layout":{"type":"flex","flexWrap":"nowrap","justifyContent":"center"}} -->
-    <div class="wp-block-group">
-        <!-- wp:paragraph -->
-        <p>Built with StrataWP</p>
-        <!-- /wp:paragraph -->
-    </div>
-    <!-- /wp:group -->
-</footer>
-<!-- /wp:group -->`
+  const footerTemplate = buildMinimalFooterPart()
 
   await fs.writeFile(path.join(themePath, 'parts/footer.html'), footerTemplate)
 
