@@ -3,14 +3,18 @@
  */
 import path from 'path'
 import chalk from 'chalk'
+import fs from 'fs-extra'
 import { validatePartName, slugify } from '../utils/validation'
 import { createFileWithSpinner, ensureDir } from '../utils/filesystem'
 import { generatePart } from '../generators/part'
+import type { PartType } from '../generators/part'
+import type { GenerateResult } from '../generators/types'
 
 interface PartOptions {
-  type: 'header' | 'footer' | 'sidebar' | 'content' | 'custom'
-  markup: 'html' | 'php'
+  type: PartType
 }
+
+const PART_TYPES: PartType[] = ['header', 'footer', 'sidebar', 'content', 'custom']
 
 export async function partCommand(name: string, options: PartOptions): Promise<void> {
   console.log(chalk.cyan('\n⚒️  Creating Template Part\n'))
@@ -22,43 +26,51 @@ export async function partCommand(name: string, options: PartOptions): Promise<v
     process.exit(1)
   }
 
+  if (!PART_TYPES.includes(options.type)) {
+    console.error(
+      chalk.red(`✖ Unknown part type "${options.type}". Use one of: ${PART_TYPES.join(', ')}`)
+    )
+    process.exit(1)
+  }
+
   // Generate slug for exists-check
   const slug = slugify(name)
   const cwd = process.cwd()
   const partsDir = path.join(cwd, 'parts')
-  const ext = options.markup === 'html' ? 'html' : 'php'
-  const partPath = path.join(partsDir, `${slug}.${ext}`)
+  const partPath = path.join(partsDir, `${slug}.html`)
 
   // Check if part already exists
-  const fs = await import('fs-extra')
   if (await fs.pathExists(partPath)) {
-    console.error(chalk.red(`✖ Template part "${slug}.${ext}" already exists`))
+    console.error(chalk.red(`✖ Template part "${slug}.html" already exists`))
+    process.exit(1)
+  }
+
+  // Read theme.json so the part can be registered in templateParts
+  const themeJsonPath = path.join(cwd, 'theme.json')
+  const themeJson = (await fs.pathExists(themeJsonPath))
+    ? await fs.readFile(themeJsonPath, 'utf8')
+    : undefined
+
+  // Generate content via pure core
+  let result: GenerateResult
+  try {
+    result = generatePart({ name, type: options.type, themeJson })
+  } catch (error) {
+    console.error(chalk.red(`✖ ${(error as Error).message}`))
     process.exit(1)
   }
 
   // Create parts directory if it doesn't exist
   await ensureDir(partsDir)
 
-  // Get theme slug from current directory or package.json
-  let themeSlug = path.basename(cwd)
-  try {
-    const packageJson = await fs.readJson(path.join(cwd, 'package.json'))
-    if (packageJson.name) {
-      themeSlug = packageJson.name as string
-    }
-  } catch {
-    // Use directory name if no package.json
-  }
-
-  // Generate content via pure core
-  const result = generatePart({ name, type: options.type, markup: options.markup, themeSlug })
-
   // Write files
   for (const file of result.files) {
     await createFileWithSpinner(
       path.join(cwd, file.path),
       file.content,
-      `Creating ${slug}.${ext} template part`
+      file.path === 'theme.json'
+        ? 'Registering the part in theme.json'
+        : `Creating ${slug}.html template part`
     )
   }
 

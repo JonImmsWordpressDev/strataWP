@@ -252,7 +252,7 @@ Commands in `packages/cli/src/commands/`:
 - **block.ts**: Generate Gutenberg blocks (`stratawp block:new`)
 - **component.ts**: Generate PHP components (`stratawp component:new`)
 - **template.ts**: Generate FSE templates (`stratawp template:new`)
-- **part.ts**: Generate template parts (`stratawp part:new`)
+- **part.ts**: Generate block template parts (`stratawp part:new <name> --type=header|footer|sidebar|content|custom`): writes `parts/<slug>.html` in native blocks and registers it in `theme.json` `templateParts` (area `header` or `footer` for those types, `uncategorized` otherwise)
 - **design-system.ts**: Setup Tailwind/UnoCSS (`stratawp design-system:setup`)
 - **deploy/**: Deployment system (SFTP/FTP/SSH, setup, test, list, post-deploy hooks, validation)
 - **deploy/sync-templates.ts**: FSE template sync via WP-CLI over SSH (`stratawp sync:templates`)

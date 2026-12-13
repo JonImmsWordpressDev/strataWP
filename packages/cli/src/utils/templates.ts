@@ -165,180 +165,64 @@ export function generateTemplateHTML(type: string, slug: string): string {
 }
 
 /**
- * Generate template part HTML
+ * Generate a block template part (parts/<slug>.html).
+ *
+ * Native blocks only, serialized the way the block editor saves them, so the
+ * part opens in the Site Editor as valid blocks. No HTML comments other than
+ * block delimiters, and no preset slugs, so it fits any theme.json.
  */
 export function generatePartHTML(type: string): string {
   const parts: Record<string, string> = {
-    header: `<!-- wp:group {"layout":{"type":"flex","flexWrap":"nowrap","justifyContent":"space-between"}} -->
-<div class="wp-block-group">
-    <!-- wp:site-logo /-->
-    <!-- wp:site-title /-->
-    <!-- wp:navigation /-->
-</div>
-<!-- /wp:group -->`,
+    header: `<!-- wp:group {"layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between"}} -->
+<div class="wp-block-group"><!-- wp:group {"layout":{"type":"flex","flexWrap":"nowrap"}} -->
+<div class="wp-block-group"><!-- wp:site-logo /-->
+
+<!-- wp:site-title /--></div>
+<!-- /wp:group -->
+
+<!-- wp:navigation /--></div>
+<!-- /wp:group -->
+`,
 
     footer: `<!-- wp:group {"layout":{"type":"constrained"}} -->
-<div class="wp-block-group">
-    <!-- wp:paragraph {"align":"center"} -->
-    <p class="has-text-align-center">© <!-- wp:post-date {"format":"Y"} /--> All rights reserved.</p>
-    <!-- /wp:paragraph -->
+<div class="wp-block-group"><!-- wp:group {"layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between"}} -->
+<div class="wp-block-group"><!-- wp:site-title {"level":0} /-->
 
-    <!-- wp:navigation {"layout":{"type":"flex","justifyContent":"center"}} /-->
-</div>
-<!-- /wp:group -->`,
+<!-- wp:navigation {"overlayMenu":"never"} /--></div>
+<!-- /wp:group --></div>
+<!-- /wp:group -->
+`,
 
     sidebar: `<!-- wp:group {"layout":{"type":"default"}} -->
-<div class="wp-block-group">
-    <!-- wp:heading -->
-    <h2>Sidebar</h2>
-    <!-- /wp:heading -->
+<div class="wp-block-group"><!-- wp:search {"label":"Search","showLabel":false,"buttonText":"Search"} /-->
 
-    <!-- wp:search {"label":"Search","showLabel":false} /-->
+<!-- wp:heading {"level":3} -->
+<h3 class="wp-block-heading">Recent posts</h3>
+<!-- /wp:heading -->
 
-    <!-- wp:latest-posts /-->
+<!-- wp:latest-posts /-->
 
-    <!-- wp:categories /-->
-</div>
-<!-- /wp:group -->`,
+<!-- wp:heading {"level":3} -->
+<h3 class="wp-block-heading">Categories</h3>
+<!-- /wp:heading -->
 
-    content: `<!-- wp:post-title /-->
-<!-- wp:post-content /-->`,
+<!-- wp:categories /--></div>
+<!-- /wp:group -->
+`,
 
-    custom: `<!-- wp:group {"layout":{"type":"default"}} -->
-<div class="wp-block-group">
-    <!-- Add your custom content here -->
-</div>
-<!-- /wp:group -->`,
-  }
+    content: `<!-- wp:group {"layout":{"type":"constrained"}} -->
+<div class="wp-block-group"><!-- wp:post-title {"level":1} /-->
 
-  return parts[type] || parts.custom
-}
+<!-- wp:post-content {"layout":{"type":"constrained"}} /--></div>
+<!-- /wp:group -->
+`,
 
-/**
- * Generate template part PHP
- */
-export function generatePartPHP(type: string, slug: string): string {
-  const parts: Record<string, string> = {
-    header: `<?php
-/**
- * Header Template Part
- *
- * @package ${slug}
- */
-?>
-<header class="site-header">
-    <div class="site-branding">
-        <?php
-        if ( has_custom_logo() ) {
-            the_custom_logo();
-        }
-        ?>
-        <h1 class="site-title">
-            <a href="<?php echo esc_url( home_url( '/' ) ); ?>" rel="home">
-                <?php bloginfo( 'name' ); ?>
-            </a>
-        </h1>
-        <?php
-        $description = get_bloginfo( 'description', 'display' );
-        if ( $description || is_customize_preview() ) :
-            ?>
-            <p class="site-description"><?php echo esc_html( $description ); ?></p>
-        <?php endif; ?>
-    </div>
-
-    <nav class="main-navigation">
-        <?php
-        wp_nav_menu(
-            array(
-                'theme_location' => 'primary',
-                'menu_class'     => 'primary-menu',
-                'fallback_cb'    => false,
-            )
-        );
-        ?>
-    </nav>
-</header>`,
-
-    footer: `<?php
-/**
- * Footer Template Part
- *
- * @package ${slug}
- */
-?>
-<footer class="site-footer">
-    <div class="site-info">
-        <p>&copy; <?php echo esc_html( date( 'Y' ) ); ?> <?php bloginfo( 'name' ); ?>. All rights reserved.</p>
-    </div>
-
-    <?php
-    if ( has_nav_menu( 'footer' ) ) {
-        wp_nav_menu(
-            array(
-                'theme_location' => 'footer',
-                'menu_class'     => 'footer-menu',
-                'depth'          => 1,
-            )
-        );
-    }
-    ?>
-</footer>`,
-
-    sidebar: `<?php
-/**
- * Sidebar Template Part
- *
- * @package ${slug}
- */
-
-if ( ! is_active_sidebar( 'sidebar-1' ) ) {
-    return;
-}
-?>
-<aside class="widget-area">
-    <?php dynamic_sidebar( 'sidebar-1' ); ?>
-</aside>`,
-
-    content: `<?php
-/**
- * Content Template Part
- *
- * @package ${slug}
- */
-?>
-<article id="post-<?php the_ID(); ?>" <?php post_class(); ?>>
-    <header class="entry-header">
-        <?php the_title( '<h1 class="entry-title">', '</h1>' ); ?>
-    </header>
-
-    <div class="entry-content">
-        <?php
-        the_content();
-
-        wp_link_pages(
-            array(
-                'before' => '<div class="page-links">' . esc_html__( 'Pages:', '${slug}' ),
-                'after'  => '</div>',
-            )
-        );
-        ?>
-    </div>
-
-    <footer class="entry-footer">
-        <?php
-        // Post meta, tags, etc.
-        ?>
-    </footer>
-</article>`,
-
-    custom: `<?php
-/**
- * Custom Template Part
- *
- * @package ${slug}
- */
-?>
-<!-- Add your custom PHP code here -->`,
+    custom: `<!-- wp:group {"layout":{"type":"constrained"}} -->
+<div class="wp-block-group"><!-- wp:paragraph {"placeholder":"Add blocks to this template part."} -->
+<p></p>
+<!-- /wp:paragraph --></div>
+<!-- /wp:group -->
+`,
   }
 
   return parts[type] || parts.custom

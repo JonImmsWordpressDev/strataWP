@@ -9,8 +9,8 @@ export type { GenerateComponentOptions } from './component'
 export { generateTemplate } from './template'
 export type { GenerateTemplateOptions } from './template'
 
-export { generatePart } from './part'
-export type { GeneratePartOptions } from './part'
+export { generatePart, partAreaForType, registerTemplatePart } from './part'
+export type { GeneratePartOptions, PartArea, PartType, TemplatePartEntry } from './part'
 
 export { generateBlock } from './block'
 export type { GenerateBlockOptions } from './block'

@@ -81,9 +81,8 @@ stratawp template:new <name> [options]
   --description <text>       # Template description
 
 # Template Parts
-stratawp part:new <name> [options]
+stratawp part:new <name> [options]   # parts/<name>.html, registered in theme.json
   --type <type>              # header|footer|sidebar|content|custom
-  --markup <markup>          # html|php
 
 # Design System
 stratawp design-system:setup <framework>

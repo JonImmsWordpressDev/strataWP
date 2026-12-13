@@ -590,7 +590,7 @@ This creates: `templates/about.html`
 stratawp part:new custom-header --type=header
 ```
 
-This creates: `parts/custom-header.html`
+This creates `parts/custom-header.html` (native blocks: site logo, site title and navigation) and registers it in `theme.json` `templateParts` with the `header` area. `--type=footer` uses the `footer` area; `sidebar`, `content` and `custom` use `uncategorized`.
 
 ### Create a Block Pattern
 

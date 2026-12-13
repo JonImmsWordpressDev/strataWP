@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -139,17 +139,34 @@ describe('@stratawp/mcp server tools', () => {
     await expect(readFile(join(targetDir, expectedPath), 'utf8')).resolves.toContain('wp:')
   })
 
-  it('scaffold_part writes the template part file', async () => {
+  it('scaffold_part writes a block template part and registers it in theme.json', async () => {
     const targetDir = await tempDir()
+    await writeFile(join(targetDir, 'theme.json'), '{\n  "version": 3\n}\n', 'utf8')
     const result = await client.callTool({
       name: 'scaffold_part',
-      arguments: { targetDir, name: 'Sidebar', type: 'sidebar', markup: 'html' },
+      arguments: { targetDir, name: 'Sidebar', type: 'sidebar' },
     })
 
     const written = (result.structuredContent as { written: string[] }).written
-    const expectedPath = 'parts/sidebar.html'
-    expect(written).toContain(expectedPath)
-    await expect(readFile(join(targetDir, expectedPath), 'utf8')).resolves.toBeTypeOf('string')
+    expect(written).toEqual(['parts/sidebar.html', 'theme.json'])
+    await expect(readFile(join(targetDir, 'parts/sidebar.html'), 'utf8')).resolves.toContain(
+      '<!-- wp:group'
+    )
+    const themeJson = JSON.parse(await readFile(join(targetDir, 'theme.json'), 'utf8'))
+    expect(themeJson.templateParts).toEqual([
+      { name: 'sidebar', title: 'Sidebar', area: 'uncategorized' },
+    ])
+  })
+
+  it('scaffold_part writes only the part when the theme has no theme.json', async () => {
+    const targetDir = await tempDir()
+    const result = await client.callTool({
+      name: 'scaffold_part',
+      arguments: { targetDir, name: 'Site Header', type: 'header' },
+    })
+
+    const written = (result.structuredContent as { written: string[] }).written
+    expect(written).toEqual(['parts/site-header.html'])
   })
 
   // The McpServer validates input against the tool's Zod inputSchema and, on
