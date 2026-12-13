@@ -412,11 +412,14 @@ export function patternHeaders(
 describe.each(THEME_DIRS)('$label pattern headers', ({ label, dir }) => {
   it(`${label} registers every pattern category it uses`, () => {
     const functions = read(path.join(dir, 'functions.php'))
-    const registered = [...functions.matchAll(/register_block_pattern_category\(\s*'([^']+)'/g)].map(
-      (m) => m[1]
-    )
+    const registered = [
+      ...functions.matchAll(/register_block_pattern_category\(\s*'([^']+)'/g),
+    ].map((m) => m[1])
     for (const { file, headers } of patternHeaders(dir)) {
-      for (const slug of (headers.Categories ?? '').split(',').map((c) => c.trim()).filter(Boolean)) {
+      for (const slug of (headers.Categories ?? '')
+        .split(',')
+        .map((c) => c.trim())
+        .filter(Boolean)) {
         const known = CORE_PATTERN_CATEGORIES.includes(slug) || registered.includes(slug)
         expect(known, `${file} uses the unregistered category ${slug}`).toBe(true)
       }
