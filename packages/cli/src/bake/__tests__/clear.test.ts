@@ -14,6 +14,10 @@ import type { SiteSnapshot } from '../reader'
 import { stylesDbHash, userStyles } from '../styles'
 import type { BakeEnvironment } from '../environment'
 import { committedAt, snapshot, themeDir as makeThemeDir } from './fixtures/snapshot'
+import { STYLES_THEME_JSON, fontBytes, stylesSnapshot } from './fixtures/bake'
+import { fontNeeds, themeBlockFiles } from '../font-needs'
+import { prepareBake } from '../prepare'
+import type { Resolution } from '../prepare'
 
 const dirs: string[] = []
 afterEach(() => dirs.splice(0).forEach((d) => fs.removeSync(d)))
@@ -23,7 +27,13 @@ const STYLES_DB = JSON.stringify({
   isGlobalStylesUserThemeJSON: true,
   styles: { color: { background: '#101010' } },
 })
-const THEME_JSON = JSON.stringify({ version: 3, settings: {}, styles: {} })
+// theme.json after a styles bake: it holds everything in the record.
+const THEME_JSON = JSON.stringify({
+  version: 3,
+  settings: {},
+  styles: { color: { background: '#101010' } },
+})
+const BARE_THEME_JSON = JSON.stringify({ version: 3, settings: {}, styles: {} })
 const stylesHash = stylesDbHash(userStyles(STYLES_DB)!)
 const hashOf = (content: string) => sha256(normalise(content))
 
@@ -46,12 +56,14 @@ async function check(
     files?: Record<string, string>
     remove?: string[]
     plan?: (plan: BakePlan) => BakePlan
+    manifest?: (manifest: BakeManifest) => BakeManifest
   } = {}
 ) {
   const dir = makeThemeDir(dirs, { 'theme.json': THEME_JSON, ...options.files })
   for (const rel of options.remove ?? []) fs.removeSync(path.join(dir, rel))
   const site = options.snapshot ?? snap
-  const manifest = manifestWith(pendingClear)
+  const base = manifestWith(pendingClear)
+  const manifest = options.manifest ? options.manifest(base) : base
   let plan = await buildPlan({
     environment: 'local',
     themeDir: makeThemeDir(dirs, { 'theme.json': THEME_JSON }),
@@ -176,6 +188,148 @@ describe('checkPendingClears', () => {
     ])
   })
 
+  it('skips a queued file whose inlined menu was edited after the file changed, and the plan keeps the menu', async () => {
+    // parts/header.html was baked with menu 6 inlined and queued; the developer then changed the
+    // file, and the menu was edited on the site.
+    const header = snap.templates.find((t) => t.slug === 'header')!
+    const result = await check([{ key: 'part:header', dbHash: hashOf(header.content) }], {
+      manifest: (m) => ({
+        ...m,
+        environments: {
+          local: {
+            ...m.environments.local,
+            items: {
+              'part:header': {
+                dbHash: hashOf(header.content),
+                fileHash: hashOf('header file as baked'),
+                bakedAt: '2026-12-01T00:00:00Z',
+                resolution: 'bake',
+              },
+            },
+            menus: {
+              '6': { hash: hashOf('menu 6 as inlined'), inlinedInto: ['parts/header.html'] },
+            },
+          },
+        },
+      }),
+      plan: (plan) => {
+        const item = plan.items.find((i) => i.key === 'part:header')!
+        expect(item.classification.status).toBe('conflict')
+        expect(item.refreshMenus).toBeUndefined()
+        expect(plan.openMenus).toEqual([
+          { id: 6, title: 'Main menu', inlinedInto: ['parts/header.html'] },
+        ])
+        return plan
+      },
+    })
+    expect(result.ready).toEqual([])
+    expect(result.skipped).toEqual([
+      {
+        key: 'part:header',
+        reason:
+          'menu 6 was edited after it was inlined and the file has changed since the bake; resolve it with stratawp bake first',
+      },
+    ])
+    expect(result.gone).toEqual([])
+  })
+
+  it('skips a queued file in an open menu whatever its status', async () => {
+    const header = snap.templates.find((t) => t.slug === 'header')!
+    const result = await check([{ key: 'part:header', dbHash: hashOf(header.content) }], {
+      plan: (plan) => ({
+        ...plan,
+        items: plan.items.map((i) =>
+          i.key === 'part:header'
+            ? {
+                ...i,
+                classification: {
+                  status: 'bake',
+                  basis: 'manifest',
+                  suggested: false,
+                  reason: 'database changed since last bake',
+                },
+              }
+            : i
+        ),
+        openMenus: [{ id: 6, title: 'Main menu', inlinedInto: ['parts/header.html'] }],
+      }),
+    })
+    expect(result.ready).toEqual([])
+    expect(result.skipped.map((s) => s.reason)).toEqual([
+      'menu 6 was edited after it was inlined and the file has changed since the bake; resolve it with stratawp bake first',
+    ])
+  })
+
+  it('readies a file listed for an open menu its database copy does not use', async () => {
+    const result = await check([{ key: 'template:single', dbHash: hashOf('single db') }], {
+      plan: (plan) => ({
+        ...plan,
+        openMenus: [{ id: 6, title: 'Main menu', inlinedInto: ['templates/single.html'] }],
+      }),
+    })
+    expect(result.ready.map((c) => c.key)).toEqual(['template:single'])
+  })
+
+  it("skips styles when theme.json doesn't hold the record", async () => {
+    const result = await check([{ key: 'styles', dbHash: stylesHash }], {
+      files: { 'theme.json': BARE_THEME_JSON },
+    })
+    expect(result.ready).toEqual([])
+    expect(result.skipped).toEqual([
+      {
+        key: 'styles',
+        reason:
+          "the theme.json doesn't hold everything in the site's Global Styles yet; run stratawp bake to finish it",
+      },
+    ])
+    expect(result.gone).toEqual([])
+  })
+
+  it('skips styles whose record changes WordPress default presets', async () => {
+    const content = JSON.stringify({
+      version: 3,
+      isGlobalStylesUserThemeJSON: true,
+      settings: {
+        color: { palette: { default: [{ slug: 'black', color: '#010101', name: 'Black' }] } },
+      },
+    })
+    const result = await check([{ key: 'styles', dbHash: stylesDbHash(userStyles(content)!) }], {
+      snapshot: { ...snap, globalStyles: { content, modifiedGmt: '2026-09-01T08:00:00Z' } },
+    })
+    expect(result.ready).toEqual([])
+    expect(result.skipped).toEqual([
+      {
+        key: 'styles',
+        reason:
+          "the site's Global Styles change settings.color.palette.default, which theme.json cannot hold; " +
+          'resetting would lose them (remove them in the Site Editor if they are no longer wanted, then run stratawp bake)',
+      },
+    ])
+  })
+
+  it('readies styles the user resolved to clear, whatever theme.json holds', async () => {
+    const result = await check([{ key: 'styles', dbHash: stylesHash }], {
+      files: { 'theme.json': BARE_THEME_JSON },
+      manifest: (m) => ({
+        ...m,
+        environments: {
+          local: {
+            ...m.environments.local,
+            items: {
+              styles: {
+                dbHash: stylesHash,
+                fileHash: null,
+                bakedAt: '2026-12-01T00:00:00Z',
+                resolution: 'clear',
+              },
+            },
+          },
+        },
+      }),
+    })
+    expect(result.ready.map((c) => c.key)).toEqual(['styles'])
+  })
+
   it('skips a key whose theme file is missing', async () => {
     const result = await check(
       [
@@ -236,6 +390,82 @@ describe('checkPendingClears', () => {
       plan: { theme: snap.theme, items: [] } as unknown as BakePlan,
     })
     expect(result).toEqual({ ready: [], skipped: [], gone: [] })
+  })
+})
+
+describe('checkPendingClears after a real styles bake', () => {
+  const NOW = '2026-12-13T10:00:00Z'
+
+  /** Bakes the styles fixture into a theme folder (fonts fetched as `bytes` says), then checks. */
+  async function bakeThenCheck(bytes: Record<string, Buffer | Error> = {}) {
+    const dir = makeThemeDir(dirs, { 'theme.json': STYLES_THEME_JSON })
+    const plan = await buildPlan({
+      environment: 'local',
+      themeDir: dir,
+      snapshot: stylesSnapshot,
+      manifest: null,
+      committedAt,
+    })
+    const decisions = new Map<string, Resolution>([['styles', 'bake']])
+    const fontPlan = fontNeeds({
+      plan,
+      snapshot: stylesSnapshot,
+      decisions,
+      files: await themeBlockFiles(dir),
+      themeJson: STYLES_THEME_JSON,
+    })
+    const fetched = new Map<string, Buffer | Error>(
+      fontPlan.copies.map((c) => [
+        c.relPath,
+        bytes[c.relPath] ?? fontBytes(path.basename(c.relPath)),
+      ])
+    )
+    const out = prepareBake({
+      plan,
+      snapshot: stylesSnapshot,
+      themeJson: STYLES_THEME_JSON,
+      files: new Map(),
+      manifest: null,
+      decisions,
+      fonts: { plan: fontPlan, bytes: fetched },
+      existingFonts: new Map(),
+      now: NOW,
+    })
+    for (const w of out.writes) fs.outputFileSync(path.join(dir, w.relPath), w.content)
+    const after = await buildPlan({
+      environment: 'local',
+      themeDir: dir,
+      snapshot: stylesSnapshot,
+      manifest: out.manifest,
+      committedAt,
+    })
+    return checkPendingClears({
+      environment: 'local',
+      themeDir: dir,
+      snapshot: stylesSnapshot,
+      manifest: out.manifest,
+      plan: after,
+    })
+  }
+
+  it('readies the reset once theme.json and the font files hold the record', async () => {
+    const result = await bakeThenCheck()
+    expect(result.skipped).toEqual([])
+    expect(result.ready.map((c) => c.key)).toEqual(['styles'])
+  })
+
+  it('skips the reset when a font family could not be copied', async () => {
+    const result = await bakeThenCheck({
+      'assets/fonts/inter-700.woff2': new Error('the download failed'),
+    })
+    expect(result.ready).toEqual([])
+    expect(result.skipped).toEqual([
+      {
+        key: 'styles',
+        reason:
+          "the theme.json doesn't hold everything in the site's Global Styles yet; run stratawp bake to finish it (font inter)",
+      },
+    ])
   })
 })
 

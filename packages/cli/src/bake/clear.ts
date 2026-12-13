@@ -14,9 +14,18 @@ import {
 } from './clear-script'
 import type { BakeEnvironment } from './environment'
 import { BakeError } from './errors'
+import { readExistingFonts } from './font-fetch'
+import {
+  existingThemeFontSources,
+  fontPlanFor,
+  themeBlockFiles,
+  themeJsonObject,
+} from './font-needs'
 import { normalise, sha256 } from './hash'
 import type { BakeManifest } from './manifest'
+import { carriesMenuRef } from './plan'
 import type { BakePlan } from './plan'
+import { prepareStylesAndFonts } from './prepare-styles'
 import type { SiteSnapshot } from './reader'
 import { stylesDbHash, userStyles } from './styles'
 import { runWpEval } from './wp-exec'
@@ -50,6 +59,13 @@ export const SKIP_OTHER_THEME = 'other theme'
 export const SKIP_UNKNOWN_KEY = 'not a key bake can clear'
 export const skipMenuRefresh = (id: number): string =>
   `menu ${id} was edited after it was inlined; run stratawp bake to refresh it first`
+export const skipMenuStale = (id: number): string =>
+  `menu ${id} was edited after it was inlined and the file has changed since the bake; resolve it with stratawp bake first`
+export const SKIP_STYLES_INCOMPLETE =
+  "the theme.json doesn't hold everything in the site's Global Styles yet; run stratawp bake to finish it"
+export const skipStylesReported = (paths: string[]): string =>
+  `the site's Global Styles change ${paths.join(', ')}, which theme.json cannot hold; ` +
+  'resetting would lose them (remove them in the Site Editor if they are no longer wanted, then run stratawp bake)'
 
 type Target =
   | { kind: 'template' | 'part'; slug: string; file: string }
@@ -132,18 +148,88 @@ export async function checkPendingClears(input: CheckPendingClearsInput): Promis
       skip(SKIP_EDITED)
       continue
     }
-    const refresh = plan.items.find((i) => i.key === key)?.refreshMenus
+    const item = plan.items.find((i) => i.key === key)
+    const refresh = item?.refreshMenus
     if (refresh && refresh.length > 0) {
       skip(skipMenuRefresh(refresh[0]))
+      continue
+    }
+    // Clearing a file whose inlined menu was edited since would make the stale links permanent,
+    // whatever the item's status. bake:plan keeps listing the menu while the key is queued.
+    const stale = item
+      ? plan.openMenus.find(
+          (m) => m.inlinedInto.includes(target.file) && carriesMenuRef(item, m.id)
+        )
+      : undefined
+    if (stale) {
+      skip(skipMenuStale(stale.id))
       continue
     }
     if (!(await fs.pathExists(path.join(themeDir, target.file)))) {
       skip(SKIP_NO_FILE)
       continue
     }
+    if (
+      target.kind === 'styles' &&
+      manifest.environments[environment]?.items?.styles?.resolution !== 'clear'
+    ) {
+      const incomplete = await stylesIncomplete(environment, themeDir, snapshot, manifest, plan)
+      if (incomplete) {
+        skip(incomplete)
+        continue
+      }
+    }
     result.ready.push(candidate)
   }
   return result
+}
+
+/**
+ * Why resetting Global Styles would lose something theme.json does not hold yet, or null when it
+ * would not: a styles bake run now (the same merge and font steps bake uses, with the theme's
+ * font files as the bytes) would still change theme.json, copy a font, flag a font or report a
+ * part of the record theme.json cannot hold. Not checked when the styles item was resolved
+ * `clear` (the user chose theme.json over the record).
+ */
+async function stylesIncomplete(
+  environment: string,
+  themeDir: string,
+  snapshot: SiteSnapshot,
+  manifest: BakeManifest,
+  plan: BakePlan
+): Promise<string | null> {
+  const themeJson = await fs.readFile(path.join(themeDir, 'theme.json'), 'utf8')
+  const fontPlan = fontPlanFor({
+    items: plan.items,
+    isBaked: (item) => item.kind === 'styles',
+    snapshot,
+    files: await themeBlockFiles(themeDir),
+    themeJson: themeJsonObject(themeJson),
+    themeFiles: await existingThemeFontSources(themeDir, snapshot),
+  })
+  const existingFonts = await readExistingFonts(themeDir, fontPlan)
+  let bake: ReturnType<typeof prepareStylesAndFonts>
+  try {
+    bake = prepareStylesAndFonts({
+      env: environment,
+      resolution: 'bake',
+      snapshot,
+      themeJson,
+      manifest,
+      // A copy whose file the theme lacks gets no bytes, so it is flagged as not copied.
+      fonts: { plan: fontPlan, bytes: new Map<string, Buffer | Error>(existingFonts) },
+      existingFonts,
+      now: '',
+    })
+  } catch {
+    return SKIP_STYLES_INCOMPLETE // theme.json does not parse
+  }
+  if (bake.reported.length > 0) return skipStylesReported(bake.reported.map((r) => r.path))
+  if (bake.refused) return SKIP_STYLES_INCOMPLETE
+  const fonts = [...new Set(bake.fontFlags.map((f) => f.slug))]
+  if (fonts.length > 0) return `${SKIP_STYLES_INCOMPLETE} (font ${fonts.join(', ')})`
+  if (bake.fontWrites.length > 0 || bake.themeJson !== themeJson) return SKIP_STYLES_INCOMPLETE
+  return null
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>

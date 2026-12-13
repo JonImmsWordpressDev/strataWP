@@ -268,6 +268,29 @@ describe('buildPlan', () => {
       ])
     })
 
+    it('makes a changed file whose inlined menu was edited a conflict, and keeps the menu open', async () => {
+      const plan = await buildPlan({
+        environment: 'local',
+        themeDir: themeDir({ 'parts/header.html': 'header file, changed after the bake' }),
+        snapshot: snap(),
+        manifest: menuManifest(H_OLD),
+        committedAt,
+        only: ['parts'],
+      })
+      const header = plan.items.find((i) => i.key === 'part:header')
+      expect(header?.classification).toEqual({
+        status: 'conflict',
+        basis: 'manifest',
+        suggested: false,
+        reason:
+          'file changed since last bake and menu 6 "Main menu" was edited after it was inlined',
+      })
+      expect(header?.refreshMenus).toBeUndefined()
+      expect(plan.openMenus).toEqual([
+        { id: 6, title: 'Main menu', inlinedInto: ['parts/header.html'] },
+      ])
+    })
+
     it('stays in step when the menu is unchanged', async () => {
       const plan = await run(menuManifest(sha256(normalise('new menu'))))
       const header = plan.items.find((i) => i.key === 'part:header')

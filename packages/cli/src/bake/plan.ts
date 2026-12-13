@@ -91,6 +91,12 @@ async function readThemeJson(themeDir: string): Promise<Record<string, unknown>>
   throw new BakeError(`theme.json in ${themeDir} is not a valid JSON object.`)
 }
 
+/** True when the item's database copy still carries a `core/navigation` ref to menu `id`. */
+export function carriesMenuRef(item: PlanItem, id: number): boolean {
+  const idPattern = new RegExp(`^menu ${id}(\\s|$)`)
+  return item.references.some((r) => r.kind === 'menu' && idPattern.test(r.detail))
+}
+
 /** The theme file for a key's slug, or null when the slug is not a plain one (manifest keys are untrusted). */
 function safeThemeFile(kind: 'template' | 'part', slug: string): string | null {
   try {
@@ -280,8 +286,18 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
     for (const item of items) {
       if (item.kind === 'styles' || !menu.inlinedInto.includes(item.file)) continue
       // Only a database copy that still carries the menu ref can be re-inlined by a bake.
-      const idPattern = new RegExp(`^menu ${menu.id}(\\s|$)`)
-      if (!item.references.some((r) => r.kind === 'menu' && idPattern.test(r.detail))) continue
+      if (!carriesMenuRef(item, menu.id)) continue
+      if (item.classification.status === 'clear') {
+        // The file changed since the bake and the menu changed on the site: a refresh would lose
+        // the file's change and a clear would make the stale links permanent, so the user decides.
+        item.classification = {
+          status: 'conflict',
+          basis: 'manifest',
+          suggested: false,
+          reason: `file changed since last bake and menu ${menu.id} "${menu.title}" was edited after it was inlined`,
+        }
+        continue
+      }
       if (item.classification.status === 'in-step') {
         item.classification = {
           status: 'bake',

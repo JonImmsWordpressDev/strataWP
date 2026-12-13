@@ -631,7 +631,8 @@ describe('bakeClearCommand', () => {
     ) + '\n'
   const clearTheme = (pendingClear = pending) =>
     theme({
-      'theme.json': '{"version": 3}\n',
+      // theme.json after the styles bake: it holds the record.
+      'theme.json': '{"version": 3, "styles": {"color": {"background": "#101010"}}}\n',
       '.stratawp-bake.json': manifestText(pendingClear),
     })
   const manifestOf = (cwd: string) =>

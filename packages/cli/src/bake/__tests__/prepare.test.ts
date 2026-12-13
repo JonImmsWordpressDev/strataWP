@@ -346,6 +346,49 @@ describe('prepareBake', () => {
     expect(after.driftCount).toBe(0)
   })
 
+  it('keeping a changed file over an edited inlined menu accepts the menu, so it no longer holds the clear back', async () => {
+    const first = prepareBake(await input())
+    const files: Record<string, string> = { ...BAKE_FILES }
+    for (const w of first.writes) {
+      if (w.relPath.startsWith('templates/') || w.relPath.startsWith('parts/'))
+        files[w.relPath] = textOf(first.writes, w.relPath)
+    }
+    files['parts/header.html'] += '\n<!-- wp:paragraph --><p>Tweak</p><!-- /wp:paragraph -->'
+    const manifest = JSON.parse(textOf(first.writes, MANIFEST_FILE)) as BakeManifest
+    const edited: SiteSnapshot = {
+      ...bakeSnapshot,
+      navigation: [
+        {
+          ...bakeSnapshot.navigation[0],
+          content:
+            '<!-- wp:navigation-link {"label":"Start","url":"https://example.com/start"} /-->',
+        },
+      ],
+    }
+    const plan = await planFor(edited, files, manifest, committedAt)
+    expect(plan.items.find((i) => i.key === 'part:header')?.classification.status).toBe('conflict')
+    expect(plan.openMenus.map((m) => m.id)).toEqual([6])
+
+    const second = prepareBake({
+      plan,
+      snapshot: edited,
+      themeJson: BAKE_THEME_JSON,
+      files: toFiles(files),
+      manifest,
+      fonts: NO_FONTS,
+      existingFonts: new Map(),
+      decisions: decide([['part:header', 'clear']]),
+      now: NOW,
+    })
+    expect(second.writes.map((w) => w.relPath)).toEqual([MANIFEST_FILE])
+    const after = await planFor(edited, files, second.manifest, committedAt)
+    expect(after.items.find((i) => i.key === 'part:header')?.classification.status).toBe('in-step')
+    expect(after.openMenus).toEqual([])
+    expect(second.manifest.environments.local.pendingClear.map((c) => c.key)).toContain(
+      'part:header'
+    )
+  })
+
   it('ignores decisions for unknown items', async () => {
     const out = prepareBake(await input({ decisions: decide([['template:nope', 'bake']]) }))
     expect(out.refused).toEqual([])
