@@ -20,7 +20,9 @@ vi.mock('../../deployers/ssh', () => ({
 }))
 
 const snapshot = {
-  readerVersion: 1,
+  readerVersion: 2,
+  styleVariation: null,
+  fonts: [],
   site: { homeUrl: 'https://example.com', wpVersion: '6.7.1', activeStylesheet: 'example-theme' },
   theme: 'example-theme',
   templates: [
@@ -80,6 +82,15 @@ describe('reader script constants', () => {
     expect(code).toContain('JSON_HEX_TAG')
   })
 
+  it('reads Font Library families and faces and the variation title', () => {
+    const code = buildReaderCode('example-theme')
+    expect(code).toContain('wp_font_family')
+    expect(code).toContain('wp_font_face')
+    expect(code).toContain('wp_get_font_dir')
+    expect(code).toContain("'fonts'")
+    expect(code).toContain("'styleVariation'")
+  })
+
   it('picks Global Styles newest first like core', () => {
     expect(buildReaderCode('example-theme')).toMatch(/'date' => 'DESC'/)
   })
@@ -97,10 +108,45 @@ describe('parseReaderOutput', () => {
     )
   })
 
+  it('rejects version 1 and names it', () => {
+    expect(() => parseReaderOutput(wrap({ ...snapshot, readerVersion: 1 }), 'production')).toThrow(
+      /reader version 1/
+    )
+  })
+
   it('rejects an unknown reader version', () => {
-    expect(() => parseReaderOutput(wrap({ ...snapshot, readerVersion: 2 }), 'production')).toThrow(
+    expect(() => parseReaderOutput(wrap({ ...snapshot, readerVersion: 3 }), 'production')).toThrow(
       /reader version/
     )
+  })
+
+  it('accepts a version 2 payload with fonts and a style variation', () => {
+    const fonts = [
+      {
+        slug: 'example-sans',
+        name: 'Example Sans',
+        fontFamily: '"Example Sans", sans-serif',
+        faces: [
+          {
+            fontWeight: '400',
+            fontStyle: 'normal',
+            src: 'https://example.com/wp-content/fonts/example-sans.woff2',
+            file: 'example-sans.woff2',
+          },
+        ],
+      },
+    ]
+    const out = parseReaderOutput(
+      wrap({ ...snapshot, fonts, styleVariation: 'Midnight' }),
+      'production'
+    )
+    expect(out.fonts).toEqual(fonts)
+    expect(out.styleVariation).toBe('Midnight')
+  })
+
+  it('rejects a payload without a fonts array', () => {
+    const { fonts: _fonts, ...rest } = snapshot
+    expect(() => parseReaderOutput(wrap(rest), 'production')).toThrow(/unexpected shape/)
   })
 
   it('rejects malformed JSON', () => {
@@ -256,6 +302,6 @@ describe('readSite', () => {
   })
 
   it('exposes the reader version', () => {
-    expect(READER_VERSION).toBe(1)
+    expect(READER_VERSION).toBe(2)
   })
 })

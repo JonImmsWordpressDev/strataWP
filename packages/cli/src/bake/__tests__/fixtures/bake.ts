@@ -19,7 +19,9 @@ export const SIDEBAR_DB =
 
 /** A jonimms-shaped site with invented content: bake page/sidebar/header/landing, clear archive/single. */
 export const bakeSnapshot: SiteSnapshot = {
-  readerVersion: 1,
+  readerVersion: 2,
+  styleVariation: null,
+  fonts: [],
   site: { homeUrl: 'https://example.com', wpVersion: '6.7.1', activeStylesheet: 'example-theme' },
   theme: 'example-theme',
   templates: [
