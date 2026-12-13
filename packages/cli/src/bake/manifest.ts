@@ -1,6 +1,7 @@
 import fs from 'fs-extra'
 import path from 'path'
 import { BakeError } from './errors'
+import { stableStringify } from './hash'
 
 export const MANIFEST_FILE = '.stratawp-bake.json'
 
@@ -60,4 +61,88 @@ export async function readManifest(themeDir: string): Promise<BakeManifest | nul
     }
   }
   return parsed as unknown as BakeManifest
+}
+
+type EnvState = BakeManifest['environments'][string]
+
+export function emptyManifest(): BakeManifest {
+  return { version: 1, environments: {} }
+}
+
+/** Returns a copy of the manifest with `change` applied to a copy of one environment (created when missing). */
+function updateEnv(m: BakeManifest, env: string, change: (e: EnvState) => EnvState): BakeManifest {
+  const current = m.environments[env]
+  const base: EnvState = {
+    items: { ...current?.items },
+    menus: { ...current?.menus },
+    pendingClear: [...(current?.pendingClear ?? [])],
+    openFlags: [...(current?.openFlags ?? [])],
+  }
+  return { ...m, environments: { ...m.environments, [env]: change(base) } }
+}
+
+export function recordItem(
+  m: BakeManifest,
+  env: string,
+  key: string,
+  item: ManifestItem
+): BakeManifest {
+  return updateEnv(m, env, (e) => ({ ...e, items: { ...e.items, [key]: { ...item } } }))
+}
+
+/** Queues a database copy for clearing. An existing entry for the key is replaced. */
+export function queueClear(
+  m: BakeManifest,
+  env: string,
+  key: string,
+  dbHash: string
+): BakeManifest {
+  return updateEnv(m, env, (e) => ({
+    ...e,
+    pendingClear: [...e.pendingClear.filter((c) => c.key !== key), { key, dbHash }],
+  }))
+}
+
+/** Records a menu's hash and adds `file` to its inlinedInto list without duplicates. */
+export function recordMenu(
+  m: BakeManifest,
+  env: string,
+  menuId: number,
+  hash: string,
+  file: string
+): BakeManifest {
+  return updateEnv(m, env, (e) => {
+    const known = e.menus[String(menuId)]?.inlinedInto ?? []
+    return {
+      ...e,
+      menus: {
+        ...e.menus,
+        [String(menuId)]: {
+          hash,
+          inlinedInto: known.includes(file) ? [...known] : [...known, file],
+        },
+      },
+    }
+  })
+}
+
+/** Replaces the open flags of one key. An empty list removes them. */
+export function setOpenFlags(
+  m: BakeManifest,
+  env: string,
+  key: string,
+  flags: Array<{ kind: string; line: number }>
+): BakeManifest {
+  return updateEnv(m, env, (e) => ({
+    ...e,
+    openFlags: [
+      ...e.openFlags.filter((f) => f.key !== key),
+      ...flags.map((f) => ({ key, kind: f.kind, line: f.line })),
+    ],
+  }))
+}
+
+/** Object keys sorted recursively, array order kept, 2-space indent, trailing newline. */
+export function serializeManifest(m: BakeManifest): string {
+  return `${JSON.stringify(JSON.parse(stableStringify(m)), null, 2)}\n`
 }
