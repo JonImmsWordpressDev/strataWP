@@ -285,6 +285,17 @@ export function stylesheetsLoaded(doc: Document = document): boolean {
 }
 
 /**
+ * True once no core/pattern block is left in the editor canvas. A pattern
+ * block renders as an empty placeholder until the editor has fetched the
+ * registered patterns, then replaces itself with the pattern's blocks; the
+ * front end renders those blocks straight away. Runs in the browser through
+ * waitForFunction, so it must stay self-contained.
+ */
+export function patternsResolved(doc: Document = document): boolean {
+  return doc.querySelector('.editor-styles-wrapper [data-type="core/pattern"]') === null
+}
+
+/**
  * Close welcome guides and other editor modals (Escape, at most 3 times)
  */
 export async function dismissEditorModals(page: Page): Promise<void> {
@@ -300,6 +311,7 @@ async function readyCanvas(page: Page, blocks: string): Promise<Frame | Page> {
     state: 'attached',
     timeout: EDITOR_READY_TIMEOUT,
   })
+  await canvas.waitForFunction(patternsResolved, undefined, { timeout: EDITOR_READY_TIMEOUT })
   await canvas.waitForFunction(stylesheetsLoaded, undefined, { timeout: EDITOR_READY_TIMEOUT })
   await dismissEditorModals(page)
   return canvas
@@ -307,7 +319,8 @@ async function readyCanvas(page: Page, blocks: string): Promise<Frame | Page> {
 
 /**
  * Open the post editor and return its canvas once post content blocks have
- * rendered and every canvas stylesheet has loaded
+ * rendered, every pattern block has resolved into its blocks and every
+ * canvas stylesheet has loaded
  */
 export async function openPostEditor(page: Page, postId: number): Promise<Frame | Page> {
   await page.goto(postEditorUrl(postId))
@@ -316,7 +329,8 @@ export async function openPostEditor(page: Page, postId: number): Promise<Frame 
 
 /**
  * Open the Site Editor for a template or part and return its canvas once
- * blocks have rendered and every canvas stylesheet has loaded
+ * blocks have rendered, every pattern block has resolved into its blocks and
+ * every canvas stylesheet has loaded
  */
 export async function openSiteEditor(
   page: Page,

@@ -91,11 +91,23 @@ const OWNED_BY_THEME_JSON: Array<{ elements: string[]; props: string[] }> = [
     elements: ['body'],
     props: ['font-family', 'font-size', 'line-height', 'color', 'background-color'],
   },
+  // The post-content wrapper (`core/post-content` renders it with the
+  // `entry-content` class on both sides) inherits the root typography. The
+  // editor never loads the front-end SCSS, so a value set here shows only on
+  // the front end and overrides Global Styles there.
+  {
+    elements: ['.entry-content'],
+    props: ['font-family', 'font-size', 'line-height', 'color'],
+  },
   {
     elements: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'],
     props: ['font-family', 'font-size', 'font-weight', 'line-height', 'color'],
   },
   { elements: ['a'], props: ['color'] },
+  // The page and single templates and the posts pattern render
+  // `<article class="wp-block-group">`; its spacing and border come from
+  // block attributes. A bare `article` rule reached only the front end.
+  { elements: ['article'], props: ['margin*', 'padding*', 'border*'] },
   { elements: ['blockquote'], props: ['font-style', 'color', 'border*', 'padding*'] },
 ]
 

@@ -107,3 +107,9 @@ Entry format:
 - **Context:** The store theme could not be measured in the first run, because on a fresh wp-env site with WooCommerce the first `wp theme activate` did not stick. WooCommerce's first-run setup kept the default theme active on WordPress 6.7, and switched to its own `ipsum` theme on the latest WooCommerce.
 - **Decision:** `parity.yml` now activates the theme, checks it and retries up to three times, and the seed check fails if the seed ran against another theme. Store baseline (PR #101, run 49059871465, 54 patterns plus 3 templates): 561 mismatches of 1581 checks on WordPress latest, and 566 of 1572 on 6.7. The riskiest-assumption check passes. Like the advanced example, the store front end renders in Times New Roman because of an undefined `--font-body`.
 - **Key Learning:** With WooCommerce installed, never trust a single `wp theme activate` on a fresh wp-env site: check the `stylesheet` option.
+
+### 📅 2026-12-13 - Editor parity is blocking
+
+- **Context:** Parity run 49075601839 on `fix/editor-parity-zero` (https://github.com/JonImmsWordpressDev/strataWP/actions/runs/49075601839) reported `mismatched: 0` in all six cells: basic and advanced 53 pages and 1626 checks each, store 57 pages and 1750 checks, on WordPress 6.7 and latest. The phase 2 baseline was about 35% mismatched.
+- **Decision:** `parity.yml` is strict and blocking: no `continue-on-error`, `STRATAWP_PARITY_STRICT: '1'` on the parity step, and a missing `parity-report.json` is an error.
+- **No-weakening rule:** A parity failure is fixed in the theme, or by a like-for-like harness readiness or visibility rule. Never skip pages or ignore properties without a maintainer ruling. Triage starts from the `parity-report.json` artifact of the failing cell.

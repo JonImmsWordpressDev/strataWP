@@ -17,9 +17,6 @@ jobs:
   parity:
     name: Parity ${{ matrix.theme }} (WP ${{ matrix.wp }})
     runs-on: ubuntu-latest
-    # Report-only until editor parity phase 3: mismatches are reported, not
-    # enforced, and this job must not block a merge.
-    continue-on-error: true
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -178,13 +175,15 @@ jobs:
         env:
           STRATAWP_PARITY_THEME: ${{ matrix.theme }}
           STRATAWP_PARITY_WP: ${{ matrix.wp }}
+          STRATAWP_PARITY_STRICT: '1'
         run: pnpm test:parity
 
-      - name: Warn when the parity report is missing
+      - name: Fail when the parity report is missing
         if: ${{ !cancelled() }}
         run: |
           if [ ! -f parity-results/parity-report.json ]; then
-            echo "::warning::parity-results/parity-report.json was not written; the parity run produced no report"
+            echo "::error::parity-results/parity-report.json was not written; the parity run produced no report"
+            exit 1
           fi
 
       - name: Upload parity results

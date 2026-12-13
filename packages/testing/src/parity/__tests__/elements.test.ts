@@ -26,3 +26,29 @@ describe('TEMPLATE_PARITY_ELEMENTS', () => {
     }
   })
 })
+
+describe('social links', () => {
+  const byKey = (key: string) => PARITY_ELEMENTS.find((element) => element.key === key)
+
+  it('keeps the social link anchor out of the a element on both sides', () => {
+    // The editor renders the anchor as a <button>, the front end as an <a>.
+    expect(byKey('a')?.front).toBe('a:not(.wp-element-button):not(.wp-block-social-link-anchor)')
+    expect(byKey('a')?.editor).toBe('a:not(.wp-element-button):not(.wp-block-social-link-anchor)')
+  })
+
+  it('compares the social link item on both sides', () => {
+    expect(byKey('social-link')).toEqual({
+      key: 'social-link',
+      front: '.wp-block-social-link',
+      editor: '.wp-block-social-link',
+      properties: [
+        'color',
+        'background-color',
+        'padding-top',
+        'padding-right',
+        'padding-bottom',
+        'padding-left',
+      ],
+    })
+  })
+})

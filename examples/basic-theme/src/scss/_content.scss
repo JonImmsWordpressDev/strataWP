@@ -11,7 +11,8 @@
   width: 100%;
 }
 
-article {
+// Classic markup only: block templates and patterns render their own article groups.
+.site-main article {
   margin-bottom: var(--spacing-xl);
   padding-bottom: var(--spacing-xl);
   border-bottom: 1px solid var(--wp--preset--color--neutral);
@@ -58,8 +59,6 @@ article {
 }
 
 .entry-content {
-  line-height: var(--wp--custom--line-height--body);
-
   > * + * {
     margin-top: 1.5rem;
   }
