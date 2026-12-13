@@ -486,6 +486,9 @@ Built with [StrataWP](https://github.com/JonImmsWordpressDev/StrataWP)
   const viteConfig = `import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { strataWP } from '@stratawp/vite-plugin'
+import { buildMinimalFunctionsPhp } from './minimal-functions'
+
+export { buildMinimalFunctionsPhp }
 
 export default defineConfig({
   plugins: [
@@ -533,18 +536,7 @@ export default defineConfig({
   await fs.writeFile(path.join(themePath, 'vite.config.ts'), viteConfig)
 
   // Create functions.php
-  const functionsPhp = `<?php
-/**
- * Theme functions
- */
-
-if (!defined('ABSPATH')) {
-    exit;
-}
-
-// Load Vite assets
-require_once get_template_directory() . '/inc/vite-assets.php';
-`
+  const functionsPhp = buildMinimalFunctionsPhp(config.slug)
 
   await fs.writeFile(path.join(themePath, 'functions.php'), functionsPhp)
 
