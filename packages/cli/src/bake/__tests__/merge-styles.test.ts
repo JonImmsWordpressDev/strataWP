@@ -194,6 +194,51 @@ describe('mergeGlobalStyles', () => {
     const result = mergeGlobalStyles(themeText, user)
     expect(stylesInStep(user, parse(result.themeJson))).toBe(true)
   })
+
+  it('treats a flat record preset list as the custom origin: upserted by slug, not replaced', () => {
+    const user: UserStyles = {
+      settings: {
+        color: {
+          palette: [
+            { slug: 'accent', name: 'Accent', color: '#0f0' },
+            { slug: 'extra', name: 'Extra', color: '#abc' },
+          ],
+        },
+      },
+    }
+    const result = mergeGlobalStyles(themeText, user)
+    const palette = parse(result.themeJson).settings.color.palette
+    expect(palette.map((p: { slug: string }) => p.slug)).toEqual([
+      'base',
+      'primary',
+      'accent',
+      'extra',
+    ])
+    expect(palette[2].color).toBe('#0f0')
+    expect(stylesInStep(user, parse(themeText))).toBe(false)
+    expect(stylesInStep(user, parse(result.themeJson))).toBe(true)
+  })
+
+  it('round-trips theme and custom origins together', () => {
+    const user: UserStyles = {
+      settings: {
+        color: {
+          palette: {
+            theme: [
+              { slug: 'base', name: 'Base', color: '#fff' },
+              { slug: 'primary', name: 'Primary', color: '#123' },
+            ],
+            custom: [{ slug: 'brand', name: 'Brand', color: '#abc' }],
+          },
+        },
+      },
+    }
+    const result = mergeGlobalStyles(themeText, user)
+    expect(
+      parse(result.themeJson).settings.color.palette.map((p: { slug: string }) => p.slug)
+    ).toEqual(['base', 'primary', 'brand'])
+    expect(stylesInStep(user, parse(result.themeJson))).toBe(true)
+  })
 })
 
 describe('addFontFamilies', () => {

@@ -1,5 +1,5 @@
 import { BakeError } from './errors'
-import { isPlainObject, isPresetList } from './styles'
+import { isPlainObject, isPresetList, mergePresetList, presetOrigins, upsertBySlug } from './styles'
 import type { UserStyles } from './styles'
 import { parseThemeJson, setTopLevelValue } from '../utils/theme-json-edit'
 
@@ -25,18 +25,6 @@ function requireVersion3(root: Json): void {
   if (root.version !== 3) throw new BakeError('styles bake needs theme.json version 3')
 }
 
-/** Upsert entries by `slug`: a match is replaced in place, a new slug is appended. */
-function upsertBySlug(list: unknown[], entries: unknown[]): unknown[] {
-  const out = [...list]
-  for (const entry of entries) {
-    const slug = isPlainObject(entry) ? entry.slug : undefined
-    const index = out.findIndex((item) => isPlainObject(item) && item.slug === slug)
-    if (index === -1) out.push(entry)
-    else out[index] = entry
-  }
-  return out
-}
-
 /** Deep merge in which `source` wins: objects recurse, arrays and scalars are replaced. */
 function deepMerge(target: unknown, source: unknown): unknown {
   if (!isPlainObject(target) || !isPlainObject(source)) return clone(source)
@@ -48,9 +36,7 @@ function deepMerge(target: unknown, source: unknown): unknown {
 }
 
 /**
- * Merge one preset list. The record holds one array per origin; theme.json holds a flat array,
- * or an object with origin keys. The `theme` origin replaces the file's list whole (WordPress
- * merges origin lists by replacement), `custom` is upserted by slug, `default` is reported.
+ * Merge one preset list (see `mergePresetList`). A `default` origin is reported, not merged.
  */
 function mergePreset(
   current: unknown,
@@ -58,28 +44,13 @@ function mergePreset(
   path: string,
   reported: MergeResult['reported']
 ): unknown {
-  let result: unknown = current
-  const themeList = record.theme
-  if (Array.isArray(themeList)) {
-    if (isPlainObject(result)) result = { ...result, theme: clone(themeList) }
-    else result = clone(themeList)
-  }
-  const customList = record.custom
-  if (Array.isArray(customList)) {
-    if (isPlainObject(result)) {
-      const existing = Array.isArray(result.theme) ? result.theme : []
-      result = { ...result, theme: upsertBySlug(existing, clone(customList)) }
-    } else {
-      result = upsertBySlug(Array.isArray(result) ? result : [], clone(customList))
-    }
-  }
   if ('default' in record) {
     reported.push({
       path: `${path}.default`,
       reason: 'theme.json cannot change WordPress default presets',
     })
   }
-  return result
+  return mergePresetList(current, record)
 }
 
 function mergeSettings(
@@ -88,9 +59,9 @@ function mergeSettings(
   rel: string[],
   reported: MergeResult['reported']
 ): unknown {
-  if (isPresetList(rel) && isPlainObject(source)) {
-    return mergePreset(target, source, ['settings', ...rel].join('.'), reported)
-  }
+  // A flat list is the custom origin (presetOrigins), as WordPress keys it.
+  const origins = isPresetList(rel) ? presetOrigins(source) : null
+  if (origins) return mergePreset(target, origins, ['settings', ...rel].join('.'), reported)
   if (!isPlainObject(source)) return clone(source)
   const out: Json = isPlainObject(target) ? { ...target } : {}
   for (const key of Object.keys(source)) {
