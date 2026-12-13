@@ -1,13 +1,28 @@
 import { registerBlockType } from '@wordpress/blocks'
 import { InspectorControls, useBlockProps } from '@wordpress/block-editor'
-import { PanelBody, RangeControl, ToggleControl } from '@wordpress/components'
+import { PanelBody, Placeholder, RangeControl, ToggleControl } from '@wordpress/components'
 import { __ } from '@wordpress/i18n'
+import ServerSideRender from '@wordpress/server-side-render'
 
 interface Attributes {
   columns: number
   limit: number
   showCount: boolean
   showEmpty: boolean
+}
+
+/** Shown in the editor when render.php returns no markup. */
+function EmptyResponsePlaceholder() {
+  return (
+    <Placeholder
+      icon="category"
+      label={__('Product Categories', 'strata-store')}
+      instructions={__(
+        'No product categories to show yet. Add some under Products > Categories.',
+        'strata-store'
+      )}
+    />
+  )
 }
 
 registerBlockType('strata-store/product-categories', {
@@ -57,17 +72,11 @@ registerBlockType('strata-store/product-categories', {
         </InspectorControls>
 
         <div {...blockProps}>
-          <div className="block-placeholder">
-            <span className="dashicon dashicons-category"></span>
-            <h3>{__('Product Categories', 'strata-store')}</h3>
-            <p>
-              {__('Displaying ', 'strata-store')}
-              {attributes.limit}
-              {__(' categories in ', 'strata-store')}
-              {attributes.columns}
-              {__(' columns', 'strata-store')}
-            </p>
-          </div>
+          <ServerSideRender
+            block="strata-store/product-categories"
+            attributes={attributes}
+            EmptyResponsePlaceholder={EmptyResponsePlaceholder}
+          />
         </div>
       </>
     )

@@ -28,7 +28,7 @@
       "default": "#3b82f6"
     }
   },
-  "editorScript": "file:./edit.tsx",
+  "editorScript": "file:./index.tsx",
   "render": "file:./render.php",
   "style": "file:./style.css"
 }
