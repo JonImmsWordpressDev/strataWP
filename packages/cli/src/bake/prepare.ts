@@ -214,7 +214,6 @@ export function prepareBake(input: BakeInput): BakeOutput {
   const stylesDecision = stylesItem ? decisions.get(stylesItem.key) : undefined
   const styles = prepareStylesAndFonts({
     env,
-    item: stylesItem,
     resolution: stylesItem?.classification.status === 'in-step' ? undefined : stylesDecision,
     snapshot,
     themeJson,

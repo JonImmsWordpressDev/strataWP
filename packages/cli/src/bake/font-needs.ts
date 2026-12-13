@@ -1,11 +1,14 @@
 /**
- * Which fonts a bake needs, worked out before any font bytes are fetched. Pure: no file system
- * and no network.
+ * Which fonts a bake needs, worked out before any font bytes are fetched. The plan and the bake
+ * share these helpers, so they agree on which fonts are used. Only `themeBlockFiles` reads the
+ * file system; nothing here uses the network.
  */
 
+import fs from 'fs-extra'
+import path from 'path'
 import { planFonts } from './fonts'
 import type { FontPlan } from './fonts'
-import type { BakePlan } from './plan'
+import type { BakePlan, PlanItem } from './plan'
 import type { Resolution } from './prepare'
 import type { SiteSnapshot } from './reader'
 import { isPlainObject, userStyles } from './styles'
@@ -67,11 +70,27 @@ export function themeJsonObject(text: string | null): object | null {
   }
 }
 
+/**
+ * Every `templates/*.html` and `parts/*.html` file of the theme, relPath to content. This is the
+ * `files` set both buildPlan and fontNeeds count font uses in.
+ */
+export async function themeBlockFiles(themeDir: string): Promise<Map<string, string>> {
+  const files = new Map<string, string>()
+  for (const folder of ['templates', 'parts']) {
+    const dir = path.join(themeDir, folder)
+    if (!(await fs.pathExists(dir))) continue
+    for (const name of (await fs.readdir(dir)).sort()) {
+      if (!name.endsWith('.html')) continue
+      const file = path.join(dir, name)
+      if ((await fs.stat(file)).isFile())
+        files.set(`${folder}/${name}`, await fs.readFile(file, 'utf8'))
+    }
+  }
+  return files
+}
+
 /** The database content of a template or part, keyed by its theme file, or null when unknown. */
-export function bakedContent(
-  item: BakePlan['items'][number],
-  snapshot: SiteSnapshot
-): [string, string] | null {
+function bakedContent(item: PlanItem, snapshot: SiteSnapshot): [string, string] | null {
   if (item.kind === 'styles') return null
   let relPath: string
   try {
@@ -85,9 +104,42 @@ export function bakedContent(
 }
 
 /**
- * The font plan for a set of decisions. `files` holds the theme's template and part files
- * (relPath to content, null when there is no file); `themeJson` is the current theme.json text.
- * The styles record counts only when the styles item is decided `bake`.
+ * The font plan when the items `isBaked` accepts are baked: their database content replaces
+ * their files, and the Global Styles record counts when the styles item is one of them.
+ */
+export function fontPlanFor(input: {
+  items: PlanItem[]
+  isBaked: (item: PlanItem) => boolean
+  snapshot: SiteSnapshot
+  files: Iterable<[string, string | null]>
+  themeJson: object | null
+}): FontPlan {
+  const { snapshot } = input
+  const baked = new Map<string, string>()
+  let user: UserStyles | null = null
+  for (const item of input.items) {
+    if (!input.isBaked(item)) continue
+    if (item.kind === 'styles') {
+      user = snapshot.globalStyles ? userStyles(snapshot.globalStyles.content) : null
+      continue
+    }
+    const entry = bakedContent(item, snapshot)
+    if (entry) baked.set(entry[0], entry[1])
+  }
+  return planFonts({
+    snapshotFonts: snapshot.fonts,
+    user,
+    usedText: fontUsedText({ files: input.files, baked, user, themeJson: input.themeJson }),
+    themeJson: input.themeJson,
+  })
+}
+
+/**
+ * The font plan for a set of decisions. `files` must be the full set from
+ * `themeBlockFiles(themeDir)` (every template and part file of the theme, not only the planned
+ * items'), or the bake and the next plan can disagree on which fonts are used. `themeJson` is
+ * the current theme.json text. The styles record counts only when the styles item is decided
+ * `bake`.
  */
 export function fontNeeds(input: {
   plan: BakePlan
@@ -96,25 +148,14 @@ export function fontNeeds(input: {
   files: Record<string, string | null> | ReadonlyMap<string, string | null>
   themeJson: string | null
 }): FontPlan {
-  const { plan, snapshot, decisions } = input
-  const baked = new Map<string, string>()
-  let user: UserStyles | null = null
-  for (const item of plan.items) {
-    if (decisions.get(item.key) !== 'bake') continue
-    if (item.kind === 'styles') {
-      user = snapshot.globalStyles ? userStyles(snapshot.globalStyles.content) : null
-      continue
-    }
-    const entry = bakedContent(item, snapshot)
-    if (entry) baked.set(entry[0], entry[1])
-  }
+  const { decisions } = input
   const files: Iterable<[string, string | null]> =
     input.files instanceof Map ? input.files.entries() : Object.entries(input.files)
-  const themeJson = themeJsonObject(input.themeJson)
-  return planFonts({
-    snapshotFonts: snapshot.fonts,
-    user,
-    usedText: fontUsedText({ files, baked, user, themeJson }),
-    themeJson,
+  return fontPlanFor({
+    items: input.plan.items,
+    isBaked: (item) => decisions.get(item.key) === 'bake',
+    snapshot: input.snapshot,
+    files,
+    themeJson: themeJsonObject(input.themeJson),
   })
 }

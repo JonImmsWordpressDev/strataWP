@@ -11,7 +11,6 @@ import { dropUnbakedFamilies } from './fonts'
 import type { FontPlan } from './fonts'
 import { addFontFamilies, mergeGlobalStyles } from './merge-styles'
 import type { FontFamilyEntry, MergeResult } from './merge-styles'
-import type { PlanItem } from './plan'
 import type { SiteSnapshot } from './reader'
 import { isPlainObject, stylesDbHash, stylesFileHash, userStyles } from './styles'
 import type { UserStyles } from './styles'
@@ -28,8 +27,6 @@ export interface FontFlag {
 
 export interface StylesFontsInput {
   env: string
-  /** The plan's styles item, when the plan has one. */
-  item: PlanItem | undefined
   /** The decision for the styles item; undefined when it has none or is in step. */
   resolution: StylesResolution | undefined
   snapshot: SiteSnapshot
@@ -101,7 +98,7 @@ function themeFamiliesBySlug(root: Record<string, unknown>): Map<string, string>
  * the styles item, then the surviving families theme.json does not hold yet, then the manifest.
  */
 export function prepareStylesAndFonts(input: StylesFontsInput): StylesFontsResult {
-  const { env, item, resolution, snapshot, fonts, existingFonts, now } = input
+  const { env, resolution, snapshot, fonts, existingFonts, now } = input
   let themeJson = input.themeJson
   let manifest = input.manifest
   let recorded = false
@@ -219,13 +216,10 @@ export function prepareStylesAndFonts(input: StylesFontsInput): StylesFontsResul
         ? cancelClear(manifest, env, 'styles')
         : queueClear(manifest, env, 'styles', dbHash)
     recorded = true
-  } else if (
-    item?.classification.status === 'in-step' &&
-    item.classification.basis === 'manifest' &&
-    input.themeJson !== null &&
-    themeJson !== input.themeJson
-  ) {
-    // Font families this bake added moved theme.json's settings; the styles item stays in step.
+  } else if (input.themeJson !== null && themeJson !== input.themeJson) {
+    // Font families this bake added moved theme.json's settings. When the styles item was not
+    // handled (in step, unresolved, or left out with --only) and its recorded file hash matched
+    // theme.json before this bake, record the new hash so the edit is not read as a file change.
     const known = manifest.environments[env]?.items?.styles
     if (known && known.fileHash === stylesFileHash(parse(input.themeJson))) {
       manifest = recordItem(manifest, env, 'styles', { ...known, fileHash })

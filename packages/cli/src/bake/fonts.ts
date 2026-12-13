@@ -123,6 +123,15 @@ function familiesOf(settings: unknown): RecordFamily[] {
   return out
 }
 
+/** The record's families at the top level of `settings` and under each `settings.blocks.<name>`. */
+function recordFamiliesOf(settings: unknown): RecordFamily[] {
+  const out = familiesOf(settings)
+  if (isPlainObject(settings) && isPlainObject(settings.blocks)) {
+    for (const block of Object.values(settings.blocks)) out.push(...familiesOf(block))
+  }
+  return out
+}
+
 function extensionOf(url: URL): string | null {
   const last = url.pathname.split('/').pop() ?? ''
   const dot = last.lastIndexOf('.')
@@ -205,7 +214,7 @@ export function planFonts(input: {
 }): FontPlan {
   const used = fontSlugsIn(input.usedText.join('\n'))
   const library = new Map(input.snapshotFonts.map((f) => [f.slug, f]))
-  const recordFamilies = familiesOf(input.user?.settings).filter(
+  const recordFamilies = recordFamiliesOf(input.user?.settings).filter(
     (f) => f.origin !== 'default' && f.origin !== 'theme'
   )
   const record = new Map<string, RecordFamily>()
@@ -341,15 +350,13 @@ export function planFonts(input: {
 }
 
 /**
- * A copy of `user` whose `fontFamilies` (every origin, or a flat list) drop families that are
- * unused or could not be baked, and carry the rewritten entries for those that are baked.
- * Families the theme already carries (only `file:./` sources, or no faces) stay as they are.
+ * A copy of `user` whose `fontFamilies` (every origin, or a flat list; at the top level of
+ * `settings` and under each `settings.blocks.<name>`) drop families that are unused or could not
+ * be baked, and carry the rewritten entries for those that are baked. Families the theme already
+ * carries (only `file:./` sources, or no faces) stay as they are.
  */
 export function dropUnbakedFamilies(user: UserStyles, plan: FontPlan): UserStyles {
-  const settings = user.settings
-  if (!isPlainObject(settings) || !isPlainObject(settings.typography)) return user
-  const list = settings.typography.fontFamilies
-  if (list === undefined) return user
+  if (!isPlainObject(user.settings)) return user
   const baked = new Map(plan.families.map((f) => [f.slug, f]))
   const unused = new Set(plan.unused)
   const trusted = new Set(plan.themeSources)
@@ -366,18 +373,24 @@ export function dropUnbakedFamilies(user: UserStyles, plan: FontPlan): UserStyle
     return out
   }
 
-  let rewritten: unknown
-  if (Array.isArray(list)) rewritten = rewrite(list)
-  else if (isPlainObject(list)) {
-    const next: Json = {}
-    for (const origin of Object.keys(list)) {
-      const entries = list[origin]
-      next[origin] = Array.isArray(entries) ? rewrite(entries) : JSON.parse(JSON.stringify(entries))
+  /** Rewrites the fontFamilies of one settings-shaped object in place. */
+  const rewriteIn = (settings: unknown): void => {
+    if (!isPlainObject(settings) || !isPlainObject(settings.typography)) return
+    const list = settings.typography.fontFamilies
+    if (Array.isArray(list)) settings.typography.fontFamilies = rewrite(list)
+    else if (isPlainObject(list)) {
+      for (const origin of Object.keys(list)) {
+        const entries = list[origin]
+        if (Array.isArray(entries)) list[origin] = rewrite(entries)
+      }
     }
-    rewritten = next
-  } else return user
+  }
 
   const copy = JSON.parse(JSON.stringify(user)) as UserStyles
-  ;((copy.settings as Json).typography as Json).fontFamilies = rewritten
+  const settings = copy.settings as Json
+  rewriteIn(settings)
+  if (isPlainObject(settings.blocks)) {
+    for (const block of Object.values(settings.blocks)) rewriteIn(block)
+  }
   return copy
 }

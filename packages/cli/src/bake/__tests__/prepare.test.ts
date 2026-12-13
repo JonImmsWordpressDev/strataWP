@@ -21,7 +21,7 @@ import {
   fontBytes,
   stylesSnapshot,
 } from './fixtures/bake'
-import { fontNeeds } from '../font-needs'
+import { fontNeeds, themeBlockFiles } from '../font-needs'
 import { stylesDbHash, stylesFileHash, userStyles } from '../styles'
 import type { FileWrite } from '../write'
 
@@ -530,6 +530,44 @@ describe('prepareBake: Global Styles and fonts', () => {
     ])
   })
 
+  it('keeps remote font sources out of block-level fontFamilies', async () => {
+    const remote = (slug: string) => ({
+      slug,
+      name: slug,
+      fontFamily: `${slug}, monospace`,
+      fontFace: [
+        {
+          fontFamily: slug,
+          fontWeight: '400',
+          fontStyle: 'normal',
+          src: [`https://fonts.example.net/${slug}.woff2`],
+        },
+      ],
+    })
+    const record = JSON.parse(STYLES_RECORD)
+    record.settings.blocks = {
+      'core/code': {
+        typography: { fontFamilies: { custom: [remote('codefont'), remote('spare')] } },
+      },
+    }
+    record.styles.blocks = {
+      'core/code': { typography: { fontFamily: 'var:preset|font-family|codefont' } },
+    }
+    const { out } = await stylesCase({
+      snapshot: {
+        ...stylesSnapshot,
+        globalStyles: { content: JSON.stringify(record), modifiedGmt: '2026-11-20T12:00:00Z' },
+      },
+    })
+    const text = textOf(out.writes, 'theme.json')
+    expect(text).not.toContain('http')
+    const block = JSON.parse(text).settings.blocks['core/code'].typography.fontFamilies
+    expect(block.map((f: { slug: string }) => f.slug)).toEqual(['codefont'])
+    expect(block[0].fontFace[0].src).toEqual(['file:./assets/fonts/codefont-400-normal.woff2'])
+    expect(out.fonts).toContain('assets/fonts/codefont-400-normal.woff2')
+    expect(out.unusedFonts).toContain('spare')
+  })
+
   it('a font that fails to copy is flagged and left out; the styles still bake', async () => {
     const { out } = await stylesCase({ bytes: { [INTER_700]: new Error('download timed out') } })
     expect(out.writes.map((w) => w.relPath)).toEqual(['theme.json', MANIFEST_FILE])
@@ -712,5 +750,80 @@ describe('prepareBake: Global Styles and fonts', () => {
     expect(fourth.items.find((i) => i.key === 'styles')?.classification.status).toBe('in-step')
     expect(fourth.fonts.needed).toEqual([])
     expect(fourth.driftCount).toBe(0)
+  })
+
+  it('a font added while styles are not handled keeps the styles hash current', async () => {
+    const landing = '<!-- wp:paragraph {"fontFamily":"lora"} --><p>Hi</p><!-- /wp:paragraph -->'
+    const withLanding = (record: string): SiteSnapshot => ({
+      ...stylesSnapshot,
+      templates: [{ ...item('wp_template', 'landing', landing, NOW), title: 'Landing' }],
+      globalStyles: { content: record, modifiedGmt: '2026-11-20T12:00:00Z' },
+      fonts: [...stylesSnapshot.fonts, LORA],
+    })
+    const edited = JSON.parse(STYLES_RECORD)
+    edited.styles.color = { text: '#333333' }
+
+    for (const [label, snapshot, only] of [
+      ['styles left out with --only templates', withLanding(STYLES_RECORD), ['templates']],
+      ['styles unresolved', withLanding(JSON.stringify(edited)), undefined],
+    ] as const) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bake-styles-'))
+      dirs.push(dir)
+      fs.outputFileSync(path.join(dir, 'theme.json'), STYLES_THEME_JSON)
+      const { out } = await stylesCase()
+      for (const w of out.writes) fs.outputFileSync(path.join(dir, w.relPath), w.content)
+
+      const before = await buildPlan({
+        environment: 'local',
+        themeDir: dir,
+        snapshot,
+        manifest: out.manifest,
+        only: only ? [...only] : undefined,
+        committedAt,
+      })
+      const stylesBefore = before.items.find((i) => i.key === 'styles')?.classification.status
+      expect(stylesBefore, label).toBe(only ? undefined : 'bake')
+      const decisions = decide([['template:landing', 'bake']]) // styles: no decision
+      const themeJson = fs.readFileSync(path.join(dir, 'theme.json'), 'utf8')
+      const files = await themeBlockFiles(dir)
+      const blockFiles = new Map<string, string | null>(files)
+      blockFiles.set('templates/landing.html', null)
+      const fontPlan = fontNeeds({
+        plan: before,
+        snapshot,
+        decisions,
+        files: blockFiles,
+        themeJson,
+      })
+      expect(
+        fontPlan.copies.map((c) => c.relPath),
+        label
+      ).toEqual([LORA_400])
+      const next = prepareBake({
+        plan: before,
+        snapshot,
+        themeJson,
+        files: blockFiles,
+        manifest: out.manifest,
+        decisions,
+        fonts: { plan: fontPlan, bytes: new Map([[LORA_400, fontBytes('lora-400.woff2')]]) },
+        existingFonts: new Map(),
+        now: NOW,
+      })
+      expect(textOf(next.writes, 'theme.json'), label).toContain('lora-400.woff2')
+      for (const w of next.writes) fs.outputFileSync(path.join(dir, w.relPath), w.content)
+
+      const after = await buildPlan({
+        environment: 'local',
+        themeDir: dir,
+        snapshot,
+        manifest: next.manifest,
+        committedAt,
+      })
+      expect(after.items.find((i) => i.key === 'styles')?.classification.status, label).toBe(
+        only ? 'in-step' : 'bake'
+      )
+      expect(after.fonts.needed, label).toEqual([])
+    }
   })
 })
