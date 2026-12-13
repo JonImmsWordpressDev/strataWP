@@ -243,15 +243,15 @@ Removing the database copy is the only write bake's workflow makes to a site, an
 
 **Phase 4 (PR 4): clearing on deploy.**
 - The deploy step that offers to remove baked and cleared database copies, skips items edited again, and updates the manifest.
-- Result (2026-12-13): `stratawp bake:clear` and the clear step after `deploy` work. The bake workflow (run 49163184613) passed on WordPress 6.7 and on latest, including a real clear, the edited-since-bake and other-theme guards, and a restore.
-- Local check (2026-12-13): `bake:clear local --dry-run` on the jonimms theme, which has no `.stratawp-bake.json`, printed `Nothing to clear.` Nothing was written; the theme's `git status --short` was identical before and after (empty), and the temporary `.stratawp-deploy.json` was removed.
+- Result (2026-12-13): `stratawp bake:clear` and the clear step after `deploy` were built. The bake workflow (run 49163184613) passed on WordPress 6.7 and on latest. It ran `bake:clear` against wp-env: a real clear, the edited-since-bake and other-theme guards, and a restore. The clear step inside `deploy` is covered by unit tests only, because CI has no SSH.
+- Local check (2026-12-13): `bake:clear local --dry-run` on the jonimms theme, which has no `.stratawp-bake.json`, printed `Nothing to clear.` Nothing was written; the theme's `git status --short` was identical before and after (empty), and the temporary `.stratawp-deploy.json` was removed. `Nothing to clear.` is returned before the environment is used, so this exercised the never-baked path, not a live WP-CLI connection.
 - Rulings made while building it:
   - Templates and parts go to the trash, not deleted, so clearing is reversible. When the trash is disabled (`EMPTY_TRASH_DAYS` is 0), they are not cleared and are reported as failed.
   - The Global Styles record is reset the way "Reset styles" does, to `{"version":3,"isGlobalStylesUserThemeJSON":true}`; the previous content is printed only with `--verbose`.
   - An item edited since the bake is skipped. The check runs in TypeScript against the hash bake saw, and again in PHP against the post's modified time and a hash of its content.
   - Before clearing, bake refreshes a menu that a baked file inlined, because clearing would make the stale links permanent.
-  - To restore a trashed item: `wp eval 'wp_untrash_post( <id> ); wp_publish_post( <id> );'`. WP-CLI has no `post untrash`, and `wp_untrash_post` alone restores a draft with the `__trashed` slug suffix.
-  - WP_Query trap: passing `name` makes the query singular and drops `tax_query`, so a same-slug record of another theme can come back. Bake's reader and the clear script now match the theme by its `wp_theme` term names in PHP and require exactly one match.
+  - To restore a trashed item: `wp eval 'wp_untrash_post( <id> ); wp_publish_post( <id> );'`. `wp_untrash_post` restores the slug (and untrashes to draft); `wp_publish_post` restores the published status. `wp post update --post_status=publish` alone would leave the `__trashed` slug suffix, and WP-CLI has no `post untrash` command.
+  - WP_Query trap: passing `name` makes the query singular and drops `tax_query`, so a same-slug record of another theme can come back. Observed in CI: the clear script's lookup returned another theme's same-slug part, the duplicate guard refused, and nothing was trashed. The clear script now matches the theme by its `wp_theme` term names in PHP and requires exactly one match. The reader passed no `name`, so it was not affected in practice; it was changed the same way.
 
 ## Testing
 
