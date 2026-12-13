@@ -102,9 +102,13 @@ jobs:
       # The seed must be idempotent: a second run reuses the same pages.
       - name: Seed the parity pages (twice, checking idempotency)
         run: |
-          pnpm parity:seed
+          seed() {
+            pnpm parity:seed || { echo "Parity seed failed:"; cat e2e/parity/.seeded.txt; exit 1; }
+            grep -q PARITY_JSON_BEGIN e2e/parity/.seeded.txt || { echo "Parity seed output has no PARITY_JSON_BEGIN marker:"; cat e2e/parity/.seeded.txt; exit 1; }
+          }
+          seed
           cp e2e/parity/.seeded.txt /tmp/first.txt
-          pnpm parity:seed
+          seed
           node -e '
             const fs = require("fs")
             const parse = (file) => {
@@ -115,7 +119,12 @@ jobs:
               return JSON.parse(text.slice(start + "PARITY_JSON_BEGIN".length, end).trim())
             }
             const ids = (seed) => seed.pages.map((page) => page.id).sort((a, b) => a - b)
-            const first = ids(parse("/tmp/first.txt"))
+            const firstSeed = parse("/tmp/first.txt")
+            if (!Array.isArray(firstSeed.pages) || firstSeed.pages.length === 0) {
+              console.error("Seed returned no pages on the first run; nothing was seeded")
+              process.exit(1)
+            }
+            const first = ids(firstSeed)
             const second = ids(parse("e2e/parity/.seeded.txt"))
             if (first.length !== second.length || first.some((id, i) => id !== second[i])) {
               console.error("Seed is not idempotent:", first, second)
@@ -133,6 +142,13 @@ jobs:
           STRATAWP_PARITY_WP: ${{ matrix.wp }}
         run: pnpm test:parity
 
+      - name: Warn when the parity report is missing
+        if: ${{ !cancelled() }}
+        run: |
+          if [ ! -f parity-results/parity-report.json ]; then
+            echo "::warning::parity-results/parity-report.json was not written; the parity run produced no report"
+          fi
+
       - name: Upload parity results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -142,4 +158,4 @@ jobs:
             parity-results/
             playwright-report/
           retention-days: 14
-          if-no-files-found: ignore
+          if-no-files-found: warn
