@@ -91,3 +91,49 @@ describe('collectStyles with social links', () => {
     expect(snapshot['social-link']?.color).toBe('rgb(5, 5, 5)')
   })
 })
+
+describe('collectStyles visibility', () => {
+  it('skips a first match hidden with display: none', () => {
+    document.body.innerHTML =
+      '<div class="wp-block-post-content">' +
+      '<p style="display: none; color: rgb(1, 1, 1)">hidden</p>' +
+      '<p style="color: rgb(2, 2, 2)">shown</p></div>'
+    expect(run(['.wp-block-post-content']).p?.color).toBe('rgb(2, 2, 2)')
+  })
+
+  it('skips a first match inside a display: none ancestor', () => {
+    document.body.innerHTML =
+      '<div class="wp-block-post-content">' +
+      '<div style="display: none"><h2 style="color: rgb(1, 1, 1)">hidden</h2></div>' +
+      '<h2 style="color: rgb(3, 3, 3)">shown</h2></div>'
+    expect(run(['.wp-block-post-content']).h2?.color).toBe('rgb(3, 3, 3)')
+  })
+
+  it('skips a first match hidden with visibility: hidden', () => {
+    document.body.innerHTML =
+      '<div class="wp-block-post-content">' +
+      '<h3 style="visibility: hidden; color: rgb(1, 1, 1)">hidden</h3>' +
+      '<h3 style="color: rgb(4, 4, 4)">shown</h3></div>'
+    expect(run(['.wp-block-post-content']).h3?.color).toBe('rgb(4, 4, 4)')
+  })
+
+  it('returns null when every match is hidden', () => {
+    document.body.innerHTML =
+      '<div class="wp-block-post-content"><h1 style="display: none">hidden</h1></div>'
+    expect(run(['.wp-block-post-content']).h1).toBeNull()
+  })
+
+  it('stays serialisable with a hidden first match', () => {
+    document.body.innerHTML =
+      '<div class="wp-block-post-content">' +
+      '<p style="display: none; color: rgb(1, 1, 1)">hidden</p>' +
+      '<p style="color: rgb(2, 2, 2)">shown</p></div>'
+    const input = {
+      scope: ['.wp-block-post-content'],
+      side: 'front' as const,
+      elements: [...PARITY_ELEMENTS],
+    }
+    const rebuilt = new Function('return (' + collectStyles.toString() + ')')()
+    expect(rebuilt(input).p?.color).toBe('rgb(2, 2, 2)')
+  })
+})

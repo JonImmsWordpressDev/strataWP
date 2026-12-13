@@ -11,8 +11,10 @@ export const EDITOR_TEMPLATE_SCOPE: string[] = ['.editor-styles-wrapper', 'body'
 
 /**
  * Reads computed styles for every parity element inside the first scope
- * selector that matches. Self-contained (no references to module scope) so
- * Playwright can serialise it for page.evaluate.
+ * selector that matches. Each element is the first visible match in the
+ * scope (no display: none on it or an ancestor, and not visibility: hidden),
+ * or null when no match is visible. Self-contained (no references to module
+ * scope) so Playwright can serialise it for page.evaluate.
  */
 export function collectStyles(input: {
   scope: string[]
@@ -24,10 +26,28 @@ export function collectStyles(input: {
     root = document.querySelector(selector)
     if (root) break
   }
+  // Display is checked up the tree because display: none on an ancestor
+  // does not show in the element's own computed display.
+  const isVisible = (candidate: Element): boolean => {
+    for (let node: Element | null = candidate; node; node = node.parentElement) {
+      if (window.getComputedStyle(node).display === 'none') return false
+    }
+    return window.getComputedStyle(candidate).visibility !== 'hidden'
+  }
   const snapshot: StyleSnapshot = {}
   for (const element of input.elements) {
     const selector = input.side === 'front' ? element.front : element.editor
-    const target = !root ? null : selector === '' ? root : root.querySelector(selector)
+    let target: Element | null = null
+    if (root && selector === '') {
+      target = root
+    } else if (root) {
+      for (const candidate of Array.from(root.querySelectorAll(selector))) {
+        if (isVisible(candidate)) {
+          target = candidate
+          break
+        }
+      }
+    }
     if (!target) {
       snapshot[element.key] = null
       continue
