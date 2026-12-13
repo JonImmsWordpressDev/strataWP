@@ -44,34 +44,37 @@ $stratawp_bake_posts = array(
 	),
 );
 
-// Earlier runs: remove by post type and slug, in any status.
-foreach ( $stratawp_bake_posts as $stratawp_bake_spec ) {
-	$stratawp_bake_old = get_posts(
-		array(
-			'post_type'      => $stratawp_bake_spec['type'],
-			'name'           => $stratawp_bake_spec['name'],
-			'post_status'    => 'any',
-			'posts_per_page' => -1,
-			'fields'         => 'ids',
-			'no_found_rows'  => true,
-		)
-	);
-	// A part named header, deleted below with the other parts.
-	foreach ( $stratawp_bake_old as $stratawp_bake_old_id ) {
-		wp_delete_post( $stratawp_bake_old_id, true );
-	}
-}
-$stratawp_bake_old_parts = get_posts(
+// Earlier runs: remove this seed's own posts, in any status. Templates and
+// parts are matched by slug AND the basic-theme term, so another theme's
+// `index` or `header` is never touched. The navigation post and the Global
+// Styles record are matched by the exact slug this seed uses.
+$stratawp_bake_theme_tax = array(
 	array(
-		'post_type'      => 'wp_template_part',
-		'name'           => 'header',
+		'taxonomy' => 'wp_theme',
+		'field'    => 'name',
+		'terms'    => $stratawp_bake_theme,
+	),
+);
+$stratawp_bake_cleanup = array();
+foreach ( $stratawp_bake_posts as $stratawp_bake_spec ) {
+	$stratawp_bake_cleanup[] = array( $stratawp_bake_spec['type'], $stratawp_bake_spec['name'] );
+}
+$stratawp_bake_cleanup[] = array( 'wp_template_part', 'header' );
+foreach ( $stratawp_bake_cleanup as $stratawp_bake_target ) {
+	$stratawp_bake_query = array(
+		'post_type'      => $stratawp_bake_target[0],
+		'name'           => $stratawp_bake_target[1],
 		'post_status'    => 'any',
 		'posts_per_page' => -1,
 		'fields'         => 'ids',
-	)
-);
-foreach ( $stratawp_bake_old_parts as $stratawp_bake_old_id ) {
-	wp_delete_post( $stratawp_bake_old_id, true );
+		'no_found_rows'  => true,
+	);
+	if ( 'wp_navigation' !== $stratawp_bake_target[0] ) {
+		$stratawp_bake_query['tax_query'] = $stratawp_bake_theme_tax; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+	}
+	foreach ( get_posts( $stratawp_bake_query ) as $stratawp_bake_old_id ) {
+		wp_delete_post( $stratawp_bake_old_id, true );
+	}
 }
 
 $stratawp_bake_nav_id = 0;

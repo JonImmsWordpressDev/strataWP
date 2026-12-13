@@ -44,7 +44,17 @@ if (prefix) {
   )
 }
 
+// Each file holds the sha256 of the Site Editor posts (ID, modified date,
+// status) taken after seeding and after the plan. An empty or malformed file
+// means the fingerprint step failed, so it must not pass as "unchanged".
 const read = (file) => fs.readFileSync(file, 'utf8').trim()
-assert.equal(read(afterFile), read(seededFile), 'bake:plan wrote nothing (post counts differ)')
+for (const file of [seededFile, afterFile]) {
+  assert.match(read(file), /^[0-9a-f]{64}$/, `${file} holds a sha256 fingerprint`)
+}
+assert.equal(
+  read(afterFile),
+  read(seededFile),
+  'bake:plan wrote nothing (post fingerprints differ)'
+)
 
 console.log('bake plan assertions passed')

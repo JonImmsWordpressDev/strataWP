@@ -101,14 +101,15 @@ jobs:
       - name: Wait for WordPress to be ready
         run: node scripts/wait-for-http.mjs http://localhost:8888/ 120000
 
-      - name: Count Site Editor posts before seeding
-        run: pnpm exec wp-env run cli wp post list --post_type=wp_template,wp_template_part,wp_global_styles --format=count | tr -d '\r' | tail -n 1 > before.txt && cat before.txt
-
       - name: Seed Site Editor data
         run: pnpm exec wp-env run cli wp eval-file wp-content/stratawp-bake/seed.php
 
-      - name: Count Site Editor posts after seeding
-        run: pnpm exec wp-env run cli wp post list --post_type=wp_template,wp_template_part,wp_global_styles --format=count | tr -d '\r' | tail -n 1 > seeded.txt && cat seeded.txt
+      - name: Fingerprint Site Editor posts after seeding
+        run: |
+          set -euo pipefail
+          pnpm exec wp-env run cli wp post list --post_type=wp_template,wp_template_part,wp_global_styles,wp_navigation,wp_block --post_status=any --fields=ID,post_modified_gmt,post_status --format=csv --orderby=ID --order=ASC > seeded.csv
+          tr -d '\r' < seeded.csv | grep -E '^(ID|[0-9]+),' | sha256sum | cut -d' ' -f1 > seeded.txt
+          cat seeded.txt
 
       - name: Write the local deploy environment
         working-directory: examples/basic-theme
@@ -134,8 +135,12 @@ jobs:
         working-directory: examples/basic-theme
         run: node ../../packages/cli/dist/index.js bake:plan ci --json > plan.json || { cat plan.json; exit 1; }
 
-      - name: Count Site Editor posts after planning
-        run: pnpm exec wp-env run cli wp post list --post_type=wp_template,wp_template_part,wp_global_styles --format=count | tr -d '\r' | tail -n 1 > after.txt && cat after.txt
+      - name: Fingerprint Site Editor posts after planning
+        run: |
+          set -euo pipefail
+          pnpm exec wp-env run cli wp post list --post_type=wp_template,wp_template_part,wp_global_styles,wp_navigation,wp_block --post_status=any --fields=ID,post_modified_gmt,post_status --format=csv --orderby=ID --order=ASC > after.csv
+          tr -d '\r' < after.csv | grep -E '^(ID|[0-9]+),' | sha256sum | cut -d' ' -f1 > after.txt
+          cat after.txt
 
       - name: Assert the plan
         env:
