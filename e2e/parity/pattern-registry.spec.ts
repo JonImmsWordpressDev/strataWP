@@ -51,11 +51,18 @@ async function readRegistry(page: Page): Promise<Registry> {
 }
 
 test.describe('editor pattern registry', () => {
+  // Read once, in one page. This file sorts after parity.spec.ts so a registry
+  // regression cannot use up the CI failure budget before the parity pages run.
   let registry: Registry
   let themePatterns: RegistryPattern[]
 
-  test.beforeEach(async ({ page }) => {
-    registry = await readRegistry(page)
+  test.beforeAll(async ({ browser }) => {
+    const page = await browser.newPage()
+    try {
+      registry = await readRegistry(page)
+    } finally {
+      await page.close()
+    }
     expect(registry.textdomain, 'active theme text domain').not.toBe('')
     themePatterns = registry.patterns.filter((pattern) =>
       pattern.name.startsWith(`${registry.textdomain}/`)
@@ -63,6 +70,9 @@ test.describe('editor pattern registry', () => {
     expect(themePatterns.length, `patterns named ${registry.textdomain}/*`).toBeGreaterThan(0)
   })
 
+  // The patterns endpoint loads Pattern Directory patterns itself (its
+  // get_items() calls _load_remote_block_patterns()), so a directory pattern
+  // that slips past the theme's filters does show up here.
   test('shows only theme and plugin patterns', () => {
     const unexpected = registry.patterns
       .filter(
@@ -76,6 +86,10 @@ test.describe('editor pattern registry', () => {
 
   test('every theme pattern is in a registered category', () => {
     const registered = new Set(registry.categories)
+    expect(
+      themePatterns.some((pattern) => (pattern.categories ?? []).length > 0),
+      'at least one theme pattern has a category'
+    ).toBe(true)
     const unregistered = themePatterns.flatMap((pattern) =>
       (pattern.categories ?? [])
         .filter((category) => !registered.has(category))
@@ -105,6 +119,7 @@ test.describe('editor pattern registry', () => {
 
   test('dark patterns stay out of the inserter', () => {
     const dark = themePatterns.filter((pattern) => pattern.name.endsWith('-dark'))
+    expect(dark.length, `patterns named ${registry.textdomain}/*-dark`).toBeGreaterThan(0)
     const visible = dark
       .filter((pattern) => pattern.inserter !== false)
       .map((pattern) => pattern.name)
