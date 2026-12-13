@@ -25,6 +25,7 @@ export const SHARED_FILES: string[] = [
   'assets/css/blocks/core/navigation.css',
   'assets/css/blocks/core/button.css',
   'assets/css/blocks/core/social-links.css',
+  'styles/section-dark.json',
 ]
 
 /**

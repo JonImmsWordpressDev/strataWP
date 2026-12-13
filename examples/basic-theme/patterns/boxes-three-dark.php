@@ -3,6 +3,7 @@
  * Title: Boxes with heading, text, button.
  * Slug: strata-basic/boxes-three-dark
  * Categories: featured
+ * Inserter: no
  */
 ?>
 <!-- wp:group {"align":"wide","layout":{"type":"default"}} -->

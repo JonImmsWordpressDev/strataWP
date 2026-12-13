@@ -3,6 +3,7 @@
  * Title: Testimonials with text.
  * Slug: strata-advanced/testimonials-dark
  * Categories: testimonials
+ * Inserter: no
  */
 ?>
 <!-- wp:group {"align":"wide","layout":{"type":"default"}} -->

@@ -3,6 +3,7 @@
  * Title: Pricing table with heading, list, buttons.
  * Slug: strata-advanced/pricing-three-columns-dark
  * Categories: strata-advanced-pricing
+ * Inserter: no
  */
 ?>
 <!-- wp:group {"align":"wide","layout":{"type":"default"}} -->

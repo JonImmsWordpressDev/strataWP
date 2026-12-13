@@ -285,6 +285,7 @@ STRATAWP_DEPLOY_STAGING_URL=https://staging.example.com
         'patterns/**',
         'inc/**',
         'assets/**',
+        'styles/**',
       ],
     }
   }
