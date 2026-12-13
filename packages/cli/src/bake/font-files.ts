@@ -29,25 +29,55 @@ function checkNames(files: string[]): void {
   }
 }
 
-/** The PHP that prints `{ name: base64 | null }` for each file in the site's font folder. */
-export function buildFontFilesCode(files: string[]): string {
+/** The run-limit message, shared with the download path in font-fetch. */
+export function runLimitMessage(cap: number): string {
+  return `the ${cap / 1024 / 1024} MiB font limit for one run was reached`
+}
+
+/**
+ * The PHP that prints `{ name: base64 | null | { error, size? } }` for each file in the site's
+ * font folder: null when the file is not there, `too-large` over FONT_FILE_CAP, and
+ * `over-budget` once the files read so far and this one would pass `budget` bytes. Each size is
+ * checked before the file is read, so an over-budget run never sends the rest.
+ */
+export function buildFontFilesCode(files: string[], budget: number = FONT_TOTAL_CAP): string {
   checkNames(files)
+  if (!Number.isSafeInteger(budget) || budget < 0) {
+    throw new BakeError(`The font budget ${budget} is not a whole number of bytes.`)
+  }
   return String.raw`
-$stratawp_files = array( ${files.map((f) => JSON.stringify(f)).join(', ')} );
-$stratawp_dir   = function_exists( 'wp_get_font_dir' ) ? wp_get_font_dir() : array();
-$stratawp_root  = isset( $stratawp_dir['path'] ) ? realpath( $stratawp_dir['path'] ) : false;
-$stratawp_out   = array();
+$stratawp_files  = array( ${files.map((f) => JSON.stringify(f)).join(', ')} );
+$stratawp_budget = ${budget};
+$stratawp_total  = 0;
+$stratawp_over   = false;
+$stratawp_dir    = function_exists( 'wp_get_font_dir' ) ? wp_get_font_dir() : array();
+$stratawp_root   = isset( $stratawp_dir['path'] ) ? realpath( $stratawp_dir['path'] ) : false;
+$stratawp_out    = array();
 foreach ( $stratawp_files as $stratawp_name ) {
 	$stratawp_out[ $stratawp_name ] = null;
 	if ( false === $stratawp_root ) {
 		continue;
 	}
 	$stratawp_real = realpath( $stratawp_root . DIRECTORY_SEPARATOR . $stratawp_name );
-	if ( false === $stratawp_real || ! str_starts_with( $stratawp_real, $stratawp_root . DIRECTORY_SEPARATOR ) || ! is_file( $stratawp_real ) || filesize( $stratawp_real ) > ${FONT_FILE_CAP} ) {
+	if ( false === $stratawp_real || ! str_starts_with( $stratawp_real, $stratawp_root . DIRECTORY_SEPARATOR ) || ! is_file( $stratawp_real ) ) {
+		continue;
+	}
+	$stratawp_size = filesize( $stratawp_real );
+	if ( false === $stratawp_size ) {
+		continue;
+	}
+	if ( $stratawp_size > ${FONT_FILE_CAP} ) {
+		$stratawp_out[ $stratawp_name ] = array( 'error' => 'too-large', 'size' => $stratawp_size );
+		continue;
+	}
+	if ( $stratawp_over || $stratawp_total + $stratawp_size > $stratawp_budget ) {
+		$stratawp_over                  = true;
+		$stratawp_out[ $stratawp_name ] = array( 'error' => 'over-budget' );
 		continue;
 	}
 	$stratawp_bytes = file_get_contents( $stratawp_real );
 	if ( false !== $stratawp_bytes ) {
+		$stratawp_total                += strlen( $stratawp_bytes );
 		$stratawp_out[ $stratawp_name ] = base64_encode( $stratawp_bytes );
 	}
 }
@@ -55,13 +85,17 @@ echo ${phpMarker(FONT_START_MARKER)} . wp_json_encode( (object) $stratawp_out ) 
 `
 }
 
-/** Bytes (or an Error) per file. Throws only when the script itself fails. */
+/**
+ * Bytes (or an Error) per file. Throws only when the script itself fails. `budget` caps the
+ * bytes the site sends in one run (FONT_TOTAL_CAP by default).
+ */
 export async function readSiteFontFiles(
   env: BakeEnvironment,
   files: string[],
-  deps: WpEvalDeps = {}
+  deps: WpEvalDeps = {},
+  budget: number = FONT_TOTAL_CAP
 ): Promise<Map<string, Buffer | Error>> {
-  const code = buildFontFilesCode(files)
+  const code = buildFontFilesCode(files, budget)
   const result = new Map<string, Buffer | Error>()
   if (files.length === 0) return result
   const stdout = await runWpEval(env, code, deps)
@@ -79,19 +113,26 @@ export async function readSiteFontFiles(
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
     throw new BakeError(`Environment "${env.name}" returned font data with an unexpected shape.`)
   }
+  const tooLarge = (file: string) =>
+    new Error(`Font file "${file}" is larger than ${FONT_FILE_CAP / 1024 / 1024} MiB.`)
   for (const file of files) {
     const value = Object.prototype.hasOwnProperty.call(data, file) ? data[file] : undefined
+    const error =
+      value !== null && typeof value === 'object' ? (value as { error?: unknown }).error : null
+    if (error === 'too-large') {
+      result.set(file, tooLarge(file))
+      continue
+    }
+    if (error === 'over-budget') {
+      result.set(file, new Error(runLimitMessage(budget)))
+      continue
+    }
     if (typeof value !== 'string') {
       result.set(file, new Error(`Font file "${file}" was not found on "${env.name}".`))
       continue
     }
     const bytes = Buffer.from(value, 'base64')
-    result.set(
-      file,
-      bytes.length > FONT_FILE_CAP
-        ? new Error(`Font file "${file}" is larger than ${FONT_FILE_CAP / 1024 / 1024} MiB.`)
-        : bytes
-    )
+    result.set(file, bytes.length > FONT_FILE_CAP ? tooLarge(file) : bytes)
   }
   return result
 }

@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { BakeError } from '../errors'
-import { FONT_FILE_CAP, buildFontFilesCode, downloadFont, readSiteFontFiles } from '../font-files'
+import {
+  FONT_FILE_CAP,
+  FONT_TOTAL_CAP,
+  buildFontFilesCode,
+  downloadFont,
+  readSiteFontFiles,
+} from '../font-files'
 import type { BakeEnvironment } from '../environment'
 import type { EnvironmentConfig } from '../../utils/deploy-config'
 
@@ -14,9 +20,24 @@ describe('buildFontFilesCode', () => {
     expect(code).toContain('"a.woff2"')
     expect(code).toContain('wp_get_font_dir')
     expect(code).toContain('realpath')
-    expect(code).toContain(`filesize( $stratawp_real ) > ${FONT_FILE_CAP}`)
+    expect(code).toContain('$stratawp_size = filesize( $stratawp_real );')
+    expect(code).toContain(`$stratawp_size > ${FONT_FILE_CAP}`)
     expect(code).not.toContain('<<<STRATAWP-FONTS>>>')
     expect(code).not.toMatch(/wp_insert_post|update_option|file_put_contents|unlink/)
+  })
+
+  it('checks each size before reading and stops at the run budget', () => {
+    expect(buildFontFilesCode(['a.woff2'])).toContain(`$stratawp_budget = ${FONT_TOTAL_CAP};`)
+    const code = buildFontFilesCode(['a.woff2'], 1234)
+    expect(code).toContain('$stratawp_budget = 1234;')
+    expect(code).toContain("'too-large'")
+    expect(code).toContain("'over-budget'")
+    // The size check comes before the read.
+    expect(code.indexOf('$stratawp_budget')).toBeLessThan(code.indexOf('file_get_contents'))
+  })
+
+  it('refuses a budget that is not a whole number of bytes', () => {
+    expect(() => buildFontFilesCode(['a.woff2'], 1.5)).toThrow(BakeError)
   })
 
   it('refuses names outside the basename pattern', () => {
@@ -54,6 +75,25 @@ describe('readSiteFontFiles', () => {
     const exec = vi.fn().mockResolvedValue(wrap({ 'a.woff2': big }))
     const result = await readSiteFontFiles(env, ['a.woff2'], { exec })
     expect((result.get('a.woff2') as Error).message).toMatch(/a\.woff2.*larger/)
+  })
+
+  it('reports a file over the per-file cap as too large, not as missing', async () => {
+    const exec = vi
+      .fn()
+      .mockResolvedValue(wrap({ 'a.woff2': { error: 'too-large', size: FONT_FILE_CAP + 1 } }))
+    const result = await readSiteFontFiles(env, ['a.woff2'], { exec })
+    const error = result.get('a.woff2') as Error
+    expect(error.message).toMatch(/a\.woff2.*larger than 5 MiB/)
+    expect(error.message).not.toMatch(/not found/)
+  })
+
+  it('reports files past the run budget as over the limit', async () => {
+    const exec = vi
+      .fn()
+      .mockResolvedValue(wrap({ 'a.woff2': 'AAEC', 'b.woff2': { error: 'over-budget' } }))
+    const result = await readSiteFontFiles(env, ['a.woff2', 'b.woff2'], { exec })
+    expect(result.get('a.woff2')).toEqual(Buffer.from([0, 1, 2]))
+    expect((result.get('b.woff2') as Error).message).toMatch(/font limit for one run/)
   })
 
   it('runs nothing for an empty list', async () => {

@@ -51,6 +51,19 @@ describe('fetchFontBytes', () => {
     expect((result.get('assets/fonts/a.woff2') as Error).message).toBe('script failed')
     expect(result.get('assets/fonts/b.woff2')).toEqual(Buffer.from('ok'))
   })
+
+  it('passes the run cap to the site read, so the site stops before sending too much', async () => {
+    const read = vi.fn(async () => new Map<string, Buffer | Error>([['a.woff2', Buffer.alloc(4)]]))
+    await fetchFontBytes(
+      env,
+      plan([{ relPath: 'assets/fonts/a.woff2', from: { site: 'a.woff2' } }]),
+      {
+        readSiteFontFiles: read,
+        totalCap: 10,
+      }
+    )
+    expect(read).toHaveBeenCalledWith(env, ['a.woff2'], {}, 10)
+  })
 })
 
 describe('readExistingFonts', () => {

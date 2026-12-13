@@ -5,7 +5,7 @@
 
 import fs from 'fs-extra'
 import path from 'path'
-import { FONT_TOTAL_CAP, downloadFont, readSiteFontFiles } from './font-files'
+import { FONT_TOTAL_CAP, downloadFont, readSiteFontFiles, runLimitMessage } from './font-files'
 import type { FontPlan } from './fonts'
 import type { BakeEnvironment } from './environment'
 
@@ -36,7 +36,8 @@ export async function fetchFontBytes(
   let siteFailure: Error | null = null
   if (siteNames.length > 0) {
     try {
-      site = await readFiles(env, siteNames)
+      // The site checks sizes against the same cap before it sends any bytes.
+      site = await readFiles(env, siteNames, {}, cap)
     } catch (error) {
       siteFailure = errorOf(error)
     }
@@ -53,7 +54,7 @@ export async function fetchFontBytes(
         new Error(`Font file "${copy.from.site}" was not read from "${env.name}".`)
     } else if (capped || total >= cap) {
       capped = true
-      bytes = new Error(`the ${cap / 1024 / 1024} MiB font limit for one run was reached`)
+      bytes = new Error(runLimitMessage(cap))
     } else {
       try {
         bytes = await download(copy.from.url)
@@ -64,7 +65,7 @@ export async function fetchFontBytes(
     if (bytes instanceof Buffer) {
       if (capped || total + bytes.length > cap) {
         capped = true
-        bytes = new Error(`the ${cap / 1024 / 1024} MiB font limit for one run was reached`)
+        bytes = new Error(runLimitMessage(cap))
       } else {
         total += bytes.length
       }
