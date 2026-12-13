@@ -2,7 +2,7 @@
 /**
  * Title: Pricing table with heading, list, buttons.
  * Slug: strata-basic/pricing-three-columns-dark
- * Categories: frost-pricing
+ * Categories: strata-basic-pricing
  * Inserter: no
  */
 ?>
