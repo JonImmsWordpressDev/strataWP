@@ -15,6 +15,7 @@ import type { FontPlan } from './fonts'
 import type { MergeResult } from './merge-styles'
 import { prepareStylesAndFonts } from './prepare-styles'
 import type { FontFlag } from './prepare-styles'
+import { carriesMenuRef } from './plan'
 import type { BakePlan, PlanItem } from './plan'
 import type { Reference } from './references'
 import {
@@ -202,6 +203,17 @@ export function prepareBake(input: BakeInput): BakeOutput {
         resolution === 'clear'
           ? queueClear(manifest, env, item.key, dbHash)
           : cancelClear(manifest, env, item.key)
+      if (resolution === 'clear') {
+        // Keeping the file accepts the links it inlined: record the menus edited since then at
+        // their current hash, so they no longer hold the clear back.
+        for (const menu of plan.openMenus) {
+          const post = navigation.get(menu.id)
+          if (!post || !menu.inlinedInto.includes(relPath) || !carriesMenuRef(item, menu.id)) {
+            continue
+          }
+          manifest = recordMenu(manifest, env, menu.id, sha256(normalise(post.content)), relPath)
+        }
+      }
     }
     summary.push(entry)
     handled++

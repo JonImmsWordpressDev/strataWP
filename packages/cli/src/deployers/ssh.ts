@@ -457,6 +457,18 @@ export class SSHDeployer extends BaseDeployer {
   }
 
   /**
+   * Flushes the WordPress object cache and transients with WP-CLI. Needs a connection. Returns
+   * false when WP-CLI is missing or the command fails; never throws.
+   */
+  async flushWordPressCache(): Promise<boolean> {
+    if (!(await this.isWpCliAvailable())) return false
+    const flushResult = await this.execCommandSafe(
+      `cd "${this.getWpRootPath()}" && wp cache flush && wp transient delete --all`
+    )
+    return flushResult.success
+  }
+
+  /**
    * Post-deploy lifecycle hook
    * Flushes WordPress cache, resets OPcache, cleans up old backups,
    * and runs any user-defined WP-CLI commands.
@@ -473,13 +485,7 @@ export class SSHDeployer extends BaseDeployer {
 
     // 1. Flush WordPress cache (default: true)
     if (postDeployConfig.clearCache !== false) {
-      const hasWpCli = await this.isWpCliAvailable()
-      if (hasWpCli) {
-        const flushResult = await this.execCommandSafe(
-          `cd "${wpRootPath}" && wp cache flush && wp transient delete --all`
-        )
-        result.cacheCleared = flushResult.success
-      }
+      result.cacheCleared = await this.flushWordPressCache()
     }
 
     // 2. Reset PHP OPcache (default: true)

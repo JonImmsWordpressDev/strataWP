@@ -311,6 +311,7 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
     references: z.array(z.any()),
     origin: z.string().nullable(),
     plugin: z.string().nullable(),
+    refreshMenus: z.array(z.number()).optional(),
   })
 
   server.registerTool(

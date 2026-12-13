@@ -156,7 +156,7 @@ On jonimms.com's local data this suggests bake for page and the new sidebar part
 Before writing a file, bake runs a set of transforms on the block markup. A transform either fixes a reference or flags it.
 
 - **Menus (fixed).** `core/navigation` with `"ref": N` becomes a `core/navigation` block with the menu's link blocks inside, and the `ref` attribute is removed. The links come from that site's `wp_navigation` post. Links to that site's own pages keep their paths but drop the domain, so they work on any install (`https://example.com/about/` becomes `/about/`). The `id` attributes on inlined links are removed too, because the link works from its URL.
-  - Once the database copy is cleared, the site's menu post is no longer rendered, so a later edit to it in Site Editor > Navigation would show nowhere. To catch that, the manifest records each inlined menu with its hash. `bake:plan` then reports "menu N edited since it was inlined into parts/header.html", with the action "re-inline".
+  - Once the database copy is cleared, the site's menu post is no longer rendered, so an edit to it in Site Editor > Navigation would show nowhere. To catch that, the manifest records each inlined menu with its hash. Until the item's database copy is cleared, `bake:plan` reports "menu N edited since it was inlined into parts/header.html", with the action "re-inline", and the clear waits. After the clear the line is no longer shown, because the site then renders the file's own links and the menu post drives nothing bake could re-inline.
 - **Template part references (fixed).** The `"theme"` attribute WordPress adds to `core/template-part` blocks is removed, because themes resolve their own parts.
 - **Site URLs (fixed).** Absolute links to the site's own domain become root-relative.
 - **Images and media (flagged).** Image IDs (`"id": N`) and URLs under `wp-content/uploads` are flagged with the file and line. The file is still written as it is, and the plan says to replace the image with a theme asset or a pattern before deploying.
@@ -193,7 +193,7 @@ Each entry carries the database hash bake saw.
 
 `stratawp deploy <environment>` reads that list after a successful upload and offers to remove those items over WP-CLI, listing them and asking for confirmation. An item whose database hash has changed since the bake, because someone edited it again, is skipped and reported, never removed. The deploy step updates the manifest as items are cleared. `deploy --dry-run` shows the list without asking.
 
-- `deploy --force` never clears: it skips confirmations for the file upload only. Clearing without a prompt needs its own flag, `--clear-baked`, for scripted deploys.
+- `deploy --force` doesn't confirm the clear: it skips confirmations for the file upload only, so in a terminal the clear still asks. Clearing without a prompt needs its own flag, `--clear-baked`, for scripted deploys.
 - The same step is available on its own as `stratawp bake:clear <environment>`. This covers sites deployed another way (for example an rsync script) and lets the tests run it against wp-env.
 
 Removing the database copy is the only write bake's workflow makes to a site, and it happens only in deploy, after confirmation.
@@ -243,6 +243,18 @@ Removing the database copy is the only write bake's workflow makes to a site, an
 
 **Phase 4 (PR 4): clearing on deploy.**
 - The deploy step that offers to remove baked and cleared database copies, skips items edited again, and updates the manifest.
+- Result (2026-12-13): `stratawp bake:clear` and the clear step after `deploy` were built. The bake workflow (run 49163184613) passed on WordPress 6.7 and on latest. It ran `bake:clear` against wp-env: a real clear, the edited-since-bake and other-theme guards, and a restore. The clear step inside `deploy` is covered by unit tests only, because CI has no SSH.
+- Local check (2026-12-13): `bake:clear local --dry-run` on the jonimms theme, which has no `.stratawp-bake.json`, printed `Nothing to clear.` Nothing was written; the theme's `git status --short` was identical before and after (empty), and the temporary `.stratawp-deploy.json` was removed. `Nothing to clear.` is returned before the environment is used, so this exercised the never-baked path, not a live WP-CLI connection.
+- Rulings made while building it:
+  - Templates and parts go to the trash, not deleted, so clearing is reversible. When the trash is disabled (`EMPTY_TRASH_DAYS` is 0), they are not cleared and are reported as failed.
+  - The Global Styles record is reset the way "Reset styles" does, to `{"version":3,"isGlobalStylesUserThemeJSON":true}`; the previous content is printed only with `--verbose`.
+  - An item edited since the bake is skipped. The check runs in TypeScript against the hash bake saw, and again in PHP against the post's modified time and a hash of its content.
+  - Before clearing, bake refreshes a menu that a baked file inlined, because clearing would make the stale links permanent.
+  - To restore a trashed item: `wp eval 'wp_untrash_post( <id> ); wp_publish_post( <id> );'`. Leaving the trash restores the original slug (WordPress puts back `_wp_desired_post_slug` whenever a post leaves the trash), and WordPress untrashes to draft, so `wp_publish_post` restores the published status. WP-CLI has no `post untrash` command. The Global Styles reset is saved as a revision, so it can be undone from the Site Editor's Styles revisions, or with the `--verbose` backup.
+  - A queued item whose inlined menu was edited since it was inlined is never cleared, whatever its status. A file changed since the bake whose menu was also edited is a conflict: the database answer re-inlines the menu, the file answer keeps the file's links and records the menu's current hash.
+  - The Global Styles reset waits until a styles bake would change nothing: no `theme.json` change, no font to copy or flag, nothing reported (WordPress default presets). It is not checked when styles was resolved to clear.
+  - After a deploy clear that cleared something, the post-deploy cache flush runs again (ssh environments, unless `postDeploy.clearCache` is false); `bake:clear` prints a note to flush page caches. When none of the queued keys are found, `bake:clear` exits 1 and names the keys to remove by hand.
+  - WP_Query trap: passing `name` makes the query singular and drops `tax_query`, so a same-slug record of another theme can come back. Observed in CI: the clear script's lookup returned another theme's same-slug part, the duplicate guard refused, and nothing was trashed. The clear script now matches the theme by its `wp_theme` term names in PHP and requires exactly one match. The reader passed no `name`, so it was not affected in practice; it was changed the same way.
 
 ## Testing
 
@@ -266,7 +278,7 @@ Removing the database copy is the only write bake's workflow makes to a site, an
 - Leftover records from other themes are listed and ignored, never cleared automatically.
 - Multisite is out.
 - A new `local` environment type, with a configurable WP-CLI command, covers Local sites and wp-env. Deploy doesn't support it; bake commands do.
-- `deploy --force` never clears database copies. Scripted clearing needs `--clear-baked`, and `bake:clear` runs the step on its own.
+- `deploy --force` never clears database copies without a yes. Scripted clearing needs `--clear-baked`, and `bake:clear` runs the step on its own.
 - The MCP `bake_plan` tool reads `local` environments only.
 - Inlined menus are tracked in the manifest, so a later edit to the site's menu shows up in the plan. Link `id` attributes are removed when inlining.
 - A customised plugin template (for example WooCommerce) is baked as a hierarchy template, not registered as a custom template.

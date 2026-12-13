@@ -112,6 +112,19 @@ export function cancelClear(m: BakeManifest, env: string, key: string): BakeMani
   }))
 }
 
+/**
+ * Drops `keys` from one environment's pendingClear: the cleared keys, and the keys whose database
+ * copy is gone. Items, menus and open flags are kept. An environment the manifest lacks is left out.
+ */
+export function clearedManifest(m: BakeManifest, env: string, keys: string[]): BakeManifest {
+  if (!m.environments[env]) return m
+  const drop = new Set(keys)
+  return updateEnv(m, env, (e) => ({
+    ...e,
+    pendingClear: e.pendingClear.filter((c) => !drop.has(c.key)),
+  }))
+}
+
 /** Records a menu's hash and adds `file` to its inlinedInto list without duplicates. */
 export function recordMenu(
   m: BakeManifest,

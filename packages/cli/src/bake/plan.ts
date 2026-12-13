@@ -10,6 +10,7 @@ import {
 } from './font-needs'
 import { normalise, sha256, stableStringify } from './hash'
 import type { BakeManifest } from './manifest'
+import { themeFilePath } from './write'
 import { scanReferences, scanStyleReferences } from './references'
 import type { Reference } from './references'
 import type { SiteItem, SiteSnapshot } from './reader'
@@ -27,6 +28,8 @@ export interface PlanItem {
   references: Reference[]
   origin: string | null
   plugin: string | null
+  /** Navigation menu IDs edited on the site since they were inlined into this file; a bake refreshes them. */
+  refreshMenus?: number[]
 }
 
 export interface BakePlan {
@@ -88,6 +91,21 @@ async function readThemeJson(themeDir: string): Promise<Record<string, unknown>>
   throw new BakeError(`theme.json in ${themeDir} is not a valid JSON object.`)
 }
 
+/** True when the item's database copy still carries a `core/navigation` ref to menu `id`. */
+export function carriesMenuRef(item: PlanItem, id: number): boolean {
+  const idPattern = new RegExp(`^menu ${id}(\\s|$)`)
+  return item.references.some((r) => r.kind === 'menu' && idPattern.test(r.detail))
+}
+
+/** The theme file for a key's slug, or null when the slug is not a plain one (manifest keys are untrusted). */
+function safeThemeFile(kind: 'template' | 'part', slug: string): string | null {
+  try {
+    return themeFilePath(kind, slug)
+  } catch {
+    return null
+  }
+}
+
 async function readFileOrNull(file: string): Promise<string | null> {
   return (await fs.pathExists(file)) ? fs.readFile(file, 'utf8') : null
 }
@@ -139,11 +157,6 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
     const key = `${kind}:${t.slug}`
     const fileContent = await readFileOrNull(path.join(themeDir, file))
     const committed = fileContent === null ? null : await committedAt(file)
-    if (fileContent !== null && flaggedKeys.has(key)) {
-      for (const r of scanReferences(fileContent, snapshot.site.homeUrl)) {
-        openFlags.push({ key, file, kind: r.kind, line: r.line, detail: r.detail })
-      }
-    }
     const classification = classifyItem({
       dbContent: t.content,
       dbModifiedGmt: t.modifiedGmt,
@@ -215,6 +228,22 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
     }
   }
 
+  // Open flags of templates and parts come from the manifest, not the snapshot: a cleared database
+  // copy leaves the key flagged until the theme file is fixed. A key whose file is gone has none.
+  for (const key of flaggedKeys) {
+    const m = /^(template|part):(.+)$/.exec(key)
+    if (!m) continue
+    const kind = m[1] as 'template' | 'part'
+    if (!wanted(only, kind)) continue
+    const file = safeThemeFile(kind, m[2])
+    if (!file) continue // a manifest key with an unsafe slug is ignored, never read
+    const fileContent = await readFileOrNull(path.join(themeDir, file))
+    if (fileContent === null) continue
+    for (const r of scanReferences(fileContent, snapshot.site.homeUrl)) {
+      openFlags.push({ key, file, kind: r.kind, line: r.line, detail: r.detail })
+    }
+  }
+
   // Open styles flags: the URLs still in theme.json's settings and styles, by theme.json line.
   if (wanted(only, 'styles') && flaggedKeys.has('styles')) {
     const text = await readFileOrNull(path.join(themeDir, 'theme.json'))
@@ -242,13 +271,66 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
     )
   }
 
-  const openMenus: BakePlan['openMenus'] = []
+  const editedMenus: BakePlan['openMenus'] = []
   for (const [id, menu] of Object.entries(manifestEnv?.menus ?? {})) {
     const post = snapshot.navigation.find((n) => String(n.id) === id)
     if (post && sha256(normalise(post.content)) !== menu.hash) {
-      openMenus.push({ id: post.id, title: post.title, inlinedInto: menu.inlinedInto })
+      editedMenus.push({ id: post.id, title: post.title, inlinedInto: menu.inlinedInto })
     }
   }
+
+  // An in-step file whose inlined menu was edited is refreshed by a bake from the item's database
+  // content, which still carries the menu ref. The menus left in openMenus have no such file in the plan.
+  const refreshed = new Set<string>()
+  for (const menu of editedMenus) {
+    for (const item of items) {
+      if (item.kind === 'styles' || !menu.inlinedInto.includes(item.file)) continue
+      // Only a database copy that still carries the menu ref can be re-inlined by a bake.
+      if (!carriesMenuRef(item, menu.id)) continue
+      if (item.classification.status === 'clear') {
+        // The file changed since the bake and the menu changed on the site: a refresh would lose
+        // the file's change and a clear would make the stale links permanent, so the user decides.
+        item.classification = {
+          status: 'conflict',
+          basis: 'manifest',
+          suggested: false,
+          reason: `file changed since last bake and menu ${menu.id} "${menu.title}" was edited after it was inlined`,
+        }
+        continue
+      }
+      if (item.classification.status === 'in-step') {
+        item.classification = {
+          status: 'bake',
+          basis: 'manifest',
+          suggested: false,
+          reason: `menu ${menu.id} "${menu.title}" was edited after it was inlined; refresh`,
+        }
+        item.refreshMenus = []
+      }
+      if (!item.refreshMenus) continue
+      item.refreshMenus.push(menu.id)
+      refreshed.add(`${menu.id}:${item.file}`)
+    }
+  }
+  // A file whose key was cleared (no database copy, nothing pending) can no longer be refreshed
+  // from the site, so it does not keep the menu open.
+  const siteKeys = new Set(
+    (snapshot.templates as SiteItem[]).map(
+      (t) => `${t.type === 'wp_template' ? 'template' : 'part'}:${t.slug}`
+    )
+  )
+  const pendingKeys = new Set((manifestEnv?.pendingClear ?? []).map((c) => c.key))
+  const isCleared = (file: string): boolean => {
+    const m = /^(templates|parts)\/(.+)\.html$/.exec(file)
+    if (!m || !safeThemeFile(m[1] === 'templates' ? 'template' : 'part', m[2])) return false
+    const key = `${m[1] === 'templates' ? 'template' : 'part'}:${m[2]}`
+    return !siteKeys.has(key) && !pendingKeys.has(key)
+  }
+  const openMenus = editedMenus.filter(
+    (m) =>
+      m.inlinedInto.length === 0 ||
+      m.inlinedInto.some((f) => !refreshed.has(`${m.id}:${f}`) && !isCleared(f))
+  )
 
   return {
     environment,

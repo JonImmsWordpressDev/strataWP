@@ -28,8 +28,20 @@ import {
   readSiteFontFiles,
   downloadFont,
   assertThemeDir,
+  checkPendingClears,
+  clearedManifest,
+  runClear,
+  serializeManifest,
 } from '../bake'
-import type { Ask, Asker, OnlyKind, PlanItem, SiteSnapshot } from '../bake'
+import type {
+  Ask,
+  Asker,
+  BakeManifest,
+  ClearCandidate,
+  OnlyKind,
+  PlanItem,
+  SiteSnapshot,
+} from '../bake'
 
 export interface BakePlanOptions {
   only?: string
@@ -424,6 +436,253 @@ export async function bakeCommand(
     }
     fontReport()
     summaryLine()
+  } catch (error) {
+    reportBakeError(error)
+  }
+}
+
+export interface ClearBakedOptions {
+  environment: string
+  themeDir: string
+  confirm: 'ask' | 'yes' | 'never'
+  dryRun?: boolean
+  verbose?: boolean
+  /** Theme slug on the site (default: the theme directory's name). */
+  theme?: string
+}
+
+export interface ClearBakedDeps {
+  readSite?: typeof readSite
+  runClear?: typeof runClear
+  committedAt?: (relPath: string) => Promise<string | null>
+  inGit?: () => Promise<boolean>
+  /** Asks the yes/no question when `confirm` is 'ask'. */
+  ask?: (message: string) => Promise<boolean>
+  /** Writes the updated manifest (default: an atomic write in the theme folder). */
+  writeManifest?: (themeDir: string, manifest: BakeManifest) => Promise<void>
+}
+
+/**
+ * The clear ran on the site but `.stratawp-bake.json` could not be updated. `keys` are the
+ * entries to remove from the environment's pendingClear by hand.
+ */
+export class ClearManifestError extends BakeError {
+  constructor(
+    readonly environment: string,
+    readonly keys: string[],
+    detail: string
+  ) {
+    super(
+      `The clear ran, but ${MANIFEST_FILE} could not be updated (${detail}). ` +
+        `Remove these keys from environments.${environment}.pendingClear by hand, then commit it: ` +
+        keys.join(', ')
+    )
+    this.name = 'ClearManifestError'
+  }
+}
+
+export interface ClearBakedResult {
+  cleared: number
+  skipped: number
+  failed: number
+  /** Items ready to clear that were left alone: a dry run, `confirm: 'never'`, or a no. */
+  waiting: number
+  /** Set when no queued key was found on the site: those keys, all kept in the queue. */
+  notFound?: string[]
+}
+
+const askYesNo = async (message: string): Promise<boolean> => {
+  const r = await prompts({ type: 'confirm', name: 'v', message, initial: false })
+  return r.v === true
+}
+
+const copies = (n: number) => `${n} database ${n === 1 ? 'copy' : 'copies'}`
+
+/** What the clear does to the candidates, for the confirmation question. */
+function clearEffects(ready: ClearCandidate[]): string {
+  const styles = ready.some((c) => c.type === 'wp_global_styles')
+  const posts = ready.some((c) => c.type !== 'wp_global_styles')
+  if (posts && styles) return 'Templates and parts go to the trash; Global Styles is reset.'
+  return styles ? 'Global Styles is reset.' : 'Templates and parts go to the trash.'
+}
+
+/** The record's content on one line, for the --verbose backup: compact JSON when it parses. */
+function oneLine(content: string): string {
+  try {
+    return JSON.stringify(JSON.parse(content))
+  } catch {
+    return content.replace(/\s*[\r\n]+\s*/g, ' ')
+  }
+}
+
+/** Writes the manifest through a temp file in the theme folder and a rename, so it is never half-written. */
+async function writeManifestAtomic(themeDir: string, manifest: BakeManifest): Promise<void> {
+  const target = path.join(themeDir, MANIFEST_FILE)
+  const temp = path.join(themeDir, `${MANIFEST_FILE}.${process.pid}.${Date.now()}.tmp`)
+  try {
+    await fs.writeFile(temp, serializeManifest(manifest), 'utf8')
+    await fs.rename(temp, target)
+  } catch (error) {
+    await fs.remove(temp).catch(() => {})
+    throw error
+  }
+}
+
+/**
+ * Clears this environment's queued database copies after checking each one against a fresh read
+ * of the site: template and part posts go to the trash, the Global Styles record is reset. Asks
+ * first unless `confirm` is 'yes'; 'never' and `dryRun` only list. On the theme side only
+ * `.stratawp-bake.json` is written: the cleared keys and the ones already gone leave the queue.
+ */
+export async function clearBaked(
+  options: ClearBakedOptions,
+  deps: ClearBakedDeps = {}
+): Promise<ClearBakedResult> {
+  const { environment, themeDir } = options
+  const manifest = await readManifest(themeDir)
+  const pending = manifest?.environments[environment]?.pendingClear ?? []
+  if (!manifest || pending.length === 0) {
+    console.log('Nothing to clear.')
+    return { cleared: 0, skipped: 0, failed: 0, waiting: 0 }
+  }
+
+  const slug = options.theme ?? path.basename(themeDir)
+  const env = await loadBakeEnvironment(themeDir, environment)
+  const snapshot = await (deps.readSite ?? readSite)(env, slug)
+  // Without `only`: the menu-refresh check needs the plan item of every pending key.
+  const plan = await buildPlan({
+    environment,
+    themeDir,
+    snapshot,
+    manifest,
+    committedAt: deps.committedAt ?? ((rel) => fileCommittedAt(themeDir, rel)),
+    inGit: deps.inGit ?? (() => isGitRepo(themeDir)),
+  })
+  const check = await checkPendingClears({ environment, themeDir, snapshot, manifest, plan })
+  const { ready, skipped, gone } = check
+
+  if (ready.length > 0) {
+    console.log(`Ready to clear on ${environment}:`)
+    for (const c of ready) {
+      const what = c.type === 'wp_global_styles' ? 'reset Global Styles' : 'move to the trash'
+      console.log(`  ${c.key} (${what})`)
+    }
+  }
+  if (skipped.length > 0) {
+    console.log('Skipped:')
+    for (const s of skipped) console.log(`  ${s.key}: ${s.reason}`)
+  }
+
+  const counts = { cleared: 0, skipped: skipped.length, failed: 0, waiting: 0 }
+  // Every key gone usually means the wrong theme or site, not a cleared queue: keep the queue.
+  if (gone.length > 0 && gone.length === new Set(pending.map((e) => e.key)).size) {
+    console.log(
+      chalk.yellow(
+        `none of the queued items were found on the site for theme ${slug}; check --theme and the environment. ` +
+          `If they really are gone (an interrupted clear, or a template reset in the Site Editor), remove these keys from ` +
+          `environments.${environment}.pendingClear in ${MANIFEST_FILE} by hand, then commit it: ${gone.join(', ')}`
+      )
+    )
+    return { ...counts, notFound: gone }
+  }
+  if (options.dryRun) {
+    console.log('Dry run: nothing was cleared.')
+    return { ...counts, waiting: ready.length }
+  }
+  if (options.confirm === 'never') return { ...counts, waiting: ready.length }
+  if (ready.length > 0 && options.confirm === 'ask') {
+    const yes = await (deps.ask ?? askYesNo)(
+      `Clear ${copies(ready.length)} on ${environment}? ${clearEffects(ready)}`
+    )
+    if (!yes) {
+      console.log('Not cleared.')
+      return { ...counts, waiting: ready.length }
+    }
+  }
+
+  const result =
+    ready.length > 0
+      ? await (deps.runClear ?? runClear)(env, slug, ready)
+      : { cleared: [], failed: [] }
+  // Print what was cleared before the manifest write, so a failed write never hides the post
+  // IDs, the restore commands or the styles backup.
+  for (const c of result.cleared) {
+    if (c.action === 'reset') {
+      console.log(`reset Global Styles (post ${c.postId})`)
+      if (options.verbose && snapshot.globalStyles) {
+        console.log(
+          `previous Global Styles content (post ${c.postId}): ${oneLine(snapshot.globalStyles.content)}`
+        )
+      }
+    } else {
+      console.log(
+        `trashed ${c.key} (post ${c.postId}) — restore with: wp eval 'wp_untrash_post( ${c.postId} ); wp_publish_post( ${c.postId} );'`
+      )
+    }
+  }
+  for (const f of result.failed) console.log(chalk.red(`failed ${f.key}: ${f.reason}`))
+
+  const drop = [...result.cleared.map((c) => c.key), ...gone]
+  if (drop.length > 0) {
+    try {
+      await (deps.writeManifest ?? writeManifestAtomic)(
+        themeDir,
+        clearedManifest(manifest, environment, drop)
+      )
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      throw new ClearManifestError(environment, drop, detail)
+    }
+    console.log('Commit .stratawp-bake.json.')
+  }
+  return { ...counts, cleared: result.cleared.length, failed: result.failed.length }
+}
+
+export interface BakeClearOptions {
+  yes?: boolean
+  dryRun?: boolean
+  verbose?: boolean
+  theme?: string
+}
+
+export interface BakeClearDeps extends ClearBakedDeps {
+  cwd?: string
+  interactive?: boolean
+}
+
+/**
+ * Clears the database copies bake queued for `environment`, from a theme directory. Asks first
+ * with a TTY; without one it needs --yes, and otherwise lists the items and exits 1.
+ */
+export async function bakeClearCommand(
+  environment: string,
+  options: BakeClearOptions,
+  deps: BakeClearDeps = {}
+): Promise<void> {
+  const cwd = deps.cwd ?? process.cwd()
+  try {
+    await assertThemeDir(cwd)
+    const interactive = deps.interactive ?? Boolean(process.stdin.isTTY && process.stdout.isTTY)
+    const confirm = options.yes ? 'yes' : interactive ? 'ask' : 'never'
+    const result = await clearBaked(
+      {
+        environment,
+        themeDir: cwd,
+        confirm,
+        dryRun: options.dryRun === true,
+        verbose: options.verbose === true,
+        theme: options.theme,
+      },
+      deps
+    )
+    if (confirm === 'never' && !options.dryRun && result.waiting > 0) {
+      console.log('Not cleared: run with --yes to clear without a prompt.')
+      process.exitCode = 1
+    }
+    if (result.cleared > 0) {
+      console.log(`Flush any page cache on ${environment} so visitors get the theme files.`)
+    }
+    if (result.failed > 0 || (result.notFound?.length ?? 0) > 0) process.exitCode = 1
   } catch (error) {
     reportBakeError(error)
   }

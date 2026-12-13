@@ -432,7 +432,7 @@ stratawp bake:plan local [--only templates,parts,styles] [--json] [--theme slug]
 
 ### Baking into the theme files
 
-`stratawp bake <environment>` pulls Site Editor edits of templates, template parts and Global Styles into the theme's `templates/`, `parts/` and `theme.json`, together with the fonts they use. It reads the site and never writes to it. For each item it asks whether to bake the database copy into the file, clear the database copy, or skip it; baked files are made portable (menus inlined, site URLs and the `theme` attribute rewritten) and new files are registered in `theme.json`. A `.stratawp-bake.json` manifest records what was baked, so a second run finds everything in step and writes nothing. Database copies that were baked or cleared are only queued in the manifest; they are removed from the site by a later deploy phase, not by `bake`.
+`stratawp bake <environment>` pulls Site Editor edits of templates, template parts and Global Styles into the theme's `templates/`, `parts/` and `theme.json`, together with the fonts they use. It reads the site and never writes to it. For each item it asks whether to bake the database copy into the file, clear the database copy, or skip it; baked files are made portable (menus inlined, site URLs and the `theme` attribute rewritten) and new files are registered in `theme.json`. A `.stratawp-bake.json` manifest records what was baked, so a second run finds everything in step and writes nothing. Database copies that were baked or cleared are only queued in the manifest; they are removed from the site by `bake:clear` or by `deploy` (see below), not by `bake`.
 
 ```bash
 stratawp bake local [--only templates,parts,styles] [--dry-run] [--yes-to-safe] [--accept-suggested] [--force] [--theme slug]
@@ -452,6 +452,36 @@ stratawp bake local [--only templates,parts,styles] [--dry-run] [--yes-to-safe] 
 - `--dry-run` fetches no font; it lists each font copy and where it comes from (site file or URL), the `theme.json` top-level keys it would change, the reported items and the unused fonts.
 
 Bake writes all files or none, then runs the theme review and prints findings for the files it wrote.
+
+### Clearing the database copies
+
+A baked file only takes effect once the database copy is gone, because the Site Editor copy overrides the theme file. Clearing removes the copies `bake` queued in `.stratawp-bake.json`:
+
+```bash
+stratawp bake:clear production [--yes] [--dry-run] [--verbose] [--theme slug]
+stratawp deploy production --clear-baked
+```
+
+- `bake:clear` asks first. Without a terminal it needs `--yes`; otherwise it lists what is waiting and exits 1.
+- `deploy` clears after a successful upload and validation. It asks in a terminal, and `--clear-baked` confirms without asking. `deploy --force` doesn't confirm the clear: it only skips the upload confirmation, so in a terminal the clear still asks. Without a terminal and without `--clear-baked`, deploy clears nothing and reports how many copies are waiting. An FTP environment skips clearing with a note.
+- `--dry-run` lists what would be cleared and changes nothing. On `deploy` it reads the site to build that list, so it can wait for the read timeout if the host is slow or unreachable.
+- Templates and parts are moved to the trash, and Global Styles is reset the way "Reset styles" does. To undo the reset, pick the earlier version in the Site Editor's Styles revisions (the reset is saved as a revision). `--verbose` also prints an equivalent one-line JSON backup of the old Global Styles record; it is never written to a file.
+- To restore a template or part: `wp eval 'wp_untrash_post( <id> ); wp_publish_post( <id> );'` (leaving the trash restores the post's original slug, and WordPress untrashes to draft, so the publish step restores the published status). List trashed ones with `wp post list --post_type=wp_template,wp_template_part --post_status=trash`. If `EMPTY_TRASH_DAYS` is 0 the trash is disabled, so templates and parts are not cleared and are reported as failed.
+- Skipped and left in the queue: items edited on the site since the bake; items whose inlined menu was edited since it was inlined (`bake:plan` keeps listing the menu while the item is queued; run `bake` first: an unchanged file is refreshed, and a file you changed since the bake is a conflict, where database re-inlines the menu and file keeps your links); Global Styles while `theme.json` doesn't hold all of the record yet (a font that failed to copy, a value missing from `theme.json`, or WordPress default presets, which `theme.json` cannot hold); and items with no theme file.
+- After a `deploy` clear that cleared something, the WordPress cache is flushed again (SSH environments, unless `postDeploy.clearCache` is false). After `bake:clear`, flush any page cache yourself.
+- `deploy` uses the theme folder's name as the theme slug (there is no `--theme` on deploy). If none of the queued items are found on the site, nothing is dropped, `bake:clear` exits 1, and the warning suggests checking `--theme` and the environment and lists the keys to remove from `environments.<env>.pendingClear` by hand if they really are gone.
+- If the manifest cannot be written after a clear, the cleared items are still printed with the keys to remove from `pendingClear` by hand.
+- Commit `.stratawp-bake.json` after clearing.
+
+The whole workflow:
+
+```bash
+stratawp bake:plan production      # see what differs
+stratawp bake production           # pull edits into theme files
+git add -A && git commit           # commit the baked files
+stratawp deploy production         # uploads, then clears (asks, or --clear-baked)
+git add .stratawp-bake.json && git commit   # commit the updated manifest
+```
 
 ## Next Steps
 

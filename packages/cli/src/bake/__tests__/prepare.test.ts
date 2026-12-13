@@ -293,6 +293,102 @@ describe('prepareBake', () => {
     expect(out.manifest.environments.local).toBeUndefined()
   })
 
+  it('refreshes a file and its menu hash when the inlined menu was edited, then is in step', async () => {
+    const first = prepareBake(await input())
+    const files: Record<string, string> = { ...BAKE_FILES }
+    for (const w of first.writes) {
+      if (w.relPath.startsWith('templates/') || w.relPath.startsWith('parts/'))
+        files[w.relPath] = textOf(first.writes, w.relPath)
+    }
+    const manifest = JSON.parse(textOf(first.writes, MANIFEST_FILE)) as BakeManifest
+    const edited: SiteSnapshot = {
+      ...bakeSnapshot,
+      navigation: [
+        {
+          ...bakeSnapshot.navigation[0],
+          content:
+            '<!-- wp:navigation-link {"label":"Start","url":"https://example.com/start"} /-->',
+        },
+      ],
+    }
+    const plan = await planFor(edited, files, manifest, committedAt)
+    const header = plan.items.find((i) => i.key === 'part:header')
+    expect(header?.classification.status).toBe('bake')
+    expect(header?.refreshMenus).toEqual([6])
+    expect(plan.driftCount).toBe(1)
+
+    const second = prepareBake({
+      plan,
+      snapshot: edited,
+      themeJson: BAKE_THEME_JSON,
+      files: toFiles(files),
+      manifest,
+      fonts: NO_FONTS,
+      existingFonts: new Map(),
+      decisions: decide([['part:header', 'bake']]),
+      now: NOW,
+    })
+    const header2 = textOf(second.writes, 'parts/header.html')
+    expect(header2).toContain('Start')
+    expect(header2).not.toContain('Home')
+    const manifest2 = JSON.parse(textOf(second.writes, MANIFEST_FILE)) as BakeManifest
+    expect(manifest2.environments.local.menus['6'].hash).not.toBe(
+      manifest.environments.local.menus['6'].hash
+    )
+
+    const after = await planFor(
+      edited,
+      { ...files, 'parts/header.html': header2 },
+      manifest2,
+      committedAt
+    )
+    expect(after.items.find((i) => i.key === 'part:header')?.classification.status).toBe('in-step')
+    expect(after.driftCount).toBe(0)
+  })
+
+  it('keeping a changed file over an edited inlined menu accepts the menu, so it no longer holds the clear back', async () => {
+    const first = prepareBake(await input())
+    const files: Record<string, string> = { ...BAKE_FILES }
+    for (const w of first.writes) {
+      if (w.relPath.startsWith('templates/') || w.relPath.startsWith('parts/'))
+        files[w.relPath] = textOf(first.writes, w.relPath)
+    }
+    files['parts/header.html'] += '\n<!-- wp:paragraph --><p>Tweak</p><!-- /wp:paragraph -->'
+    const manifest = JSON.parse(textOf(first.writes, MANIFEST_FILE)) as BakeManifest
+    const edited: SiteSnapshot = {
+      ...bakeSnapshot,
+      navigation: [
+        {
+          ...bakeSnapshot.navigation[0],
+          content:
+            '<!-- wp:navigation-link {"label":"Start","url":"https://example.com/start"} /-->',
+        },
+      ],
+    }
+    const plan = await planFor(edited, files, manifest, committedAt)
+    expect(plan.items.find((i) => i.key === 'part:header')?.classification.status).toBe('conflict')
+    expect(plan.openMenus.map((m) => m.id)).toEqual([6])
+
+    const second = prepareBake({
+      plan,
+      snapshot: edited,
+      themeJson: BAKE_THEME_JSON,
+      files: toFiles(files),
+      manifest,
+      fonts: NO_FONTS,
+      existingFonts: new Map(),
+      decisions: decide([['part:header', 'clear']]),
+      now: NOW,
+    })
+    expect(second.writes.map((w) => w.relPath)).toEqual([MANIFEST_FILE])
+    const after = await planFor(edited, files, second.manifest, committedAt)
+    expect(after.items.find((i) => i.key === 'part:header')?.classification.status).toBe('in-step')
+    expect(after.openMenus).toEqual([])
+    expect(second.manifest.environments.local.pendingClear.map((c) => c.key)).toContain(
+      'part:header'
+    )
+  })
+
   it('ignores decisions for unknown items', async () => {
     const out = prepareBake(await input({ decisions: decide([['template:nope', 'bake']]) }))
     expect(out.refused).toEqual([])

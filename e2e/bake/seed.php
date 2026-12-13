@@ -6,7 +6,7 @@
  * Builds Site Editor data for the `basic-theme` theme so `stratawp bake:plan`
  * has drift to report: a changed copy of the `index` template, a custom
  * `landing` template with no file, a `header` part that references a
- * navigation menu, a Global Styles record (one changed theme palette colour,
+ * navigation menu, a `sidebar` part with an uploads image, a Global Styles record (one changed theme palette colour,
  * a custom colour, a typography font family from the Font Library), and a
  * Font Library family with one face and its font file.
  * Idempotent: earlier posts and the font file with the same slugs are deleted first.
@@ -125,32 +125,32 @@ $stratawp_bake_posts = array(
 // parts are matched by slug AND the basic-theme term, so another theme's
 // `index` or `header` is never touched. The navigation post and the Global
 // Styles record are matched by the exact slug this seed uses.
-$stratawp_bake_theme_tax = array(
-	array(
-		'taxonomy' => 'wp_theme',
-		'field'    => 'name',
-		'terms'    => $stratawp_bake_theme,
-	),
-);
 $stratawp_bake_cleanup = array();
 foreach ( $stratawp_bake_posts as $stratawp_bake_spec ) {
 	$stratawp_bake_cleanup[] = array( $stratawp_bake_spec['type'], $stratawp_bake_spec['name'] );
 }
 $stratawp_bake_cleanup[] = array( 'wp_template_part', 'header' );
+$stratawp_bake_cleanup[] = array( 'wp_template_part', 'sidebar' );
 foreach ( $stratawp_bake_cleanup as $stratawp_bake_target ) {
-	$stratawp_bake_query = array(
-		'post_type'      => $stratawp_bake_target[0],
-		'name'           => $stratawp_bake_target[1],
-		'post_status'    => 'any',
-		'posts_per_page' => -1,
-		'fields'         => 'ids',
-		'no_found_rows'  => true,
-	);
-	if ( 'wp_navigation' !== $stratawp_bake_target[0] ) {
-		$stratawp_bake_query['tax_query'] = $stratawp_bake_theme_tax; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
-	}
-	foreach ( get_posts( $stratawp_bake_query ) as $stratawp_bake_old_id ) {
-		wp_delete_post( $stratawp_bake_old_id, true );
+	// Not `name` + `tax_query`: passing `name` makes WP_Query singular and drops the tax_query.
+	// Query by type and status, then match the slug (a trashed post keeps `__trashed` on it)
+	// and the theme term here.
+	foreach ( get_posts(
+		array(
+			'post_type'      => $stratawp_bake_target[0],
+			'post_status'    => 'any',
+			'posts_per_page' => -1,
+			'no_found_rows'  => true,
+		)
+	) as $stratawp_bake_old ) {
+		if ( ! in_array( $stratawp_bake_old->post_name, array( $stratawp_bake_target[1], $stratawp_bake_target[1] . '__trashed' ), true ) ) {
+			continue;
+		}
+		if ( 'wp_navigation' !== $stratawp_bake_target[0]
+			&& ! in_array( $stratawp_bake_theme, wp_get_object_terms( $stratawp_bake_old->ID, 'wp_theme', array( 'fields' => 'names' ) ), true ) ) {
+			continue;
+		}
+		wp_delete_post( $stratawp_bake_old->ID, true );
 	}
 }
 
@@ -226,6 +226,26 @@ if ( is_wp_error( $stratawp_bake_part_id ) ) {
 }
 wp_set_object_terms( $stratawp_bake_part_id, $stratawp_bake_theme, 'wp_theme' );
 wp_set_object_terms( $stratawp_bake_part_id, 'header', 'wp_template_part_area' );
+
+// A sidebar part whose image points into the uploads folder: bake flags the URL and never
+// rewrites it, so the flag stays open after the database copy is cleared.
+$stratawp_bake_sidebar_id = wp_insert_post(
+	wp_slash(
+		array(
+			'post_type'    => 'wp_template_part',
+			'post_name'    => 'sidebar',
+			'post_title'   => 'Sidebar',
+			'post_content' => $stratawp_bake_shared['sidebar'],
+			'post_status'  => 'publish',
+		)
+	),
+	true
+);
+if ( is_wp_error( $stratawp_bake_sidebar_id ) ) {
+	WP_CLI::error( 'Bake seed: ' . $stratawp_bake_sidebar_id->get_error_message() );
+}
+wp_set_object_terms( $stratawp_bake_sidebar_id, $stratawp_bake_theme, 'wp_theme' );
+wp_set_object_terms( $stratawp_bake_sidebar_id, 'uncategorized', 'wp_template_part_area' );
 
 // The Font Library family (its settings are the post content), one face, and the font file.
 if ( ! wp_mkdir_p( $stratawp_bake_font_dir['path'] ) || false === file_put_contents( $stratawp_bake_font_dir['path'] . '/' . $stratawp_bake_font['file'], $stratawp_bake_font_bytes ) ) {

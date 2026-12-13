@@ -23,8 +23,16 @@ $iso = static function ( $gmt ) {
 	return false === $time ? '' : gmdate( 'Y-m-d\TH:i:s\Z', $time );
 };
 
-$themed = static function ( $type, $theme, $extra = array() ) {
-	return get_posts(
+// Whether the post's wp_theme term names include the theme.
+$has_theme = static function ( $post, $theme ) {
+	$names = wp_get_post_terms( $post->ID, 'wp_theme', array( 'fields' => 'names' ) );
+	return ! is_wp_error( $names ) && is_array( $names ) && in_array( $theme, $names, true );
+};
+
+// The theme's published posts of a type. No tax_query: WP_Query drops it in some queries (one by
+// slug, for example), so every post of the type is read and filtered by its terms here.
+$themed = static function ( $type, $theme, $extra = array() ) use ( $has_theme ) {
+	$posts = get_posts(
 		$extra + array(
 			'post_type'        => $type,
 			'post_status'      => 'publish',
@@ -32,13 +40,14 @@ $themed = static function ( $type, $theme, $extra = array() ) {
 			'orderby'          => 'name',
 			'order'            => 'ASC',
 			'suppress_filters' => true,
-			'tax_query'        => array(
-				array(
-					'taxonomy' => 'wp_theme',
-					'field'    => 'name',
-					'terms'    => $theme,
-				),
-			),
+		)
+	);
+	return array_values(
+		array_filter(
+			$posts,
+			static function ( $post ) use ( $has_theme, $theme ) {
+				return $has_theme( $post, $theme );
+			}
 		)
 	);
 };
@@ -76,17 +85,20 @@ foreach ( array( 'wp_template', 'wp_template_part' ) as $type ) {
 
 $global_styles   = null;
 $style_variation = null;
-// Same pick as core: newest first, one post (ID breaks ties).
-$styles_posts  = $themed(
-	'wp_global_styles',
-	$stratawp_theme,
-	array(
-		'numberposts' => 1,
-		'orderby'     => array(
-			'date' => 'DESC',
-			'ID'   => 'DESC',
-		),
-	)
+// Same pick as core: the theme's newest record (ID breaks ties).
+$styles_posts  = array_slice(
+	$themed(
+		'wp_global_styles',
+		$stratawp_theme,
+		array(
+			'orderby' => array(
+				'date' => 'DESC',
+				'ID'   => 'DESC',
+			),
+		)
+	),
+	0,
+	1
 );
 if ( ! empty( $styles_posts ) ) {
 	$global_styles = array(

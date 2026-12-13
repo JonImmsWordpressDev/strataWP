@@ -195,6 +195,111 @@ describe('buildPlan', () => {
     ])
   })
 
+  describe('menu refresh', () => {
+    const H_OLD = sha256(normalise('old menu'))
+    const menuManifest = (hash: string): BakeManifest => ({
+      version: 1,
+      environments: {
+        local: {
+          items: {
+            'part:header': {
+              dbHash: sha256(normalise(HEADER)),
+              fileHash: sha256(normalise('header file')),
+              bakedAt: '2026-10-01T00:00:00Z',
+              resolution: 'bake',
+            },
+          },
+          menus: { '6': { hash, inlinedInto: ['parts/header.html'] } },
+          pendingClear: [],
+          openFlags: [],
+        },
+      },
+    })
+    const HEADER = '<!-- wp:navigation {"ref":6} /-->'
+    const snap = (): SiteSnapshot => ({
+      ...snapshot,
+      templates: [item('wp_template_part', 'header', HEADER, '2026-08-01T00:00:00Z')],
+      navigation: [
+        { id: 6, title: 'Main menu', content: 'new menu', modifiedGmt: '2026-11-01T00:00:00Z' },
+      ],
+    })
+    const run = (manifest: BakeManifest) =>
+      buildPlan({
+        environment: 'local',
+        themeDir: themeDir({ 'parts/header.html': 'header file' }),
+        snapshot: snap(),
+        manifest,
+        committedAt,
+        only: ['parts'],
+      })
+
+    it('marks an in-step file for a refresh when its inlined menu was edited', async () => {
+      const plan = await run(menuManifest(H_OLD))
+      const header = plan.items.find((i) => i.key === 'part:header')
+      expect(header?.classification).toEqual({
+        status: 'bake',
+        basis: 'manifest',
+        suggested: false,
+        reason: 'menu 6 "Main menu" was edited after it was inlined; refresh',
+      })
+      expect(header?.refreshMenus).toEqual([6])
+      expect(plan.driftCount).toBe(1)
+      expect(plan.openMenus).toEqual([])
+    })
+
+    it('leaves an equal-basis item in step, and the menu open, when its database copy has no menu ref', async () => {
+      const plan = await buildPlan({
+        environment: 'local',
+        themeDir: themeDir({ 'parts/header.html': 'inlined header' }),
+        snapshot: {
+          ...snap(),
+          templates: [item('wp_template_part', 'header', 'inlined header', '2026-08-01T00:00:00Z')],
+        },
+        manifest: menuManifest(H_OLD),
+        committedAt,
+        only: ['parts'],
+      })
+      const header = plan.items.find((i) => i.key === 'part:header')
+      expect(header?.classification).toMatchObject({ status: 'in-step', basis: 'equal' })
+      expect(header?.refreshMenus).toBeUndefined()
+      expect(plan.driftCount).toBe(0)
+      expect(plan.openMenus).toEqual([
+        { id: 6, title: 'Main menu', inlinedInto: ['parts/header.html'] },
+      ])
+    })
+
+    it('makes a changed file whose inlined menu was edited a conflict, and keeps the menu open', async () => {
+      const plan = await buildPlan({
+        environment: 'local',
+        themeDir: themeDir({ 'parts/header.html': 'header file, changed after the bake' }),
+        snapshot: snap(),
+        manifest: menuManifest(H_OLD),
+        committedAt,
+        only: ['parts'],
+      })
+      const header = plan.items.find((i) => i.key === 'part:header')
+      expect(header?.classification).toEqual({
+        status: 'conflict',
+        basis: 'manifest',
+        suggested: false,
+        reason:
+          'file changed since last bake and menu 6 "Main menu" was edited after it was inlined',
+      })
+      expect(header?.refreshMenus).toBeUndefined()
+      expect(plan.openMenus).toEqual([
+        { id: 6, title: 'Main menu', inlinedInto: ['parts/header.html'] },
+      ])
+    })
+
+    it('stays in step when the menu is unchanged', async () => {
+      const plan = await run(menuManifest(sha256(normalise('new menu'))))
+      const header = plan.items.find((i) => i.key === 'part:header')
+      expect(header?.classification.status).toBe('in-step')
+      expect(header?.refreshMenus).toBeUndefined()
+      expect(plan.driftCount).toBe(0)
+    })
+  })
+
   it('rescans files with open flags and reports what is still site-specific, by file line', async () => {
     const header = [
       '<!-- wp:group -->',
@@ -239,6 +344,68 @@ describe('buildPlan', () => {
     expect(formatPlanText(plan)).toContain(
       'Open flags (still site-specific in the theme):\n  parts/header.html line 2: menu menu 12'
     )
+  })
+
+  describe('after the database copy is cleared', () => {
+    const upload = '<img src="https://example.com/wp-content/uploads/a.png" alt=""/>'
+    const manifestWith = (extra: Partial<BakeManifest['environments'][string]>): BakeManifest => ({
+      version: 1,
+      environments: {
+        local: {
+          items: {},
+          menus: {},
+          pendingClear: [],
+          openFlags: [{ key: 'part:sidebar', kind: 'uploads', line: 1, detail: 'a' }],
+          ...extra,
+        },
+      },
+    })
+    const plan = (dir: string, manifest: BakeManifest, only?: Array<'templates' | 'parts'>) =>
+      buildPlan({ environment: 'local', themeDir: dir, snapshot, manifest, committedAt, only })
+
+    it('keeps listing flags for a file whose item is no longer on the site', async () => {
+      const result = await plan(themeDir({ 'parts/sidebar.html': upload }), manifestWith({}))
+      expect(result.openFlags).toEqual([
+        {
+          key: 'part:sidebar',
+          file: 'parts/sidebar.html',
+          kind: 'uploads-url',
+          line: 1,
+          detail: expect.any(String),
+        },
+      ])
+    })
+
+    it('lists nothing when the file is gone, and respects --only', async () => {
+      expect((await plan(themeDir(), manifestWith({}))).openFlags).toEqual([])
+      const dir = themeDir({ 'parts/sidebar.html': upload })
+      expect((await plan(dir, manifestWith({}), ['templates'])).openFlags).toEqual([])
+    })
+
+    it('ignores a manifest key with an unsafe slug without reading outside the theme', async () => {
+      const dir = themeDir()
+      const outside = path.join(dir, '..', 'x.html')
+      fs.outputFileSync(outside, upload)
+      try {
+        const manifest = manifestWith({
+          openFlags: [{ key: 'part:../../x', kind: 'uploads-url', line: 1, detail: 'a' }],
+          menus: { '6': { hash: 'stale', inlinedInto: ['parts/../../x.html'] } },
+        })
+        const result = await plan(dir, manifest)
+        expect(result.openFlags).toEqual([])
+        expect(result.openMenus).toHaveLength(1)
+      } finally {
+        fs.removeSync(outside)
+      }
+    })
+
+    it('drops a menu whose only inlined file was cleared, keeps one still pending', async () => {
+      const menus = { '6': { hash: 'stale', inlinedInto: ['parts/sidebar.html'] } }
+      const dir = themeDir({ 'parts/sidebar.html': upload })
+      expect((await plan(dir, manifestWith({ menus }))).openMenus).toEqual([])
+      const pending = manifestWith({ menus, pendingClear: [{ key: 'part:sidebar', dbHash: 'h' }] })
+      expect((await plan(dir, pending)).openMenus).toHaveLength(1)
+    })
   })
 
   it('lists URLs in the Global Styles record as flags, and rescans theme.json for open styles flags', async () => {

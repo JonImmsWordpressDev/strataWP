@@ -16,6 +16,9 @@ jobs:
     name: Bake plan (WP ${{ matrix.wp }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # The clear output is parsed line by line.
+      FORCE_COLOR: '0'
     strategy:
       fail-fast: false
       matrix:
@@ -170,6 +173,138 @@ jobs:
         run: |
           cat examples/basic-theme/plan2.json
           node e2e/bake/assert-bake.mjs examples/basic-theme examples/basic-theme/plan2.json seeded.txt baked.txt
+
+      - name: Snapshot the Site Editor posts after baking
+        run: |
+          set -euo pipefail
+          pnpm exec wp-env run cli wp eval-file wp-content/stratawp-bake/dump-posts.php > posts-baked.raw
+          cp examples/basic-theme/.stratawp-bake.json manifest-baked.json
+
+      - name: Edit the site after the bake (menu, index, another theme's records)
+        run: |
+          set -euo pipefail
+          pnpm exec wp-env run cli wp eval-file wp-content/stratawp-bake/edit-site.php menu
+          pnpm exec wp-env run cli wp eval-file wp-content/stratawp-bake/edit-site.php index
+          pnpm exec wp-env run cli wp eval-file wp-content/stratawp-bake/edit-site.php other-theme
+          pnpm exec wp-env run cli wp eval-file wp-content/stratawp-bake/dump-posts.php > posts-edited.raw
+
+      - name: Plan the bake after the edits
+        working-directory: examples/basic-theme
+        run: node ../../packages/cli/dist/index.js bake:plan ci --json > plan-edited.json || { cat plan-edited.json; exit 1; }
+
+      - name: Assert the edited site and its plan
+        run: |
+          cat examples/basic-theme/plan-edited.json
+          node e2e/bake/assert-clear.mjs edited baked=posts-baked.raw edited=posts-edited.raw plan=examples/basic-theme/plan-edited.json
+
+      - name: Clear dry run
+        working-directory: examples/basic-theme
+        run: |
+          set -o pipefail
+          node ../../packages/cli/dist/index.js bake:clear ci --dry-run 2>&1 | tee "$GITHUB_WORKSPACE/clear-dry.log"
+
+      - name: Assert the dry run changed nothing
+        run: |
+          set -euo pipefail
+          pnpm exec wp-env run cli wp eval-file wp-content/stratawp-bake/dump-posts.php > posts-dry.raw
+          node e2e/bake/assert-clear.mjs unchanged baked=posts-baked.raw edited=posts-edited.raw before=posts-edited.raw after=posts-dry.raw log=clear-dry.log manifestBefore=manifest-baked.json manifestAfter=examples/basic-theme/.stratawp-bake.json
+
+      - name: Exercise the clear's own checks with stale candidates
+        working-directory: examples/basic-theme
+        run: node ../../e2e/bake/clear-guards.mjs ci basic-theme
+
+      - name: Assert the stale candidates changed nothing
+        run: |
+          set -euo pipefail
+          pnpm exec wp-env run cli wp eval-file wp-content/stratawp-bake/dump-posts.php > posts-guards.raw
+          node e2e/bake/assert-clear.mjs unchanged before=posts-edited.raw after=posts-guards.raw
+
+      - name: Clear the baked database copies
+        working-directory: examples/basic-theme
+        run: |
+          set -o pipefail
+          node ../../packages/cli/dist/index.js bake:clear ci --yes 2>&1 | tee "$GITHUB_WORKSPACE/clear1.log"
+
+      - name: Assert the first clear
+        run: |
+          set -euo pipefail
+          pnpm exec wp-env run cli wp eval-file wp-content/stratawp-bake/dump-posts.php > posts-clear1.raw
+          pnpm exec wp-env run cli wp post list --post_type=wp_template,wp_template_part --post_status=trash --field=ID > trash1.txt
+          cp examples/basic-theme/.stratawp-bake.json manifest-clear1.json
+          node e2e/bake/assert-clear.mjs clear1 edited=posts-edited.raw after=posts-clear1.raw log=clear1.log trash=trash1.txt manifestBefore=manifest-baked.json manifestAfter=manifest-clear1.json
+
+      - name: Restore a trashed template with the printed command
+        run: |
+          set -euo pipefail
+          command=$(sed -n -E 's/^trashed template:landing \(post [0-9]+\) — restore with: //p' clear1.log)
+          test -n "$command"
+          id=$(sed -n -E 's/^trashed template:landing \(post ([0-9]+)\).*/\1/p' clear1.log)
+          test "$command" = "wp eval 'wp_untrash_post( $id ); wp_publish_post( $id );'"
+          php=${command#wp eval \'}
+          php=${php%\'}
+          test "$php" = "wp_untrash_post( $id ); wp_publish_post( $id );"
+          pnpm exec wp-env run cli wp eval "$php"
+          status=$(pnpm exec wp-env run cli wp post get "$id" --field=post_status 2>/dev/null | tr -d '\r' | grep -x -E 'publish|draft|trash|pending|private' || true)
+          echo "Restored post $id status: $status"
+          test "$status" = publish
+          slug=$(pnpm exec wp-env run cli wp post get "$id" --field=post_name 2>/dev/null | tr -d '\r' | grep -x -E '[a-z0-9_-]+' || true)
+          echo "Restored post $id slug: $slug"
+          test "$slug" = landing
+          echo "$id" > restored-id.txt
+
+      - name: Plan with the restored template
+        working-directory: examples/basic-theme
+        run: node ../../packages/cli/dist/index.js bake:plan ci --json > plan-restored.json || { cat plan-restored.json; exit 1; }
+
+      - name: Assert the restored template is back in the plan, then trash it again
+        run: |
+          set -euo pipefail
+          node e2e/bake/assert-clear.mjs restored plan=examples/basic-theme/plan-restored.json
+          id=$(cat restored-id.txt)
+          pnpm exec wp-env run cli wp post delete "$id"
+          status=$(pnpm exec wp-env run cli wp post get "$id" --field=post_status 2>/dev/null | tr -d '\r' | grep -x -E 'publish|draft|trash|pending|private' || true)
+          test "$status" = trash
+
+      - name: Refresh the header after the menu edit
+        working-directory: examples/basic-theme
+        run: |
+          set -o pipefail
+          node ../../packages/cli/dist/index.js bake ci --only parts --accept-suggested --yes-to-safe --force 2>&1 | tee "$GITHUB_WORKSPACE/bake2.log"
+
+      - name: Commit the refreshed theme files
+        run: |
+          set -euo pipefail
+          git add -A -- examples/basic-theme/parts examples/basic-theme/templates examples/basic-theme/theme.json examples/basic-theme/.stratawp-bake.json
+          git -c user.name=ci -c user.email=ci@example.invalid commit -q -m "ci: baked theme files"
+
+      - name: Assert the refreshed header
+        run: |
+          cp examples/basic-theme/.stratawp-bake.json manifest-bake2.json
+          node e2e/bake/assert-clear.mjs refreshed edited=posts-edited.raw header=examples/basic-theme/parts/header.html log=bake2.log manifestBefore=manifest-clear1.json manifestAfter=manifest-bake2.json
+
+      - name: Clear the refreshed header
+        working-directory: examples/basic-theme
+        run: |
+          set -o pipefail
+          node ../../packages/cli/dist/index.js bake:clear ci --yes 2>&1 | tee "$GITHUB_WORKSPACE/clear2.log"
+
+      - name: Assert the second clear
+        run: |
+          set -euo pipefail
+          pnpm exec wp-env run cli wp eval-file wp-content/stratawp-bake/dump-posts.php > posts-clear2.raw
+          pnpm exec wp-env run cli wp post list --post_type=wp_template,wp_template_part --post_status=trash --field=ID > trash2.txt
+          cp examples/basic-theme/.stratawp-bake.json manifest-clear2.json
+          node e2e/bake/assert-clear.mjs clear2 edited=posts-edited.raw before=posts-clear1.raw after=posts-clear2.raw log=clear2.log trash=trash2.txt trashBefore=trash1.txt manifestAfter=manifest-clear2.json
+
+      - name: Plan after the clears
+        working-directory: examples/basic-theme
+        run: node ../../packages/cli/dist/index.js bake:plan ci --json > plan-final.json || { cat plan-final.json; exit 1; }
+
+      - name: Assert the final site and plan
+        run: |
+          set -euo pipefail
+          cat examples/basic-theme/plan-final.json
+          node e2e/bake/assert-clear.mjs final baked=posts-baked.raw edited=posts-edited.raw final=posts-clear2.raw trash=trash2.txt plan=examples/basic-theme/plan-final.json manifest=manifest-clear2.json
 
       - name: Review the baked theme
         run: node packages/theme-review/dist/cli.js examples/basic-theme --strict

@@ -63,8 +63,12 @@ assert.ok(
   'parts/header.html has no "id": (the seeded menu item id is dropped)'
 )
 
+// parts/sidebar.html is exactly the seeded copy. Its uploads URL is flagged, never rewritten.
+const sidebar = readText(themeFile('parts', 'sidebar.html'))
+assert.equal(sidebar.trimEnd(), portable(seeded.sidebar).trimEnd(), 'parts/sidebar.html content')
+
 // No baked file keeps the local site's address.
-for (const [name, content] of Object.entries({ index, landing, header })) {
+for (const [name, content] of Object.entries({ index, landing, header, sidebar })) {
   assert.ok(!content.includes('localhost:8888'), `${name} has no localhost:8888`)
 }
 
@@ -74,7 +78,7 @@ assert.equal(manifest.version, 1, 'manifest version')
 const envs = Object.values(manifest.environments)
 assert.equal(envs.length, 1, 'manifest has one environment')
 const env = envs[0]
-const keys = ['template:index', 'template:landing', 'part:header', 'styles']
+const keys = ['template:index', 'template:landing', 'part:header', 'part:sidebar', 'styles']
 for (const key of keys) {
   assert.ok(env.items[key], `manifest has an entry for ${key}`)
   assert.ok(
@@ -82,6 +86,12 @@ for (const key of keys) {
     `pendingClear lists ${key}`
   )
 }
+
+// The uploads URL in the sidebar is an open flag the manifest keeps, also after its copy is cleared.
+assert.ok(
+  env.openFlags.some((flag) => flag.key === 'part:sidebar' && flag.kind === 'uploads-url'),
+  'the manifest has an open uploads-url flag for part:sidebar'
+)
 
 // Global Styles: the changed theme palette colour in place, the custom colour, and the font.
 const palette = themeJson.settings?.color?.palette

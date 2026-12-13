@@ -16,14 +16,15 @@ import {
   listCommand as deployListCommand,
   testCommand as deployTestCommand,
 } from './commands/deploy/index'
+import type { DeployOptions } from './commands/deploy/index'
 import {
   rollbackListCommand,
   rollbackDiffCommand,
   rollbackMarkStableCommand,
 } from './commands/rollback'
 import { syncDbPullCommand, syncDbPushCommand } from './commands/sync'
-import { bakeCommand, bakePlanCommand } from './commands/bake'
-import type { BakeOptions, BakePlanOptions } from './commands/bake'
+import { bakeClearCommand, bakeCommand, bakePlanCommand } from './commands/bake'
+import type { BakeClearOptions, BakeOptions, BakePlanOptions } from './commands/bake'
 import { syncTemplatesCommand, listTemplatesCommand } from './commands/deploy/sync-templates'
 import { updateCommand } from './commands/update'
 import { iconsSetupCommand, iconsUpdateCommand, iconsListCommand } from './commands/icons'
@@ -169,7 +170,11 @@ export function createProgram(): Command {
     .option('--fresh', 'Ignore manifest and upload all files (full deploy)')
     .option('--no-backup', 'Skip creating backup')
     .option('--verbose', 'Show detailed debug output')
-    .action(deployCommand)
+    .option(
+      '--clear-baked',
+      'After a successful deploy, clear the database copies bake queued without asking'
+    )
+    .action((env: string, opts: DeployOptions) => deployCommand(env, opts))
 
   program
     .command('deploy:list')
@@ -259,6 +264,17 @@ export function createProgram(): Command {
     .option('--force', 'Write even when target files have uncommitted changes')
     .option('--theme <slug>', 'Theme slug on the site (default: the directory name)')
     .action((env: string, opts: BakeOptions) => bakeCommand(env, opts))
+
+  program
+    .command('bake:clear <environment>')
+    .description(
+      'Clear the Site Editor database copies bake queued: templates and parts go to the trash, Global Styles is reset'
+    )
+    .option('--yes', 'Clear without asking')
+    .option('--dry-run', 'List what would be cleared without clearing anything')
+    .option('--verbose', 'Also print the Global Styles record before it is reset')
+    .option('--theme <slug>', 'Theme slug on the site (default: the directory name)')
+    .action((env: string, opts: BakeClearOptions) => bakeClearCommand(env, opts))
 
   // Update command
   program

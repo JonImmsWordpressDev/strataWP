@@ -92,6 +92,7 @@ function itemLines(item: PlanItem, fileWidth: number, reasonWidth: number): stri
   }
   if (item.plugin) line += ` (plugin template (${item.plugin}))`
   const notes = [...new Set(item.references.filter((r) => r.fixable).map(fixNote))]
+  for (const id of item.refreshMenus ?? []) notes.push(`refresh menu ${id}`)
   if (notes.length) line += ` (${notes.join(', ')})`
   const out = [line]
   for (const ref of item.references.filter((r) => !r.fixable)) {

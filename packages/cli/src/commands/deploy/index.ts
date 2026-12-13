@@ -8,12 +8,15 @@ import ora from 'ora'
 import prompts from 'prompts'
 import { execa } from 'execa'
 import { DeployConfigManager } from '../../utils/deploy-config'
+import type { EnvironmentConfig } from '../../utils/deploy-config'
 import { FileFilter } from '../../utils/file-filter'
 import { ManifestManager } from '../../utils/manifest'
 import { FTPDeployer } from '../../deployers/ftp'
 import { SSHDeployer } from '../../deployers/ssh'
 import type { BaseDeployer, PostDeployResult, ValidationCheck } from '../../deployers/base'
 import { SnapshotManager } from '@stratawp/sync'
+import { readManifest } from '../../bake/manifest'
+import { ClearManifestError, clearBaked } from '../bake'
 
 export interface DeployOptions {
   build?: boolean
@@ -23,6 +26,128 @@ export interface DeployOptions {
   /** false when --no-backup is passed */
   backup?: boolean
   verbose?: boolean
+  /** Clear the database copies bake queued for this environment without asking. */
+  clearBaked?: boolean
+}
+
+/** Test seams: the clear, the TTY check and the cache flush after a clear. */
+export interface DeployDeps {
+  clearBaked?: typeof clearBaked
+  interactive?: boolean
+  /** Flushes the WordPress cache on the environment; true when it worked. */
+  flushCache?: (envConfig: EnvironmentConfig) => Promise<boolean>
+}
+
+/** The post-deploy cache flush, run again on its own connection. */
+async function flushCacheAgain(envConfig: EnvironmentConfig): Promise<boolean> {
+  const deployer = new SSHDeployer(envConfig)
+  try {
+    await deployer.connect()
+    return await deployer.flushWordPressCache()
+  } finally {
+    await deployer.disconnect().catch(() => {})
+  }
+}
+
+/** Deploy environment types bake can run `wp eval` through (over SSH). */
+const BAKE_ENV_TYPES = ['ssh', 'sftp']
+
+const copies = (n: number) => `${n} database ${n === 1 ? 'copy' : 'copies'}`
+
+/** How many clears bake queued for `environment` in the theme's manifest; 0 when it can't tell. */
+async function queuedClears(themeDir: string, environment: string): Promise<number> {
+  try {
+    const manifest = await readManifest(themeDir)
+    return manifest?.environments[environment]?.pendingClear?.length ?? 0
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    console.log(chalk.yellow(`\nNot clearing baked database copies: ${detail}`))
+    return 0
+  }
+}
+
+/**
+ * Clears (or, in a dry run, lists) the database copies bake queued for this environment. Called
+ * only after a successful, validated deploy or in a dry run. Never throws and never fails the
+ * deploy: a clear failure is reported as such.
+ */
+async function clearQueuedCopies(
+  environment: string,
+  envConfig: EnvironmentConfig,
+  themeDir: string,
+  options: DeployOptions,
+  deps: DeployDeps
+): Promise<void> {
+  const envType = envConfig.type
+  const queued = await queuedClears(themeDir, environment)
+  if (queued === 0) return
+  if (!BAKE_ENV_TYPES.includes(envType)) {
+    console.log(
+      chalk.yellow(
+        `\n${copies(queued)} queued by bake not cleared: bake needs an ssh environment to run WP-CLI, and "${environment}" is ${envType}.`
+      )
+    )
+    return
+  }
+
+  console.log(chalk.cyan('\nBaked database copies:\n'))
+  const interactive = deps.interactive ?? Boolean(process.stdin.isTTY && process.stdout.isTTY)
+  const confirm = options.clearBaked ? 'yes' : interactive ? 'ask' : 'never'
+  try {
+    const result = await (deps.clearBaked ?? clearBaked)({
+      environment,
+      themeDir,
+      confirm,
+      dryRun: options.dryRun === true,
+      verbose: options.verbose === true,
+    })
+    if (!options.dryRun && confirm === 'never' && result.waiting > 0) {
+      console.log(
+        `${result.waiting === 1 ? '1 database copy is' : `${result.waiting} database copies are`} waiting to be cleared; run stratawp bake:clear ${environment} or deploy with --clear-baked.`
+      )
+    }
+    if (result.failed > 0) {
+      console.log(
+        chalk.yellow(`${copies(result.failed)} could not be cleared; the deploy itself succeeded.`)
+      )
+    }
+    // The cleared copies change how the site renders, after the post-deploy flush: flush again.
+    if (result.cleared > 0 && envType === 'ssh' && envConfig.postDeploy?.clearCache !== false) {
+      let flushed = false
+      try {
+        flushed = await (deps.flushCache ?? flushCacheAgain)(envConfig)
+      } catch {
+        flushed = false
+      }
+      console.log(
+        flushed
+          ? chalk.green('  ✓ WordPress cache flushed again after the clear')
+          : chalk.yellow(
+              '  Could not flush the WordPress cache after the clear; run wp cache flush on the site. The deploy itself succeeded.'
+            )
+      )
+    }
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    if (options.dryRun) {
+      console.log(chalk.yellow(`Could not list the queued database copies: ${detail}`))
+    } else if (error instanceof ClearManifestError) {
+      // The clear ran: re-running bake:clear is not the fix, editing the manifest is.
+      console.log(chalk.red(detail))
+      console.log(
+        chalk.yellow(
+          'The deploy itself succeeded and the clear ran; only the manifest is out of date.'
+        )
+      )
+    } else {
+      console.log(chalk.red(`Clearing the baked database copies failed: ${detail}`))
+      console.log(
+        chalk.yellow(
+          `The deploy itself succeeded. Run stratawp bake:clear ${environment} to try the clear again.`
+        )
+      )
+    }
+  }
 }
 
 async function getGitRef(): Promise<string | undefined> {
@@ -96,7 +221,11 @@ function displayValidationResults(validation: {
   }
 }
 
-export async function deployCommand(environment: string, options: DeployOptions = {}) {
+export async function deployCommand(
+  environment: string,
+  options: DeployOptions = {},
+  deps: DeployDeps = {}
+) {
   console.log(chalk.cyan('\n⚡ StrataWP Deployment\n'))
 
   const configManager = new DeployConfigManager()
@@ -269,6 +398,7 @@ export async function deployCommand(environment: string, options: DeployOptions 
       if (filesToDeploy.length > 10) {
         console.log(chalk.gray(`  ... and ${filesToDeploy.length - 10} more`))
       }
+      await clearQueuedCopies(environment, envConfig, themeDir, options, deps)
       console.log('')
       return
     }
@@ -367,6 +497,19 @@ export async function deployCommand(environment: string, options: DeployOptions 
       }
 
       console.log(chalk.green('\n✓ Deployment successful!\n'))
+
+      // Clear the database copies bake queued, only once the files are up and validated.
+      if (result.validation?.success === false) {
+        if ((await queuedClears(themeDir, environment)) > 0) {
+          console.log(
+            chalk.yellow(
+              `Not clearing the baked database copies: validation failed. Run stratawp bake:clear ${environment} once the site is healthy.\n`
+            )
+          )
+        }
+      } else {
+        await clearQueuedCopies(environment, envConfig, themeDir, options, deps)
+      }
     } else {
       progressSpinner.fail(chalk.red('Deployment failed'))
       console.log(chalk.red(`\n✖ ${result.errorMessage}\n`))

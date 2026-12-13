@@ -14,7 +14,7 @@ if (!planFile || !seededFile || !afterFile) {
 const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'))
 const item = (key) => plan.items.find((candidate) => candidate.key === key)
 
-assert.equal(plan.driftCount, 4, 'driftCount')
+assert.equal(plan.driftCount, 5, 'driftCount')
 
 const index = item('template:index')
 assert.ok(index, 'template:index is in the plan')
@@ -31,6 +31,15 @@ assert.ok(header, 'part:header is in the plan')
 assert.ok(
   header.references.some((reference) => reference.kind === 'menu'),
   'part:header has a menu reference'
+)
+
+const sidebar = item('part:sidebar')
+assert.ok(sidebar, 'part:sidebar is in the plan')
+assert.equal(sidebar.classification.status, 'bake', 'part:sidebar status')
+assert.equal(sidebar.classification.reason, 'new in the Site Editor', 'part:sidebar reason')
+assert.ok(
+  sidebar.references.some((reference) => reference.kind === 'uploads-url'),
+  'part:sidebar has an uploads-url reference'
 )
 
 const styles = plan.items.find((candidate) => candidate.kind === 'styles')
