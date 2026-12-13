@@ -72,7 +72,8 @@ test.describe('editor pattern registry', () => {
 
   // The patterns endpoint loads Pattern Directory patterns itself (its
   // get_items() calls _load_remote_block_patterns()), so a directory pattern
-  // that slips past the theme's filters does show up here.
+  // that slips past the theme's filters does show up here. The `source` field
+  // is set only on core and directory patterns, never on theme patterns.
   test('shows only theme and plugin patterns', () => {
     const unexpected = registry.patterns
       .filter(
@@ -83,10 +84,14 @@ test.describe('editor pattern registry', () => {
 
     expect(unexpected, 'core or Pattern Directory patterns in the registry').toEqual([])
 
-    const wrongSource = themePatterns
-      .filter((pattern) => pattern.source !== 'theme')
-      .map((pattern) => `${pattern.name} (source: ${pattern.source})`)
-    expect(wrongSource, 'theme patterns whose source is not theme').toEqual([])
+    // Theme patterns carry no `source` in the REST response, so also check by
+    // name: core and core-keyword directory patterns are registered as
+    // `core/*`, and the other directory patterns under a bare sanitized title
+    // with no namespace. Theme and plugin patterns are `<namespace>/<name>`.
+    const byName = registry.patterns
+      .filter((pattern) => pattern.name.startsWith('core/') || !pattern.name.includes('/'))
+      .map((pattern) => pattern.name)
+    expect(byName, 'core or Pattern Directory patterns, by name').toEqual([])
   })
 
   test('every theme pattern is in a registered category', () => {
