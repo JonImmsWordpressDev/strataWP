@@ -157,6 +157,7 @@ stratawp deploy production --force       # Skip confirmation
 stratawp deploy production --fresh       # Upload all files (ignore manifest)
 stratawp deploy production --no-backup   # Skip pre-deploy snapshot
 stratawp deploy production --verbose     # Show debug output
+stratawp deploy production --clear-baked # Clear queued Site Editor copies after the upload
 stratawp deploy:test production          # Test connection
 stratawp deploy:list                     # List environments
 ```
@@ -181,6 +182,26 @@ stratawp sync:templates:list production               # List local vs remote tem
 stratawp sync:templates production --wp-cli=/path/wp  # Custom WP-CLI path
 stratawp sync:templates production --wp-path=/wp/root # Custom WordPress root
 ```
+
+### Bake (Site Editor edits → theme files)
+
+Run from the theme directory. A Site Editor copy in the database overrides the theme file until it is cleared.
+
+```bash
+stratawp bake:plan production                 # Read-only: what differs between site and theme
+stratawp bake:plan production --json          # Same, as JSON
+stratawp bake production --dry-run            # Show what bake would write and queue
+stratawp bake production                      # Write edits into templates/, parts/, theme.json
+stratawp bake production --only templates,parts   # Limit kinds (templates, parts, styles)
+stratawp bake production --yes-to-safe --accept-suggested   # No prompts for safe items and suggestions
+stratawp bake:clear production --dry-run      # List the queued database copies
+stratawp bake:clear production                # Trash them (asks; --yes without a terminal)
+```
+
+- `bake` never writes to the site; it writes theme files and `.stratawp-bake.json`. Commit both.
+- Conflicts always need an answer. Without a terminal they are left unresolved (exit 1).
+- Restore a cleared template or part: `wp eval 'wp_untrash_post( <id> ); wp_publish_post( <id> );'`
+- Undo a Global Styles reset from the Site Editor's Styles revisions.
 
 ### Database Sync
 

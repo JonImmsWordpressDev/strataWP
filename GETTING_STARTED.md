@@ -708,7 +708,21 @@ Visit your site and test all functionality.
 
 ### Step 3: Deploy
 
-**Option A: Direct Upload**
+**Option A: StrataWP deploy (recommended)**
+
+The CLI uploads only what changed, takes a snapshot first so you can roll back, and on SSH hosts flushes caches and checks the site afterwards:
+
+```bash
+# From your theme directory
+stratawp deploy:setup                  # one-time: host, credentials, remote path
+stratawp deploy:test production        # check the connection
+stratawp deploy production --dry-run   # preview what would be uploaded
+stratawp deploy production             # deploy
+```
+
+See the [Deployment Guide](./docs/deployment/getting-started.md) for SFTP, FTP and SSH settings.
+
+**Option B: Direct Upload**
 
 1. Create a ZIP of your theme:
 
@@ -722,7 +736,7 @@ Visit your site and test all functionality.
    - Select your ZIP file
    - Click "Install Now"
 
-**Option B: Git Deployment**
+**Option C: Git Deployment**
 
 ```bash
 # Push to your repository
@@ -738,14 +752,6 @@ pnpm install
 pnpm build
 ```
 
-**Option C: Deployment Tools**
-
-Use tools like:
-
-- **WP Pusher** - Git-based deployment
-- **DeployHQ** - Automated deployments
-- **GitHub Actions** - CI/CD workflows
-
 ### Production Checklist
 
 - [ ] Run `pnpm build` successfully
@@ -759,6 +765,19 @@ Use tools like:
 - [ ] Review console for errors
 - [ ] Check page load times
 - [ ] Validate HTML/CSS
+
+### Keeping Site Editor edits
+
+Once the site is live, people may change templates, parts or styles in the Site Editor. WordPress keeps those changes in the database, and they override your theme files: a fixed `templates/single.html` you deploy stays invisible while a Site Editor copy of `single` exists. Bake brings those edits back into your files and then removes the database copies:
+
+```bash
+stratawp bake:plan production     # read-only: what differs between the site and your theme
+stratawp bake production          # write the edits you want to keep into your theme files
+git add templates/ parts/ theme.json .stratawp-bake.json && git commit -m "Bake Site Editor edits"
+stratawp bake:clear production    # remove the database copies (asks first)
+```
+
+Bake asks about each item: keep the Site Editor version, or keep your file. See [Bake Site Editor edits into the theme](./docs/deployment/getting-started.md#bake-site-editor-edits-into-the-theme) for the full walkthrough.
 
 ## Advanced Features
 
@@ -1072,6 +1091,12 @@ npx stratawp explorer           # Launch browser
 pnpm review                 # Theme review
 pnpm lint:css               # Stylelint
 pnpm test:e2e               # Smoke tests against your running site
+
+# Deploy and keep Site Editor edits
+stratawp deploy production      # Deploy (snapshot first)
+stratawp bake:plan production   # What differs between the site and the theme
+stratawp bake production        # Bake Site Editor edits into theme files
+stratawp bake:clear production  # Remove the baked database copies
 
 ```
 

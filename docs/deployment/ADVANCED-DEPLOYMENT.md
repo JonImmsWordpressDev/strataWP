@@ -164,6 +164,9 @@ WordPress Full Site Editing (FSE) stores template customizations in the **databa
 - Template customizations made in Site Editor are **not deployed**
 - Production will use file-based templates unless database is synced
 
+> [!TIP]
+> `sync:templates` copies Site Editor templates from one database to another. To go the other way, bringing edits made in the production Site Editor into your theme files so git has them, use `stratawp bake`. See [Bake Site Editor edits into the theme](./getting-started.md#bake-site-editor-edits-into-the-theme).
+
 ### Solution: Built-in Template Sync (Recommended)
 
 StrataWP now includes a built-in `sync:templates` command that handles everything automatically:

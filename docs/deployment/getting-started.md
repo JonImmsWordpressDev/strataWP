@@ -162,6 +162,9 @@ pnpm stratawp deploy production --no-backup
 
 # Deploy with debug output
 pnpm stratawp deploy production --verbose
+
+# Clear the Site Editor copies bake queued, after the upload
+pnpm stratawp deploy production --clear-baked
 ```
 
 ### FSE Template Sync
@@ -342,7 +345,7 @@ stratawp sync:templates production --all
 3. **Deploy** - Upload to production with one command
 4. **Post-deploy** - Cache flush, OPcache reset, backup cleanup (automatic for SSH)
 5. **Validate** - File checks, WP health check, HTTP health check (automatic for SSH)
-6. **Template sync** - Sync Site Editor templates if needed
+6. **Bake** - Bring Site Editor edits back into the theme and clear the database copies (see [Bake Site Editor edits into the theme](#bake-site-editor-edits-into-the-theme))
 
 ## Troubleshooting
 
@@ -409,26 +412,63 @@ This treats all files as new and uploads everything, then saves a fresh manifest
 rm ~/.stratawp/deployments/production.json
 ```
 
-## Local environments (for bake)
+## Bake Site Editor edits into the theme
 
-An environment can be `type: "local"`. It is for `stratawp bake:plan` and `stratawp bake`, which read a local site through WP-CLI; `stratawp deploy` refuses it.
+When someone saves a template, a template part or the site's styles in the Site Editor, WordPress stores a copy in the database, and that copy overrides the theme file. Two problems follow:
 
-```json
-{
-  "environments": {
-    "local": { "type": "local", "wpCli": "wp", "wpPath": "/path/to/wordpress" }
-  }
-}
-```
+- **Edits never reach git.** A client's changes on production exist only in the production database.
+- **Deployed fixes stay invisible.** While a Site Editor copy of `single` exists, the site renders it and ignores the `templates/single.html` you deploy.
 
-- `wpCli` is the command, split on whitespace (for example `wp` or `npx wp-env run cli wp`).
-- `wpPath` is optional and is passed as `--path`.
+Bake solves both. `bake:plan` shows where the site and the theme differ, `bake` writes the edits you want to keep into the theme files, and `bake:clear` (or `deploy`) removes the database copies so the files take effect. Run every bake command from the theme directory, never from the monorepo root.
 
-Run it from the theme directory (never the monorepo root). It is read-only:
+### Step by step
 
 ```bash
-stratawp bake:plan local [--only templates,parts,styles] [--json] [--theme slug]
+# 1. See what differs. Read-only.
+stratawp bake:plan production
+
+# 2. Preview, then bake. Writes theme files only, never the site.
+stratawp bake production --dry-run
+stratawp bake production
+
+# 3. Review and commit what bake wrote.
+git status
+git diff
+git add templates/ parts/ theme.json .stratawp-bake.json   # and assets/fonts/ if fonts were copied
+git commit -m "Bake Site Editor edits"
+
+# 4. Remove the database copies so the files take effect.
+stratawp bake:clear production --dry-run
+stratawp bake:clear production
+
+# 5. Commit the updated manifest, then confirm nothing differs.
+git add .stratawp-bake.json && git commit -m "Record cleared Site Editor copies"
+stratawp bake:plan production      # ends with "Drift: 0 item(s) differ from the theme."
 ```
+
+For step 4, choose how the copies are removed:
+
+- **`bake:clear`** only clears. Use it when the server already has the theme files you just committed, for example when the only change was keeping your own files.
+- **`stratawp deploy production --clear-baked`** uploads the theme first and clears after a successful upload and validation. Use it when bake wrote new or changed files, so the server has them before the copies go.
+
+### Reading the plan
+
+Each line names a theme file, why it differs, and what bake proposes:
+
+```
+templates/archive.html  database copy is older than the file commit  → clear (suggested, first contact: database 2026-08-09, file 2026-11-10)
+templates/page.html     database copy is newer than the file commit  → bake (suggested, first contact: database 2026-08-09, file 2026-06-28)
+parts/sidebar.html      new in the Site Editor                       → bake (suggested, first contact: database 2026-02-02, file no commit date)
+    ⚑ uploads URL /wp-content/uploads/2025/07/logo.webp (line 4)
+```
+
+- **→ bake** writes the Site Editor copy into the file. **→ clear** keeps the file and queues the database copy for removal. **→ CONFLICT** means both sides changed, and you choose. **→ skip** repeats an earlier skip. Items with nothing to do are counted as "in step".
+- **Suggested, first contact** means bake has no record of this item yet, so it suggests whichever is newer: the Site Editor save or the file's last git commit. Check these before accepting them. An accidental Site Editor save can be newer than a file you simply haven't needed to change, and baking it would replace your design. Answering no skips the item and leaves the database copy in place. To keep your file and still remove the database copy, let bake write the file, restore yours with `git checkout -- <file>`, and run `bake` again: the item becomes "file changed since last bake → clear".
+- After the first bake, the manifest records what each side looked like, so the reasons become "database changed since last bake", "file changed since last bake" or "both changed since last bake".
+- **⚑ flags** are values that tie the baked file to this one site, such as an uploads URL. They are written as they are and listed under "Open flags" until they are gone from the theme.
+- Copies saved for other themes, and synced patterns, are listed and ignored.
+
+`bake:plan` takes `--only templates,parts,styles` to limit the kinds, `--json` for machine-readable output and `--theme <slug>` when the theme folder's name is not the theme slug on the site. It exits 1 only on an error, never because something differs.
 
 ### Baking into the theme files
 
@@ -459,7 +499,7 @@ A baked file only takes effect once the database copy is gone, because the Site 
 
 ```bash
 stratawp bake:clear production [--yes] [--dry-run] [--verbose] [--theme slug]
-stratawp deploy production --clear-baked
+pnpm stratawp deploy production --clear-baked
 ```
 
 - `bake:clear` asks first. Without a terminal it needs `--yes`; otherwise it lists what is waiting and exits 1.
@@ -473,21 +513,32 @@ stratawp deploy production --clear-baked
 - If the manifest cannot be written after a clear, the cleared items are still printed with the keys to remove from `pendingClear` by hand.
 - Commit `.stratawp-bake.json` after clearing.
 
-The whole workflow:
+### Local environments
+
+Bake reads `ssh` environments over SSH with the site's WP-CLI. An environment can also be `type: "local"`, which bake reads through a local WP-CLI; `stratawp deploy` refuses it.
+
+```json
+{
+  "environments": {
+    "local": { "type": "local", "wpCli": "wp", "wpPath": "/path/to/wordpress" }
+  }
+}
+```
+
+- `wpCli` is the command, split on whitespace (for example `wp` or `npx wp-env run cli wp`).
+- `wpPath` is optional and is passed as `--path`.
+
+Then use its name like any other environment:
 
 ```bash
-stratawp bake:plan production      # see what differs
-stratawp bake production           # pull edits into theme files
-git add -A && git commit           # commit the baked files
-stratawp deploy production         # uploads, then clears (asks, or --clear-baked)
-git add .stratawp-bake.json && git commit   # commit the updated manifest
+stratawp bake:plan local [--only templates,parts,styles] [--json] [--theme slug]
 ```
 
 ## Next Steps
 
-- Learn about [deployment configuration](./configuration.md)
-- Set up [GitHub Actions for CI/CD](./github-actions.md)
-- Read about [shared hosting specifics](./hosting-providers/shared-hosting.md)
+- [Advanced deployment](./ADVANCED-DEPLOYMENT.md): SSH keys, FSE template sync and plugin deployment
+- [Configuration files](#configuration-files) and [environment variables](#environment-variables-recommended) on this page
+- [Bake Site Editor edits into the theme](#bake-site-editor-edits-into-the-theme) once clients edit the live site
 
 ## Need Help?
 

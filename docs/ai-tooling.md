@@ -78,6 +78,7 @@ Override detection with `stratawp.themeType` in `package.json` (see above). `pnp
   - `review_theme`: input `themeDir` (absolute path), optional `type` and `strict`. Output: `themeType`, `typeSource`, `passed`, `summary` (`errors`, `warnings`, `infos`), `findings` (each with `ruleId`, `severity`, `message`, optional `file` and `line`), and `disclaimer`. `passed` is false on errors, or on warnings when `strict` is true.
   - `detect_theme_type`: input `themeDir`. Output: `themeType` and `typeSource` (`detected` or `override`).
   - `capture_screenshots`: see [Screenshots and visual checks](#screenshots-and-visual-checks).
+  - `bake_plan`: input `themeDir`, `environment` (a deploy environment of `type: "local"`) and optional `only` (`templates`, `parts`, `styles`). Output: the same plan `stratawp bake:plan --json` prints, including `items`, `openFlags`, `openMenus`, `fonts` and `driftCount`. It reads local sites only and never opens an SSH session; for remote sites, run `stratawp bake:plan <env>` yourself. See [Bake Site Editor edits into the theme](./deployment/getting-started.md#bake-site-editor-edits-into-the-theme).
 
 ## Screenshots and visual checks
 

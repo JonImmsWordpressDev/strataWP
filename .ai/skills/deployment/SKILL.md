@@ -1,6 +1,6 @@
 ---
-description: Deploying StrataWP themes (SFTP/FTP/SSH), database sync, snapshots, and rollback.
-globs: packages/cli/src/deployers/**/*, packages/cli/src/commands/deploy/**/*, packages/sync/**/*
+description: Deploying StrataWP themes (SFTP/FTP/SSH), baking Site Editor edits into theme files, database sync, snapshots, and rollback.
+globs: packages/cli/src/deployers/**/*, packages/cli/src/commands/deploy/**/*, packages/cli/src/bake/**/*, packages/cli/src/commands/bake.ts, packages/sync/**/*
 ---
 
 # Deployment & Sync
@@ -8,7 +8,7 @@ globs: packages/cli/src/deployers/**/*, packages/cli/src/commands/deploy/**/*, p
 StrataWP ships a full deployment and environment-sync system through the CLI. Agents should understand it to modify it safely — and should treat live deploys as **user-initiated actions only**.
 
 > [!WARNING]
-> Never run `stratawp deploy`, `sync:db:push`, or any command that mutates a remote environment unless the user explicitly asks for that exact operation in this session.
+> Never run `stratawp deploy`, `bake:clear`, `sync:db:push`, or any command that mutates a remote environment unless the user explicitly asks for that exact operation in this session.
 
 ## Deployment Architecture (`packages/cli/src/deployers/`)
 
@@ -29,7 +29,22 @@ stratawp sync:templates production --all   # FSE template sync via WP-CLI over S
 stratawp sync:db:pull production      # pull remote DB with URL replacement
 stratawp rollback:list                # snapshots
 stratawp rollback:diff 1 2
+stratawp bake:plan production         # read-only drift report: Site Editor copies vs theme files
+stratawp bake production --dry-run    # what bake would write and queue
+stratawp bake production              # writes theme files and .stratawp-bake.json, never the site
+stratawp bake:clear production        # trashes the queued database copies (mutates the site)
 ```
+
+## Bake (`packages/cli/src/bake/`)
+
+Bake brings Site Editor edits (templates, parts, Global Styles and the fonts they use) from a site's database into the theme files, then clears the database copies so the files take effect. User docs: [Bake Site Editor edits into the theme](../../../docs/deployment/getting-started.md#bake-site-editor-edits-into-the-theme).
+
+- **Reads** go through `wp eval` (`reader-script.ts`, run by `wp-exec.ts`) over SSH or a local WP-CLI. The reader takes its JSON from between markers because plugins can print notices.
+- **Plan** (`plan.ts`, `classify.ts`): each item is in step, bake, clear, conflict or skipped, against the hashes in `.stratawp-bake.json`; with no record yet, it compares the database save date with the file's last commit (first contact).
+- **Write** (`prepare.ts`, `write.ts`): portable files (menus inlined, site URLs and the `theme` attribute rewritten), staged in `.stratawp-bake-staging/` and written all or nothing. Global Styles merge into `theme.json` (`merge-styles.ts`), fonts copy to `assets/fonts/` (`fonts.ts`, `font-fetch.ts`).
+- **Clear** (`clear.ts`, `clear-script.ts`) is the only part that writes to a site. It re-checks each queued item's hash in PHP right before acting, trashes templates and parts, and resets Global Styles. `deploy` runs the same clear after a successful upload.
+
+Rules: bake itself must never write to a site; every new site write belongs in the clear path behind a confirmation, and must skip items edited since the bake. Fixtures use invented example.com content, never content read from a real site. The MCP `bake_plan` tool reads local environments only.
 
 ## Sync System (`packages/sync/`)
 
@@ -43,4 +58,4 @@ stratawp rollback:diff 1 2
 1. **Lifecycle changes go in `base.ts`**; transport-specific behavior goes in the concrete deployer. Don't duplicate lifecycle logic per transport.
 2. **Fail safe.** Any new deploy step must leave the remote in a recoverable state — respect the snapshot/backup flow and never skip the pre-deploy snapshot by default.
 3. **Credentials never in code or logs.** Support env-var indirection as the existing config does; redact secrets in verbose output.
-4. **FSE template sync** operates on database-stored Site Editor templates via WP-CLI over SSH — file deploys do not cover them, which is why `sync:templates` exists as a separate command.
+4. **FSE template sync** operates on database-stored Site Editor templates via WP-CLI over SSH — file deploys do not cover them, which is why `sync:templates` exists as a separate command. To bring Site Editor edits into the theme files instead, use bake.
