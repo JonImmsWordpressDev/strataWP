@@ -195,6 +195,67 @@ describe('buildPlan', () => {
     ])
   })
 
+  describe('menu refresh', () => {
+    const H_OLD = sha256(normalise('old menu'))
+    const menuManifest = (hash: string): BakeManifest => ({
+      version: 1,
+      environments: {
+        local: {
+          items: {
+            'part:header': {
+              dbHash: sha256(normalise(HEADER)),
+              fileHash: sha256(normalise('header file')),
+              bakedAt: '2026-10-01T00:00:00Z',
+              resolution: 'bake',
+            },
+          },
+          menus: { '6': { hash, inlinedInto: ['parts/header.html'] } },
+          pendingClear: [],
+          openFlags: [],
+        },
+      },
+    })
+    const HEADER = '<!-- wp:navigation {"ref":6} /-->'
+    const snap = (): SiteSnapshot => ({
+      ...snapshot,
+      templates: [item('wp_template_part', 'header', HEADER, '2026-08-01T00:00:00Z')],
+      navigation: [
+        { id: 6, title: 'Main menu', content: 'new menu', modifiedGmt: '2026-11-01T00:00:00Z' },
+      ],
+    })
+    const run = (manifest: BakeManifest) =>
+      buildPlan({
+        environment: 'local',
+        themeDir: themeDir({ 'parts/header.html': 'header file' }),
+        snapshot: snap(),
+        manifest,
+        committedAt,
+        only: ['parts'],
+      })
+
+    it('marks an in-step file for a refresh when its inlined menu was edited', async () => {
+      const plan = await run(menuManifest(H_OLD))
+      const header = plan.items.find((i) => i.key === 'part:header')
+      expect(header?.classification).toEqual({
+        status: 'bake',
+        basis: 'manifest',
+        suggested: false,
+        reason: 'menu 6 "Main menu" was edited after it was inlined; refresh',
+      })
+      expect(header?.refreshMenus).toEqual([6])
+      expect(plan.driftCount).toBe(1)
+      expect(plan.openMenus).toEqual([])
+    })
+
+    it('stays in step when the menu is unchanged', async () => {
+      const plan = await run(menuManifest(sha256(normalise('new menu'))))
+      const header = plan.items.find((i) => i.key === 'part:header')
+      expect(header?.classification.status).toBe('in-step')
+      expect(header?.refreshMenus).toBeUndefined()
+      expect(plan.driftCount).toBe(0)
+    })
+  })
+
   it('rescans files with open flags and reports what is still site-specific, by file line', async () => {
     const header = [
       '<!-- wp:group -->',

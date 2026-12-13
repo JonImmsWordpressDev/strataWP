@@ -144,6 +144,15 @@ describe('formatPlanText', () => {
     expect(formatPlanText(plan)).not.toContain('Open flags')
   })
 
+  it('prints the menu a refresh will re-inline next to the item', () => {
+    const [first, ...rest] = plan.items
+    const text = formatPlanText({
+      ...plan,
+      items: [{ ...first, refreshMenus: [6] }, ...rest],
+    })
+    expect(text).toContain('(refresh menu 6)')
+  })
+
   it('says bake cannot refresh an edited menu yet', () => {
     const text = formatPlanText({
       ...plan,

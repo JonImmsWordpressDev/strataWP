@@ -27,6 +27,8 @@ export interface PlanItem {
   references: Reference[]
   origin: string | null
   plugin: string | null
+  /** Navigation menu IDs edited on the site since they were inlined into this file; a bake refreshes them. */
+  refreshMenus?: number[]
 }
 
 export interface BakePlan {
@@ -242,13 +244,37 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
     )
   }
 
-  const openMenus: BakePlan['openMenus'] = []
+  const editedMenus: BakePlan['openMenus'] = []
   for (const [id, menu] of Object.entries(manifestEnv?.menus ?? {})) {
     const post = snapshot.navigation.find((n) => String(n.id) === id)
     if (post && sha256(normalise(post.content)) !== menu.hash) {
-      openMenus.push({ id: post.id, title: post.title, inlinedInto: menu.inlinedInto })
+      editedMenus.push({ id: post.id, title: post.title, inlinedInto: menu.inlinedInto })
     }
   }
+
+  // An in-step file whose inlined menu was edited is refreshed by a bake from the item's database
+  // content, which still carries the menu ref. The menus left in openMenus have no such file in the plan.
+  const refreshed = new Set<string>()
+  for (const menu of editedMenus) {
+    for (const item of items) {
+      if (item.kind === 'styles' || !menu.inlinedInto.includes(item.file)) continue
+      if (item.classification.status === 'in-step') {
+        item.classification = {
+          status: 'bake',
+          basis: 'manifest',
+          suggested: false,
+          reason: `menu ${menu.id} "${menu.title}" was edited after it was inlined; refresh`,
+        }
+        item.refreshMenus = []
+      }
+      if (!item.refreshMenus) continue
+      item.refreshMenus.push(menu.id)
+      refreshed.add(`${menu.id}:${item.file}`)
+    }
+  }
+  const openMenus = editedMenus.filter(
+    (m) => m.inlinedInto.length === 0 || m.inlinedInto.some((f) => !refreshed.has(`${m.id}:${f}`))
+  )
 
   return {
     environment,
