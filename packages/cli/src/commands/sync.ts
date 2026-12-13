@@ -37,7 +37,8 @@ export async function syncDbPullCommand(
   environment: string,
   options: {
     tables?: string
-    noUrlReplace?: boolean
+    /** false when --no-url-replace is passed */
+    urlReplace?: boolean
     dryRun?: boolean
   }
 ) {
@@ -161,7 +162,7 @@ export async function syncDbPullCommand(
 
     spinner.stop()
 
-    if (!options.noUrlReplace && relevantUrls.length > 0) {
+    if (!options.dryRun && options.urlReplace !== false && relevantUrls.length > 0) {
       console.log(chalk.bold('\nURL replacements:'))
       console.log(chalk.dim(`  ${remoteEnv.url} → ${localEnv.url}`))
 
@@ -192,7 +193,8 @@ export async function syncDbPullCommand(
     spinner.text = 'Importing database...'
 
     await restorer.restoreFromSQL(sql, {
-      urlReplacements: options.noUrlReplace ? [] : [{ from: remoteEnv.url, to: localEnv.url }],
+      urlReplacements:
+        options.urlReplace === false ? [] : [{ from: remoteEnv.url, to: localEnv.url }],
     })
 
     spinner.succeed(`Database synced from ${environment}`)
@@ -207,7 +209,8 @@ export async function syncDbPushCommand(
   environment: string,
   options: {
     tables?: string
-    noUrlReplace?: boolean
+    /** false when --no-url-replace is passed */
+    urlReplace?: boolean
     dryRun?: boolean
     force?: boolean
   }
@@ -227,7 +230,7 @@ export async function syncDbPushCommand(
     return
   }
 
-  if (environment === 'production' && !options.force) {
+  if (environment === 'production' && !options.force && !options.dryRun) {
     console.log(chalk.bold.red('\n⚠️  WARNING: Pushing to production!'))
 
     const { confirmed } = await prompts({
@@ -263,7 +266,8 @@ export async function syncDbPushCommand(
     const restorer = new DatabaseRestorer(remoteEnv.database)
 
     await restorer.restoreFromSQL(sql, {
-      urlReplacements: options.noUrlReplace ? [] : [{ from: localEnv.url, to: remoteEnv.url }],
+      urlReplacements:
+        options.urlReplace === false ? [] : [{ from: localEnv.url, to: remoteEnv.url }],
     })
 
     spinner.succeed(`Database pushed to ${environment}`)
