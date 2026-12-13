@@ -1,0 +1,150 @@
+name: Bake plan
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bake-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bake-plan:
+    name: Bake plan (WP ${{ matrix.wp }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        wp: ['6.7', 'latest']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The plan reads each theme file's commit date from git.
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: pnpm
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build the CLI and the theme
+        run: |
+          pnpm --filter @stratawp/vite-plugin build
+          pnpm --filter "@stratawp/cli^..." build
+          pnpm --filter @stratawp/cli build
+
+      - name: Prepare the theme (copy core into vendor, build assets)
+        working-directory: examples/basic-theme
+        env:
+          COMPOSER_MIRROR_PATH_REPOS: '1'
+        run: |
+          composer install --no-interaction --no-progress
+          pnpm build
+
+      - name: Pin WordPress
+        env:
+          WP_VERSION: ${{ matrix.wp }}
+        run: |
+          node -e '
+            const config = {}
+            if (process.env.WP_VERSION === "6.7") config.core = "WordPress/WordPress#6.7"
+            require("fs").writeFileSync(".wp-env.override.json", JSON.stringify(config, null, 2))
+          '
+          cat .wp-env.override.json
+
+      - name: Start WordPress (wp-env)
+        run: pnpm exec wp-env start
+
+      - name: Activate the theme
+        run: |
+          for attempt in 1 2 3; do
+            pnpm exec wp-env run cli wp theme activate basic-theme
+            active=$(pnpm exec wp-env run cli wp option get stylesheet 2>/dev/null | tr -d '\r' | sed 's/[[:space:]]*$//' | grep -x 'basic-theme' || true)
+            if [ -n "$active" ]; then
+              echo "Active theme: $active (attempt $attempt)"
+              exit 0
+            fi
+            echo "::warning::Attempt $attempt left another theme active; retrying"
+            sleep 5
+          done
+          echo "Activation did not stick after 3 attempts; the next step prints why"
+
+      - name: Verify the active theme
+        run: |
+          active=$(pnpm exec wp-env run cli wp option get stylesheet 2>/dev/null | tr -d '\r' | sed 's/[[:space:]]*$//' | grep -x 'basic-theme' || true)
+          if [ -z "$active" ]; then
+            echo "::error::Expected basic-theme to be the active theme"
+            pnpm exec wp-env run cli wp option get stylesheet || true
+            pnpm exec wp-env run cli wp theme list || true
+            pnpm exec wp-env run cli wp theme activate basic-theme --debug || true
+            exit 1
+          fi
+          echo "Active theme: $active"
+
+      - name: Wait for WordPress to be ready
+        run: node scripts/wait-for-http.mjs http://localhost:8888/ 120000
+
+      - name: Seed Site Editor data
+        run: pnpm exec wp-env run cli wp eval-file wp-content/stratawp-bake/seed.php
+
+      - name: Fingerprint Site Editor posts after seeding
+        run: |
+          set -euo pipefail
+          pnpm exec wp-env run cli wp post list --post_type=wp_template,wp_template_part,wp_global_styles,wp_navigation,wp_block --post_status=any --fields=ID,post_modified_gmt,post_status --format=csv --orderby=ID --order=ASC > seeded.csv
+          tr -d '\r' < seeded.csv | grep -E '^(ID|[0-9]+),' | sha256sum | cut -d' ' -f1 > seeded.txt
+          cat seeded.txt
+
+      - name: Write the local deploy environment
+        working-directory: examples/basic-theme
+        run: |
+          cat > .stratawp-deploy.json <<'JSON'
+          {
+            "version": "1.0",
+            "environments": {
+              "ci": {
+                "type": "local",
+                "wpCli": "pnpm --dir ../.. exec wp-env run cli wp"
+              }
+            },
+            "defaults": {
+              "buildCommand": "pnpm build",
+              "deployIgnore": [],
+              "deployInclude": []
+            }
+          }
+          JSON
+
+      - name: Plan the bake
+        working-directory: examples/basic-theme
+        run: node ../../packages/cli/dist/index.js bake:plan ci --json > plan.json || { cat plan.json; exit 1; }
+
+      - name: Fingerprint Site Editor posts after planning
+        run: |
+          set -euo pipefail
+          pnpm exec wp-env run cli wp post list --post_type=wp_template,wp_template_part,wp_global_styles,wp_navigation,wp_block --post_status=any --fields=ID,post_modified_gmt,post_status --format=csv --orderby=ID --order=ASC > after.csv
+          tr -d '\r' < after.csv | grep -E '^(ID|[0-9]+),' | sha256sum | cut -d' ' -f1 > after.txt
+          cat after.txt
+
+      - name: Assert the plan
+        env:
+          EXPECT_WP_PREFIX: ${{ matrix.wp == '6.7' && '6.7' || '' }}
+        run: |
+          cat examples/basic-theme/plan.json
+          node e2e/bake/assert-plan.mjs examples/basic-theme/plan.json seeded.txt after.txt

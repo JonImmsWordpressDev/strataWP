@@ -80,7 +80,7 @@ pnpm dev           # Start Vite dev server on port 3000
 - **packages/theme-review**: Theme review checks and theme-type detection (`pnpm review`)
 - **packages/headless**: REST API client, React hooks, Next.js utilities
 - **packages/create-stratawp**: Theme creation CLI (bundled templates)
-- **packages/mcp**: MCP server exposing generators, the component catalog and read-only review and screenshot tools
+- **packages/mcp**: MCP server exposing generators, the component catalog and read-only review, screenshot and `bake_plan` tools (`bake_plan` reads local sites only; it never opens an SSH session)
 - **plugins/strata-advanced-content**: Companion plugin that registers the advanced theme's portfolio, team, testimonial and case-study content types (themes must not register content types; the review's THEME-010 flags it). A byte-identical copy is bundled at `packages/cli/templates/plugins/strata-advanced-content`, and `create-stratawp` offers to copy it into a linked WordPress site. Edit the `plugins/` copy and mirror it to the bundled one (a test enforces they match)
 - **examples/**: Production-ready theme examples (basic, advanced, store)
 
@@ -257,6 +257,7 @@ Commands in `packages/cli/src/commands/`:
 - **deploy/**: Deployment system (SFTP/FTP/SSH, setup, test, list, post-deploy hooks, validation)
 - **deploy/sync-templates.ts**: FSE template sync via WP-CLI over SSH (`stratawp sync:templates`)
 - **sync.ts**: Database sync between environments (`stratawp sync:db:pull`, `sync:db:push`)
+- **bake.ts**: Plan how Site Editor edits differ from theme files (`stratawp bake:plan`)
 - **rollback.ts**: Snapshot management (`stratawp rollback:list`, `rollback:diff`, `rollback:mark-stable`)
 - **update.ts**: Package updates (`stratawp update`, `stratawp update --check`)
 - **theme-review.ts**: Review a theme against the WordPress.org guidelines (`stratawp theme:review [dir] --json --strict --type`)
@@ -277,6 +278,14 @@ Located in `packages/cli/src/deployers/`:
 - **ftp.ts**: SFTP/FTP deployment via `ssh2-sftp-client` and `basic-ftp`
 - **ssh.ts**: SSH/rsync deployment via `node-ssh` with post-deploy hooks, validation, backup cleanup, and template sync
 - **git.ts**: Git-based deployment (future)
+
+Environments can also be `type: "local"`, which bake reads through a local WP-CLI: `wpCli` is the command (split on whitespace, for example `wp` or `npx wp-env run cli wp`) and `wpPath` is optional. `stratawp deploy` refuses a `local` environment.
+
+```bash
+stratawp bake:plan production [--only templates,parts,styles] [--json] [--theme slug]
+```
+
+`bake:plan` is read-only and runs from a theme directory (never the monorepo root). It reads Site Editor templates, template parts and Global Styles with `wp eval` and reports where they differ from the theme files. `wp eval` loads the site's plugins, so their notices can appear in the output; the reader takes its JSON from between markers. The building blocks are exported from `@stratawp/cli/bake`.
 
 Supported deployment types:
 
@@ -769,7 +778,7 @@ pnpm review      # Theme review (zero errors required on all StrataWP themes)
 pnpm mcp:docs    # Start the docs MCP server (search/read repo documentation over stdio)
 ```
 
-The docs MCP server (`scripts/mcp-docs-server.mjs`) is dependency-free and exposes `stratawp_docs_list`, `stratawp_docs_search`, and `stratawp_docs_read` tools. Register it in any MCP client with `{ "command": "node", "args": ["scripts/mcp-docs-server.mjs"] }`. It complements the `@stratawp/mcp` package (`packages/mcp`), which exposes the framework's generators and component catalog as MCP tools/resources, plus read-only `review_theme`, `detect_theme_type` and `capture_screenshots` tools.
+The docs MCP server (`scripts/mcp-docs-server.mjs`) is dependency-free and exposes `stratawp_docs_list`, `stratawp_docs_search`, and `stratawp_docs_read` tools. Register it in any MCP client with `{ "command": "node", "args": ["scripts/mcp-docs-server.mjs"] }`. It complements the `@stratawp/mcp` package (`packages/mcp`), which exposes the framework's generators and component catalog as MCP tools/resources, plus read-only `review_theme`, `detect_theme_type`, `capture_screenshots` and `bake_plan` (local sites only) tools.
 
 ### Contract-First Workflow
 

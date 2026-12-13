@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -73,6 +73,7 @@ describe('@stratawp/mcp server tools', () => {
     const { tools } = await client.listTools()
     const names = tools.map((t) => t.name).sort()
     expect(names).toEqual([
+      'bake_plan',
       'capture_screenshots',
       'detect_theme_type',
       'review_theme',
@@ -599,5 +600,155 @@ describe('@stratawp/mcp capture_screenshots tool', () => {
     })
     expect(res.isError).toBe(true)
     expect(JSON.stringify(res.content)).toMatch(/is not reachable/)
+  })
+})
+
+describe('@stratawp/mcp bake_plan tool', () => {
+  const snapshot = {
+    readerVersion: 1 as const,
+    site: { homeUrl: 'https://example.com', wpVersion: '6.7', activeStylesheet: 'demo' },
+    theme: 'demo',
+    templates: [],
+    globalStyles: null,
+    navigation: [],
+    syncedPatterns: [],
+    otherThemes: [],
+  }
+
+  async function themeWith(environments: Record<string, unknown>): Promise<string> {
+    const dir = join(await tempDir(), 'demo')
+    await mkdir(dir, { recursive: true })
+    await writeFile(
+      join(dir, '.stratawp-deploy.json'),
+      JSON.stringify({ version: '1.0', environments, defaults: {} })
+    )
+    await writeFile(join(dir, 'style.css'), '/*\nTheme Name: Demo\n*/\n')
+    return dir
+  }
+
+  it('returns the plan for a local environment', async () => {
+    const themeDir = await themeWith({ local: { type: 'local', wpCli: 'wp' } })
+    const slugs: string[] = []
+    const { client } = await connect(undefined, {
+      readSite: async (_env, slug) => {
+        slugs.push(slug)
+        return snapshot
+      },
+    })
+    const res = await client.callTool({
+      name: 'bake_plan',
+      arguments: { themeDir, environment: 'local', only: ['templates'] },
+    })
+    expect(res.isError).toBeFalsy()
+    expect(slugs).toEqual(['demo'])
+    const plan = res.structuredContent as { driftCount: number; environment: string }
+    expect(plan.driftCount).toBe(0)
+    expect(plan.environment).toBe('local')
+    expect((res.content as Array<{ text: string }>)[0]?.text).toContain('local')
+  })
+
+  it.each(['ssh', 'sftp'])('refuses %s environments without reading the site', async (type) => {
+    const themeDir = await themeWith({
+      prod: { type, host: 'example.com', username: 'u', remotePath: '/x' },
+    })
+    let called = 0
+    const { client } = await connect(undefined, {
+      readSite: async () => {
+        called++
+        return snapshot
+      },
+    })
+    const res = await client.callTool({
+      name: 'bake_plan',
+      arguments: { themeDir, environment: 'prod' },
+    })
+    expect(res.isError).toBe(true)
+    expect((res.content as Array<{ text: string }>)[0]?.text).toMatch(
+      /only reads local environments/
+    )
+    expect(called).toBe(0)
+  })
+
+  it('fails on a malformed manifest before reading the site', async () => {
+    const themeDir = await themeWith({ local: { type: 'local', wpCli: 'wp' } })
+    await writeFile(join(themeDir, '.stratawp-bake.json'), '{nope')
+    let called = 0
+    const { client } = await connect(undefined, {
+      readSite: async () => {
+        called++
+        return snapshot
+      },
+    })
+    const res = await client.callTool({
+      name: 'bake_plan',
+      arguments: { themeDir, environment: 'local' },
+    })
+    expect(res.isError).toBe(true)
+    expect((res.content as Array<{ text: string }>)[0]?.text).toMatch(/stratawp-bake\.json/)
+    expect(called).toBe(0)
+  })
+
+  it('validates the plan output for a real template item', async () => {
+    const themeDir = await themeWith({ local: { type: 'local', wpCli: 'wp' } })
+    const { client } = await connect(undefined, {
+      readSite: async () => ({
+        ...snapshot,
+        templates: [
+          {
+            type: 'wp_template' as const,
+            slug: 'home',
+            title: 'Home',
+            content: '<!-- wp:html --><a href="https://example.com/about">x</a><!-- /wp:html -->',
+            modifiedGmt: '2026-11-20T12:00:00Z',
+            area: null,
+            origin: null,
+            plugin: null,
+          },
+        ],
+      }),
+    })
+    const res = await client.callTool({
+      name: 'bake_plan',
+      arguments: { themeDir, environment: 'local' },
+    })
+    expect(res.isError).toBeFalsy()
+    const plan = res.structuredContent as { items: Array<{ key: string }> }
+    expect(plan.items.map((i) => i.key)).toEqual(['template:home'])
+  })
+
+  describe('theme folder validation', () => {
+    async function expectRefused(makeDir: () => Promise<string>) {
+      const themeDir = await makeDir()
+      let called = 0
+      const { client } = await connect(undefined, {
+        readSite: async () => {
+          called++
+          return snapshot
+        },
+      })
+      const res = await client.callTool({
+        name: 'bake_plan',
+        arguments: { themeDir, environment: 'local' },
+      })
+      expect(res.isError).toBe(true)
+      expect(called).toBe(0)
+    }
+
+    it('refuses a relative path', () => expectRefused(async () => 'demo'))
+    it('refuses an empty path', () => expectRefused(async () => ''))
+    it('refuses a missing directory', async () =>
+      expectRefused(async () => join(await tempDir(), 'missing')))
+    it('refuses a directory without a Theme Name style.css', async () =>
+      expectRefused(async () => {
+        const dir = await themeWith({ local: { type: 'local', wpCli: 'wp' } })
+        await writeFile(join(dir, 'style.css'), 'body {}')
+        return dir
+      }))
+    it('refuses a monorepo root', async () =>
+      expectRefused(async () => {
+        const dir = await themeWith({ local: { type: 'local', wpCli: 'wp' } })
+        await writeFile(join(dir, 'pnpm-workspace.yaml'), 'packages: []')
+        return dir
+      }))
   })
 })

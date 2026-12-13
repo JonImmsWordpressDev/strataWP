@@ -119,3 +119,9 @@ Entry format:
 - **Context:** Editor parity phase 4 removed the classic layer from the bundled themes.
 - **Decision:** Bundled themes are pure block themes (classic layer removed in phase 4); editors see only theme patterns (`stratawp_theme_patterns_only`).
 - **Key Learning:** The Site Editor resolves a `wp:pattern` reference only when the pattern's `Post Types` header includes the type being edited (`wp_template` for templates). Templates embed hidden patterns (for example `home-content`) and the page-starter patterns reference them.
+
+### 📅 2026-12-13 - Bake phase 1 rulings
+
+- **Context:** Final review of `bake:plan` (phase 1) settled four behaviours that differ from, or go beyond, the spec.
+- **Decision:** (1) `stylesFileHash` hashes theme.json's `settings` and `styles` as a whole, independent of which leaves the admin set. This differs from the spec's "only baked keys"; revisit when phase 3 writes styles entries. (2) The reader finds Global Styles by a `wp_theme` term query, never `get_user_global_styles_post_id()`, because that function can insert a post. (3) `wp eval` loads plugins, which the plugin template origin needs. (4) The MCP `bake_plan` tool loads no `.env` and reads local environments only.
+- **Key Learning:** A read-only reader must not call core helpers that create records on a miss.

@@ -10,6 +10,7 @@ const handlers = vi.hoisted(() => ({
   listTemplates: vi.fn(),
   syncDbPull: vi.fn(),
   syncDbPush: vi.fn(),
+  bakePlan: vi.fn(),
 }))
 
 vi.mock('@stratawp/explorer', () => ({ startCommand: vi.fn() }))
@@ -26,6 +27,8 @@ vi.mock('../commands/sync', () => ({
   syncDbPullCommand: handlers.syncDbPull,
   syncDbPushCommand: handlers.syncDbPush,
 }))
+
+vi.mock('../commands/bake', () => ({ bakePlanCommand: handlers.bakePlan }))
 
 import { createProgram } from '../program'
 
@@ -91,6 +94,16 @@ describe('parsed option shape', () => {
       urlReplace: false,
       dryRun: true,
       force: true,
+    })
+  })
+
+  it('bake:plan: --only, --json and --theme', async () => {
+    await run('bake:plan', 'local', '--only', 'parts,styles', '--json', '--theme', 'my-theme')
+    expect(handlers.bakePlan.mock.calls[0][0]).toBe('local')
+    expect(optionsOf(handlers.bakePlan)).toMatchObject({
+      only: 'parts,styles',
+      json: true,
+      theme: 'my-theme',
     })
   })
 })

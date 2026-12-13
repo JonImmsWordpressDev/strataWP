@@ -4,6 +4,7 @@
     "WP_DEBUG": false
   },
   "mappings": {
-    "wp-content/stratawp-parity": "./e2e/parity"
+    "wp-content/stratawp-parity": "./e2e/parity",
+    "wp-content/stratawp-bake": "./e2e/bake"
   }
 }

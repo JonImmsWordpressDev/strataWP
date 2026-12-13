@@ -1,0 +1,17 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`buildPlan > plans the jonimms-shaped fixture 1`] = `
+"Bake plan for local (theme example-theme)
+
+templates/page.html        database copy is newer than the file commit  → bake (suggested, first contact: database 2026-11-20, file 2026-08-10)
+parts/header.html          database copy is newer than the file commit  → bake (suggested, first contact: database 2026-11-20, file 2026-08-10) (menu 6 to inline)
+parts/footer.html          database copy is newer than the file commit  → bake (suggested, first contact: database 2026-11-20, file 2026-08-10)
+templates/single.html      database copy is older than the file commit  → clear (suggested, first contact: database 2026-08-09, file 2026-11-19)
+templates/archive.html     database copy is older than the file commit  → clear (suggested, first contact: database 2026-08-09, file 2026-11-19)
+templates/front-page.html  database copy is older than the file commit  → clear (suggested, first contact: database 2026-08-09, file 2026-11-10)
+synced pattern "Sample home page copy" → not baked (synced pattern)
+wp_template home (theme old-theme) → other theme, ignored
+
+Drift: 6 item(s) differ from the theme.
+"
+`;

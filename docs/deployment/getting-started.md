@@ -409,6 +409,27 @@ This treats all files as new and uploads everything, then saves a fresh manifest
 rm ~/.stratawp/deployments/production.json
 ```
 
+## Local environments (for bake)
+
+An environment can be `type: "local"`. It is for `stratawp bake:plan`, which reads a local site through WP-CLI; `stratawp deploy` refuses it.
+
+```json
+{
+  "environments": {
+    "local": { "type": "local", "wpCli": "wp", "wpPath": "/path/to/wordpress" }
+  }
+}
+```
+
+- `wpCli` is the command, split on whitespace (for example `wp` or `npx wp-env run cli wp`).
+- `wpPath` is optional and is passed as `--path`.
+
+Run it from the theme directory (never the monorepo root). It is read-only:
+
+```bash
+stratawp bake:plan local [--only templates,parts,styles] [--json] [--theme slug]
+```
+
 ## Next Steps
 
 - Learn about [deployment configuration](./configuration.md)

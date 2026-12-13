@@ -114,6 +114,16 @@ export async function deployCommand(environment: string, options: DeployOptions 
     return
   }
 
+  // Refuse before any side effect (build, snapshot): local environments are read-only bake targets
+  if (envConfig.type === 'local') {
+    console.log(
+      chalk.red(
+        `\n✖ Environment "${environment}" is a local environment. local environments are for bake, not deploy.\n`
+      )
+    )
+    return
+  }
+
   // Display deployment info
   console.log(chalk.white(`Environment: ${chalk.cyan(environment)}`))
   console.log(chalk.white(`Type: ${chalk.cyan(envConfig.type.toUpperCase())}`))
@@ -380,13 +390,15 @@ export async function deployCommand(environment: string, options: DeployOptions 
 /**
  * Create the appropriate deployer based on config type
  */
-function createDeployer(config: any): BaseDeployer {
+export function createDeployer(config: any): BaseDeployer {
   switch (config.type) {
     case 'ftp':
     case 'sftp':
       return new FTPDeployer(config)
     case 'ssh':
       return new SSHDeployer(config)
+    case 'local':
+      throw new Error('local environments are for bake, not deploy')
     // case 'git':
     //   return new GitDeployer(config)
     default:
@@ -417,8 +429,12 @@ export async function listCommand() {
     if (config) {
       console.log(chalk.white(`${chalk.cyan(env)}`))
       console.log(chalk.gray(`  Type: ${config.type}`))
-      console.log(chalk.gray(`  Host: ${config.host}`))
-      console.log(chalk.gray(`  Path: ${config.remotePath}\n`))
+      if (config.type === 'local') {
+        console.log(chalk.gray(`  wpCli: ${config.wpCli ?? '(not set)'}\n`))
+      } else {
+        console.log(chalk.gray(`  Host: ${config.host}`))
+        console.log(chalk.gray(`  Path: ${config.remotePath}\n`))
+      }
     }
   }
 }

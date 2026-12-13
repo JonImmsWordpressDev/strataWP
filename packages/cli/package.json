@@ -38,6 +38,10 @@
       "types": "./dist/generators/index.d.ts",
       "import": "./dist/generators/index.js"
     },
+    "./bake": {
+      "types": "./dist/bake/index.d.ts",
+      "import": "./dist/bake/index.js"
+    },
     "./dist/create.js": "./dist/create.js"
   },
   "files": [
