@@ -17,6 +17,7 @@ export const FONT_END_MARKER = '<<<END-STRATAWP-FONTS>>>'
 
 const FILE_PATTERN = /^[A-Za-z0-9._-]+$/
 const DOWNLOAD_TIMEOUT_MS = 30_000
+const MAX_REDIRECTS = 5
 
 function checkNames(files: string[]): void {
   for (const file of files) {
@@ -42,7 +43,7 @@ foreach ( $stratawp_files as $stratawp_name ) {
 		continue;
 	}
 	$stratawp_real = realpath( $stratawp_root . DIRECTORY_SEPARATOR . $stratawp_name );
-	if ( false === $stratawp_real || ! str_starts_with( $stratawp_real, $stratawp_root . DIRECTORY_SEPARATOR ) || ! is_file( $stratawp_real ) ) {
+	if ( false === $stratawp_real || ! str_starts_with( $stratawp_real, $stratawp_root . DIRECTORY_SEPARATOR ) || ! is_file( $stratawp_real ) || filesize( $stratawp_real ) > ${FONT_FILE_CAP} ) {
 		continue;
 	}
 	$stratawp_bytes = file_get_contents( $stratawp_real );
@@ -116,11 +117,35 @@ export async function downloadFont(
   const tooBig = () =>
     new BakeError(`Font "${url}" is larger than ${FONT_FILE_CAP / 1024 / 1024} MiB.`)
   try {
-    const response = await fetchFn(url, {
+    let current = parsed
+    let response = await fetchFn(current.href, {
       credentials: 'omit',
-      redirect: 'follow',
+      redirect: 'manual',
       signal: controller.signal,
     })
+    // Follow redirects by hand so every hop stays on https.
+    for (let hops = 0; response.status >= 300 && response.status < 400; hops++) {
+      const location = response.headers.get('location')
+      if (!location) break
+      if (hops >= MAX_REDIRECTS) {
+        throw new BakeError(`Font "${url}" redirected more than ${MAX_REDIRECTS} times.`)
+      }
+      let next: URL
+      try {
+        next = new URL(location, current)
+      } catch {
+        throw new BakeError(`Font "${url}" redirected to an invalid location.`)
+      }
+      if (next.protocol !== 'https:') {
+        throw new BakeError(`Font "${url}" redirected to a non-https URL; only https is allowed.`)
+      }
+      current = next
+      response = await fetchFn(current.href, {
+        credentials: 'omit',
+        redirect: 'manual',
+        signal: controller.signal,
+      })
+    }
     if (!response.ok) {
       throw new BakeError(`Font "${url}" could not be downloaded: HTTP ${response.status}.`)
     }

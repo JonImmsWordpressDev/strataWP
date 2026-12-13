@@ -14,6 +14,7 @@ describe('buildFontFilesCode', () => {
     expect(code).toContain('"a.woff2"')
     expect(code).toContain('wp_get_font_dir')
     expect(code).toContain('realpath')
+    expect(code).toContain(`filesize( $stratawp_real ) > ${FONT_FILE_CAP}`)
     expect(code).not.toContain('<<<STRATAWP-FONTS>>>')
     expect(code).not.toMatch(/wp_insert_post|update_option|file_put_contents|unlink/)
   })
@@ -97,7 +98,35 @@ describe('downloadFont', () => {
     expect(await downloadFont(url, { fetch: fetchStub as never })).toEqual(Buffer.from([1, 2, 3]))
     const [, init] = fetchStub.mock.calls[0]
     expect(init.credentials).toBe('omit')
-    expect(init.redirect).toBe('follow')
+    expect(init.redirect).toBe('manual')
+  })
+
+  it('follows an https to https redirect', async () => {
+    const fetchStub = vi
+      .fn()
+      .mockResolvedValueOnce(response('', { status: 302, headers: { location: '/y.woff2' } }))
+      .mockResolvedValueOnce(response(new Uint8Array([9])))
+    expect(await downloadFont(url, { fetch: fetchStub as never })).toEqual(Buffer.from([9]))
+    expect(fetchStub.mock.calls[1][0]).toBe('https://fonts.example.com/y.woff2')
+  })
+
+  it('refuses an https to http redirect', async () => {
+    const fetchStub = vi
+      .fn()
+      .mockResolvedValueOnce(
+        response('', { status: 301, headers: { location: 'http://fonts.example.com/x.woff2' } })
+      )
+    const err = await downloadFont(url, { fetch: fetchStub as never }).catch((e) => e)
+    expect(err).toBeInstanceOf(BakeError)
+    expect(err.message).toContain(url)
+    expect(fetchStub).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops after too many redirects', async () => {
+    const fetchStub = vi
+      .fn()
+      .mockImplementation(async () => response('', { status: 302, headers: { location: '/loop' } }))
+    await expect(downloadFont(url, { fetch: fetchStub as never })).rejects.toThrow(/redirected/)
   })
 
   it('refuses anything but https', async () => {
