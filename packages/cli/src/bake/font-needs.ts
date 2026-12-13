@@ -12,32 +12,9 @@ import type { FontPlan } from './fonts'
 import type { BakePlan, PlanItem } from './plan'
 import type { Resolution } from './prepare'
 import type { SiteSnapshot } from './reader'
-import { isPlainObject, userStyles } from './styles'
+import { isPlainObject, userStyles, withoutFontFamilies } from './styles'
 import type { UserStyles } from './styles'
 import { themeFilePath } from './write'
-
-type Json = Record<string, unknown>
-
-/**
- * A deep copy of a theme.json-shaped object without its `fontFamilies` definitions (under
- * `settings.typography` and `settings.blocks.<name>.typography`), so a definition's own fontFace
- * "fontFamily" never counts as a use of that font.
- */
-export function withoutFontFamilies(value: unknown): unknown {
-  if (!isPlainObject(value)) return value
-  const copy = JSON.parse(JSON.stringify(value)) as Json
-  const strip = (settings: unknown): void => {
-    if (isPlainObject(settings) && isPlainObject(settings.typography)) {
-      delete settings.typography.fontFamilies
-    }
-  }
-  const settings = copy.settings
-  strip(settings)
-  if (isPlainObject(settings) && isPlainObject(settings.blocks)) {
-    for (const block of Object.values(settings.blocks)) strip(block)
-  }
-  return copy
-}
 
 /**
  * The texts whose font references count as uses: the theme's template and part files (a file

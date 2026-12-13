@@ -5,13 +5,15 @@
 
 import { BakeError } from './errors'
 import { stableStringify } from './hash'
-import { cancelClear, queueClear, recordItem } from './manifest'
+import { cancelClear, queueClear, recordItem, setOpenFlags } from './manifest'
 import type { BakeManifest } from './manifest'
 import { danglingNote, dropUnbakedFamilies } from './fonts'
 import type { FontPlan } from './fonts'
 import { addFontFamilies, mergeGlobalStyles } from './merge-styles'
 import type { FontFamilyEntry, MergeResult } from './merge-styles'
 import type { SiteSnapshot } from './reader'
+import { scanStyleReferences } from './references'
+import type { Reference } from './references'
 import { isPlainObject, stylesDbHash, stylesFileHash, userStyles } from './styles'
 import type { UserStyles } from './styles'
 import type { FileWrite } from './write'
@@ -50,6 +52,8 @@ export interface StylesFontsResult {
   reported: MergeResult['reported']
   /** Set when the styles item was baked, cleared or skipped. */
   handled: StylesResolution | null
+  /** URLs a styles bake wrote into theme.json: flagged, and kept as open flags until fixed. */
+  flags: Reference[]
   refused: { key: string; reason: string } | null
 }
 
@@ -114,6 +118,7 @@ export function prepareStylesAndFonts(input: StylesFontsInput): StylesFontsResul
   let reported: MergeResult['reported'] = []
   let refused: StylesFontsResult['refused'] = null
   let handled: StylesResolution | null = null
+  let flags: Reference[] = []
 
   // Font copies: which can be written, and which families they sink.
   const problems = new Map<string, string>() // relPath -> why it cannot be copied
@@ -170,6 +175,11 @@ export function prepareStylesAndFonts(input: StylesFontsInput): StylesFontsResul
         themeJson = merged.themeJson
         reported = merged.reported
         handled = 'bake'
+        flags = scanStyleReferences(
+          user,
+          snapshot.site.homeUrl,
+          snapshot.globalStyles?.content ?? ''
+        )
       }
     } else if (resolution === 'clear' && themeJson === null) {
       refused = {
@@ -225,6 +235,7 @@ export function prepareStylesAndFonts(input: StylesFontsInput): StylesFontsResul
       handled === 'skip'
         ? cancelClear(manifest, env, 'styles')
         : queueClear(manifest, env, 'styles', dbHash)
+    if (handled === 'bake') manifest = setOpenFlags(manifest, env, 'styles', flags)
     recorded = true
   } else if (input.themeJson !== null && themeJson !== input.themeJson) {
     // Font families this bake added moved theme.json's settings. When the styles item was not
@@ -246,6 +257,7 @@ export function prepareStylesAndFonts(input: StylesFontsInput): StylesFontsResul
     fontFlags,
     reported,
     handled,
+    flags,
     refused,
   }
 }

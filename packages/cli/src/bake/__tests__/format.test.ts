@@ -80,6 +80,29 @@ describe('formatPlanText', () => {
     expect(text).not.toMatch(/\u001b/)
   })
 
+  it('labels remote and own-site URLs that are flagged, not fixed', () => {
+    const text = formatPlanText({
+      ...plan,
+      items: [
+        {
+          ...plan.items[0],
+          references: [
+            {
+              kind: 'remote-url',
+              line: 1,
+              detail: 'https://cdn.example.net/a.css',
+              fixable: false,
+            },
+            { kind: 'site-url', line: 1, detail: 'https://example.com/a.png', fixable: false },
+          ],
+        },
+      ],
+      driftCount: 1,
+    })
+    expect(text).toContain('⚑ remote URL https://cdn.example.net/a.css (line 1)')
+    expect(text).toContain('⚑ https://example.com/a.png only exists on this site (line 1)')
+  })
+
   it('labels plugin templates', () => {
     const text = formatPlanText({
       ...plan,

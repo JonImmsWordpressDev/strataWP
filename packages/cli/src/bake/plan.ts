@@ -10,10 +10,10 @@ import {
 } from './font-needs'
 import { normalise, sha256, stableStringify } from './hash'
 import type { BakeManifest } from './manifest'
-import { scanReferences } from './references'
+import { scanReferences, scanStyleReferences } from './references'
 import type { Reference } from './references'
 import type { SiteItem, SiteSnapshot } from './reader'
-import { stylesDbHash, stylesFileHash, stylesInStep, userStyles } from './styles'
+import { isPlainObject, stylesDbHash, stylesFileHash, stylesInStep, userStyles } from './styles'
 import type { Classification, ItemKind } from './types'
 
 export interface PlanItem {
@@ -202,12 +202,34 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
           classification,
           dbModifiedGmt: snapshot.globalStyles.modifiedGmt,
           fileCommittedAt: committed,
-          references: [],
+          references: scanStyleReferences(
+            user,
+            snapshot.site.homeUrl,
+            snapshot.globalStyles.content
+          ),
           origin: null,
           plugin: null,
         },
         true
       )
+    }
+  }
+
+  // Open styles flags: the URLs still in theme.json's settings and styles, by theme.json line.
+  if (wanted(only, 'styles') && flaggedKeys.has('styles')) {
+    const text = await readFileOrNull(path.join(themeDir, 'theme.json'))
+    const parsed = themeJsonObject(text)
+    if (text !== null && isPlainObject(parsed)) {
+      const values = { settings: parsed.settings, styles: parsed.styles }
+      for (const r of scanStyleReferences(values, snapshot.site.homeUrl, text)) {
+        openFlags.push({
+          key: 'styles',
+          file: 'theme.json',
+          kind: r.kind,
+          line: r.line,
+          detail: r.detail,
+        })
+      }
     }
   }
 

@@ -155,6 +155,27 @@ export function stylesInStep(user: UserStyles, themeJson: object): boolean {
     })
 }
 
+/**
+ * A deep copy of a theme.json-shaped object without its `fontFamilies` definitions (under
+ * `settings.typography` and `settings.blocks.<name>.typography`), so a definition's own fontFace
+ * "fontFamily" never counts as a use of that font.
+ */
+export function withoutFontFamilies(value: unknown): unknown {
+  if (!isPlainObject(value)) return value
+  const copy = JSON.parse(JSON.stringify(value)) as Json
+  const strip = (settings: unknown): void => {
+    if (isPlainObject(settings) && isPlainObject(settings.typography)) {
+      delete settings.typography.fontFamilies
+    }
+  }
+  const settings = copy.settings
+  strip(settings)
+  if (isPlainObject(settings) && isPlainObject(settings.blocks)) {
+    for (const block of Object.values(settings.blocks)) strip(block)
+  }
+  return copy
+}
+
 /** Drops empty objects, recursively, so they never change a hash. */
 function prune(value: unknown): unknown {
   if (Array.isArray(value)) return value

@@ -228,7 +228,7 @@ export function prepareBake(input: BakeInput): BakeOutput {
       resolution: styles.handled,
       file: 'theme.json',
       inlinedMenus: [],
-      flags: [],
+      flags: styles.flags,
     })
     handled++
   }

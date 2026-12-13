@@ -600,6 +600,32 @@ describe('prepareBake: Global Styles and fonts', () => {
     expect(out.manifest.environments.local.items.styles.resolution).toBe('bake')
   })
 
+  it('flags URLs in the record, records them as open styles flags, and clears them once gone', async () => {
+    const bg = 'https://example.com/wp-content/uploads/2026/01/bg.jpg'
+    const record = JSON.parse(STYLES_RECORD)
+    record.styles.background = { backgroundImage: { url: bg, id: 7 } }
+    record.styles.css = '@import url("https://cdn.example.net/x.css");'
+    const snapshot: SiteSnapshot = {
+      ...stylesSnapshot,
+      globalStyles: { content: JSON.stringify(record), modifiedGmt: NOW },
+    }
+    const { out } = await stylesCase({ snapshot })
+    const flags = out.summary.find((s) => s.key === 'styles')!.flags
+    expect(flags.map((f) => [f.kind, f.detail])).toEqual([
+      ['uploads-url', bg],
+      ['remote-url', 'https://cdn.example.net/x.css'],
+    ])
+    // Flagged, not rewritten: theme.json keeps the URL as the record has it.
+    expect(textOf(out.writes, 'theme.json')).toContain(bg)
+    const open = out.manifest.environments.local.openFlags.filter((f) => f.key === 'styles')
+    expect(open.map((f) => f.kind)).toEqual(['uploads-url', 'remote-url'])
+
+    const { out: again } = await stylesCase({ manifest: out.manifest })
+    expect(again.manifest.environments.local.openFlags.filter((f) => f.key === 'styles')).toEqual(
+      []
+    )
+  })
+
   it('keeps a variation font from the theme as the record holds it (string src, extra keys)', async () => {
     const record = JSON.parse(STYLES_RECORD)
     const vari = {

@@ -527,6 +527,27 @@ describe('bakeCommand', () => {
       expect(plan.fonts.needed).toEqual(['assets/fonts/lora-400-normal.woff2'])
     })
 
+    it('flags URLs in the styles after a bake, and the next plan shows them by theme.json line', async () => {
+      capture()
+      const bg = 'https://example.com/wp-content/uploads/2026/01/bg.jpg'
+      const record = JSON.parse(STYLES_RECORD)
+      record.styles.background = { backgroundImage: { url: bg } }
+      const withBg = vi.fn(async () => ({
+        ...stylesSnapshot,
+        globalStyles: { content: JSON.stringify(record), modifiedGmt: T },
+      }))
+      const cwd = stylesTheme()
+      await bakeCommand('local', opts, fontDeps(cwd, { readSite: withBg }))
+      expect(out()).toContain(`flag styles: uploads-url database line 1: ${bg}`)
+      logged = []
+      await bakePlanCommand('local', {}, fontDeps(cwd, { readSite: withBg }))
+      const line = fs
+        .readFileSync(path.join(cwd, 'theme.json'), 'utf8')
+        .split('\n')
+        .findIndex((l) => l.includes(bg))
+      expect(out()).toContain(`  theme.json line ${line + 1}: uploads-url ${bg}`)
+    })
+
     it('a failing site font read flags the fonts without aborting', async () => {
       capture()
       const failing = vi.fn(async () => {

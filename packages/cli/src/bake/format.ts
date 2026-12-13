@@ -29,6 +29,8 @@ function flagNote(ref: Reference): string {
       return `${ref.detail} from the media library`
     case 'uploads-url':
       return `uploads URL ${ref.detail}`
+    case 'remote-url':
+      return `remote URL ${ref.detail}`
     case 'synced-pattern':
       return `synced ${ref.detail}`
     default:

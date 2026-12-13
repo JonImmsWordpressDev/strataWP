@@ -241,6 +241,76 @@ describe('buildPlan', () => {
     )
   })
 
+  it('lists URLs in the Global Styles record as flags, and rescans theme.json for open styles flags', async () => {
+    const bg = 'https://example.com/wp-content/uploads/2026/01/bg.jpg'
+    const record = JSON.stringify({
+      styles: {
+        background: { backgroundImage: { url: bg } },
+        css: '@import url(https://cdn.example.net/x.css);',
+      },
+    })
+    const withRecord: SiteSnapshot = {
+      ...snapshot,
+      templates: [],
+      globalStyles: { content: record, modifiedGmt: '2026-11-20T12:00:00Z' },
+    }
+    const themeJsonWith = (url: string) =>
+      JSON.stringify(
+        {
+          $schema: 'https://schemas.wp.org/trunk/theme.json',
+          version: 3,
+          styles: { background: { backgroundImage: { url } } },
+        },
+        null,
+        2
+      )
+    const plan = await buildPlan({
+      environment: 'local',
+      themeDir: themeDir({ 'theme.json': '{"version":3}' }),
+      snapshot: withRecord,
+      manifest: null,
+      committedAt,
+    })
+    const styles = plan.items.find((i) => i.key === 'styles')!
+    expect(styles.references.map((r) => [r.kind, r.detail])).toEqual([
+      ['uploads-url', bg],
+      ['remote-url', 'https://cdn.example.net/x.css'],
+    ])
+    expect(formatPlanText(plan)).toContain(`⚑ uploads URL ${bg} (line 1)`)
+    expect(formatPlanText(plan)).toContain('⚑ remote URL https://cdn.example.net/x.css (line 1)')
+
+    const flagged = {
+      version: 1,
+      environments: {
+        local: {
+          items: {},
+          menus: {},
+          pendingClear: [],
+          openFlags: [{ key: 'styles', kind: 'uploads-url', line: 1, detail: bg }],
+        },
+      },
+    } as BakeManifest
+    const open = await buildPlan({
+      environment: 'local',
+      themeDir: themeDir({ 'theme.json': themeJsonWith(bg) }),
+      snapshot: { ...withRecord, globalStyles: null },
+      manifest: flagged,
+      committedAt,
+    })
+    // The theme.json $schema URL is not a style value, so it is never flagged.
+    expect(open.openFlags).toEqual([
+      { key: 'styles', file: 'theme.json', kind: 'uploads-url', line: 7, detail: bg },
+    ])
+    const fixed = await buildPlan({
+      environment: 'local',
+      themeDir: themeDir({ 'theme.json': themeJsonWith('/assets/images/bg.jpg') }),
+      snapshot: { ...withRecord, globalStyles: null },
+      manifest: flagged,
+      committedAt,
+    })
+    expect(fixed.openFlags).toEqual([])
+  })
+
   it('reports the style variation, the fonts to copy and the unused fonts, outside the drift count', async () => {
     const lora = {
       slug: 'lora',
