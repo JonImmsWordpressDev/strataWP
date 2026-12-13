@@ -13,3 +13,15 @@ export function getCliVersion(): string {
   const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf-8')) as { version: string }
   return packageJson.version
 }
+
+/**
+ * npm ranges for the workspace packages this CLI release was built against.
+ * scripts/sync-template-vendor.mjs stamps them into package.json at pack time.
+ */
+export function getTemplateDependencies(): Record<string, string> {
+  const packageJsonPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json')
+  const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf-8')) as {
+    templateDependencies?: Record<string, string>
+  }
+  return packageJson.templateDependencies ?? {}
+}
