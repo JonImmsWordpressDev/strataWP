@@ -148,3 +148,28 @@ jobs:
         run: |
           cat examples/basic-theme/plan.json
           node e2e/bake/assert-plan.mjs examples/basic-theme/plan.json seeded.txt after.txt
+
+      - name: Bake the site into the theme
+        working-directory: examples/basic-theme
+        run: |
+          set -o pipefail
+          node ../../packages/cli/dist/index.js bake ci --accept-suggested --yes-to-safe --force 2>&1 | tee bake.log
+
+      - name: Fingerprint Site Editor posts after baking
+        run: |
+          set -euo pipefail
+          pnpm exec wp-env run cli wp post list --post_type=wp_template,wp_template_part,wp_global_styles,wp_navigation,wp_block --post_status=any --fields=ID,post_modified_gmt,post_status --format=csv --orderby=ID --order=ASC > baked.csv
+          tr -d '\r' < baked.csv | grep -E '^(ID|[0-9]+),' | sha256sum | cut -d' ' -f1 > baked.txt
+          cat baked.txt
+
+      - name: Plan the bake again
+        working-directory: examples/basic-theme
+        run: node ../../packages/cli/dist/index.js bake:plan ci --json > plan2.json || { cat plan2.json; exit 1; }
+
+      - name: Assert the baked files, manifest and second plan
+        run: |
+          cat examples/basic-theme/plan2.json
+          node e2e/bake/assert-bake.mjs examples/basic-theme examples/basic-theme/plan2.json seeded.txt baked.txt
+
+      - name: Review the baked theme
+        run: node packages/theme-review/dist/cli.js examples/basic-theme --strict
