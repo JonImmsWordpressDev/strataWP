@@ -16,7 +16,7 @@
  * Tools never call process.exit and never write to stdout (the JSON-RPC
  * channel) — diagnostics, if any, go to stderr.
  */
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
@@ -180,23 +180,25 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
     'scaffold_part',
     {
       title: 'Scaffold a template part',
-      description: 'Generates a reusable FSE template part under parts/<slug>.(html|php).',
+      description:
+        'Generates a block template part under parts/<slug>.html and registers it in the theme.json templateParts list (area header, footer or uncategorized, from the type).',
       inputSchema: {
         targetDir,
         name: z.string().describe('Part name, e.g. "Sidebar"'),
         type: z
           .enum(['header', 'footer', 'sidebar', 'content', 'custom'])
-          .describe('Template part area'),
-        markup: z.enum(['html', 'php']).describe('Emit an HTML part or a PHP part'),
-        themeSlug: z
-          .string()
-          .optional()
-          .describe('Theme slug used as the @package annotation for PHP parts'),
+          .describe('Part type: header and footer map to those areas, the rest to uncategorized'),
       },
       outputSchema,
     },
-    async ({ targetDir, name, type, markup, themeSlug }) => {
-      const generated = generatePart({ name, type, markup, themeSlug })
+    async ({ targetDir, name, type }) => {
+      const themeJson = await readFile(join(targetDir, 'theme.json'), 'utf8').catch(
+        (error: NodeJS.ErrnoException) => {
+          if (error.code === 'ENOENT') return undefined
+          throw error
+        }
+      )
+      const generated = generatePart({ name, type, themeJson })
       return writeAndReport(targetDir, generated)
     }
   )

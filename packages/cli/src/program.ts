@@ -88,9 +88,8 @@ export function createProgram(): Command {
   // Generate template part
   program
     .command('part:new <name>')
-    .description('Create a new template part')
+    .description('Create a block template part in parts/ and register it in theme.json')
     .option('-t, --type <type>', 'Part type (header|footer|sidebar|content|custom)', 'custom')
-    .option('--markup <markup>', 'Markup style (html|php)', 'php')
     .action(partCommand)
 
   program

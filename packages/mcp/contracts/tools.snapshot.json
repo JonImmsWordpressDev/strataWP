@@ -510,7 +510,7 @@
   },
   {
     "name": "scaffold_part",
-    "description": "Generates a reusable FSE template part under parts/<slug>.(html|php).",
+    "description": "Generates a block template part under parts/<slug>.html and registers it in the theme.json templateParts list (area header, footer or uncategorized, from the type).",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -525,19 +525,10 @@
         "type": {
           "type": "string",
           "enum": ["header", "footer", "sidebar", "content", "custom"],
-          "description": "Template part area"
-        },
-        "markup": {
-          "type": "string",
-          "enum": ["html", "php"],
-          "description": "Emit an HTML part or a PHP part"
-        },
-        "themeSlug": {
-          "type": "string",
-          "description": "Theme slug used as the @package annotation for PHP parts"
+          "description": "Part type: header and footer map to those areas, the rest to uncategorized"
         }
       },
-      "required": ["targetDir", "name", "type", "markup"],
+      "required": ["targetDir", "name", "type"],
       "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
