@@ -440,7 +440,9 @@ stratawp bake local [--only templates,parts] [--dry-run] [--yes-to-safe] [--acce
 
 - `--dry-run` prints what would be written, registered and queued, and writes nothing.
 - `--yes-to-safe` applies items where only one side changed since the last bake without asking.
-- `--accept-suggested` accepts first-contact suggestions without asking. Conflicts always need a decision; non-interactive runs leave them unresolved (exit code 1).
+- `--accept-suggested` accepts first-contact suggestions without asking. Conflicts always need a decision.
+- Interactively, non-conflict items get a yes/no question; only conflicts offer database / file / skip / show both. Without a TTY, conflicts, safe items without `--yes-to-safe` and suggestions without `--accept-suggested` are left unresolved (exit code 1).
+- A theme without `theme.json` still gets the baked file, but bake never creates `theme.json`; it prints the `templateParts` or `customTemplates` entry to add by hand.
 - `--force` writes even when a target file has uncommitted git changes. Without it, bake refuses and lists the files.
 - `--only styles` and `--only fonts` are rejected: Global Styles and fonts arrive in a later bake phase.
 

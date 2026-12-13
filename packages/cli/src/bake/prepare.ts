@@ -29,7 +29,7 @@ export type Resolution = 'bake' | 'clear' | 'skip'
 export interface BakeInput {
   plan: BakePlan
   snapshot: SiteSnapshot
-  themeJson: string // current theme.json text
+  themeJson: string | null // current theme.json text; null when the theme has none
   files: Map<string, string | null> // relPath → current file content (null = no file)
   manifest: BakeManifest | null
   decisions: Map<string, Resolution> // item key → resolution; items with no decision are untouched
@@ -43,6 +43,8 @@ export interface BakeSummaryItem {
   inlinedMenus: number[]
   flags: Reference[]
   registered?: 'customTemplates' | 'templateParts'
+  /** Something the user must do by hand, for example register a part without a theme.json. */
+  note?: string
 }
 
 export interface BakeOutput {
@@ -54,7 +56,8 @@ export interface BakeOutput {
 
 export const STYLES_LATER_MESSAGE = 'Global Styles and fonts arrive in a later bake phase'
 
-function listedCustomTemplate(themeJson: string, slug: string): boolean {
+function listedCustomTemplate(themeJson: string | null, slug: string): boolean {
+  if (themeJson === null) return false
   const list = parseThemeJson(themeJson).customTemplates
   return (
     Array.isArray(list) &&
@@ -73,7 +76,7 @@ export function prepareBake(input: BakeInput): BakeOutput {
   const summary: BakeSummaryItem[] = []
   const refused: BakeOutput['refused'] = []
   let manifest = input.manifest ?? emptyManifest()
-  let themeJson = input.themeJson
+  let themeJson: string | null = input.themeJson
   const navigation = new Map(snapshot.navigation.map((n) => [n.id, n]))
   const navigationContent = new Map(snapshot.navigation.map((n) => [n.id, { content: n.content }]))
   let handled = 0
@@ -147,18 +150,23 @@ export function prepareBake(input: BakeInput): BakeOutput {
         try {
           const title = site.title || slug
           if (item.kind === 'part') {
-            themeJson = registerTemplatePart(themeJson, {
-              name: slug,
-              title,
-              area: partArea(site.area),
-            })
-            entry.registered = 'templateParts'
+            const entryJson = { name: slug, title, area: partArea(site.area) }
+            if (themeJson === null) {
+              entry.note = `theme.json not found: add ${JSON.stringify(entryJson)} to its templateParts`
+            } else {
+              themeJson = registerTemplatePart(themeJson, entryJson)
+              entry.registered = 'templateParts'
+            }
           } else if (
             !item.plugin &&
             (!isHierarchySlug(slug) || listedCustomTemplate(themeJson, slug))
           ) {
-            themeJson = registerCustomTemplate(themeJson, { name: slug, title })
-            entry.registered = 'customTemplates'
+            if (themeJson === null) {
+              entry.note = `theme.json not found: add ${JSON.stringify({ name: slug, title })} to its customTemplates`
+            } else {
+              themeJson = registerCustomTemplate(themeJson, { name: slug, title })
+              entry.registered = 'customTemplates'
+            }
           }
         } catch (err) {
           if (err instanceof BakeError) throw err
@@ -182,7 +190,8 @@ export function prepareBake(input: BakeInput): BakeOutput {
   }
 
   if (handled > 0) {
-    if (themeJson !== input.themeJson) writes.push({ relPath: 'theme.json', content: themeJson })
+    if (themeJson !== null && themeJson !== input.themeJson)
+      writes.push({ relPath: 'theme.json', content: themeJson })
     writes.push({ relPath: MANIFEST_FILE, content: serializeManifest(manifest) })
   }
   return { writes, manifest, summary, refused }

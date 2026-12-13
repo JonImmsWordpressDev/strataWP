@@ -21,7 +21,7 @@ import {
   readSite,
   assertThemeDir,
 } from '../bake'
-import type { Ask, Asker, BakePlan, OnlyKind, PlanItem, Resolution, SiteSnapshot } from '../bake'
+import type { Ask, Asker, OnlyKind, PlanItem, SiteSnapshot } from '../bake'
 
 export interface BakePlanOptions {
   only?: string
@@ -53,10 +53,6 @@ function parseOnly(value: string | undefined): OnlyKind[] | undefined {
   return parts as OnlyKind[]
 }
 
-/**
- * Read-only: reads Site Editor templates, parts and Global Styles from the
- * environment and reports how they differ from the theme files.
- */
 async function loadPlan(
   environment: string,
   options: { only?: string; theme?: string },
@@ -90,6 +86,10 @@ function reportBakeError(error: unknown): void {
   throw error
 }
 
+/**
+ * Read-only: reads Site Editor templates, parts and Global Styles from the
+ * environment and reports how they differ from the theme files.
+ */
 export async function bakePlanCommand(
   environment: string,
   options: BakePlanOptions,
@@ -177,10 +177,6 @@ function parseBakeOnly(value: string | undefined): OnlyKind[] | undefined {
   return parseOnly(value)
 }
 
-function count(decided: Map<string, Resolution>, r: Resolution): number {
-  return [...decided.values()].filter((v) => v === r).length
-}
-
 /**
  * Bakes Site Editor templates and parts into theme files. Reads the site, never writes to it:
  * database copies that were baked or cleared are only queued in the manifest for a later deploy.
@@ -199,7 +195,7 @@ export async function bakeCommand(
       console.log(`${STYLES_LATER_MESSAGE}; skipped.`)
 
     const decided = await decideResolutions(
-      plan as BakePlan,
+      plan,
       {
         yesToSafe: options.yesToSafe === true,
         acceptSuggested: options.acceptSuggested === true,
@@ -225,9 +221,9 @@ export async function bakeCommand(
       }
       files.set(rel, await readOrNull(path.join(cwd, rel)))
     }
-    const themeJson = (await readOrNull(path.join(cwd, 'theme.json'))) ?? '{}'
+    const themeJson = await readOrNull(path.join(cwd, 'theme.json'))
     const result = prepareBake({
-      plan: plan as BakePlan,
+      plan: plan,
       snapshot,
       themeJson,
       files,
@@ -246,22 +242,27 @@ export async function bakeCommand(
     }
 
     for (const r of result.refused) console.log(chalk.yellow(`Refused ${r.key}: ${r.reason}`))
-    const summaryLine = () => {
-      const skipped = count(decided.decisions, 'skip')
+    const summaryLine = (dry = false) => {
+      // A skip whose item prepare refused is counted only as refused: it has no summary entry.
+      const skipped = result.summary.filter((s) => s.resolution === 'skip').length
       const unresolved = decided.unresolved.length
       const refused = result.refused.length
+      const n = (r: string) => result.summary.filter((s) => s.resolution === r).length
       console.log(
-        `Baked ${result.summary.filter((s) => s.resolution === 'bake').length}, ` +
-          `cleared ${result.summary.filter((s) => s.resolution === 'clear').length} (queued for the next deploy), ` +
-          `skipped ${skipped}, refused ${refused}, unresolved ${unresolved}.`
+        dry
+          ? `Would bake ${n('bake')}, would clear ${n('clear')} (queued for the next deploy), ` +
+              `skipped ${skipped}, refused ${refused}, unresolved ${unresolved}.`
+          : `Baked ${n('bake')}, cleared ${n('clear')} (queued for the next deploy), ` +
+              `skipped ${skipped}, refused ${refused}, unresolved ${unresolved}.`
       )
       if (unresolved > 0) console.log(`Unresolved: ${decided.unresolved.join(', ')}`)
       if (unresolved > 0 || refused > 0) process.exitCode = 1
     }
 
     if (result.writes.length === 0) {
-      console.log('Nothing to bake.')
-      summaryLine()
+      const blocked = decided.unresolved.length > 0 || result.refused.length > 0
+      console.log(blocked ? 'Nothing written.' : 'Nothing to bake.')
+      summaryLine(options.dryRun === true)
       return
     }
 
@@ -289,8 +290,9 @@ export async function bakeCommand(
         if (s.resolution === 'bake' || s.resolution === 'clear') {
           console.log(`  would queue the ${environment} copy of ${s.key} for clearing at deploy`)
         }
+        if (s.note) console.log(chalk.yellow(`  note ${s.key}: ${s.note}`))
       }
-      summaryLine()
+      summaryLine(true)
       return
     }
 
@@ -298,6 +300,7 @@ export async function bakeCommand(
     console.log(`Wrote ${result.writes.map((w) => w.relPath).join(', ')}`)
     for (const s of result.summary) {
       for (const f of s.flags) console.log(`  flag ${s.key}: ${f.kind} line ${f.line}: ${f.detail}`)
+      if (s.note) console.log(chalk.yellow(`  note ${s.key}: ${s.note}`))
     }
 
     const written = new Set(result.writes.map((w) => norm(w.relPath)))

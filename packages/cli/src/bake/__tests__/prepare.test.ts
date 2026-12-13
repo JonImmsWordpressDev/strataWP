@@ -91,6 +91,20 @@ describe('prepareBake', () => {
     )
   })
 
+  it('without a theme.json: writes the files, never a theme.json, and notes what to add', async () => {
+    const out = prepareBake(await input({ themeJson: null }))
+    expect(out.writes.map((w) => w.relPath)).not.toContain('theme.json')
+    expect(out.writes.map((w) => w.relPath)).toContain('parts/sidebar.html')
+    const part = out.summary.find((s) => s.key === 'part:sidebar')!
+    expect(part.registered).toBeUndefined()
+    expect(part.note).toContain('theme.json not found')
+    expect(part.note).toContain('{"name":"sidebar","title":"Sidebar","area":"uncategorized"}')
+    expect(out.summary.find((s) => s.key === 'template:landing')?.note).toContain(
+      '{"name":"landing","title":"Landing"}'
+    )
+    expect(out.writes[out.writes.length - 1].relPath).toBe(MANIFEST_FILE)
+  })
+
   it('records clears, pending clears, menus and flags in the manifest', async () => {
     const out = prepareBake(await input())
     const env = out.manifest.environments.local

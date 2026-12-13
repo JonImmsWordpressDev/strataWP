@@ -290,13 +290,51 @@ describe('bakeCommand', () => {
     expect(snapshotOf(cwd)).toEqual(before)
   })
 
-  it('runs twice in a row: the second bake writes nothing', async () => {
+  it('runs twice in a row: the second bake, without --force, writes nothing', async () => {
     capture()
     const cwd = gitTheme()
     await bakeCommand('local', { acceptSuggested: true, yesToSafe: true }, deps(cwd))
+    const git = (...args: string[]) =>
+      execaSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=T', ...args], { cwd })
+    git('add', '-A')
+    git('commit', '-q', '-m', 'bake')
     const after = snapshotOf(cwd)
-    await bakeCommand('local', { acceptSuggested: true, yesToSafe: true, force: true }, deps(cwd))
+    logged = []
+    await bakeCommand('local', { acceptSuggested: true, yesToSafe: true }, deps(cwd))
     expect(snapshotOf(cwd)).toEqual(after)
+    expect(out()).toContain('Nothing to bake.')
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('without a theme.json: writes the new part, never theme.json, and prints the note', async () => {
+    capture()
+    const cwd = gitTheme()
+    fs.removeSync(path.join(cwd, 'theme.json'))
+    fs.removeSync(path.join(cwd, 'parts/footer.html'))
+    execaSync('git', ['add', '-A'], { cwd })
+    execaSync(
+      'git',
+      ['-c', 'user.email=t@example.com', '-c', 'user.name=T', 'commit', '-q', '-m', 'no tj'],
+      { cwd }
+    )
+    await bakeCommand('local', { acceptSuggested: true, yesToSafe: true, only: 'parts' }, deps(cwd))
+    expect(fs.existsSync(path.join(cwd, 'theme.json'))).toBe(false)
+    expect(fs.existsSync(path.join(cwd, 'parts/footer.html'))).toBe(true)
+    expect(out()).toMatch(/theme\.json not found.*"name":"footer"/)
+  })
+
+  it('dry run uses conditional wording; unresolved items print "Nothing written."', async () => {
+    capture()
+    await bakeCommand(
+      'local',
+      { acceptSuggested: true, yesToSafe: true, dryRun: true },
+      deps(gitTheme())
+    )
+    expect(out()).toMatch(/Would bake 3, would clear 3/)
+    capture()
+    await bakeCommand('local', {}, deps(gitTheme()))
+    expect(out()).toContain('Nothing written.')
+    expect(out()).not.toContain('Nothing to bake.')
   })
 
   it('--only styles and --only fonts say they arrive in a later phase', async () => {
