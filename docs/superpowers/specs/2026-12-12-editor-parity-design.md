@@ -149,6 +149,15 @@ At the end of phase 3 the parity job becomes blocking, with 0 mismatches on all 
 
 ## Phase 4 (PR 4): Editing experience
 
+**Done (2026-12-13, PR #114).**
+
+- Strict parity passed in all six cells before the final fix wave (run 49119211926).
+- The basic theme's `home` visual baselines were re-recorded (run 49120672435) and the compare then passed (run 49121138430). The October baselines predated the sample images added in 9b9366d, and the phase rewrote the hero copy.
+- Changes from the plan:
+  - The logo went into `header-default` only, because `header-notification-bar` has no site title.
+  - `loop_shop_columns` and `loop_shop_per_page` stay, because the block shop query still applies them.
+  - `home.html` renders a hidden `home-content` pattern, so the Site Editor can resolve it.
+
 - **Pattern categories:** register every category the patterns use (including `woocommerce` and the advanced/store page and pricing categories). The basic example moves from `frost-*` to `strata-basic-*`.
 - **Starter patterns:** `page-home`, `page-about` and `page-pricing` declare `Block Types: core/post-content` and `Post Types: page`, so they appear in "Choose a pattern" for new pages.
 - **Locking:** the header and footer template parts, post title and post content in templates are locked against accidental move or removal (`lock`). Section patterns that are mainly copy use `contentOnly`. Exactly which sections get it is the builder's call.

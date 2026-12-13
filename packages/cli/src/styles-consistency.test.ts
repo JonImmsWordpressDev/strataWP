@@ -142,9 +142,17 @@ describe.each(THEME_DIRS)('$label', ({ label, dir }) => {
   it(`${label} base leaves page-level, heading and classic selectors alone`, () => {
     for (const selector of baseSelectors()) {
       expect(selector, selector).not.toMatch(/(^|[^\w-])(body|html|h[1-6])(?![\w-])/)
-      for (const forbidden of [':root', '.site', '.main-navigation', '.menu']) {
+      for (const forbidden of [
+        ':root',
+        '.main-navigation',
+        '.menu',
+        '.entry-title',
+        '.entry-meta',
+        '.entry-thumbnail',
+      ]) {
         expect(selector, selector).not.toContain(forbidden)
       }
+      expect(selector, selector).not.toMatch(/\.site(?![\w-])/)
     }
   })
 
@@ -308,7 +316,7 @@ describe.each(THEME_DIRS)('$label chrome and block CSS', ({ label, theme, dir })
   })
 
   it(`${label} SCSS no longer styles block markup or the part wrappers`, () => {
-    for (const partial of ['_header', '_footer', '_navigation', '_utilities']) {
+    for (const partial of ['_utilities']) {
       const file = path.join(dir, 'src', 'scss', `${partial}.scss`)
       expect(fs.existsSync(file), `${partial}.scss exists`).toBe(true)
       for (const rule of topLevelRules(read(file))) {
@@ -317,6 +325,27 @@ describe.each(THEME_DIRS)('$label chrome and block CSS', ({ label, theme, dir })
             expect(selector, `${partial}.scss: ${selector}`).not.toContain(forbidden)
           }
         }
+      }
+    }
+  })
+
+  it(`${label} keeps the classic selectors block markup renders`, () => {
+    const scssDir = path.join(dir, 'src', 'scss')
+    const content = read(path.join(scssDir, '_content.scss'))
+    expect(content).toContain('.entry-header')
+    expect(content).toContain('.entry-content')
+    expect(read(path.join(scssDir, '_reset.scss'))).toContain('.skip-link')
+
+    for (const file of fs.readdirSync(scssDir).filter((name) => name.endsWith('.scss'))) {
+      const css = stripComments(read(path.join(scssDir, file)))
+      for (const gone of [
+        '.site-main',
+        '.main-navigation',
+        '.menu-toggle',
+        '.site-info',
+        '.site-branding',
+      ]) {
+        expect(css.includes(gone), `${file} contains ${gone}`).toBe(false)
       }
     }
   })

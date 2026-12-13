@@ -25,8 +25,6 @@ use StrataWP\Components\Blocks;
 use StrataWP\Components\BlockStyles;
 use StrataWP\Components\Performance;
 use StrataWP\Components\Fonts;
-use StrataBasic\Components\Navigation;
-use StrataBasic\Components\Customizer;
 use StrataBasic\Components\WooCommerceIntegration;
 
 /**
@@ -42,8 +40,6 @@ function strata_store_init(): void {
 			new BlockStyles(),
 			new Performance(),
 			new Fonts(),
-			new Navigation(),
-			new Customizer(),
 			new WooCommerceIntegration(),
 		)
 	);
@@ -159,6 +155,10 @@ function strata_store_register_pattern_categories(): void {
 	register_block_pattern_category(
 		'strata-store-pricing',
 		array( 'label' => __( 'Pricing', 'strata-store' ) )
+	);
+	register_block_pattern_category(
+		'woocommerce',
+		array( 'label' => __( 'Shop', 'strata-store' ) )
 	);
 }
 

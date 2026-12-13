@@ -3,6 +3,11 @@ import fs from 'fs-extra'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { THEME_DIRS } from './test-utils/scss'
+import {
+  firstBlockAttributes,
+  hasLogoBesideTitle,
+  unlockedTemplateBlocks,
+} from './test-utils/markup'
 
 /**
  * Pattern markup checks shared by the six themes (three examples and their
@@ -53,6 +58,21 @@ export const DARK_FULL_COPIES: string[] = [
   'pricing-four-columns',
   'testimonials',
   'testimonials-image',
+]
+
+/** Copy-heavy sections whose structure is fixed: editors change text, links and images only. */
+export const CONTENT_ONLY_PATTERNS: string[] = [
+  'hero-one-column',
+  'hero-two-columns',
+  'cta-button',
+  'cta-stacked',
+  'boxes-two',
+  'boxes-three',
+  'testimonials',
+  'testimonials-image',
+  'pricing-two-columns',
+  'pricing-three-columns',
+  'pricing-four-columns',
 ]
 
 const SECTION_BLOCK_TYPES = ['core/group', 'core/columns', 'core/column']
@@ -374,11 +394,125 @@ describe.each(THEME_DIRS)('$label markup', ({ label, dir }) => {
   })
 })
 
+/** The pattern categories WordPress core registers and the themes use as they are. */
+export const CORE_PATTERN_CATEGORIES: string[] = [
+  'call-to-action',
+  'featured',
+  'footer',
+  'header',
+  'posts',
+  'testimonials',
+]
+
+/** The docblock headers of every pattern under `patterns/`, subfolders included. */
+export function patternHeaders(
+  dir: string
+): Array<{ file: string; headers: Record<string, string> }> {
+  const walk = (d: string): string[] =>
+    fs.readdirSync(d, { withFileTypes: true }).flatMap((entry) => {
+      const full = path.join(d, entry.name)
+      return entry.isDirectory() ? walk(full) : [full]
+    })
+  const root = path.join(dir, 'patterns')
+  if (!fs.existsSync(root)) return []
+  return walk(root)
+    .filter((file) => file.endsWith('.php'))
+    .sort()
+    .map((file) => {
+      const source = read(file)
+      const docblock = /\/\*\*(.*?)\*\//s.exec(source)?.[1] ?? ''
+      const headers: Record<string, string> = {}
+      for (const m of docblock.matchAll(/^\s*\*\s*([A-Za-z][A-Za-z ]*?):\s*(.+?)\s*$/gm)) {
+        headers[m[1]] = m[2]
+      }
+      return { file: path.relative(dir, file), headers }
+    })
+}
+
+describe.each(THEME_DIRS)('$label pattern headers', ({ label, dir }) => {
+  it(`${label} registers every pattern category it uses`, () => {
+    const functions = read(path.join(dir, 'functions.php'))
+    const registered = [
+      ...functions.matchAll(/register_block_pattern_category\(\s*'([^']+)'/g),
+    ].map((m) => m[1])
+    for (const { file, headers } of patternHeaders(dir)) {
+      for (const slug of (headers.Categories ?? '')
+        .split(',')
+        .map((c) => c.trim())
+        .filter(Boolean)) {
+        const known = CORE_PATTERN_CATEGORIES.includes(slug) || registered.includes(slug)
+        expect(known, `${file} uses the unregistered category ${slug}`).toBe(true)
+      }
+    }
+  })
+
+  it(`${label} offers the page patterns as new-page starters`, () => {
+    const headers = patternHeaders(dir)
+    for (const name of ['page-home', 'page-about', 'page-pricing']) {
+      const found = headers.find((h) => h.file === path.join('patterns', `${name}.php`))
+      expect(found, `${name}.php exists`).toBeDefined()
+      expect(found?.headers['Block Types'], `${name} Block Types`).toBe('core/post-content')
+      expect(found?.headers['Post Types'], `${name} Post Types`).toBe('page')
+    }
+  })
+
+  it(`${label} templates and parts only embed patterns the editor can resolve there`, () => {
+    const headers = patternHeaders(dir)
+    const byPostType = (slug: string) =>
+      headers.find((h) => h.headers.Slug === slug)?.headers['Post Types']
+    for (const [folder, postType] of [
+      ['templates', 'wp_template'],
+      ['parts', 'wp_template_part'],
+    ]) {
+      const root = path.join(dir, folder)
+      for (const name of fs.readdirSync(root).filter((f) => f.endsWith('.html'))) {
+        const html = read(path.join(root, name))
+        for (const m of html.matchAll(/<!-- wp:pattern \{"slug":"([^"]+)"/g)) {
+          const types = byPostType(m[1])
+          if (types === undefined) continue
+          const allowed = types.split(',').map((t) => t.trim())
+          expect(
+            allowed,
+            `${folder}/${name} embeds ${m[1]}, whose Post Types (${types}) exclude ${postType}`
+          ).toContain(postType)
+        }
+      }
+    }
+  })
+})
+
 describe('packaging', () => {
   it('release zip and deploy ship styles/', () => {
     const release = read(path.join(repoRoot, '.github', 'workflows', 'release-theme.yml'))
     expect(release).toContain('"${THEME_DIR}"/styles')
     const deploy = read(path.join(repoRoot, 'packages', 'cli', 'src', 'utils', 'deploy-config.ts'))
     expect(deploy).toContain("'styles/**'")
+  })
+})
+
+describe.each(THEME_DIRS)('$label header logo', ({ label, dir }) => {
+  it(`${label} header patterns show the site logo beside the title`, () => {
+    const source = read(path.join(dir, 'patterns', 'header-default.php'))
+    expect(hasLogoBesideTitle(source)).toBe(true)
+    expect(source).toContain('<!-- wp:site-logo {"width":48} /-->')
+  })
+})
+
+describe.each(THEME_DIRS)('$label locks', ({ label, dir }) => {
+  it(`${label} templates lock the header, footer, title and content`, () => {
+    const templates = path.join(dir, 'templates')
+    for (const file of fs.readdirSync(templates).filter((f) => f.endsWith('.html'))) {
+      expect(unlockedTemplateBlocks(read(path.join(templates, file))), file).toEqual([])
+    }
+  })
+
+  it(`${label} copy sections are content-only`, () => {
+    for (const name of CONTENT_ONLY_PATTERNS) {
+      const slugs = [name, ...(DARK_FULL_COPIES.includes(name) ? [`${name}-dark`] : [])]
+      for (const slug of slugs) {
+        const markup = markupOf(read(path.join(dir, 'patterns', `${slug}.php`)))
+        expect(firstBlockAttributes(markup).templateLock, slug).toBe('contentOnly')
+      }
+    }
   })
 })

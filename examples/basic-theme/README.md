@@ -1,12 +1,12 @@
 # StrataWP Basic Theme
 
-A professional Block Theme (FSE) built on the Frost design system, showcasing the StrataWP framework with modern development tools. Perfect for blogs, business sites, and learning StrataWP.
+A professional Block Theme (FSE) built on the StrataWP design system, showcasing the StrataWP framework with modern development tools. Perfect for blogs, business sites, and learning StrataWP.
 
 ## Features
 
-### Frost Design System Integration
+### StrataWP Design System
 
-- Built on WP Engine's Frost theme foundation
+- Built on the theme's design system
 - 50 professional patterns (headers, footers, heroes, CTAs, testimonials, pricing tables)
 - Light and dark mode variants
 - Responsive design system with fluid typography
@@ -54,7 +54,7 @@ A professional Block Theme (FSE) built on the Frost design system, showcasing th
 
 ### Patterns (50)
 
-All patterns from Frost theme, adapted for StrataWP:
+The bundled patterns:
 
 - **Headers**: default, notification bar (+ dark variants)
 - **Footers**: default, mega, stacked, three-columns (+ dark variants)
@@ -144,7 +144,7 @@ pnpm build  # Build for production
 
 ```
 basic-theme/
-├── theme.json              # Design system v3 (Frost-based)
+├── theme.json              # Design system v3
 ├── style.css               # Theme metadata
 ├── functions.php           # Theme setup + Vite integration
 ├── templates/              # Block templates (9 HTML files)
@@ -175,7 +175,6 @@ basic-theme/
 │   │   ├── _typography.scss
 │   │   ├── _base.scss     # Shared with the editor canvas
 │   │   ├── editor.scss    # Editor canvas entry
-│   │   ├── _navigation.scss
 │   │   ├── _utilities.scss
 │   │   └── ...
 │   └── js/                # TypeScript/JavaScript
@@ -225,7 +224,7 @@ This theme currently reports **0 errors and 0 warnings** in the StrataWP theme r
 
 ## Credits
 
-- **Design System**: Built on [Frost](https://frostwp.com/) by WP Engine
+- **Design System**: StrataWP
 - **Framework**: StrataWP by Jon Imms
 - **Inspired by**: a prior-art WordPress starter theme (GPL), Next.js, Vite
 

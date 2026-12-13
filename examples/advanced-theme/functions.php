@@ -27,8 +27,6 @@ use StrataWP\Components\Blocks;
 use StrataWP\Components\BlockStyles;
 use StrataWP\Components\Performance;
 use StrataWP\Components\Fonts;
-use StrataAdvanced\Components\Navigation;
-use StrataAdvanced\Components\Customizer;
 use StrataAdvanced\Components\AdvancedLayouts;
 use StrataAdvanced\Components\MetaBoxes;
 
@@ -45,8 +43,6 @@ function strata_advanced_init(): void {
 			new BlockStyles(),
 			new Performance(),
 			new Fonts(),
-			new Navigation(),
-			new Customizer(),
 			new AdvancedLayouts(),
 			new MetaBoxes(),
 		)
@@ -148,3 +144,19 @@ function strata_advanced_activate(): void {
 }
 
 add_action( 'after_switch_theme', 'strata_advanced_activate' );
+
+/**
+ * Register pattern categories used by the bundled patterns
+ */
+function strata_advanced_register_pattern_categories(): void {
+	register_block_pattern_category(
+		'strata-advanced-page',
+		array( 'label' => __( 'Pages', 'strata-advanced' ) )
+	);
+	register_block_pattern_category(
+		'strata-advanced-pricing',
+		array( 'label' => __( 'Pricing', 'strata-advanced' ) )
+	);
+}
+
+add_action( 'init', 'strata_advanced_register_pattern_categories' );

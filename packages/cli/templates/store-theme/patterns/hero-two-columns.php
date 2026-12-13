@@ -5,7 +5,7 @@
  * Categories: featured
  */
 ?>
-<!-- wp:group {"align":"wide","layout":{"type":"default"}} -->
+<!-- wp:group {"align":"wide","layout":{"type":"default"},"templateLock":"contentOnly"} -->
 <div class="wp-block-group alignwide">
 	<!-- wp:columns {"verticalAlignment":"center","className":"is-style-columns-reverse"} -->
 	<div class="wp-block-columns are-vertically-aligned-center is-style-columns-reverse">

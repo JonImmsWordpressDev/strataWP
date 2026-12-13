@@ -2,11 +2,11 @@
 /**
  * Title: Pricing table with heading, list, buttons.
  * Slug: strata-basic/pricing-four-columns-dark
- * Categories: frost-pricing
+ * Categories: strata-basic-pricing
  * Inserter: no
  */
 ?>
-<!-- wp:group {"align":"wide","layout":{"type":"default"}} -->
+<!-- wp:group {"align":"wide","layout":{"type":"default"},"templateLock":"contentOnly"} -->
 <div class="wp-block-group alignwide">
 	<!-- wp:columns -->
 	<div class="wp-block-columns">

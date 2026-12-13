@@ -2,10 +2,10 @@
 /**
  * Title: Pricing table with heading, list, buttons.
  * Slug: strata-basic/pricing-two-columns-main
- * Categories: frost-pricing
+ * Categories: strata-basic-pricing
  */
 ?>
-<!-- wp:group {"align":"wide","layout":{"type":"constrained","wideSize":"800px"}} -->
+<!-- wp:group {"align":"wide","layout":{"type":"constrained","wideSize":"800px"},"templateLock":"contentOnly"} -->
 <div class="wp-block-group alignwide">
 	<!-- wp:columns -->
 	<div class="wp-block-columns">

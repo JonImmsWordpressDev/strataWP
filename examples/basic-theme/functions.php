@@ -30,8 +30,6 @@ use StrataWP\Components\CriticalCss;
 use StrataWP\Components\Fonts;
 use StrataWP\Components\Icons;
 use StrataWP\Components\Updates;
-use StrataBasic\Components\Navigation;
-use StrataBasic\Components\Customizer;
 
 /**
  * Initialize the theme
@@ -51,8 +49,6 @@ function strata_basic_init(): void {
 			new Fonts(),
 			new Icons(),
 			new Updates( 'JonImmsWordpressDev/strataWP', 'strata-basic.zip' ),
-			new Navigation(),
-			new Customizer(),
 		)
 	);
 
@@ -175,18 +171,17 @@ function strata_basic_activate(): void {
 add_action( 'after_switch_theme', 'strata_basic_activate' );
 
 /**
- * Register block pattern categories used by this theme.
+ * Register pattern categories used by the bundled patterns
  */
-add_action(
-	'init',
-	function () {
-		register_block_pattern_category(
-			'frost-page',
-			array( 'label' => __( 'Pages', 'strata-basic' ) )
-		);
-		register_block_pattern_category(
-			'frost-pricing',
-			array( 'label' => __( 'Pricing', 'strata-basic' ) )
-		);
-	}
-);
+function strata_basic_register_pattern_categories(): void {
+	register_block_pattern_category(
+		'strata-basic-page',
+		array( 'label' => __( 'Pages', 'strata-basic' ) )
+	);
+	register_block_pattern_category(
+		'strata-basic-pricing',
+		array( 'label' => __( 'Pricing', 'strata-basic' ) )
+	);
+}
+
+add_action( 'init', 'strata_basic_register_pattern_categories' );

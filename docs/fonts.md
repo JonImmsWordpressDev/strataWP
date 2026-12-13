@@ -188,7 +188,6 @@ $theme = new Theme([
     new Blocks(),
     new Performance(),
     // new Fonts(), // Disabled - using self-hosted fonts
-    new Navigation(),
 ]);
 ```
 

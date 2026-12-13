@@ -398,7 +398,7 @@ describe('@stratawp/mcp theme review tools', () => {
     }
     expect(report.summary.errors).toBe(0)
     expect(report.passed).toBe(true)
-    expect(report.themeType).toBe('hybrid')
+    expect(report.themeType).toBe('block')
     expect(Array.isArray(report.findings)).toBe(true)
     expect(report.disclaimer).toContain('approximates')
   })
@@ -451,7 +451,7 @@ describe('@stratawp/mcp theme review tools', () => {
       name: 'detect_theme_type',
       arguments: { themeDir: BASIC_THEME_DIR },
     })
-    expect(result.structuredContent).toEqual({ themeType: 'hybrid', typeSource: 'detected' })
+    expect(result.structuredContent).toEqual({ themeType: 'block', typeSource: 'detected' })
   })
 
   it('review_theme rejects a themeDir of the wrong type', async () => {
