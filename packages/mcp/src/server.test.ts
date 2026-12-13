@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -73,6 +73,7 @@ describe('@stratawp/mcp server tools', () => {
     const { tools } = await client.listTools()
     const names = tools.map((t) => t.name).sort()
     expect(names).toEqual([
+      'bake_plan',
       'capture_screenshots',
       'detect_theme_type',
       'review_theme',
@@ -582,5 +583,71 @@ describe('@stratawp/mcp capture_screenshots tool', () => {
     })
     expect(res.isError).toBe(true)
     expect(JSON.stringify(res.content)).toMatch(/is not reachable/)
+  })
+})
+
+describe('@stratawp/mcp bake_plan tool', () => {
+  const snapshot = {
+    readerVersion: 1 as const,
+    site: { homeUrl: 'https://example.com', wpVersion: '6.7', activeStylesheet: 'demo' },
+    theme: 'demo',
+    templates: [],
+    globalStyles: null,
+    navigation: [],
+    syncedPatterns: [],
+    otherThemes: [],
+  }
+
+  async function themeWith(environments: Record<string, unknown>): Promise<string> {
+    const dir = join(await tempDir(), 'demo')
+    await mkdir(dir, { recursive: true })
+    await writeFile(
+      join(dir, '.stratawp-deploy.json'),
+      JSON.stringify({ version: '1.0', environments, defaults: {} })
+    )
+    return dir
+  }
+
+  it('returns the plan for a local environment', async () => {
+    const themeDir = await themeWith({ local: { type: 'local', wpCli: 'wp' } })
+    const slugs: string[] = []
+    const { client } = await connect(undefined, {
+      readSite: async (_env, slug) => {
+        slugs.push(slug)
+        return snapshot
+      },
+    })
+    const res = await client.callTool({
+      name: 'bake_plan',
+      arguments: { themeDir, environment: 'local', only: ['templates'] },
+    })
+    expect(res.isError).toBeFalsy()
+    expect(slugs).toEqual(['demo'])
+    const plan = res.structuredContent as { driftCount: number; environment: string }
+    expect(plan.driftCount).toBe(0)
+    expect(plan.environment).toBe('local')
+    expect((res.content as Array<{ text: string }>)[0]?.text).toContain('local')
+  })
+
+  it('refuses ssh environments without reading the site', async () => {
+    const themeDir = await themeWith({
+      prod: { type: 'ssh', host: 'example.com', username: 'u', remotePath: '/x' },
+    })
+    let called = 0
+    const { client } = await connect(undefined, {
+      readSite: async () => {
+        called++
+        return snapshot
+      },
+    })
+    const res = await client.callTool({
+      name: 'bake_plan',
+      arguments: { themeDir, environment: 'prod' },
+    })
+    expect(res.isError).toBe(true)
+    expect((res.content as Array<{ text: string }>)[0]?.text).toMatch(
+      /only reads local environments/
+    )
+    expect(called).toBe(0)
   })
 })

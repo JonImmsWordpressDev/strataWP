@@ -9,13 +9,15 @@
  * The review tools (`review_theme`, `detect_theme_type`) are read-only wrappers over
  * `@stratawp/theme-review`.
  *
+ * The `bake_plan` tool reads a local site's Site Editor items through WP-CLI and reports drift against the theme files; it refuses non-local environments so an agent never opens an SSH session.
+ *
  * The `capture_screenshots` tool drives headless Chromium over the given site and returns images in memory; it writes no files.
  *
  * Tools never call process.exit and never write to stdout (the JSON-RPC
  * channel) — diagnostics, if any, go to stderr.
  */
 import { mkdir, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
   generateBlock,
@@ -24,6 +26,16 @@ import {
   generateTemplate,
   type GenerateResult,
 } from '@stratawp/cli/generators'
+import {
+  BakeError,
+  buildPlan,
+  fileCommittedAt,
+  formatPlanText,
+  loadBakeEnvironment,
+  readManifest,
+  readSite,
+  type OnlyKind,
+} from '@stratawp/cli/bake'
 import {
   detectTheme,
   exitCodeFor,
@@ -85,6 +97,7 @@ export const MAX_WIDTHS_PER_CALL = 2
 /** Test seam: lets tests replace the browser-backed capture. */
 export interface ToolDeps {
   capturePages?: (options: CaptureOptions) => Promise<CaptureResult>
+  readSite?: typeof readSite
 }
 
 /**
@@ -274,6 +287,92 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
             { type: 'text' as const, text: error instanceof Error ? error.message : String(error) },
           ],
         }
+      }
+    }
+  )
+
+  const planItemSchema = z.object({
+    key: z.string(),
+    kind: z.enum(['template', 'part', 'styles']),
+    slug: z.string().nullable(),
+    file: z.string(),
+    classification: z.object({
+      status: z.enum(['in-step', 'bake', 'clear', 'conflict', 'skipped']),
+      basis: z.enum(['equal', 'manifest', 'first-contact']),
+      suggested: z.boolean(),
+      reason: z.string(),
+    }),
+    dbModifiedGmt: z.string(),
+    fileCommittedAt: z.string().nullable(),
+    references: z.array(z.any()),
+    origin: z.string().nullable(),
+    plugin: z.string().nullable(),
+  })
+
+  server.registerTool(
+    'bake_plan',
+    {
+      title: "Plan a bake: compare a local site's Site Editor edits with the theme files",
+      description:
+        'Read-only. Reads Site Editor templates, template parts and Global Styles from a LOCAL environment (type "local" in the theme\'s deploy config, read through WP-CLI) and reports how they differ from the theme files. It only reads local environments: for remote sites run `stratawp bake:plan <env>` yourself. It writes nothing to the site or the theme.',
+      inputSchema: {
+        themeDir: z.string().describe('Absolute path to the theme directory'),
+        environment: z.string().describe('Name of a deploy environment of type "local"'),
+        only: z
+          .array(z.enum(['templates', 'parts', 'styles']))
+          .optional()
+          .describe('Limit the plan to these kinds; defaults to all'),
+      },
+      outputSchema: {
+        environment: z.string(),
+        theme: z.string(),
+        site: z.object({
+          homeUrl: z.string(),
+          wpVersion: z.string(),
+          activeStylesheet: z.string(),
+        }),
+        items: z.array(planItemSchema),
+        notBaked: z.array(z.object({ kind: z.literal('synced-pattern'), title: z.string() })),
+        otherThemes: z.array(z.object({ type: z.string(), slug: z.string(), theme: z.string() })),
+        openMenus: z.array(
+          z.object({ id: z.number(), title: z.string(), inlinedInto: z.array(z.string()) })
+        ),
+        driftCount: z.number(),
+        warnings: z.array(z.string()),
+      },
+    },
+    async ({ themeDir, environment, only }) => {
+      try {
+        const env = await loadBakeEnvironment(themeDir, environment)
+        if (env.kind !== 'local') {
+          return {
+            isError: true,
+            content: [
+              {
+                type: 'text' as const,
+                text: 'bake_plan only reads local environments; run `stratawp bake:plan <env>` yourself for remote sites',
+              },
+            ],
+          }
+        }
+        const snapshot = await (deps.readSite ?? readSite)(env, basename(themeDir))
+        const manifest = await readManifest(themeDir)
+        const plan = await buildPlan({
+          environment,
+          themeDir,
+          snapshot,
+          manifest,
+          only: only as OnlyKind[] | undefined,
+          committedAt: (rel) => fileCommittedAt(themeDir, rel),
+        })
+        return {
+          structuredContent: { ...plan },
+          content: [{ type: 'text' as const, text: formatPlanText(plan) }],
+        }
+      } catch (error) {
+        const text =
+          error instanceof BakeError || error instanceof Error ? error.message : String(error)
+        return { isError: true, content: [{ type: 'text' as const, text }] }
       }
     }
   )

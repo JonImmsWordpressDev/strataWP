@@ -80,7 +80,7 @@ pnpm dev           # Start Vite dev server on port 3000
 - **packages/theme-review**: Theme review checks and theme-type detection (`pnpm review`)
 - **packages/headless**: REST API client, React hooks, Next.js utilities
 - **packages/create-stratawp**: Theme creation CLI (bundled templates)
-- **packages/mcp**: MCP server exposing generators, the component catalog and read-only review and screenshot tools
+- **packages/mcp**: MCP server exposing generators, the component catalog and read-only review, screenshot and `bake_plan` tools (`bake_plan` reads local sites only; it never opens an SSH session)
 - **plugins/strata-advanced-content**: Companion plugin that registers the advanced theme's portfolio, team, testimonial and case-study content types (themes must not register content types; the review's THEME-010 flags it). A byte-identical copy is bundled at `packages/cli/templates/plugins/strata-advanced-content`, and `create-stratawp` offers to copy it into a linked WordPress site. Edit the `plugins/` copy and mirror it to the bundled one (a test enforces they match)
 - **examples/**: Production-ready theme examples (basic, advanced, store)
 
@@ -778,7 +778,7 @@ pnpm review      # Theme review (zero errors required on all StrataWP themes)
 pnpm mcp:docs    # Start the docs MCP server (search/read repo documentation over stdio)
 ```
 
-The docs MCP server (`scripts/mcp-docs-server.mjs`) is dependency-free and exposes `stratawp_docs_list`, `stratawp_docs_search`, and `stratawp_docs_read` tools. Register it in any MCP client with `{ "command": "node", "args": ["scripts/mcp-docs-server.mjs"] }`. It complements the `@stratawp/mcp` package (`packages/mcp`), which exposes the framework's generators and component catalog as MCP tools/resources, plus read-only `review_theme`, `detect_theme_type` and `capture_screenshots` tools.
+The docs MCP server (`scripts/mcp-docs-server.mjs`) is dependency-free and exposes `stratawp_docs_list`, `stratawp_docs_search`, and `stratawp_docs_read` tools. Register it in any MCP client with `{ "command": "node", "args": ["scripts/mcp-docs-server.mjs"] }`. It complements the `@stratawp/mcp` package (`packages/mcp`), which exposes the framework's generators and component catalog as MCP tools/resources, plus read-only `review_theme`, `detect_theme_type`, `capture_screenshots` and `bake_plan` (local sites only) tools.
 
 ### Contract-First Workflow
 

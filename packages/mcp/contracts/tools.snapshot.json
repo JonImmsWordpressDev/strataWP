@@ -1,5 +1,210 @@
 [
   {
+    "name": "bake_plan",
+    "description": "Read-only. Reads Site Editor templates, template parts and Global Styles from a LOCAL environment (type \"local\" in the theme's deploy config, read through WP-CLI) and reports how they differ from the theme files. It only reads local environments: for remote sites run `stratawp bake:plan <env>` yourself. It writes nothing to the site or the theme.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "themeDir": {
+          "type": "string",
+          "description": "Absolute path to the theme directory"
+        },
+        "environment": {
+          "type": "string",
+          "description": "Name of a deploy environment of type \"local\""
+        },
+        "only": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["templates", "parts", "styles"]
+          },
+          "description": "Limit the plan to these kinds; defaults to all"
+        }
+      },
+      "required": ["themeDir", "environment"],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "environment": {
+          "type": "string"
+        },
+        "theme": {
+          "type": "string"
+        },
+        "site": {
+          "type": "object",
+          "properties": {
+            "homeUrl": {
+              "type": "string"
+            },
+            "wpVersion": {
+              "type": "string"
+            },
+            "activeStylesheet": {
+              "type": "string"
+            }
+          },
+          "required": ["homeUrl", "wpVersion", "activeStylesheet"],
+          "additionalProperties": false
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["template", "part", "styles"]
+              },
+              "slug": {
+                "type": ["string", "null"]
+              },
+              "file": {
+                "type": "string"
+              },
+              "classification": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["in-step", "bake", "clear", "conflict", "skipped"]
+                  },
+                  "basis": {
+                    "type": "string",
+                    "enum": ["equal", "manifest", "first-contact"]
+                  },
+                  "suggested": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": ["status", "basis", "suggested", "reason"],
+                "additionalProperties": false
+              },
+              "dbModifiedGmt": {
+                "type": "string"
+              },
+              "fileCommittedAt": {
+                "type": ["string", "null"]
+              },
+              "references": {
+                "type": "array"
+              },
+              "origin": {
+                "type": ["string", "null"]
+              },
+              "plugin": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": [
+              "key",
+              "kind",
+              "slug",
+              "file",
+              "classification",
+              "dbModifiedGmt",
+              "fileCommittedAt",
+              "references",
+              "origin",
+              "plugin"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "notBaked": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "synced-pattern"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "title"],
+            "additionalProperties": false
+          }
+        },
+        "otherThemes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "theme": {
+                "type": "string"
+              }
+            },
+            "required": ["type", "slug", "theme"],
+            "additionalProperties": false
+          }
+        },
+        "openMenus": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "number"
+              },
+              "title": {
+                "type": "string"
+              },
+              "inlinedInto": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": ["id", "title", "inlinedInto"],
+            "additionalProperties": false
+          }
+        },
+        "driftCount": {
+          "type": "number"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "environment",
+        "theme",
+        "site",
+        "items",
+        "notBaked",
+        "otherThemes",
+        "openMenus",
+        "driftCount",
+        "warnings"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
     "name": "capture_screenshots",
     "description": "Opens a running WordPress site in headless Chromium and returns viewport-sized PNG screenshots (not full-page) as image content. Read-only: it sends GET requests to the site and writes no files. Limits: at most 6 images per call (routes x widths) and at most 2 widths. Defaults: routes \"/\" and a 404 page; widths 1280 and 390. The site must already be running (for example wp-env on http://localhost:8888). Any http(s) URL is accepted, not only localhost (including remote and LAN hosts); the site's own redirects are followed.",
     "inputSchema": {
