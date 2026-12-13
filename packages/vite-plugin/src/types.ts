@@ -115,6 +115,15 @@ export interface BlockOptions {
    * @default false
    */
   exportTypes?: boolean | string
+
+  /**
+   * The theme's block-editor script entry, compiled to `dist/editor/editor.js`
+   * (with `editor.asset.php`) as a classic script with `@wordpress/*` and React
+   * read from WordPress's globals. Skipped when the file does not exist; pass
+   * `false` to turn it off.
+   * @default 'src/js/editor.ts'
+   */
+  editorScript?: string | false
 }
 
 /**
