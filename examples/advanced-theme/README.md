@@ -179,7 +179,8 @@ advanced-theme/
 │   │   ├── _variables.scss
 │   │   ├── _reset.scss
 │   │   ├── _typography.scss
-│   │   ├── _forms.scss
+│   │   ├── _base.scss     # Shared with the editor canvas
+│   │   ├── editor.scss    # Editor canvas entry
 │   │   ├── _navigation.scss
 │   │   ├── _utilities.scss
 │   │   └── ...

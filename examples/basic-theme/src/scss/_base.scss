@@ -1,0 +1,108 @@
+/**
+ * Shared base styles
+ *
+ * Loaded on the front end (main.scss) and in the editor canvas
+ * (editor.scss). Every selector sits inside :where(), so theme.json and
+ * Global Styles always win. Only --wp--* custom properties are used,
+ * because the classic tokens in _variables.scss don't exist in the canvas.
+ * Form controls are scoped to forms, so the editor's own controls inside
+ * the canvas keep their look.
+ */
+
+:where(*),
+:where(*)::before,
+:where(*)::after {
+  box-sizing: border-box;
+}
+
+// Transitions for interactive elements
+:where(a, button, .wp-element-button) {
+  transition: all 0.2s ease-in-out;
+}
+
+:where(form) :where(input:focus, input[type="button"], input[type="submit"], textarea:focus) {
+  transition: all 0.2s ease-in-out;
+}
+
+// Link styling
+:where(a, a:focus, a:hover, a:not(.wp-element-button)) {
+  text-decoration-thickness: 1px;
+}
+
+// Strong/bold elements
+:where(b, strong, th) {
+  font-weight: var(--wp--custom--font-weight--medium);
+}
+
+// Mark/highlight styling
+:where(mark) {
+  background: var(--wp--preset--color--primary);
+  color: var(--wp--preset--color--base);
+  padding: 0 0.25em;
+}
+
+// Forms
+:where(form) :where(input, select, textarea) {
+  background-color: var(--wp--preset--color--base);
+  border: 1px solid var(--wp--preset--color--contrast);
+  color: var(--wp--preset--color--contrast);
+  font-family: inherit;
+  font-size: var(--wp--preset--font-size--medium);
+  line-height: var(--wp--custom--line-height--body);
+  padding: 10px 20px;
+  width: 100%;
+}
+
+:where(form) :where(input:focus, textarea:focus) {
+  background-color: var(--wp--preset--color--neutral);
+}
+
+:where(form) :where(input:focus-visible, textarea:focus-visible) {
+  outline: 2px solid var(--wp--preset--color--primary);
+  outline-offset: 2px;
+}
+
+:where(form) :where(input[type="checkbox"], input[type="image"], input[type="radio"]) {
+  width: auto;
+}
+
+:where(form)
+  :where(
+    input[type="button"],
+    input[type="email"],
+    input[type="search"],
+    input[type="submit"],
+    input[type="text"],
+    textarea
+  ) {
+  -webkit-appearance: none;
+}
+
+:where(form) :where(input, textarea)::placeholder {
+  color: var(--wp--preset--color--contrast);
+  font-size: var(--wp--preset--font-size--small);
+  opacity: 0.5;
+}
+
+// Code. The pre rules skip the code and preformatted blocks, which
+// theme.json styles.
+:where(code) {
+  font-size: 0.875em;
+}
+
+:where(pre:not(.wp-block-code, .wp-block-preformatted)) {
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+
+:where(pre code) {
+  padding: 0;
+  background: none;
+}
+
+// Inline code, after `pre code` so it still wins inside a plain pre
+:where(*:not(.wp-block-code) > code) {
+  background-color: var(--wp--preset--color--neutral);
+  font-size: var(--wp--preset--font-size--small);
+  padding: 5px 8px;
+}

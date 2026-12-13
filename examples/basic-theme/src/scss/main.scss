@@ -7,15 +7,14 @@
 // Variables & CSS Custom Properties
 @use 'variables' as *;
 
+// Shared with the editor canvas
+@use 'base';
+
 // Base & Reset
 @use 'reset' as *;
 
 // Typography
 @use 'typography' as *;
-
-
-// Forms
-@use 'forms' as *;
 
 // Layout Components
 @use 'header' as *;

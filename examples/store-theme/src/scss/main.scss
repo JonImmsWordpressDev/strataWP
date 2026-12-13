@@ -8,14 +8,14 @@
 // Variables & CSS Custom Properties
 @import 'variables';
 
+// Shared with the editor canvas
+@import 'base';
+
 // Base & Reset
 @import 'reset';
 
 // Typography
 @import 'typography';
-
-// Forms
-@import 'forms';
 
 // Layout Components
 @import 'header';

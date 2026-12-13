@@ -1,48 +1,11 @@
 /**
  * Reset & Base Styles
+ *
+ * Front end only. Rules shared with the editor canvas live in _base.scss.
  */
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
 
 html {
   scroll-behavior: smooth;
-}
-
-// Transitions for interactive elements
-a,
-button,
-input:focus,
-input[type="button"],
-input[type="submit"],
-textarea:focus,
-.wp-element-button {
-  transition: all 0.2s ease-in-out;
-}
-
-// Link styling
-a,
-a:focus,
-a:hover,
-a:not(.wp-element-button) {
-  text-decoration-thickness: 1px;
-}
-
-// Strong/bold elements
-b,
-strong,
-th {
-  font-weight: var(--wp--custom--font-weight--medium);
-}
-
-// Mark/highlight styling
-mark {
-  background: var(--wp--preset--color--primary);
-  color: var(--wp--preset--color--base);
-  padding: 0 0.25em;
 }
 
 body {

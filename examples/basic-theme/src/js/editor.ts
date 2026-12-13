@@ -4,7 +4,7 @@
  * Scripts for the Gutenberg editor
  */
 
-import '../css/editor.css'
+import '../scss/editor.scss'
 
 // Register block variations, patterns, or editor customizations here
 
