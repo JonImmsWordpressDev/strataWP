@@ -175,4 +175,21 @@ describe.each(THEME_DIRS)('$label', ({ label, dir }) => {
     expect(preRule, 'a :where(pre:not(.wp-block-code, .wp-block-preformatted)) rule').toBeDefined()
     expect(preRule?.props).toContain('overflow-x')
   })
+
+  // The link underline is 1px. The rule needs 0,1,1 to beat the
+  // `text-decoration` shorthand (theme.json `elements.link` at 0,1,0, or a
+  // front-end `a` rule), which resets the thickness to `auto`. A zero-
+  // specificity `_base` rule can't, so it lives in theme.json `styles.css`,
+  // which loads on the front end and, prefixed, in the canvas.
+  it(`${label} keeps link underlines at 1px through theme.json, not the base`, () => {
+    const css = fs.readJsonSync(path.join(dir, 'theme.json')).styles?.css
+    expect(typeof css, 'theme.json styles.css').toBe('string')
+    const linkRule = topLevelRules(css).find((rule) => rule.selectors.includes(':root a'))
+    expect(linkRule, 'a :root a rule in styles.css').toBeDefined()
+    expect(linkRule?.body.replace(/\s+/g, '')).toContain('text-decoration-thickness:1px')
+
+    for (const rule of baseRules()) {
+      expect(rule.props, rule.selectors.join(', ')).not.toContain('text-decoration-thickness')
+    }
+  })
 })

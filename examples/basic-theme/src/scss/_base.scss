@@ -24,10 +24,8 @@
   transition: all 0.2s ease-in-out;
 }
 
-// Link styling
-:where(a, a:focus, a:hover, a:not(.wp-element-button)) {
-  text-decoration-thickness: 1px;
-}
+// The 1px link underline lives in theme.json styles.css. It needs 0,1,1
+// to beat the text-decoration shorthand, which resets the thickness.
 
 // Strong/bold elements
 :where(b, strong, th) {
