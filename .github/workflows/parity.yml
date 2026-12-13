@@ -86,8 +86,40 @@ jobs:
       - name: Start WordPress (wp-env)
         run: pnpm exec wp-env start
 
+      # On a fresh site with WooCommerce (store-theme), the first WP-CLI request
+      # runs WooCommerce's first-run setup and the theme switch does not stick:
+      # on WordPress 6.7 the default theme stays active, and the latest
+      # WooCommerce switches the site to its own theme. A second activation
+      # works, so activate, check, and retry.
       - name: Activate the theme
-        run: pnpm exec wp-env run cli wp theme activate ${{ matrix.theme }}
+        run: |
+          for attempt in 1 2 3; do
+            pnpm exec wp-env run cli wp theme activate ${{ matrix.theme }}
+            active=$(pnpm exec wp-env run cli wp option get stylesheet 2>/dev/null | tr -d '\r' | sed 's/[[:space:]]*$//' | grep -x '${{ matrix.theme }}' || true)
+            if [ -n "$active" ]; then
+              echo "Active theme: $active (attempt $attempt)"
+              exit 0
+            fi
+            echo "::warning::Attempt $attempt left another theme active; retrying"
+            sleep 5
+          done
+          echo "Activation did not stick after 3 attempts; the next step prints why"
+
+      # A theme that fails to activate still leaves a default theme running, and
+      # the seed and comparison would then measure that theme. Fail loudly, with
+      # WP-CLI debug output that shows why activation did not happen.
+      - name: Verify the active theme
+        run: |
+          active=$(pnpm exec wp-env run cli wp option get stylesheet 2>/dev/null | tr -d '\r' | sed 's/[[:space:]]*$//' | grep -x '${{ matrix.theme }}' || true)
+          if [ -z "$active" ]; then
+            echo "::error::Expected ${{ matrix.theme }} to be the active theme"
+            pnpm exec wp-env run cli wp option get stylesheet || true
+            pnpm exec wp-env run cli wp theme list || true
+            pnpm exec wp-env run cli wp plugin list || true
+            pnpm exec wp-env run cli wp theme activate ${{ matrix.theme }} --debug || true
+            exit 1
+          fi
+          echo "Active theme: $active"
 
       # Same permalink setup as the performance workflow: pretty permalinks
       # plus an .htaccess, which wp-env does not ship.
@@ -101,6 +133,8 @@ jobs:
 
       # The seed must be idempotent: a second run reuses the same pages.
       - name: Seed the parity pages (twice, checking idempotency)
+        env:
+          THEME: ${{ matrix.theme }}
         run: |
           seed() {
             pnpm parity:seed || { echo "Parity seed failed:"; cat e2e/parity/.seeded.txt; exit 1; }
@@ -120,6 +154,10 @@ jobs:
             }
             const ids = (seed) => seed.pages.map((page) => page.id).sort((a, b) => a - b)
             const firstSeed = parse("/tmp/first.txt")
+            if (firstSeed.stylesheet !== process.env.THEME) {
+              console.error("Seed ran against " + firstSeed.stylesheet + ", not " + process.env.THEME)
+              process.exit(1)
+            }
             if (!Array.isArray(firstSeed.pages) || firstSeed.pages.length === 0) {
               console.error("Seed returned no pages on the first run; nothing was seeded")
               process.exit(1)
