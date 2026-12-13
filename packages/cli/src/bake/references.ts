@@ -15,94 +15,124 @@ export interface Reference {
 const COMMENT_RE = /<!--\s+(\/)?wp:([a-z0-9-]+(?:\/[a-z0-9-]+)?)\s*(\{.*?\})?\s*(\/)?-->/g
 const URL_RE = /https?:\/\/[^\s"'<>)\\]+/g
 const IMAGE_BLOCKS = new Set(['image', 'cover', 'media-text'])
+const FILE_BLOCKS = new Set(['file', 'video', 'audio'])
 const SPECIFIC_BLOCKS = new Set(['navigation', 'block', 'template-part', ...IMAGE_BLOCKS])
+const UPLOADS = '/wp-content/uploads/'
 
 const isNumber = (value: unknown): value is number => typeof value === 'number'
 
-function ownUrl(url: string, base: string): boolean {
-  if (!url.startsWith(base)) return false
-  const next = url.charAt(base.length)
+interface Site {
+  host: string
+  path: string
+}
+
+function splitUrl(url: string): { host: string; tail: string } | null {
+  const m = /^https?:\/\/([^/?#]*)(.*)$/i.exec(url)
+  if (!m) return null
+  const host = m[1].toLowerCase().replace(/:(80|443)$/, '')
+  return { host, tail: m[2] }
+}
+
+function parseSite(homeUrl: string): Site {
+  const parts = splitUrl(homeUrl.replace(/\/+$/, ''))
+  return parts ? { host: parts.host, path: parts.tail } : { host: '', path: '' }
+}
+
+function isOwnUrl(url: string, site: Site): boolean {
+  const parts = splitUrl(url)
+  if (!parts || !site.host || parts.host !== site.host) return false
+  if (!parts.tail.startsWith(site.path)) return false
+  const next = parts.tail.charAt(site.path.length)
   return next === '' || next === '/' || next === '?' || next === '#'
 }
 
+function collectStrings(value: unknown, out: string[]): void {
+  if (typeof value === 'string') out.push(value)
+  else if (Array.isArray(value)) value.forEach((v) => collectStrings(v, out))
+  else if (value && typeof value === 'object') {
+    Object.values(value).forEach((v) => collectStrings(v, out))
+  }
+}
+
 export function scanReferences(content: string, homeUrl: string): Reference[] {
-  const base = homeUrl.replace(/\/+$/, '')
+  const site = parseSite(homeUrl)
   const refs: Reference[] = []
-  const stack: Array<{ name: string; image: boolean }> = []
+  // `attachment` marks a block whose own markup carries its attachment's uploads URL
+  const stack: Array<{ name: string; attachment: boolean }> = []
 
   content.split('\n').forEach((text, index) => {
     const line = index + 1
-    let sameLineImage = false
 
-    const rest = text.replace(
-      COMMENT_RE,
-      (_m, closing?: string, name?: string, json?: string, selfClosing?: string) => {
-        const blockName = name as string
-        if (closing) {
-          const at = stack.map((s) => s.name).lastIndexOf(blockName)
-          if (at !== -1) stack.length = at
-          return ' '
+    const scanUrls = (source: string, suppressUploads: boolean): void => {
+      for (const match of source.matchAll(URL_RE)) {
+        const url = match[0].split(/&(?:amp;)?(?:quot|#)/)[0].replace(/[.,;:!?]+$/, '')
+        if (url.includes(UPLOADS)) {
+          if (!suppressUploads)
+            refs.push({ kind: 'uploads-url', line, detail: url, fixable: false })
+        } else if (isOwnUrl(url, site)) {
+          refs.push({ kind: 'site-url', line, detail: url, fixable: true })
         }
-
-        let attrs: Record<string, unknown> = {}
-        if (json) {
-          try {
-            const parsed: unknown = JSON.parse(json)
-            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-              attrs = parsed as Record<string, unknown>
-            }
-          } catch {
-            // malformed attributes: skip them, the line is still scanned for URLs
-          }
-        }
-
-        let image = false
-        if (blockName === 'navigation' && isNumber(attrs.ref)) {
-          refs.push({ kind: 'menu', line, detail: `menu ${attrs.ref}`, fixable: true })
-        } else if (blockName === 'template-part' && typeof attrs.theme === 'string') {
-          refs.push({
-            kind: 'part-theme-attr',
-            line,
-            detail: `theme ${attrs.theme}`,
-            fixable: true,
-          })
-        } else if (IMAGE_BLOCKS.has(blockName) && isNumber(attrs.id)) {
-          image = true
-          sameLineImage = true
-          refs.push({ kind: 'image', line, detail: `image ${attrs.id}`, fixable: false })
-        } else if (blockName === 'block' && attrs.ref !== undefined) {
-          refs.push({
-            kind: 'synced-pattern',
-            line,
-            detail: `pattern ${attrs.ref}`,
-            fixable: false,
-          })
-        } else if (!SPECIFIC_BLOCKS.has(blockName)) {
-          const key = isNumber(attrs.ref) ? 'ref' : isNumber(attrs.id) ? 'id' : null
-          if (key) {
-            refs.push({
-              kind: 'numeric-ref',
-              line,
-              detail: `${key} ${attrs[key]}`,
-              fixable: false,
-            })
-          }
-        }
-
-        if (!selfClosing) stack.push({ name: blockName, image })
-        return ' '
-      }
-    )
-
-    const insideImage = sameLineImage || stack.some((s) => s.image)
-    for (const match of rest.matchAll(URL_RE)) {
-      const url = match[0].replace(/[.,;:!?]+$/, '')
-      if (url.includes('/wp-content/uploads/')) {
-        if (!insideImage) refs.push({ kind: 'uploads-url', line, detail: url, fixable: false })
-      } else if (ownUrl(url, base)) {
-        refs.push({ kind: 'site-url', line, detail: url, fixable: true })
       }
     }
+    const scanOwn = (segment: string): void => {
+      scanUrls(segment, stack.length > 0 && stack[stack.length - 1].attachment)
+    }
+
+    let last = 0
+    for (const m of text.matchAll(COMMENT_RE)) {
+      scanOwn(text.slice(last, m.index))
+      last = (m.index as number) + m[0].length
+      const [, closing, name, json, selfClosing] = m
+      if (closing) {
+        const at = stack.map((s) => s.name).lastIndexOf(name)
+        if (at !== -1) stack.length = at
+        continue
+      }
+
+      let attrs: Record<string, unknown> | null = {}
+      if (json) {
+        try {
+          const parsed: unknown = JSON.parse(json)
+          attrs =
+            parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+              ? (parsed as Record<string, unknown>)
+              : {}
+        } catch {
+          attrs = null // malformed: scan the raw comment text for URLs instead
+        }
+      }
+      const a = attrs ?? {}
+
+      let attachment = false
+      const mediaId = isNumber(a.id) ? a.id : isNumber(a.mediaId) ? a.mediaId : undefined
+      if (name === 'navigation' && isNumber(a.ref)) {
+        refs.push({ kind: 'menu', line, detail: `menu ${a.ref}`, fixable: true })
+      } else if (name === 'template-part' && typeof a.theme === 'string') {
+        refs.push({ kind: 'part-theme-attr', line, detail: `theme ${a.theme}`, fixable: true })
+      } else if (IMAGE_BLOCKS.has(name) && mediaId !== undefined) {
+        attachment = true
+        refs.push({ kind: 'image', line, detail: `image ${mediaId}`, fixable: false })
+      } else if (name === 'block' && a.ref !== undefined) {
+        refs.push({ kind: 'synced-pattern', line, detail: `pattern ${a.ref}`, fixable: false })
+      } else if (!SPECIFIC_BLOCKS.has(name)) {
+        const key = isNumber(a.ref) ? 'ref' : isNumber(a.id) ? 'id' : null
+        if (key) {
+          attachment = FILE_BLOCKS.has(name) && key === 'id'
+          refs.push({ kind: 'numeric-ref', line, detail: `${key} ${a[key]}`, fixable: false })
+        }
+      }
+
+      if (attrs) {
+        const strings: string[] = []
+        collectStrings(attrs, strings)
+        scanUrls(strings.join('\n'), attachment)
+      } else {
+        scanUrls(m[0], false)
+      }
+
+      if (!selfClosing) stack.push({ name, attachment })
+    }
+    scanOwn(text.slice(last))
   })
 
   return refs
