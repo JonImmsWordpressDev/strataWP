@@ -49,6 +49,7 @@ jobs:
       - name: Build the CLI and the theme
         run: |
           pnpm --filter @stratawp/vite-plugin build
+          pnpm --filter "@stratawp/cli^..." build
           pnpm --filter @stratawp/cli build
 
       - name: Prepare the theme (copy core into vendor, build assets)
