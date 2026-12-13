@@ -1,5 +1,4 @@
 import chalk from 'chalk'
-import fs from 'fs-extra'
 import path from 'path'
 import {
   BakeError,
@@ -9,6 +8,7 @@ import {
   loadBakeEnvironment,
   readManifest,
   readSite,
+  assertThemeDir,
 } from '../bake'
 import type { OnlyKind } from '../bake'
 
@@ -39,19 +39,6 @@ function parseOnly(value: string | undefined): OnlyKind[] | undefined {
     }
   }
   return parts as OnlyKind[]
-}
-
-async function assertThemeDir(cwd: string): Promise<void> {
-  const hint =
-    'Run bake from a theme directory (one with a style.css that has a Theme Name header).'
-  if (await fs.pathExists(path.join(cwd, 'pnpm-workspace.yaml'))) {
-    throw new BakeError(`${cwd} is a monorepo root, not a theme directory. ${hint}`)
-  }
-  const styleCss = path.join(cwd, 'style.css')
-  const header = (await fs.pathExists(styleCss)) ? await fs.readFile(styleCss, 'utf8') : ''
-  if (!/^[ \t/*#@]*Theme Name:/im.test(header)) {
-    throw new BakeError(`${cwd} is not a theme directory. ${hint}`)
-  }
 }
 
 /**

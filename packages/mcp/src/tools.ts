@@ -17,7 +17,7 @@
  * channel) — diagnostics, if any, go to stderr.
  */
 import { mkdir, writeFile } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, isAbsolute, join } from 'node:path'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
   generateBlock,
@@ -27,6 +27,7 @@ import {
   type GenerateResult,
 } from '@stratawp/cli/generators'
 import {
+  assertThemeDir,
   BakeError,
   buildPlan,
   fileCommittedAt,
@@ -314,7 +315,7 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
     {
       title: "Plan a bake: compare a local site's Site Editor edits with the theme files",
       description:
-        'Read-only. Reads Site Editor templates, template parts and Global Styles from a LOCAL environment (type "local" in the theme\'s deploy config, read through WP-CLI) and reports how they differ from the theme files. It only reads local environments: for remote sites run `stratawp bake:plan <env>` yourself. It writes nothing to the site or the theme.',
+        'Read-only. Reads Site Editor templates, template parts and Global Styles from a LOCAL environment (type "local" in the theme\'s deploy config, read through WP-CLI) and reports how they differ from the theme files. It only reads local environments: for remote sites run `stratawp bake:plan <env>` yourself. It runs the `wpCli` command configured in that theme\'s `.stratawp-deploy.json` (a read-only `wp eval`) and writes nothing to the site or the theme.',
       inputSchema: {
         themeDir: z.string().describe('Absolute path to the theme directory'),
         environment: z.string().describe('Name of a deploy environment of type "local"'),
@@ -343,7 +344,11 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
     },
     async ({ themeDir, environment, only }) => {
       try {
-        const env = await loadBakeEnvironment(themeDir, environment)
+        if (!isAbsolute(themeDir)) {
+          throw new BakeError(`themeDir must be an absolute path (got "${themeDir}").`)
+        }
+        await assertThemeDir(themeDir)
+        const env = await loadBakeEnvironment(themeDir, environment, { loadDotEnv: false })
         if (env.kind !== 'local') {
           return {
             isError: true,

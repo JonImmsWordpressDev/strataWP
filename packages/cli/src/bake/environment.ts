@@ -11,9 +11,10 @@ export type BakeEnvironment =
 
 export async function loadBakeEnvironment(
   themeDir: string,
-  name: string
+  name: string,
+  options: { loadDotEnv?: boolean } = {}
 ): Promise<BakeEnvironment> {
-  const manager = new DeployConfigManager(themeDir)
+  const manager = new DeployConfigManager(themeDir, { loadDotEnv: options.loadDotEnv })
   const config = await manager.loadEnvironment(name)
   if (!config) {
     throw new BakeError(`Environment "${name}" not found in the deploy config.`)

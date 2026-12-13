@@ -75,7 +75,10 @@ export class DeployConfigManager {
   private projectConfigPath: string
   private envPath: string
 
-  constructor(cwd: string = process.cwd()) {
+  private loadDotEnv: boolean
+
+  constructor(cwd: string = process.cwd(), options: { loadDotEnv?: boolean } = {}) {
+    this.loadDotEnv = options.loadDotEnv ?? true
     const homeDir = os.homedir()
     this.configPath = path.join(homeDir, '.stratawp', 'deploy-config.json')
     this.projectConfigPath = path.join(cwd, '.stratawp-deploy.json')
@@ -87,7 +90,7 @@ export class DeployConfigManager {
    */
   async load(): Promise<DeploymentConfig | null> {
     // First, try loading from .env file
-    loadEnv({ path: this.envPath })
+    if (this.loadDotEnv) loadEnv({ path: this.envPath })
 
     // Try loading from project-specific config first
     if (await fs.pathExists(this.projectConfigPath)) {
