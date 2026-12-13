@@ -18,7 +18,7 @@ These skills define the core development workflow in StrataWP.
 
 ## ⚙️ Operations
 
-- [**Deployment & Sync**](skills/deployment/SKILL.md): SFTP/SSH deploys, database sync, snapshots, and rollback.
+- [**Deployment & Sync**](skills/deployment/SKILL.md): SFTP/SSH deploys, bake (Site Editor edits into theme files), database sync, snapshots, and rollback.
 - [**Releases & Publishing**](skills/releases/SKILL.md): Changesets, OIDC npm publishing, theme release zips.
 
 ## 🧪 Workflow & Quality

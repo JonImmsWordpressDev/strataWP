@@ -217,6 +217,24 @@ stratawp deploy production          # ship it (a snapshot is taken first)
 
 If something goes wrong, `stratawp rollback:list` shows your snapshots. See the [Deployment guide](./docs/deployment/getting-started.md).
 
+### Bring Site Editor edits back into the theme (bake)
+
+When someone edits a template, a template part or the site's styles in the Site Editor, WordPress saves a copy in the database, and that copy wins over your theme file. Fixes you deploy to `templates/single.html` stay invisible while an old Site Editor copy of `single` exists. Bake brings those edits into your theme files so git has them, and then removes the database copies so the files take effect again:
+
+```bash
+stratawp bake:plan production        # read-only: what differs between the site and the theme
+stratawp bake production             # write the edits into templates/, parts/ and theme.json
+git add templates/ parts/ theme.json .stratawp-bake.json && git commit -m "Bake Site Editor edits"
+stratawp bake:clear production       # move the database copies to the trash (asks first)
+git add .stratawp-bake.json && git commit -m "Record cleared Site Editor copies"
+```
+
+- `bake` never writes to the site. For each item it asks whether to keep the Site Editor version (bake it into the file) or keep your file (clear the database copy). Run it with `--dry-run` first to see what it would write.
+- If the files on the server are older than your local ones, deploy instead of running `bake:clear`: `stratawp deploy production --clear-baked` uploads first, then clears.
+- Cleared copies go to the trash, so each can be restored. Global Styles are reset the way "Reset styles" does, and the Site Editor's Styles revisions can undo it.
+
+See [Bake Site Editor edits into the theme](./docs/deployment/getting-started.md#bake-site-editor-edits-into-the-theme) for every option and safeguard.
+
 ### If something goes wrong
 
 | Problem                                        | Fix                                                                                           |
@@ -227,6 +245,7 @@ If something goes wrong, `stratawp rollback:list` shows your snapshots. See the 
 | `pnpm review` reports errors                   | Read the message: each one names the file and the rule. Fix the error and run it again.       |
 | Screenshots or smoke tests say "not reachable" | Your site is not running at that address. Start it, or pass `--base-url` / set `WP_BASE_URL`. |
 | "Could not start Chromium"                     | Run `pnpm exec playwright install chromium`.                                                  |
+| The live site ignores a template you deployed  | A Site Editor copy overrides the file. Run `stratawp bake:plan production` to find it.        |
 
 More help: the [FAQ & Troubleshooting](https://github.com/JonImmsWordpressDev/strataWP/wiki/FAQ-and-Troubleshooting) wiki page and the full **[Getting Started Guide](./GETTING_STARTED.md)**.
 
@@ -250,6 +269,7 @@ Each capability links to its in-repo guide and matching wiki page.
 | **Visual compare (opt-in)**    | `pnpm test:visual`                                                              | [AI tooling](./docs/ai-tooling.md#screenshots-and-visual-checks)                                                             |
 | **Build a headless front-end** | `npx create-stratawp` (choose Headless) · `pnpm add @stratawp/headless`         | [Headless WordPress](https://github.com/JonImmsWordpressDev/strataWP/wiki/Headless-WordPress)                                |
 | **Deploy to a server**         | `stratawp deploy:setup` · `stratawp deploy production`                          | [Deployment](https://github.com/JonImmsWordpressDev/strataWP/wiki/Deployment)                                                |
+| **Bake Site Editor edits**     | `stratawp bake:plan production` · `stratawp bake production`                    | [Deployment guide](./docs/deployment/getting-started.md#bake-site-editor-edits-into-the-theme)                               |
 | **Sync databases & templates** | `stratawp sync:db:pull production` · `stratawp sync:templates production --all` | [Environment Sync & Rollback](https://github.com/JonImmsWordpressDev/strataWP/wiki/Environment-Sync-and-Rollback)            |
 | **Roll back a deployment**     | `stratawp rollback:list` · `stratawp rollback:diff 1 2`                         | [Environment Sync & Rollback](https://github.com/JonImmsWordpressDev/strataWP/wiki/Environment-Sync-and-Rollback)            |
 | **Update the CLI & packages**  | `stratawp update`                                                               | [CLI Reference](https://github.com/JonImmsWordpressDev/strataWP/wiki/CLI-Reference)                                          |
@@ -272,6 +292,12 @@ stratawp design-system:setup tailwind
 stratawp deploy:setup
 stratawp deploy production --dry-run
 stratawp deploy production
+
+# Bring Site Editor edits back into the theme
+stratawp bake:plan production
+stratawp bake production --dry-run
+stratawp bake production
+stratawp bake:clear production
 
 # Sync and roll back
 stratawp sync:templates production --all
@@ -296,7 +322,9 @@ StrataWP/
 │   ├── testing/          # Vitest and Playwright utilities, screenshots, visual compare
 │   ├── theme-review/     # Theme checker (WordPress.org guidelines, approximate)
 │   ├── stylelint-config/ # Shared Stylelint preset
-│   └── mcp/              # MCP server exposing generators to AI agents
+│   └── mcp/              # MCP server: generators, catalog, review, screenshots, bake_plan
+├── plugins/
+│   └── strata-advanced-content/  # Companion plugin with the Advanced theme's content types
 ├── examples/
 │   ├── basic-theme/      # General-purpose starter theme
 │   ├── advanced-theme/   # Advanced layouts and custom blocks (content types come from a companion plugin)
@@ -312,16 +340,17 @@ my-theme/
 ├── patterns/         # Block patterns (*.php)
 ├── parts/            # Template parts (*.html)
 ├── src/
-│   ├── blocks/       # Gutenberg blocks (block.json, index.tsx, save.tsx)
+│   ├── blocks/       # Gutenberg blocks (block.json, index.tsx, edit.tsx, render.php)
 │   ├── scss/         # Styles
-│   └── main.ts       # Entry point
+│   └── js/           # Entry points (main.ts, editor.ts)
 ├── templates/        # FSE templates (*.html)
 ├── functions.php     # Theme entry point
 ├── readme.txt        # WordPress.org-style readme (name and description updated by the scaffolder)
 ├── screenshot.png    # 1200x900 theme screenshot
 ├── style.css         # Theme metadata
 ├── theme.json        # FSE configuration
-└── vite.config.ts    # Build configuration
+├── vite.config.ts    # Build configuration
+└── .stratawp-bake.json  # Bake manifest (appears after the first `stratawp bake`; commit it)
 ```
 
 See [Project Structure](https://github.com/JonImmsWordpressDev/strataWP/wiki/Project-Structure) for a full map.
@@ -364,7 +393,7 @@ Learn how to run and customize them on the [Example Themes](https://github.com/J
 | --------------------------------------------------------------- | ---------------------------------------------- |
 | [Getting Started Guide](./GETTING_STARTED.md)                   | Step-by-step tutorial for beginners            |
 | [Cheat Sheet](./CHEAT_SHEET.md)                                 | Quick reference for all commands               |
-| [Deployment Guide](./docs/deployment/getting-started.md)        | Basic deployment with SFTP/FTP/SSH             |
+| [Deployment Guide](./docs/deployment/getting-started.md)        | Deployment with SFTP/FTP/SSH, and bake         |
 | [Advanced Deployment](./docs/deployment/ADVANCED-DEPLOYMENT.md) | SSH keys, FSE template sync, plugin deployment |
 | [Roadmap](./ROADMAP.md)                                         | Where StrataWP is heading                      |
 | [Changelog](./CHANGELOG.md)                                     | Version history and release notes              |
@@ -409,6 +438,18 @@ pnpm build
 npm install -g .
 stratawp --help
 ```
+
+### Check that the editor looks like the site
+
+The bundled themes are kept so the block editor and Site Editor show what the front end renders. With wp-env running and a theme active, seed one page per pattern, then compare computed styles between the front end and the editor:
+
+```bash
+pnpm exec wp-env start
+pnpm exec wp-env run cli wp theme activate basic-theme
+pnpm parity:seed && pnpm test:parity
+```
+
+The report lands in `parity-results/`. Locally it only reports; set `STRATAWP_PARITY_STRICT=1` to fail on a mismatch. In CI the `parity.yml` workflow runs it strictly for every theme on WordPress 6.7 and latest, and blocks the merge at any mismatch.
 
 ## AI-Assisted Development
 
@@ -478,7 +519,7 @@ Open [`.ai/developer-directions.md`](./.ai/developer-directions.md) and fill in 
 [MCP (Model Context Protocol)](https://modelcontextprotocol.io/) lets AI tools call live capabilities instead of guessing. StrataWP ships two servers:
 
 - **Docs server** (`pnpm mcp:docs`) — dependency-free search over this repo's documentation (`stratawp_docs_search`, `stratawp_docs_read`).
-- **`@stratawp/mcp` package** — exposes the framework's generators and component catalog as tools/resources, plus read-only `review_theme`, `detect_theme_type` and `capture_screenshots` tools (see [AI tooling](./docs/ai-tooling.md)).
+- **`@stratawp/mcp` package** — exposes the framework's generators and component catalog as tools/resources, plus read-only `review_theme`, `detect_theme_type`, `capture_screenshots` and `bake_plan` tools (`bake_plan` reads local sites only; see [AI tooling](./docs/ai-tooling.md)).
 
 To register the docs server, add this to your tool's MCP config (e.g. `.mcp.json` for Claude Code, `.cursor/mcp.json` for Cursor):
 
