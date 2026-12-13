@@ -197,6 +197,17 @@ describe('decideResolutions', () => {
     expect(asked).toHaveLength(2)
     expect([...r.decisions]).toEqual([['a', 'bake']])
     expect(r.unresolved).toEqual(['b', 'c'])
+    expect(r.stopped).toBe(true)
+  })
+
+  it('stopped is false when nothing aborted, even with unresolved items', async () => {
+    const r = await decideResolutions(
+      plan(mk('a', 'conflict')),
+      { ...base(), interactive: false },
+      scripted().ask
+    )
+    expect(r.unresolved).toEqual(['a'])
+    expect(r.stopped).toBe(false)
   })
 
   it('stops on an undefined answer (Ctrl-C) or an answer of the wrong shape', async () => {

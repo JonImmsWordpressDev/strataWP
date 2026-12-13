@@ -22,8 +22,8 @@ import {
   rollbackMarkStableCommand,
 } from './commands/rollback'
 import { syncDbPullCommand, syncDbPushCommand } from './commands/sync'
-import { bakePlanCommand } from './commands/bake'
-import type { BakePlanOptions } from './commands/bake'
+import { bakeCommand, bakePlanCommand } from './commands/bake'
+import type { BakeOptions, BakePlanOptions } from './commands/bake'
 import { syncTemplatesCommand, listTemplatesCommand } from './commands/deploy/sync-templates'
 import { updateCommand } from './commands/update'
 import { iconsSetupCommand, iconsUpdateCommand, iconsListCommand } from './commands/icons'
@@ -246,6 +246,19 @@ export function createProgram(): Command {
     .option('--json', 'Print the plan as JSON')
     .option('--theme <slug>', 'Theme slug on the site (default: the directory name)')
     .action((env: string, opts: BakePlanOptions) => bakePlanCommand(env, opts))
+
+  program
+    .command('bake <environment>')
+    .description(
+      'Bake Site Editor templates and parts into the theme files (never writes to the site)'
+    )
+    .option('--only <kinds>', 'Limit to templates and/or parts (comma-separated)')
+    .option('--dry-run', 'Show what would be written without writing anything')
+    .option('--yes-to-safe', 'Apply every safe item without asking')
+    .option('--accept-suggested', 'Accept suggested resolutions without asking')
+    .option('--force', 'Write even when target files have uncommitted changes')
+    .option('--theme <slug>', 'Theme slug on the site (default: the directory name)')
+    .action((env: string, opts: BakeOptions) => bakeCommand(env, opts))
 
   // Update command
   program

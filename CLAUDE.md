@@ -257,7 +257,7 @@ Commands in `packages/cli/src/commands/`:
 - **deploy/**: Deployment system (SFTP/FTP/SSH, setup, test, list, post-deploy hooks, validation)
 - **deploy/sync-templates.ts**: FSE template sync via WP-CLI over SSH (`stratawp sync:templates`)
 - **sync.ts**: Database sync between environments (`stratawp sync:db:pull`, `sync:db:push`)
-- **bake.ts**: Plan how Site Editor edits differ from theme files (`stratawp bake:plan`)
+- **bake.ts**: Plan how Site Editor edits differ from theme files (`stratawp bake:plan`) and bake templates and parts into theme files (`stratawp bake`)
 - **rollback.ts**: Snapshot management (`stratawp rollback:list`, `rollback:diff`, `rollback:mark-stable`)
 - **update.ts**: Package updates (`stratawp update`, `stratawp update --check`)
 - **theme-review.ts**: Review a theme against the WordPress.org guidelines (`stratawp theme:review [dir] --json --strict --type`)
@@ -286,6 +286,12 @@ stratawp bake:plan production [--only templates,parts,styles] [--json] [--theme 
 ```
 
 `bake:plan` is read-only and runs from a theme directory (never the monorepo root). It reads Site Editor templates, template parts and Global Styles with `wp eval` and reports where they differ from the theme files. `wp eval` loads the site's plugins, so their notices can appear in the output; the reader takes its JSON from between markers. The building blocks are exported from `@stratawp/cli/bake`.
+
+```bash
+stratawp bake production [--only templates,parts] [--dry-run] [--yes-to-safe] [--accept-suggested] [--force] [--theme slug]
+```
+
+`bake` bakes Site Editor templates and parts into `templates/` and `parts/` (plan, decide, prepare, uncommitted check, staged all-or-nothing write, then a theme review of the written files). It never writes to the site: baked and cleared database copies are only queued in `.stratawp-bake.json` (`pendingClear`), and clearing happens at deploy in a later phase. It refuses to overwrite files with uncommitted git changes unless `--force`, and `--dry-run` reports them as a warning instead. Without a TTY, conflicts stay unresolved and the exit code is 1. Global Styles and fonts arrive in a later bake phase; `--only styles` and `--only fonts` are rejected.
 
 Supported deployment types:
 

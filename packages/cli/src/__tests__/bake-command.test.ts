@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import fs from 'fs-extra'
 import os from 'os'
 import path from 'path'
-import { bakePlanCommand } from '../commands/bake'
+import { execaSync } from 'execa'
+import { bakeCommand, bakePlanCommand } from '../commands/bake'
 import { BakeError } from '../bake'
 import { committedAt, snapshot } from '../bake/__tests__/fixtures/snapshot'
 
@@ -148,5 +149,163 @@ describe('bakePlanCommand', () => {
     await expect(
       bakePlanCommand('local', {}, { readSite: failing, committedAt, cwd: theme() })
     ).rejects.toThrow('unexpected')
+  })
+})
+
+function gitTheme(): string {
+  const dir = theme({ 'theme.json': '{"version": 3}\n' })
+  const git = (...args: string[]) =>
+    execaSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=T', ...args], { cwd: dir })
+  git('init', '-q')
+  git('add', '-A')
+  git('commit', '-q', '-m', 'init')
+  return dir
+}
+
+function snapshotOf(dir: string): Record<string, string> {
+  const result: Record<string, string> = {}
+  const walk = (d: string) => {
+    for (const name of fs.readdirSync(d)) {
+      if (name === '.git') continue
+      const abs = path.join(d, name)
+      if (fs.statSync(abs).isDirectory()) walk(abs)
+      else result[path.relative(dir, abs)] = fs.readFileSync(abs, 'utf8')
+    }
+  }
+  walk(dir)
+  return result
+}
+
+describe('bakeCommand', () => {
+  const deps = (cwd: string, extra = {}) => ({
+    readSite,
+    committedAt,
+    cwd,
+    interactive: false,
+    now: () => '2026-12-13T00:00:00.000Z',
+    ...extra,
+  })
+
+  it('--accept-suggested --yes-to-safe writes the files and the manifest', async () => {
+    capture()
+    const cwd = gitTheme()
+    await bakeCommand('local', { acceptSuggested: true, yesToSafe: true }, deps(cwd))
+    expect(process.exitCode).toBeUndefined()
+    expect(fs.existsSync(path.join(cwd, '.stratawp-bake.json'))).toBe(true)
+    expect(fs.readFileSync(path.join(cwd, 'templates/page.html'), 'utf8')).not.toBe('page file')
+    expect(out()).toMatch(/baked \d+/i)
+    expect(fs.existsSync(path.join(cwd, '.stratawp-bake-staging'))).toBe(false)
+  })
+
+  it('says once that Global Styles arrive in a later phase, without failing', async () => {
+    capture()
+    const styled = vi.fn(async () => ({
+      ...snapshot,
+      globalStyles: {
+        content:
+          '{"version": 3, "isGlobalStylesUserThemeJSON": true, "styles": {"color": {"background": "#fff"}}}',
+        modifiedGmt: '2026-08-09T12:00:00Z',
+      },
+    }))
+    await bakeCommand(
+      'local',
+      { acceptSuggested: true, yesToSafe: true, dryRun: true },
+      deps(gitTheme(), { readSite: styled })
+    )
+    expect(out().match(/arrive in a later bake phase/g)).toHaveLength(1)
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('--dry-run writes nothing and prints the paths', async () => {
+    capture()
+    const cwd = gitTheme()
+    const before = snapshotOf(cwd)
+    await bakeCommand('local', { acceptSuggested: true, yesToSafe: true, dryRun: true }, deps(cwd))
+    expect(snapshotOf(cwd)).toEqual(before)
+    expect(out()).toContain('templates/page.html')
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('fails on uncommitted target files, writes nothing, and --force goes ahead', async () => {
+    capture()
+    const cwd = gitTheme()
+    fs.writeFileSync(path.join(cwd, 'templates/page.html'), 'edited locally')
+    const before = snapshotOf(cwd)
+    await bakeCommand('local', { acceptSuggested: true, yesToSafe: true }, deps(cwd))
+    expect(process.exitCode).toBe(1)
+    expect(out()).toMatch(/uncommitted[\s\S]*--force/)
+    expect(out()).toContain('templates/page.html')
+    expect(snapshotOf(cwd)).toEqual(before)
+
+    process.exitCode = undefined
+    await bakeCommand('local', { acceptSuggested: true, yesToSafe: true, force: true }, deps(cwd))
+    expect(process.exitCode).toBeUndefined()
+    expect(fs.existsSync(path.join(cwd, '.stratawp-bake.json'))).toBe(true)
+  })
+
+  it('--dry-run reports uncommitted files as a warning, not a failure', async () => {
+    capture()
+    const cwd = gitTheme()
+    fs.writeFileSync(path.join(cwd, 'templates/page.html'), 'edited locally')
+    await bakeCommand('local', { acceptSuggested: true, yesToSafe: true, dryRun: true }, deps(cwd))
+    expect(process.exitCode).toBeUndefined()
+    expect(out()).toMatch(/uncommitted/)
+  })
+
+  it('non-interactive: a conflict stays unresolved (exit 1) while the rest is applied', async () => {
+    capture()
+    const cwd = gitTheme()
+    const manifest = {
+      version: 1,
+      environments: {
+        local: {
+          items: {
+            'template:page': {
+              dbHash: 'old-db',
+              fileHash: 'old-file',
+              bakedAt: '2026-01-01T00:00:00Z',
+              resolution: 'bake',
+            },
+          },
+        },
+      },
+    }
+    fs.writeFileSync(path.join(cwd, '.stratawp-bake.json'), JSON.stringify(manifest))
+    await bakeCommand('local', { acceptSuggested: true, yesToSafe: true, force: true }, deps(cwd))
+    expect(process.exitCode).toBe(1)
+    expect(out()).toMatch(/unresolved/i)
+    expect(fs.readFileSync(path.join(cwd, 'templates/page.html'), 'utf8')).toBe('page file')
+    expect(fs.readFileSync(path.join(cwd, 'parts/footer.html'), 'utf8')).not.toBe('footer file')
+    expect(fs.existsSync(path.join(cwd, '.stratawp-bake.json'))).toBe(true)
+  })
+
+  it('a cancelled prompt writes nothing and exits 1', async () => {
+    capture()
+    const cwd = gitTheme()
+    const before = snapshotOf(cwd)
+    const ask = vi.fn(async () => undefined as unknown as boolean)
+    await bakeCommand('local', {}, deps(cwd, { interactive: true, ask }))
+    expect(process.exitCode).toBe(1)
+    expect(out()).toContain('Bake cancelled; nothing was written.')
+    expect(snapshotOf(cwd)).toEqual(before)
+  })
+
+  it('runs twice in a row: the second bake writes nothing', async () => {
+    capture()
+    const cwd = gitTheme()
+    await bakeCommand('local', { acceptSuggested: true, yesToSafe: true }, deps(cwd))
+    const after = snapshotOf(cwd)
+    await bakeCommand('local', { acceptSuggested: true, yesToSafe: true, force: true }, deps(cwd))
+    expect(snapshotOf(cwd)).toEqual(after)
+  })
+
+  it('--only styles and --only fonts say they arrive in a later phase', async () => {
+    for (const only of ['styles', 'fonts']) {
+      capture()
+      process.exitCode = undefined
+      await bakeCommand('local', { only }, deps(gitTheme()))
+      expect(out()).toMatch(/later bake phase/)
+      expect(process.exitCode).toBe(1)
+    }
   })
 })

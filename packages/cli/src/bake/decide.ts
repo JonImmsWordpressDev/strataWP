@@ -17,6 +17,8 @@ export interface DecideOptions {
 export interface Decided {
   decisions: Map<string, Resolution>
   unresolved: string[]
+  /** True when an aborted or invalid answer stopped asking (Ctrl-C). */
+  stopped: boolean
 }
 
 /** The most `show` answers accepted for one item before it is treated as unresolved. */
@@ -119,5 +121,5 @@ export async function decideResolutions(
     decisions.set(item.key, answer ? action : 'skip')
   }
 
-  return { decisions, unresolved }
+  return { decisions, unresolved, stopped }
 }
