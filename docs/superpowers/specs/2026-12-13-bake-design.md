@@ -1,7 +1,7 @@
 # Bake: Design Spec
 
 Date: 2026-12-13
-Status: Draft, awaiting maintainer review
+Status: Approved by Jon (2026-12-13)
 Delivery: one spec, **four PRs** (phases 1 to 4 below), each with its own plan.
 
 ## Product gate
