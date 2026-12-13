@@ -8,7 +8,7 @@ export interface UserStyles {
 
 type Json = Record<string, unknown>
 
-function isPlainObject(value: unknown): value is Json {
+export function isPlainObject(value: unknown): value is Json {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
@@ -48,7 +48,7 @@ function getAt(root: unknown, p: string[]): unknown {
   return cur
 }
 
-const PRESET_PATHS = [
+export const PRESET_PATHS = [
   'color.palette',
   'color.gradients',
   'color.duotone',
@@ -61,6 +61,15 @@ const PRESET_PATHS = [
 const ORIGINS = ['theme', 'custom', 'default']
 
 /**
+ * True when `rel`, a path inside `settings`, is a preset list: one of PRESET_PATHS at the top
+ * level or under `blocks.<name>`. Shared by the in-step check and the theme.json merge.
+ */
+export function isPresetList(rel: string[]): boolean {
+  const inner = rel[0] === 'blocks' ? rel.slice(2) : rel
+  return PRESET_PATHS.some((pp) => pp.length === inner.length && pp.every((k, i) => k === inner[i]))
+}
+
+/**
  * If `p` is a leaf inside a preset list of a Global Styles record, which has one array per
  * origin (`settings.color.palette.theme`), the path of the list and the origin. Preset lists
  * also exist under `settings.blocks.<name>`.
@@ -70,11 +79,7 @@ function presetOrigin(p: string[]): { list: string[]; origin: string } | null {
   const origin = p[p.length - 1]
   if (!ORIGINS.includes(origin)) return null
   const list = p.slice(0, -1)
-  const rel = list.slice(1)
-  const inner = rel[0] === 'blocks' ? rel.slice(2) : rel
-  return PRESET_PATHS.some((pp) => pp.length === inner.length && pp.every((k, i) => k === inner[i]))
-    ? { list, origin }
-    : null
+  return isPresetList(list.slice(1)) ? { list, origin } : null
 }
 
 /**

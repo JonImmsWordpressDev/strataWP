@@ -1,4 +1,5 @@
 import { BakeError } from './errors'
+import { isPlainObject, isPresetList } from './styles'
 import type { UserStyles } from './styles'
 import { parseThemeJson, setTopLevelValue } from '../utils/theme-json-edit'
 
@@ -16,28 +17,8 @@ export interface FontFamilyEntry {
 
 type Json = Record<string, unknown>
 
-function isPlainObject(value: unknown): value is Json {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
-}
-
-const PRESET_PATHS = [
-  'color.palette',
-  'color.gradients',
-  'color.duotone',
-  'typography.fontSizes',
-  'typography.fontFamilies',
-  'spacing.spacingSizes',
-  'shadow.presets',
-]
-
-/** True when `rel` (a path inside `settings`) is a preset list, top level or under `blocks.<name>`. */
-function isPresetPath(rel: string[]): boolean {
-  const inner = rel[0] === 'blocks' ? rel.slice(2) : rel
-  return PRESET_PATHS.includes(inner.join('.'))
 }
 
 function requireVersion3(root: Json): void {
@@ -107,7 +88,7 @@ function mergeSettings(
   rel: string[],
   reported: MergeResult['reported']
 ): unknown {
-  if (isPresetPath(rel) && isPlainObject(source)) {
+  if (isPresetList(rel) && isPlainObject(source)) {
     return mergePreset(target, source, ['settings', ...rel].join('.'), reported)
   }
   if (!isPlainObject(source)) return clone(source)
