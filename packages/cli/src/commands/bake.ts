@@ -286,7 +286,7 @@ export async function bakeCommand(
           console.log(`  ${s.key}: inlined menu(s) ${s.inlinedMenus.join(', ')}`)
         }
         for (const f of s.flags)
-          console.log(`  flag ${s.key}: ${f.kind} line ${f.line}: ${f.detail}`)
+          console.log(`  flag ${s.key}: ${f.kind} database line ${f.line}: ${f.detail}`)
         if (s.resolution === 'bake' || s.resolution === 'clear') {
           console.log(`  would queue the ${environment} copy of ${s.key} for clearing at deploy`)
         }
@@ -299,7 +299,8 @@ export async function bakeCommand(
     await applyWrites(cwd, result.writes)
     console.log(`Wrote ${result.writes.map((w) => w.relPath).join(', ')}`)
     for (const s of result.summary) {
-      for (const f of s.flags) console.log(`  flag ${s.key}: ${f.kind} line ${f.line}: ${f.detail}`)
+      for (const f of s.flags)
+        console.log(`  flag ${s.key}: ${f.kind} database line ${f.line}: ${f.detail}`)
       if (s.note) console.log(chalk.yellow(`  note ${s.key}: ${s.note}`))
     }
 

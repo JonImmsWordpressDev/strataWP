@@ -346,4 +346,35 @@ describe('bakeCommand', () => {
       expect(process.exitCode).toBe(1)
     }
   })
+
+  it('labels flags after a bake with database lines, and the next plan shows them by file line', async () => {
+    const header = '<!-- wp:navigation {"ref":6} /-->\n<!-- wp:navigation {"ref":12} /-->'
+    const flagged = vi.fn(async () => ({
+      ...snapshot,
+      templates: snapshot.templates.map((t) =>
+        t.slug === 'header' ? { ...t, content: header } : t
+      ),
+    }))
+    const cwd = gitTheme()
+    const flag = 'flag part:header: menu database line 2: menu 12 not found on the site'
+
+    capture()
+    const opts = { acceptSuggested: true, yesToSafe: true, only: 'parts' }
+    await bakeCommand('local', { ...opts, dryRun: true }, deps(cwd, { readSite: flagged }))
+    expect(out()).toContain(flag)
+
+    capture()
+    await bakeCommand('local', opts, deps(cwd, { readSite: flagged }))
+    expect(out()).toContain(flag)
+    // the inlined menu 6 adds two lines above the kept reference
+    expect(fs.readFileSync(path.join(cwd, 'parts/header.html'), 'utf8').split('\n')[3]).toBe(
+      '<!-- wp:navigation {"ref":12} /-->'
+    )
+
+    capture()
+    await bakePlanCommand('local', {}, { readSite: flagged, committedAt, cwd })
+    expect(out()).toContain(
+      'Open flags (still site-specific in the theme):\n  parts/header.html line 4: menu menu 12'
+    )
+  })
 })
