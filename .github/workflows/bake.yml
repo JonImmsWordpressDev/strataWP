@@ -2,8 +2,6 @@ name: Bake plan
 
 on:
   pull_request:
-  push:
-    branches: [feat/bake-plan]
   workflow_dispatch:
 
 permissions:
