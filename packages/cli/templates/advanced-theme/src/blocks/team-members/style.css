@@ -1,0 +1,55 @@
+/* Team members: grid and cards. Plain CSS so the editor and the front end share it. */
+.team-grid {
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+}
+
+.team-grid.columns-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.team-grid.columns-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.team-grid.columns-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.team-grid.columns-5 {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.team-grid.columns-6 {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.team-grid .team-member {
+  position: relative;
+  background: var(--wp--preset--color--base);
+  border-radius: 8px;
+  overflow: hidden;
+  transition: all 0.3s ease;
+  border: 1px solid var(--wp--preset--color--neutral);
+}
+
+.team-grid .team-member:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+}
+
+@media (max-width: 1024px) {
+  .team-grid.columns-4,
+  .team-grid.columns-5,
+  .team-grid.columns-6 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .team-grid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+}

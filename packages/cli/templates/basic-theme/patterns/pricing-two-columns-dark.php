@@ -3,6 +3,7 @@
  * Title: Pricing table with heading, list, buttons.
  * Slug: strata-basic/pricing-two-columns-dark
  * Categories: strata-basic-pricing
+ * Inserter: no
  */
 ?>
 <!-- wp:group {"align":"wide","layout":{"type":"constrained","wideSize":"800px"}} -->

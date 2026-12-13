@@ -16,6 +16,27 @@ if ( ! defined( 'ABSPATH' ) ) {
 // Load Vite assets
 require_once get_template_directory() . '/inc/vite-assets.php';
 
+// Editor styles: the canvas gets the same stylesheet the editor entry builds.
+add_action( 'after_setup_theme', function () {
+	add_theme_support( 'editor-styles' );
+
+	$manifest_path = get_template_directory() . '/dist/.vite/manifest.json';
+
+	if ( ! file_exists( $manifest_path ) ) {
+		return;
+	}
+
+	$manifest = json_decode( (string) file_get_contents( $manifest_path ), true );
+
+	if ( ! is_array( $manifest ) || empty( $manifest['src/js/editor.ts']['css'] ) ) {
+		return;
+	}
+
+	foreach ( (array) $manifest['src/js/editor.ts']['css'] as $css ) {
+		add_editor_style( 'dist/' . $css );
+	}
+} );
+
 // Register the blocks built into dist/blocks.
 add_action( 'init', function () {
 	$blocks_file = get_template_directory() . '/inc/blocks-generated.php';

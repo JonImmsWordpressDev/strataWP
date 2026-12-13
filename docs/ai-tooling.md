@@ -53,6 +53,7 @@ Rule overrides accept `off`, `info`, `warn` or `error`; anything else (or a wron
 | THEME-011 | all             | no remote scripts or styles                                                                                                                      | warning         |
 | THEME-012 | all             | no `eval()` / `create_function()` (error); `base64_decode()` (warning)                                                                           | error / warning |
 | THEME-013 | classic, hybrid | `wp_head()` and `wp_footer()` are called                                                                                                         | error           |
+| THEME-014 | block, hybrid   | markup only references presets that `theme.json` defines (`var:preset\|type\|slug`)                                                              | warning         |
 
 THEME-010 is why the Advanced theme ships no content types of its own: they live in the `strata-advanced-content` companion plugin (`plugins/strata-advanced-content`, bundled with `@stratawp/cli` and offered by `create-stratawp`). A theme that genuinely needs content types should do the same.
 

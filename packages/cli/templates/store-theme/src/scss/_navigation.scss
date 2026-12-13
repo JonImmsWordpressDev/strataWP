@@ -1,5 +1,8 @@
 /**
  * Navigation Styles
+ *
+ * Classic menu markup only. The navigation block is styled in
+ * assets/css/blocks/core/navigation.css, which loads in the editor too.
  */
 
 .main-navigation {
@@ -38,60 +41,6 @@
   }
 }
 
-// Block editor navigation enhancements
-.wp-block-navigation-item a {
-  position: relative;
-  transition: color 0.2s ease;
-
-  &::after {
-    content: '';
-    position: absolute;
-    bottom: -2px;
-    left: 50%;
-    width: 0;
-    height: 2px;
-    background: linear-gradient(90deg, var(--color-accent), var(--color-secondary));
-    transition: all 0.3s ease;
-    transform: translateX(-50%);
-  }
-
-  &:hover::after {
-    width: 100%;
-  }
-}
-
-// WordPress navigation block enhancements
-.wp-block-navigation__responsive-container.is-menu-open {
-  padding: var(--wp--custom--spacing--gap);
-}
-
-.wp-block-navigation__responsive-container.is-menu-open .wp-block-navigation__responsive-container-content {
-  padding-top: var(--wp--custom--spacing--gap);
-}
-
-.wp-block-navigation__responsive-container-close,
-.wp-block-navigation__responsive-container-open {
-  border: 1px solid currentColor;
-  padding: 2px;
-}
-
-.has-background .wp-block-navigation__responsive-container-open:focus,
-.has-background .wp-block-navigation__responsive-container-open:hover {
-  color: var(--wp--preset--color--base);
-}
-
-// Navigation submenu styles
-.wp-block-navigation:not(.has-background) .wp-block-navigation__submenu-container {
-  background-color: var(--wp--preset--color--contrast);
-  border: var(--wp--preset--color--contrast);
-  color: var(--wp--preset--color--base);
-  padding: 10px;
-}
-
-.wp-block-navigation :where(.wp-block-navigation__submenu-container) a {
-  padding: 2px 10px;
-}
-
 // Mobile styles
 @media (max-width: 768px) {
   .menu-toggle {
@@ -104,9 +53,5 @@
 
   .main-navigation.toggled .menu {
     display: block;
-  }
-
-  .wp-block-navigation-item a::after {
-    display: none;
   }
 }

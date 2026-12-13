@@ -1,12 +1,22 @@
 # Font Management in StrataWP
 
-StrataWP provides flexible font management with three loading modes to suit different performance and privacy requirements.
+StrataWP provides flexible font management with three loading modes to suit different performance and privacy requirements. The Fonts component is off until a mode is saved under **Settings > StrataWP Typography**.
+
+## How the Fonts Reach the Editor and the Front End
+
+When a mode is enabled, the Fonts component adds the chosen fonts to the theme's `theme.json` data (the `wp_theme_json_data_theme` filter), so the block editor canvas and the front end use the same fonts:
+
+- Two font family presets, `stratawp-heading` and `stratawp-body`, are added next to the theme's own families.
+- Body text uses `stratawp-body` and headings use `stratawp-heading`. A saved base font size and line height apply to the body.
+- `--font-heading` and `--font-body` are set to the two presets, for SCSS that reads them.
 
 ## Font Loading Modes
 
-### 1. Google Fonts API (Default)
+### 1. Google Fonts API
 
 Loads fonts directly from Google's servers. Easy to set up with curated pairings.
+
+When the settings are saved, StrataWP fetches the Google stylesheet once and stores its font faces, so the presets carry the font files' URLs in `fontFace`. Until that succeeds (or if it fails), the Google stylesheet is enqueued on `enqueue_block_assets`, which covers the front end and the editor canvas.
 
 **Pros:**
 
@@ -24,6 +34,13 @@ Loads fonts directly from Google's servers. Easy to set up with curated pairings
 
 Fonts are bundled with your theme. Best for Lighthouse scores and GDPR compliance.
 
+The presets get a `fontFace` for each matching file in the theme's `assets/fonts` folder (a child theme's file wins over the parent's):
+
+- `<family-slug>.woff2`: a variable font covering the selected weights
+- `<family-slug>-<weight>.woff2` and `<family-slug>-<weight>-italic.woff2`
+
+For example, `assets/fonts/playfair-display-700.woff2`. Without files the presets name the family only, and the faces come from your own CSS (for example `@fontsource`, below). Change the faces with the `stratawp_font_faces` filter (`$faces`, `$family`, `$mode`).
+
 **Pros:**
 
 - No external requests
@@ -39,7 +56,7 @@ Fonts are bundled with your theme. Best for Lighthouse scores and GDPR complianc
 
 ### 3. Disabled
 
-No font loading or CSS variables. Full manual control.
+No font loading and no `theme.json` changes. Full manual control. This is the default until a mode is saved.
 
 ## Setting Up Self-Hosted Fonts
 
@@ -240,4 +257,4 @@ $mode = $fonts->get_font_loading_mode();
 
 ### Editor Fonts Don't Match Frontend
 
-Add fonts to `theme.json` (see Step 5 above) and ensure the editor stylesheet includes font imports.
+With the Fonts component enabled, both use the `stratawp-heading` and `stratawp-body` presets. In self-hosted mode, put the font files in `assets/fonts` (see Self-Hosted above) so the presets carry their faces. With the component disabled, add your fonts to `theme.json` (see Step 5 above).

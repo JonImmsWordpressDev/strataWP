@@ -31,5 +31,6 @@
   },
   "textdomain": "strata-store",
   "editorScript": "file:./index.tsx",
-  "render": "file:./render.php"
+  "render": "file:./render.php",
+  "style": "file:./style.css"
 }

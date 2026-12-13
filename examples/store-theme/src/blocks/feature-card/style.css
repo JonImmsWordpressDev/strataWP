@@ -1,13 +1,13 @@
 .wp-block-strata-store-feature-card {
   padding: 2rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--wp--preset--color--neutral);
   border-radius: 0.5rem;
   text-align: center;
   transition: box-shadow 0.2s;
 }
 
 .wp-block-strata-store-feature-card:hover {
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--wp--preset--shadow--light);
 }
 
 .wp-block-strata-store-feature-card .feature-icon {
@@ -29,11 +29,11 @@
   font-size: 1.5rem;
   font-weight: 600;
   margin: 0 0 0.5rem;
-  color: #111827;
+  color: var(--wp--preset--color--contrast);
 }
 
 .wp-block-strata-store-feature-card .feature-description {
-  color: #6b7280;
+  color: color-mix(in srgb, var(--wp--preset--color--contrast) 60%, var(--wp--preset--color--base));
   margin: 0;
   line-height: 1.6;
 }

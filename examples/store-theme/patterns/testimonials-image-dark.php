@@ -3,6 +3,7 @@
  * Title: Testimonials with text, image.
  * Slug: strata-store/testimonials-image-dark
  * Categories: testimonials
+ * Inserter: no
  */
 ?>
 <!-- wp:group {"align":"wide","layout":{"type":"default"}} -->

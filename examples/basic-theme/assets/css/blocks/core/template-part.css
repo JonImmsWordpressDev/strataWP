@@ -1,0 +1,32 @@
+/**
+ * Header and footer template part wrappers (core/template-part).
+ *
+ * Loaded with wp_enqueue_block_style in the editor and on the front end. The
+ * background and padding live on the group inside each part.
+ */
+
+.wp-block-template-part.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.wp-block-template-part.site-footer {
+  margin-top: auto;
+  text-align: center;
+}
+
+.site-footer .is-style-no-bullets {
+  list-style: none;
+  padding-left: 0;
+}
+
+.site-footer .is-style-no-bullets li {
+  margin-bottom: 0.5rem;
+}
+
+@media (max-width: 768px) {
+  .site-footer .wp-block-columns {
+    flex-direction: column;
+  }
+}

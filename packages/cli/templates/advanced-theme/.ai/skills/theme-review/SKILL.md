@@ -37,6 +37,7 @@ globs: style.css, theme.json, templates/**/*, parts/**/*, patterns/**/*, **/*.ph
 | THEME-011 | No remote scripts or styles                                                        | warning         |
 | THEME-012 | No `eval()` / `create_function()`; `base64_decode()` discouraged                   | error / warning |
 | THEME-013 | `wp_head()` and `wp_footer()` are called (classic, hybrid)                         | error           |
+| THEME-014 | markup only references presets that `theme.json` defines (block, hybrid)           | warning         |
 
 Output escaping is not checked here; PHPCS covers it.
 

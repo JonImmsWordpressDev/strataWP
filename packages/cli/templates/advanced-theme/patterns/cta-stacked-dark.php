@@ -3,6 +3,7 @@
  * Title: Call-to-action with text, button.
  * Slug: strata-advanced/cta-stacked-dark
  * Categories: call-to-action
+ * Inserter: no
  */
 ?>
 <!-- wp:group {"layout":{"type":"constrained"}} -->

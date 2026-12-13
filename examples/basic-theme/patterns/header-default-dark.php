@@ -3,16 +3,12 @@
  * Title: Header with site title, navigation.
  * Slug: strata-basic/header-default-dark
  * Categories: header
+ * Inserter: no
  * Block Types: core/template-part/header
  */
 ?>
-<!-- wp:group {"align":"full","style":{"spacing":{"padding":{"top":"30px","bottom":"30px"},"margin":{"top":"0px"}},"elements":{"link":{"color":{"text":"var:preset|color|base"}}}},"backgroundColor":"contrast","textColor":"base","layout":{"type":"constrained"}} -->
-<div class="wp-block-group alignfull has-base-color has-contrast-background-color has-text-color has-background has-link-color" style="margin-top:0px;padding-top:30px;padding-bottom:30px">
-	<!-- wp:group {"align":"wide","layout":{"type":"flex","justifyContent":"space-between"}} -->
-	<div class="wp-block-group alignwide">
-		<!-- wp:site-title {"style":{"elements":{"link":{"color":{"text":"var:preset|color|base"}}}}} /-->
-		<!-- wp:navigation {"layout":{"type":"flex","setCascadingProperties":true}} /-->
-	</div>
-	<!-- /wp:group -->
+<!-- wp:group {"align":"full","className":"is-style-section-dark","layout":{"type":"default"}} -->
+<div class="wp-block-group alignfull is-style-section-dark">
+	<!-- wp:pattern {"slug":"strata-basic/header-default"} /-->
 </div>
 <!-- /wp:group -->

@@ -2,16 +2,27 @@
 /**
  * Font Component
  *
- * Manages font loading with support for Google Fonts API or self-hosted fonts.
+ * Delivers the chosen font pairing (or custom fonts) through theme.json, so
+ * the block editor canvas and the front end use the same fonts. The theme
+ * data gains two presets, `stratawp-heading` and `stratawp-body`, that the
+ * body and heading styles point at, plus `--font-heading` / `--font-body`
+ * compatibility variables for SCSS that reads them.
  *
  * Font Loading Modes:
- * - 'google-api': Load fonts from Google Fonts API
- * - 'self-hosted': Skip Google Fonts loading, output CSS variables only
- *                  (use with @fontsource packages for best performance)
+ * - 'google-api': The presets carry the Google font faces resolved when the
+ *                 settings are saved (gstatic URLs in `fontFace`). Until they
+ *                 resolve, the Google stylesheet is enqueued on
+ *                 `enqueue_block_assets`, which covers the front end and the
+ *                 editor canvas.
+ * - 'self-hosted': No remote requests. The presets carry `fontFace` entries
+ *                  for the font files the theme ships in `assets/fonts` (the
+ *                  child theme first), or just the family name when there are
+ *                  none (bring the faces yourself, for example from an
+ *                  npm font package).
  * - 'disabled': Component outputs nothing (fully manual font management)
  *
  * Until a mode is explicitly saved, the component behaves as 'disabled' on
- * the frontend: no Google Fonts request and no CSS variable output, so a
+ * the frontend: no Google Fonts request and no theme.json changes, so a
  * theme's own fonts (e.g. theme.json fontFace) are never overridden by
  * defaults. The settings page is always registered so the feature can be
  * enabled from the admin.
@@ -41,6 +52,43 @@ class Fonts implements ComponentInterface {
 	public const MODE_GOOGLE_API  = 'google-api';
 	public const MODE_SELF_HOSTED = 'self-hosted';
 	public const MODE_DISABLED    = 'disabled';
+
+	/**
+	 * Option holding the Google font faces resolved for one css2 URL.
+	 */
+	public const GOOGLE_FACES_OPTION = 'stratawp_google_font_faces';
+
+	/**
+	 * Settings whose change can change the Google fonts URL.
+	 */
+	private const FONT_OPTIONS = array(
+		'stratawp_font_loading_mode',
+		'stratawp_font_mode',
+		'stratawp_font_pairing',
+		'stratawp_custom_heading_font',
+		'stratawp_custom_heading_weights',
+		'stratawp_custom_body_font',
+		'stratawp_custom_body_weights',
+	);
+
+	/**
+	 * A current desktop Chrome user agent, so the css2 endpoint serves woff2.
+	 */
+	private const WOFF2_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+	/**
+	 * Whether resolve_google_font_faces() is already queued for this request.
+	 *
+	 * @var bool
+	 */
+	private bool $resolution_queued = false;
+
+	/**
+	 * Load the curated pairings, which every font lookup reads.
+	 */
+	public function __construct() {
+		$this->font_pairings = $this->get_font_pairings();
+	}
 
 	/**
 	 * Get component slug
@@ -91,25 +139,32 @@ class Fonts implements ComponentInterface {
 	 * Initialize the component
 	 */
 	public function initialize(): void {
-		$this->font_pairings = $this->get_font_pairings();
-
 		// The settings UI is always available, even while disabled —
 		// otherwise the feature could never be enabled from the admin.
 		add_action( 'admin_menu', array( $this, 'register_admin_menu' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_styles' ) );
 
+		// Saving any font setting re-resolves the Google font faces.
+		foreach ( self::FONT_OPTIONS as $option ) {
+			add_action( "add_option_{$option}", array( $this, 'queue_google_font_resolution' ) );
+			add_action( "update_option_{$option}", array( $this, 'queue_google_font_resolution' ) );
+		}
+
 		// No frontend output unless a mode was explicitly enabled.
 		if ( $this->is_disabled() ) {
 			return;
 		}
 
-		// Only load Google Fonts in google-api mode
-		if ( ! $this->is_self_hosted() ) {
-			add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_google_fonts' ) );
-		}
+		add_filter( 'wp_theme_json_data_theme', array( $this, 'filter_theme_json' ) );
 
-		add_action( 'wp_head', array( $this, 'output_font_css_variables' ), 999 );
+		// The Google stylesheet is the fallback until the faces for the
+		// current URL are resolved into theme.json.
+		if ( self::MODE_GOOGLE_API === $this->get_font_loading_mode()
+			&& null !== $this->get_google_fonts_url()
+			&& null === $this->get_resolved_google_faces() ) {
+			add_action( 'enqueue_block_assets', array( $this, 'enqueue_google_fonts' ) );
+		}
 	}
 
 	/**
@@ -1116,63 +1171,129 @@ class Fonts implements ComponentInterface {
 	}
 
 	/**
-	 * Enqueue Google Fonts
+	 * The heading and body fonts, from the pairing or the custom options.
+	 *
+	 * @return array{heading: array{family: string, category: string, weights: int[], system: bool}, body: array{family: string, category: string, weights: int[], system: bool}}
 	 */
-	public function enqueue_google_fonts(): void {
-		$font_mode     = get_option( 'stratawp_font_mode', 'pairing' );
-		$fonts_to_load = array();
+	public function get_selected_fonts(): array {
+		if ( 'custom' === get_option( 'stratawp_font_mode', 'pairing' ) ) {
+			$heading_family = (string) get_option( 'stratawp_custom_heading_font', 'Montserrat' );
+			$body_family    = (string) get_option( 'stratawp_custom_body_font', 'Open Sans' );
 
-		if ( $font_mode === 'pairing' ) {
-			// Load fonts from recommended pairing
-			$pairing_key = get_option( 'stratawp_font_pairing', 'playfair-source' );
-			$pairing     = $this->font_pairings[ $pairing_key ] ?? $this->font_pairings['playfair-source'];
-
-			// Add heading font
-			if ( ! isset( $pairing['heading']['system'] ) ) {
-				$heading_family  = $pairing['heading']['family'];
-				$heading_weights = implode( ';', $pairing['heading']['weights'] );
-				$fonts_to_load[] = "{$heading_family}:wght@{$heading_weights}";
-			}
-
-			// Add body font
-			if ( ! isset( $pairing['body']['system'] ) ) {
-				$body_family     = $pairing['body']['family'];
-				$body_weights    = implode( ';', $pairing['body']['weights'] );
-				$fonts_to_load[] = "{$body_family}:wght@{$body_weights}";
-			}
-		} else {
-			// Load custom fonts
-			$available_fonts = $this->get_available_fonts();
-
-			// Heading font
-			$heading_font    = get_option( 'stratawp_custom_heading_font', 'Montserrat' );
-			$heading_weights = get_option( 'stratawp_custom_heading_weights', array( 400, 600, 700 ) );
-
-			if ( isset( $available_fonts[ $heading_font ] ) ) {
-				$heading_weights_str = implode( ';', $heading_weights );
-				$fonts_to_load[]     = "{$heading_font}:wght@{$heading_weights_str}";
-			}
-
-			// Body font
-			$body_font    = get_option( 'stratawp_custom_body_font', 'Open Sans' );
-			$body_weights = get_option( 'stratawp_custom_body_weights', array( 300, 400, 600 ) );
-
-			if ( isset( $available_fonts[ $body_font ] ) && $body_font !== $heading_font ) {
-				$body_weights_str = implode( ';', $body_weights );
-				$fonts_to_load[]  = "{$body_font}:wght@{$body_weights_str}";
-			} elseif ( $body_font === $heading_font ) {
-				// If same font, combine weights
-				$all_weights = array_unique( array_merge( $heading_weights, $body_weights ) );
-				sort( $all_weights );
-				$fonts_to_load = array( "{$heading_font}:wght@" . implode( ';', $all_weights ) );
-			}
+			return array(
+				'heading' => $this->font_spec(
+					$heading_family,
+					$this->get_font_category( $heading_family ),
+					get_option( 'stratawp_custom_heading_weights', array( 400, 600, 700 ) ),
+					false
+				),
+				'body'    => $this->font_spec(
+					$body_family,
+					$this->get_font_category( $body_family ),
+					get_option( 'stratawp_custom_body_weights', array( 300, 400, 600 ) ),
+					false
+				),
+			);
 		}
 
-		if ( ! empty( $fonts_to_load ) ) {
-			$fonts_url = 'https://fonts.googleapis.com/css2?family=' .
-						implode( '&family=', array_map( 'urlencode', $fonts_to_load ) ) .
-						'&display=swap';
+		$pairing_key = get_option( 'stratawp_font_pairing', 'playfair-source' );
+		$pairing     = $this->font_pairings[ $pairing_key ] ?? $this->font_pairings['playfair-source'];
 
+		$fonts = array();
+		foreach ( array( 'heading', 'body' ) as $role ) {
+			$fonts[ $role ] = $this->font_spec(
+				$pairing[ $role ]['family'],
+				$pairing[ $role ]['category'],
+				$pairing[ $role ]['weights'],
+				! empty( $pairing[ $role ]['system'] )
+			);
+		}
+		return $fonts;
+	}
+
+	/**
+	 * Normalise one font into a FontSpec.
+	 *
+	 * @param string $family   Font family name or system stack.
+	 * @param string $category Generic family, such as serif.
+	 * @param mixed  $weights  Weights, as stored.
+	 * @param bool   $system   Whether the family is a system font stack.
+	 * @return array{family: string, category: string, weights: int[], system: bool}
+	 */
+	private function font_spec( string $family, string $category, $weights, bool $system ): array {
+		$weights = array_values(
+			array_filter(
+				array_map( 'intval', is_array( $weights ) ? $weights : array() ),
+				static fn ( int $weight ): bool => $weight > 0
+			)
+		);
+
+		return array(
+			'family'   => $family,
+			'category' => $category,
+			'weights'  => $weights,
+			'system'   => $system,
+		);
+	}
+
+	/**
+	 * The generic category of a custom font, without a remote request: the
+	 * cached Google list when there is one, else the curated fallback list.
+	 *
+	 * @param string $family Font family name.
+	 * @return string
+	 */
+	private function get_font_category( string $family ): string {
+		$cached = get_transient( 'stratawp_google_fonts_list' );
+		$fonts  = is_array( $cached ) ? $cached : $this->get_fallback_fonts();
+
+		return (string) ( $fonts[ $family ]['category'] ?? 'sans-serif' );
+	}
+
+	/**
+	 * The Google Fonts css2 URL for the selected fonts.
+	 *
+	 * @return string|null Null when both fonts are system fonts.
+	 */
+	public function get_google_fonts_url(): ?string {
+		$fonts     = $this->get_selected_fonts();
+		$available = 'custom' === get_option( 'stratawp_font_mode', 'pairing' ) ? $this->get_available_fonts() : null;
+
+		// Family => weights; one family used twice loads its weights once.
+		$families = array();
+		foreach ( $fonts as $font ) {
+			if ( $font['system'] || ( null !== $available && ! isset( $available[ $font['family'] ] ) ) ) {
+				continue;
+			}
+			$families[ $font['family'] ] = array_merge( $families[ $font['family'] ] ?? array(), $font['weights'] );
+		}
+
+		if ( empty( $families ) ) {
+			return null;
+		}
+
+		$fonts_to_load = array();
+		foreach ( $families as $family => $weights ) {
+			$weights = array_unique( $weights );
+			sort( $weights );
+			$fonts_to_load[] = empty( $weights ) ? $family : "{$family}:wght@" . implode( ';', $weights );
+		}
+
+		return 'https://fonts.googleapis.com/css2?family=' .
+			implode( '&family=', array_map( 'urlencode', $fonts_to_load ) ) .
+			'&display=swap';
+	}
+
+	/**
+	 * Enqueue the Google Fonts stylesheet.
+	 *
+	 * Runs on `enqueue_block_assets` (front end and editor canvas) while the
+	 * faces for the current URL are not resolved into theme.json.
+	 */
+	public function enqueue_google_fonts(): void {
+		$fonts_url = $this->get_google_fonts_url();
+
+		if ( null !== $fonts_url ) {
 			wp_enqueue_style(
 				'stratawp-google-fonts',
 				$fonts_url,
@@ -1183,41 +1304,365 @@ class Fonts implements ComponentInterface {
 	}
 
 	/**
-	 * Output font CSS variables in <head>
+	 * Read the `@font-face` blocks of a css2 response.
+	 *
+	 * @param string $css Stylesheet returned by the css2 endpoint.
+	 * @return array<string, list<array{fontFamily: string, fontStyle: string, fontWeight: string, src: string[], unicodeRange?: string, fontDisplay: string}>> Faces keyed by family.
 	 */
-	public function output_font_css_variables(): void {
-		$font_mode      = get_option( 'stratawp_font_mode', 'pairing' );
-		$base_font_size = get_option( 'stratawp_base_font_size', 16 );
-		$line_height    = get_option( 'stratawp_line_height', '1.6' );
-
-		if ( $font_mode === 'pairing' ) {
-			// Use recommended pairing
-			$pairing_key = get_option( 'stratawp_font_pairing', 'playfair-source' );
-			$pairing     = $this->font_pairings[ $pairing_key ] ?? $this->font_pairings['playfair-source'];
-
-			$heading_family   = $pairing['heading']['family'];
-			$heading_category = $pairing['heading']['category'];
-			$body_family      = $pairing['body']['family'];
-			$body_category    = $pairing['body']['category'];
-		} else {
-			// Use custom fonts
-			$available_fonts = $this->get_available_fonts();
-
-			$heading_family   = get_option( 'stratawp_custom_heading_font', 'Montserrat' );
-			$heading_category = $available_fonts[ $heading_family ] ?? 'sans-serif';
-
-			$body_family   = get_option( 'stratawp_custom_body_font', 'Open Sans' );
-			$body_category = $available_fonts[ $body_family ] ?? 'sans-serif';
+	public static function parse_font_faces( string $css ): array {
+		$faces = array();
+		if ( ! preg_match_all( '/@font-face\s*\{([^}]*)\}/i', $css, $blocks ) ) {
+			return $faces;
 		}
 
-		echo "<style id='stratawp-font-variables'>\n";
-		echo ":root {\n";
-		echo "  --font-heading: '{$heading_family}', {$heading_category};\n";
-		echo "  --font-body: '{$body_family}', {$body_category};\n";
-		echo "  --font-size-base: {$base_font_size}px;\n";
-		echo "  --line-height-base: {$line_height};\n";
-		echo "}\n";
-		echo "</style>\n";
+		foreach ( $blocks[1] as $block ) {
+			$props = array();
+			foreach ( explode( ';', $block ) as $declaration ) {
+				$parts = explode( ':', $declaration, 2 );
+				if ( 2 === count( $parts ) ) {
+					$props[ strtolower( trim( $parts[0] ) ) ] = trim( $parts[1] );
+				}
+			}
+
+			$family = trim( $props['font-family'] ?? '', " \t\n\r'\"" );
+			preg_match_all( '/url\(\s*[\'"]?([^\'")\s]+)[\'"]?\s*\)/', $props['src'] ?? '', $urls );
+			if ( '' === $family || empty( $urls[1] ) ) {
+				continue;
+			}
+
+			$face = array(
+				'fontFamily' => $family,
+				'fontStyle'  => $props['font-style'] ?? 'normal',
+				'fontWeight' => $props['font-weight'] ?? '400',
+				'src'        => $urls[1],
+			);
+			if ( isset( $props['unicode-range'] ) ) {
+				$face['unicodeRange'] = $props['unicode-range'];
+			}
+			$face['fontDisplay'] = $props['font-display'] ?? 'swap';
+
+			$faces[ $family ][] = $face;
+		}
+
+		return $faces;
+	}
+
+	/**
+	 * Resolve the Google font faces once, at the end of the request that
+	 * saved a font setting (when every setting has its new value).
+	 */
+	public function queue_google_font_resolution(): void {
+		if ( $this->resolution_queued ) {
+			return;
+		}
+		$this->resolution_queued = true;
+		add_action( 'shutdown', array( $this, 'resolve_google_font_faces' ) );
+	}
+
+	/**
+	 * Fetch the css2 stylesheet for the current URL and store its faces, so
+	 * theme.json can carry the gstatic font URLs. Any failure stores nothing
+	 * and leaves the stylesheet fallback in place.
+	 */
+	public function resolve_google_font_faces(): void {
+		if ( self::MODE_GOOGLE_API !== $this->get_font_loading_mode() ) {
+			return;
+		}
+
+		$url = $this->get_google_fonts_url();
+		if ( null === $url ) {
+			return;
+		}
+
+		$response = wp_remote_get(
+			$url,
+			array(
+				'timeout'    => 10,
+				'user-agent' => self::WOFF2_USER_AGENT,
+			)
+		);
+
+		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+			return;
+		}
+
+		$faces = self::parse_font_faces( wp_remote_retrieve_body( $response ) );
+		if ( empty( $faces ) ) {
+			return;
+		}
+
+		update_option(
+			self::GOOGLE_FACES_OPTION,
+			array(
+				'url'   => $url,
+				'faces' => $faces,
+			),
+			false
+		);
+	}
+
+	/**
+	 * The stored Google faces, when they were resolved for the current URL.
+	 *
+	 * @return array<string, array<int, array<string, mixed>>>|null Faces keyed by family, or null.
+	 */
+	private function get_resolved_google_faces(): ?array {
+		$stored = get_option( self::GOOGLE_FACES_OPTION, array() );
+		$url    = $this->get_google_fonts_url();
+
+		if ( null === $url || ! is_array( $stored ) || ( $stored['url'] ?? null ) !== $url || ! is_array( $stored['faces'] ?? null ) ) {
+			return null;
+		}
+
+		return $stored['faces'];
+	}
+
+	/**
+	 * Font faces for a family from the theme's own font files, looked up in
+	 * `assets/fonts` (the child theme first):
+	 * - `<slug>.woff2`, a variable font spanning the weights;
+	 * - `<slug>-<weight>.woff2` and `<slug>-<weight>-italic.woff2`.
+	 *
+	 * @param string $family  Font family name.
+	 * @param int[]  $weights Weights to look for.
+	 * @return array<int, array<string, mixed>> Empty when the theme ships no files.
+	 */
+	public function get_self_hosted_faces( string $family, array $weights ): array {
+		$slug  = sanitize_title( $family );
+		$faces = array();
+
+		if ( $this->theme_font_file_exists( "{$slug}.woff2" ) ) {
+			$range   = empty( $weights ) ? '100 900' : min( $weights ) . ' ' . max( $weights );
+			$faces[] = $this->self_hosted_face( $family, 'normal', $range, "{$slug}.woff2" );
+		}
+
+		foreach ( $weights as $weight ) {
+			foreach ( array(
+				'normal' => '',
+				'italic' => '-italic',
+			) as $style => $suffix ) {
+				$file = "{$slug}-{$weight}{$suffix}.woff2";
+				if ( $this->theme_font_file_exists( $file ) ) {
+					$faces[] = $this->self_hosted_face( $family, $style, (string) $weight, $file );
+				}
+			}
+		}
+
+		/**
+		 * Filters the font faces a font family carries in theme.json.
+		 *
+		 * @param array  $faces  Font faces, in theme.json `fontFace` shape.
+		 * @param string $family Font family name.
+		 * @param string $mode   Font loading mode.
+		 */
+		return apply_filters( 'stratawp_font_faces', $faces, $family, $this->get_font_loading_mode() );
+	}
+
+	/**
+	 * Whether a font file exists in the child or the parent theme.
+	 *
+	 * @param string $file File name in assets/fonts.
+	 * @return bool
+	 */
+	private function theme_font_file_exists( string $file ): bool {
+		return file_exists( get_theme_file_path( "assets/fonts/{$file}" ) );
+	}
+
+	/**
+	 * One theme.json font face for a theme font file.
+	 *
+	 * @param string $family Font family name.
+	 * @param string $style  Font style.
+	 * @param string $weight Font weight or weight range.
+	 * @param string $file   File name in assets/fonts.
+	 * @return array<string, mixed>
+	 */
+	private function self_hosted_face( string $family, string $style, string $weight, string $file ): array {
+		return array(
+			'fontFamily'  => $family,
+			'fontStyle'   => $style,
+			'fontWeight'  => $weight,
+			'src'         => array( "file:./assets/fonts/{$file}" ),
+			'fontDisplay' => 'swap',
+		);
+	}
+
+	/**
+	 * The font faces a selected font carries in theme.json.
+	 *
+	 * @param array{family: string, category: string, weights: int[], system: bool} $font     FontSpec.
+	 * @param string                                                                $mode     Font loading mode.
+	 * @param array<string, array<int, array<string, mixed>>>|null                  $resolved Resolved Google faces, keyed by family.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function get_font_faces( array $font, string $mode, ?array $resolved ): array {
+		if ( $font['system'] ) {
+			return array();
+		}
+
+		if ( self::MODE_SELF_HOSTED === $mode ) {
+			return $this->get_self_hosted_faces( $font['family'], $font['weights'] );
+		}
+
+		$faces = array_values( $resolved[ $font['family'] ] ?? array() );
+
+		/** This filter is documented in get_self_hosted_faces(). */
+		return apply_filters( 'stratawp_font_faces', $faces, $font['family'], $mode );
+	}
+
+	/**
+	 * One `stratawp-*` font family preset.
+	 *
+	 * @param string                                                                $slug  Preset slug.
+	 * @param string                                                                $name  Preset name.
+	 * @param array{family: string, category: string, weights: int[], system: bool} $font  FontSpec.
+	 * @param array<int, array<string, mixed>>                                      $faces Font faces.
+	 * @return array<string, mixed>
+	 */
+	private function font_family_preset( string $slug, string $name, array $font, array $faces ): array {
+		$family = str_replace( array( '"', "'" ), '', $font['family'] );
+
+		$preset = array(
+			'slug'       => $slug,
+			'name'       => $name,
+			'fontFamily' => $font['system'] ? $font['family'] : "'{$family}', {$font['category']}",
+		);
+		if ( ! empty( $faces ) ) {
+			$preset['fontFace'] = $faces;
+		}
+		return $preset;
+	}
+
+	/**
+	 * The theme's own font families and custom CSS, as the merged theme data
+	 * will have them.
+	 *
+	 * The filtered data keys presets by origin (`['theme' => [...]]`), so the
+	 * theme's list is read from the `theme` key, with a flat list accepted
+	 * too. In a child theme the filter sees only the child's theme.json, and
+	 * WordPress merges the parent's under it afterwards: a theme-origin
+	 * family list or `styles.css` in the update replaces the parent's. So
+	 * when the child does not set them, the parent's are used.
+	 *
+	 * @param array<string, mixed> $theme Theme data from get_data().
+	 * @return array{fontFamilies: array<int, mixed>, css: string}
+	 */
+	private function get_base_theme_data( array $theme ): array {
+		$families = self::theme_font_families( $theme );
+		$css      = isset( $theme['styles']['css'] ) ? (string) $theme['styles']['css'] : null;
+
+		if ( ( null === $families || null === $css ) && get_template_directory() !== get_stylesheet_directory() ) {
+			$parent = wp_json_file_decode( get_template_directory() . '/theme.json', array( 'associative' => true ) );
+			if ( is_array( $parent ) ) {
+				$families = $families ?? self::theme_font_families( $parent );
+				$css      = $css ?? ( isset( $parent['styles']['css'] ) ? (string) $parent['styles']['css'] : null );
+			}
+		}
+
+		return array(
+			'fontFamilies' => $families ?? array(),
+			'css'          => $css ?? '',
+		);
+	}
+
+	/**
+	 * The theme-origin font families in theme data, or null when it sets none.
+	 *
+	 * @param array<string, mixed> $theme Theme data, keyed by origin or as in a theme.json file.
+	 * @return array<int, mixed>|null
+	 */
+	private static function theme_font_families( array $theme ): ?array {
+		$families = $theme['settings']['typography']['fontFamilies'] ?? null;
+		if ( ! is_array( $families ) ) {
+			return null;
+		}
+		if ( array_is_list( $families ) ) {
+			return $families;
+		}
+		return isset( $families['theme'] ) && is_array( $families['theme'] ) ? array_values( $families['theme'] ) : null;
+	}
+
+	/**
+	 * Add the selected fonts to the theme's theme.json data.
+	 *
+	 * The theme's own font families are kept (minus any `stratawp-*` ones),
+	 * `stratawp-heading` and `stratawp-body` are added, and the body and
+	 * heading styles point at them. Saved base size and line height apply to
+	 * the body. `--font-heading` and `--font-body` are appended to the theme's
+	 * custom CSS for SCSS that reads them.
+	 *
+	 * Not type-hinted: a plugin can apply this filter with its own data class
+	 * that is not a WP_Theme_JSON_Data subclass (WordPress keeps a
+	 * back-compat branch for that), so any object with `get_data()` and
+	 * `update_with()` is accepted and anything else is returned untouched.
+	 *
+	 * @param \WP_Theme_JSON_Data|mixed $data Theme data.
+	 * @return \WP_Theme_JSON_Data|mixed
+	 */
+	public function filter_theme_json( $data ) {
+		if ( ! is_object( $data ) || ! method_exists( $data, 'get_data' ) || ! method_exists( $data, 'update_with' ) ) {
+			return $data;
+		}
+
+		$base  = $this->get_base_theme_data( (array) $data->get_data() );
+		$mode  = $this->get_font_loading_mode();
+		$fonts = $this->get_selected_fonts();
+
+		$heading = $fonts['heading'];
+		$body    = $fonts['body'];
+
+		$resolved = self::MODE_GOOGLE_API === $mode ? $this->get_resolved_google_faces() : null;
+
+		// One family in both roles declares its faces once, with every weight.
+		$same_family = ! $heading['system'] && $heading['family'] === $body['family'];
+		if ( $same_family ) {
+			$heading['weights'] = array_values( array_unique( array_merge( $heading['weights'], $body['weights'] ) ) );
+			sort( $heading['weights'] );
+		}
+
+		$families = array_values(
+			array_filter(
+				$base['fontFamilies'],
+				static fn ( $family ): bool => ! ( is_array( $family ) && str_starts_with( (string) ( $family['slug'] ?? '' ), 'stratawp-' ) )
+			)
+		);
+
+		$families[] = $this->font_family_preset( 'stratawp-heading', 'Heading', $heading, $this->get_font_faces( $heading, $mode, $resolved ) );
+		$families[] = $this->font_family_preset( 'stratawp-body', 'Body', $body, $same_family ? array() : $this->get_font_faces( $body, $mode, $resolved ) );
+
+		$typography = array( 'fontFamily' => 'var:preset|font-family|stratawp-body' );
+
+		// Only saved values apply. The explicit `false` default matters: without
+		// it, admin requests (the editor) get the registered setting default,
+		// and the canvas would differ from the front end.
+		$base_font_size = get_option( 'stratawp_base_font_size', false );
+		if ( false !== $base_font_size ) {
+			$typography['fontSize'] = (int) $base_font_size . 'px';
+		}
+		$line_height = get_option( 'stratawp_line_height', false );
+		if ( false !== $line_height ) {
+			$typography['lineHeight'] = (string) $line_height;
+		}
+
+		$css = $base['css'];
+
+		return $data->update_with(
+			array(
+				'version'  => 3,
+				'settings' => array(
+					'typography' => array( 'fontFamilies' => $families ),
+				),
+				'styles'   => array(
+					'typography' => $typography,
+					'elements'   => array(
+						'heading' => array(
+							'typography' => array( 'fontFamily' => 'var:preset|font-family|stratawp-heading' ),
+						),
+					),
+					'css'        => $css . ':root{--font-heading:var(--wp--preset--font-family--stratawp-heading);--font-body:var(--wp--preset--font-family--stratawp-body);}',
+				),
+			)
+		);
 	}
 
 	/**

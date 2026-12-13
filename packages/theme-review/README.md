@@ -47,5 +47,6 @@ Rule overrides accept `off`, `info`, `warn` or `error`. Always ignored: `vendor/
 | THEME-011 | all             | no remote scripts or styles                                                                                                                      | warning         |
 | THEME-012 | all             | no `eval()` / `create_function()` (error); `base64_decode()` (warning)                                                                           | error / warning |
 | THEME-013 | classic, hybrid | `wp_head()` and `wp_footer()` are called                                                                                                         | error           |
+| THEME-014 | block, hybrid   | markup only references presets that `theme.json` defines (`var:preset\|type\|slug`)                                                              | warning         |
 
 Output escaping is left to PHPCS, which checks it properly.

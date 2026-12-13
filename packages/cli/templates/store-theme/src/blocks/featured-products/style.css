@@ -1,0 +1,141 @@
+/* Featured products: grid and cards. Plain CSS so the editor and the front end share it. */
+.strata-featured-products .products {
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+}
+
+.strata-featured-products.columns-2 .products {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.strata-featured-products.columns-3 .products {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.strata-featured-products.columns-4 .products {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.strata-featured-products.columns-5 .products {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.strata-featured-products.columns-6 .products {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.strata-featured-products .product-item {
+  position: relative;
+  background: var(--wp--preset--color--base);
+  border-radius: 8px;
+  overflow: hidden;
+  transition: all 0.3s ease;
+  border: 1px solid var(--wp--preset--color--neutral);
+}
+
+.strata-featured-products .product-item:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+}
+
+.strata-featured-products .product-link {
+  text-decoration: none;
+  color: inherit;
+  display: block;
+}
+
+.strata-featured-products .product-image {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1;
+}
+
+.strata-featured-products .product-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.strata-featured-products .product-image .sale-badge {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  background: #ff4444;
+  color: var(--wp--preset--color--base);
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 0.875rem;
+  z-index: 1;
+}
+
+.strata-featured-products .product-image:hover img {
+  transform: scale(1.05);
+}
+
+.strata-featured-products .product-info {
+  padding: 1.5rem;
+}
+
+.strata-featured-products .product-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin: 0 0 0.5rem;
+  line-height: 1.4;
+}
+
+.strata-featured-products .product-rating {
+  margin-bottom: 0.75rem;
+}
+
+.strata-featured-products .product-rating .star-rating {
+  color: #ffc107;
+}
+
+.strata-featured-products .product-price {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--wp--preset--color--primary);
+}
+
+.strata-featured-products .product-price del {
+  color: #999;
+  font-weight: 400;
+  font-size: 1rem;
+  margin-right: 0.5rem;
+}
+
+.strata-featured-products .product-actions {
+  padding: 0 1.5rem 1.5rem;
+}
+
+.strata-featured-products .product-actions .button {
+  width: 100%;
+  text-align: center;
+  padding: 0.75rem 1.5rem;
+  border-radius: 4px;
+  font-weight: 600;
+  transition: all 0.3s ease;
+}
+
+:where(.strata-featured-products) .product-actions .button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+@media (max-width: 1024px) {
+  .strata-featured-products.columns-4 .products,
+  .strata-featured-products.columns-5 .products,
+  .strata-featured-products.columns-6 .products {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .strata-featured-products .products {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+}

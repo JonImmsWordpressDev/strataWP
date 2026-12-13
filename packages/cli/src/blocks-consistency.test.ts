@@ -134,4 +134,122 @@ describe('theme blocks', () => {
       expect(read(path.join(dir, 'src', 'js', 'editor.ts'))).not.toContain('console.log')
     }
   )
+
+  /** Blocks that must ship plain CSS through block.json `style`. */
+  const cssBlocks = blockDirs.filter(
+    (b) => fs.existsSync(path.join(b.dir, 'style.css')) || QUERY_BLOCKS.includes(b.name)
+  )
+
+  const themeOf = (dir: string) => path.join(dir, '..', '..', '..')
+
+  const expandHex = (hex: string) => {
+    const h = hex.toLowerCase().replace('#', '')
+    return h.length === 3 ? h.replace(/./g, (c) => c + c) : h
+  }
+
+  it.each(cssBlocks)('$label ships plain CSS through block.json style', ({ dir }) => {
+    const cssFile = path.join(dir, 'style.css')
+    expect(fs.existsSync(cssFile)).toBe(true)
+    expect(fs.readJsonSync(path.join(dir, 'block.json')).style).toBe('file:./style.css')
+    const css = read(cssFile)
+    expect(css).not.toMatch(/&|\$|@use|@import|\/\//)
+  })
+
+  it.each(cssBlocks)('$label CSS uses a preset wherever a colour equals the palette', ({ dir }) => {
+    const theme = fs.readJsonSync(path.join(themeOf(dir), 'theme.json'))
+    const palette = new Set<string>(
+      theme.settings.color.palette.map((c: { color: string }) => expandHex(c.color))
+    )
+    const css = read(path.join(dir, 'style.css'))
+    for (const [literal] of css.matchAll(/#[0-9a-f]{3,8}\b/gi)) {
+      expect(palette.has(expandHex(literal)), `${literal} equals a palette colour`).toBe(false)
+    }
+    expect(css).not.toMatch(/var\(--wp--preset--[^)]*,/)
+  })
+
+  it.each(blockDirs.filter((b) => b.name === 'hero' || b.name === 'feature-card'))(
+    'hero and feature-card CSS has no colour literals: $label',
+    ({ dir }) => {
+      expect(read(path.join(dir, 'style.css'))).not.toMatch(/#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(/i)
+    }
+  )
+
+  it.each(blockDirs.filter((b) => QUERY_BLOCKS.includes(b.name)))(
+    'query blocks lay out a columns-N grid: $label',
+    ({ dir }) => {
+      const css = read(path.join(dir, 'style.css'))
+      expect(css).toContain('display: grid')
+      for (let n = 2; n <= 6; n++) {
+        expect(css).toMatch(new RegExp(`[^{]*\\.columns-${n}\\b[^{]*\\{`))
+      }
+    }
+  )
+
+  it.each(blockDirs.filter((b) => b.name === 'featured-products'))(
+    'store query blocks keep every card rule from _woocommerce.scss (products): $label',
+    ({ dir }) => {
+      const css = read(path.join(dir, 'style.css'))
+      const selectors = [...css.matchAll(/([^{}]+)\{/g)].map((m) => m[1])
+      for (const part of [
+        '.product-item:hover',
+        '.product-link',
+        '.product-image',
+        '.sale-badge',
+        '.product-info',
+        '.product-title',
+        '.product-rating',
+        '.star-rating',
+        '.product-price',
+        '.product-actions',
+        '.button:hover',
+      ]) {
+        expect(
+          selectors.some((s) => s.includes(part)),
+          part
+        ).toBe(true)
+      }
+      for (const text of ['translateY(-5px)', '#ff4444', 'rgba(0, 0, 0, 0.15)']) {
+        expect(css).toContain(text)
+      }
+    }
+  )
+
+  it.each(blockDirs.filter((b) => b.name === 'product-categories'))(
+    'store query blocks keep every card rule from _woocommerce.scss (categories): $label',
+    ({ dir }) => {
+      const css = read(path.join(dir, 'style.css'))
+      const selectors = [...css.matchAll(/([^{}]+)\{/g)].map((m) => m[1])
+      for (const part of [
+        '.category-item:hover',
+        '.category-link',
+        '.category-image',
+        '.category-info',
+        '.category-name',
+        '.category-count',
+        '.category-description',
+      ]) {
+        expect(
+          selectors.some((s) => s.includes(part)),
+          part
+        ).toBe(true)
+      }
+      for (const text of ['translateY(-5px)', '#666']) {
+        expect(css).toContain(text)
+      }
+    }
+  )
+
+  it.each(
+    ['examples', path.join('packages', 'cli', 'templates')].map((base) => ({
+      label: base,
+      file: path.join(repoRoot, base, 'store-theme', 'src', 'scss', '_woocommerce.scss'),
+    }))
+  )('the store stylesheet no longer styles the custom blocks: $label', ({ file }) => {
+    const scss = read(file)
+    expect(scss).not.toContain('.strata-featured-products')
+    expect(scss).not.toContain('.strata-product-categories')
+    expect(scss).toMatch(
+      /@media \(max-width: 768px\) \{\s*\.woocommerce \{\s*ul\.products \{\s*li\.product/
+    )
+  })
 })
