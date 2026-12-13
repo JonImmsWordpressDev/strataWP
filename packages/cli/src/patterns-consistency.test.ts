@@ -455,6 +455,30 @@ describe.each(THEME_DIRS)('$label pattern headers', ({ label, dir }) => {
       expect(found?.headers['Post Types'], `${name} Post Types`).toBe('page')
     }
   })
+
+  it(`${label} templates and parts only embed patterns the editor can resolve there`, () => {
+    const headers = patternHeaders(dir)
+    const byPostType = (slug: string) =>
+      headers.find((h) => h.headers.Slug === slug)?.headers['Post Types']
+    for (const [folder, postType] of [
+      ['templates', 'wp_template'],
+      ['parts', 'wp_template_part'],
+    ]) {
+      const root = path.join(dir, folder)
+      for (const name of fs.readdirSync(root).filter((f) => f.endsWith('.html'))) {
+        const html = read(path.join(root, name))
+        for (const m of html.matchAll(/<!-- wp:pattern \{"slug":"([^"]+)"/g)) {
+          const types = byPostType(m[1])
+          if (types === undefined) continue
+          const allowed = types.split(',').map((t) => t.trim())
+          expect(
+            allowed,
+            `${folder}/${name} embeds ${m[1]}, whose Post Types (${types}) exclude ${postType}`
+          ).toContain(postType)
+        }
+      }
+    }
+  })
 })
 
 describe('packaging', () => {
