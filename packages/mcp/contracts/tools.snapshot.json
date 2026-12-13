@@ -104,6 +104,12 @@
               },
               "plugin": {
                 "type": ["string", "null"]
+              },
+              "refreshMenus": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
               }
             },
             "required": [
