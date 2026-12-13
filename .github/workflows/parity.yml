@@ -66,12 +66,18 @@ jobs:
         env:
           WP_VERSION: ${{ matrix.wp }}
           THEME: ${{ matrix.theme }}
+        # WooCommerce latest-stable requires a newer WordPress than 6.7, and
+        # wp-env start fails when the plugin cannot activate. The 6.7 cell
+        # pins 10.3.9, the last release that supports WordPress 6.7 (10.4.0
+        # requires 6.8). The latest cell keeps latest-stable.
         run: |
           node -e '
             const config = {}
-            if (process.env.WP_VERSION === "6.7") config.core = "WordPress/WordPress#6.7"
+            const is67 = process.env.WP_VERSION === "6.7"
+            if (is67) config.core = "WordPress/WordPress#6.7"
             if (process.env.THEME === "store-theme") {
-              config.plugins = ["https://downloads.wordpress.org/plugin/woocommerce.latest-stable.zip"]
+              const woocommerce = is67 ? "woocommerce.10.3.9.zip" : "woocommerce.latest-stable.zip"
+              config.plugins = ["https://downloads.wordpress.org/plugin/" + woocommerce]
             }
             require("fs").writeFileSync(".wp-env.override.json", JSON.stringify(config, null, 2))
           '
