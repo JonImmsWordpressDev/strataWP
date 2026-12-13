@@ -379,4 +379,36 @@ describe.each(THEME_DIRS)('$label chrome and block CSS', ({ label, theme, dir })
       }
     }
   })
+
+  it(`${label} submenus drop core's 1px submenu border`, () => {
+    // Core's navigation style.css gives this same 0,3,0 selector
+    // `border: 1px solid rgba(0,0,0,0.15)`; the theme rule loads after it and
+    // must keep removing it, or every submenu gains a border.
+    const submenu =
+      '.wp-block-navigation:not(.has-background) .wp-block-navigation__submenu-container'
+    const rule = topLevelRules(read(path.join(coreCssDir, 'navigation.css'))).find((r) =>
+      r.selectors.includes(submenu)
+    )
+    expect(rule, `${submenu} rule`).toBeDefined()
+    expect(rule?.body).toMatch(/(^|[;\s])border:\s*none\s*;/)
+  })
+
+  it.skipIf(isBasicExample)(
+    `${label} social icon hover colour outranks core's currentColor anchor rule`,
+    () => {
+      // Core sets `color: currentColor` on the anchor at 0,5,0, so a colour on
+      // `a:hover` never applies. The hover colour goes on the list item (0,3,0)
+      // and reaches the anchor and its SVG through currentColor.
+      const rules = topLevelRules(read(path.join(coreCssDir, 'social-links.css')))
+      const hover = rules.find((r) =>
+        r.selectors.includes('.wp-block-social-links .wp-social-link:hover')
+      )
+      expect(hover?.body).toMatch(/color:\s*var\(--wp--preset--color--primary\)/)
+      for (const rule of rules) {
+        if (rule.selectors.some((s) => /\ba:hover\b/.test(s))) {
+          expect(rule.props, rule.selectors.join(', ')).not.toContain('color')
+        }
+      }
+    }
+  )
 })
