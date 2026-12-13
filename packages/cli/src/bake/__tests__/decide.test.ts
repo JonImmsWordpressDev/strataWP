@@ -37,6 +37,7 @@ const plan = (...items: PlanItem[]): BakePlan => ({
   notBaked: [],
   otherThemes: [],
   openMenus: [],
+  openFlags: [],
   driftCount: 0,
   warnings: [],
 })

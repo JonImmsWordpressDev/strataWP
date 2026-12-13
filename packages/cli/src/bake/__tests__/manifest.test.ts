@@ -4,6 +4,7 @@ import os from 'os'
 import path from 'path'
 import {
   MANIFEST_FILE,
+  cancelClear,
   emptyManifest,
   queueClear,
   readManifest,
@@ -49,6 +50,25 @@ describe('readManifest', () => {
     const err = await readManifest(dir).catch((e) => e)
     expect(err).toBeInstanceOf(BakeError)
     expect(err.message).toMatch(re)
+  })
+
+  it('accepts open flags with or without detail', async () => {
+    const m = {
+      version: 1,
+      environments: {
+        local: {
+          items: {},
+          menus: {},
+          pendingClear: [],
+          openFlags: [
+            { key: 'part:header', kind: 'menu', line: 1 },
+            { key: 'part:header', kind: 'image', line: 2, detail: 'image 4' },
+          ],
+        },
+      },
+    }
+    await fs.writeJSON(path.join(dir, MANIFEST_FILE), m)
+    expect(await readManifest(dir)).toEqual(m)
   })
 
   it('reads a valid manifest', async () => {
@@ -109,16 +129,30 @@ describe('manifest updates', () => {
     })
   })
 
-  it('setOpenFlags replaces that key flags and [] removes them', () => {
-    let m = setOpenFlags(emptyManifest(), 'production', 'a', [{ kind: 'menu', line: 3 }])
-    m = setOpenFlags(m, 'production', 'b', [{ kind: 'x', line: 1 }])
-    m = setOpenFlags(m, 'production', 'a', [{ kind: 'menu', line: 9 }])
+  it('setOpenFlags replaces that key flags, keeps their detail, and [] removes them', () => {
+    let m = setOpenFlags(emptyManifest(), 'production', 'a', [
+      { kind: 'menu', line: 3, detail: 'menu 12 not found on the site' },
+    ])
+    m = setOpenFlags(m, 'production', 'b', [{ kind: 'x', line: 1, detail: 'd' }])
+    m = setOpenFlags(m, 'production', 'a', [{ kind: 'menu', line: 9, detail: 'menu 7' }])
     expect(m.environments.production.openFlags).toEqual([
-      { key: 'b', kind: 'x', line: 1 },
-      { key: 'a', kind: 'menu', line: 9 },
+      { key: 'b', kind: 'x', line: 1, detail: 'd' },
+      { key: 'a', kind: 'menu', line: 9, detail: 'menu 7' },
     ])
     m = setOpenFlags(m, 'production', 'a', [])
-    expect(m.environments.production.openFlags).toEqual([{ key: 'b', kind: 'x', line: 1 }])
+    expect(m.environments.production.openFlags).toEqual([
+      { key: 'b', kind: 'x', line: 1, detail: 'd' },
+    ])
+  })
+
+  it('cancelClear removes only that key from pendingClear', () => {
+    let m = queueClear(emptyManifest(), 'production', 'template:page', 'h1')
+    m = queueClear(m, 'production', 'part:header', 'h2')
+    m = queueClear(m, 'staging', 'template:page', 'h3')
+    m = cancelClear(m, 'production', 'template:page')
+    expect(m.environments.production.pendingClear).toEqual([{ key: 'part:header', dbHash: 'h2' }])
+    expect(m.environments.staging.pendingClear).toEqual([{ key: 'template:page', dbHash: 'h3' }])
+    expect(cancelClear(m, 'production', 'missing')).toEqual(m)
   })
 
   it('never mutates its input', () => {
@@ -127,7 +161,8 @@ describe('manifest updates', () => {
     recordItem(base, 'production', 'k2', item)
     queueClear(base, 'production', 'k', 'h')
     recordMenu(base, 'production', 1, 'h', 'f')
-    setOpenFlags(base, 'production', 'k', [{ kind: 'a', line: 1 }])
+    setOpenFlags(base, 'production', 'k', [{ kind: 'a', line: 1, detail: 'd' }])
+    cancelClear(base, 'production', 'k')
     expect(base).toEqual(copy)
   })
 })

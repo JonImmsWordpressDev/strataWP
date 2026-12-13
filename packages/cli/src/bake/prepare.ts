@@ -2,6 +2,7 @@ import { BakeError } from './errors'
 import { normalise, sha256 } from './hash'
 import {
   MANIFEST_FILE,
+  cancelClear,
   emptyManifest,
   queueClear,
   recordItem,
@@ -183,7 +184,11 @@ export function prepareBake(input: BakeInput): BakeOutput {
         bakedAt: now,
         resolution,
       })
-      if (resolution === 'clear') manifest = queueClear(manifest, env, item.key, dbHash)
+      // A skip keeps the database copy, so it also cancels a clear an earlier bake queued.
+      manifest =
+        resolution === 'clear'
+          ? queueClear(manifest, env, item.key, dbHash)
+          : cancelClear(manifest, env, item.key)
     }
     summary.push(entry)
     handled++

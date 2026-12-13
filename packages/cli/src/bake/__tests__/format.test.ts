@@ -62,6 +62,7 @@ const plan: BakePlan = {
   notBaked: [],
   otherThemes: [],
   openMenus: [],
+  openFlags: [],
   driftCount: 2,
   warnings: [],
 }
@@ -85,5 +86,47 @@ describe('formatPlanText', () => {
     })
     expect(text).toContain('(plugin template (example-plugin))')
     expect(formatPlanText(plan)).not.toContain('plugin template')
+  })
+
+  it('prints open flags with their file lines, without changing the drift count', () => {
+    const text = formatPlanText({
+      ...plan,
+      openFlags: [
+        {
+          key: 'part:header',
+          file: 'parts/header.html',
+          kind: 'menu',
+          line: 3,
+          detail: 'menu 12',
+        },
+        {
+          key: 'part:header',
+          file: 'parts/header.html',
+          kind: 'uploads-url',
+          line: 7,
+          detail: 'https://example.com/wp-content/uploads/a.png',
+        },
+      ],
+    })
+    expect(text).toContain(
+      [
+        'Open flags (still site-specific in the theme):',
+        '  parts/header.html line 3: menu menu 12',
+        '  parts/header.html line 7: uploads-url https://example.com/wp-content/uploads/a.png',
+      ].join('\n')
+    )
+    expect(text).toContain('Drift: 2 item(s) differ from the theme.')
+    expect(formatPlanText(plan)).not.toContain('Open flags')
+  })
+
+  it('says bake cannot refresh an edited menu yet', () => {
+    const text = formatPlanText({
+      ...plan,
+      openMenus: [{ id: 6, title: 'Main menu', inlinedInto: ['parts/header.html'] }],
+    })
+    expect(text).toContain(
+      `menu 6 "Main menu" (inlined into parts/header.html): menu edited since it was inlined; bake can't refresh it yet. Edit the part in the Site Editor, then re-run bake.`
+    )
+    expect(text).not.toContain('re-inline')
   })
 })

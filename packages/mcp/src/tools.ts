@@ -341,6 +341,15 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
         openMenus: z.array(
           z.object({ id: z.number(), title: z.string(), inlinedInto: z.array(z.string()) })
         ),
+        openFlags: z.array(
+          z.object({
+            key: z.string(),
+            file: z.string(),
+            kind: z.string(),
+            line: z.number(),
+            detail: z.string(),
+          })
+        ),
         driftCount: z.number(),
         warnings: z.array(z.string()),
       },

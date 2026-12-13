@@ -213,6 +213,29 @@ describe('prepareBake', () => {
     expect(out.writes.map((w) => w.relPath)).toEqual([MANIFEST_FILE])
   })
 
+  it('a skip cancels a clear queued by an earlier bake of that item', async () => {
+    let prior = queueClear({ version: 1, environments: {} }, 'local', 'template:page', 'old')
+    prior = queueClear(prior, 'local', 'part:header', 'old')
+    const out = prepareBake(
+      await input({ manifest: prior, decisions: decide([['template:page', 'skip']]) })
+    )
+    expect(out.manifest.environments.local.pendingClear).toEqual([
+      { key: 'part:header', dbHash: 'old' },
+    ])
+  })
+
+  it('stores each open flag with its detail', async () => {
+    const out = prepareBake(await input({ decisions: decide([['part:sidebar', 'bake']]) }))
+    expect(out.manifest.environments.local.openFlags).toEqual([
+      {
+        key: 'part:sidebar',
+        kind: 'uploads-url',
+        line: 2,
+        detail: 'https://example.com/wp-content/uploads/2026/01/a.png',
+      },
+    ])
+  })
+
   it('refuses an unsafe slug and writes nothing for it', async () => {
     const snapshot: SiteSnapshot = {
       ...bakeSnapshot,
@@ -356,7 +379,9 @@ describe('prepareBake', () => {
     })
     prior = recordMenu(prior, 'local', 3, 'h', 'parts/footer.html')
     prior = queueClear(prior, 'local', 'part:footer', 'c')
-    prior = setOpenFlags(prior, 'local', 'part:footer', [{ kind: 'menu', line: 2 }])
+    prior = setOpenFlags(prior, 'local', 'part:footer', [
+      { kind: 'menu', line: 2, detail: 'menu 3' },
+    ])
     const out = prepareBake(
       await input({ manifest: prior, decisions: decide([['template:page', 'bake']]) })
     )
@@ -365,6 +390,11 @@ describe('prepareBake', () => {
     expect(env.items['part:footer']).toEqual(prior.environments.local.items['part:footer'])
     expect(env.menus['3']).toEqual({ hash: 'h', inlinedInto: ['parts/footer.html'] })
     expect(env.pendingClear.map((c) => c.key).sort()).toEqual(['part:footer', 'template:page'])
-    expect(env.openFlags).toContainEqual({ key: 'part:footer', kind: 'menu', line: 2 })
+    expect(env.openFlags).toContainEqual({
+      key: 'part:footer',
+      kind: 'menu',
+      line: 2,
+      detail: 'menu 3',
+    })
   })
 })

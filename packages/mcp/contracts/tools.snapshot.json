@@ -179,6 +179,31 @@
             "additionalProperties": false
           }
         },
+        "openFlags": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "line": {
+                "type": "number"
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": ["key", "file", "kind", "line", "detail"],
+            "additionalProperties": false
+          }
+        },
         "driftCount": {
           "type": "number"
         },
@@ -197,6 +222,7 @@
         "notBaked",
         "otherThemes",
         "openMenus",
+        "openFlags",
         "driftCount",
         "warnings"
       ],

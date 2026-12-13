@@ -20,7 +20,8 @@ export interface BakeManifest {
       items: Record<string, ManifestItem>
       menus: Record<string, { hash: string; inlinedInto: string[] }>
       pendingClear: Array<{ key: string; dbHash: string }>
-      openFlags: Array<{ key: string; kind: string; line: number }>
+      /** `line` is a database line at bake time. Entries written before `detail` existed lack it. */
+      openFlags: Array<{ key: string; kind: string; line: number; detail?: string }>
     }
   >
 }
@@ -103,6 +104,14 @@ export function queueClear(
   }))
 }
 
+/** Removes a key's queued clear, if any: the user kept the database copy. */
+export function cancelClear(m: BakeManifest, env: string, key: string): BakeManifest {
+  return updateEnv(m, env, (e) => ({
+    ...e,
+    pendingClear: e.pendingClear.filter((c) => c.key !== key),
+  }))
+}
+
 /** Records a menu's hash and adds `file` to its inlinedInto list without duplicates. */
 export function recordMenu(
   m: BakeManifest,
@@ -131,13 +140,13 @@ export function setOpenFlags(
   m: BakeManifest,
   env: string,
   key: string,
-  flags: Array<{ kind: string; line: number }>
+  flags: Array<{ kind: string; line: number; detail: string }>
 ): BakeManifest {
   return updateEnv(m, env, (e) => ({
     ...e,
     openFlags: [
       ...e.openFlags.filter((f) => f.key !== key),
-      ...flags.map((f) => ({ key, kind: f.kind, line: f.line })),
+      ...flags.map((f) => ({ key, kind: f.kind, line: f.line, detail: f.detail })),
     ],
   }))
 }
