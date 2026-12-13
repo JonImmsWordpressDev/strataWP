@@ -49,3 +49,29 @@ export async function waitForFonts(): Promise<void> {
     new Promise<void>((resolve) => setTimeout(resolve, 5000)),
   ])
 }
+
+/**
+ * Names of the blocks the editor marks invalid (block validation failed).
+ * Self-contained for page.evaluate; run it on the top-level editor page.
+ */
+export function collectInvalidBlocks(): string[] {
+  const store = (
+    window as unknown as {
+      wp?: {
+        data?: {
+          select: (name: string) => {
+            getClientIdsWithDescendants?: () => string[]
+            getBlock?: (id: string) => { name: string; isValid: boolean } | null
+          }
+        }
+      }
+    }
+  ).wp?.data?.select('core/block-editor')
+  if (!store?.getClientIdsWithDescendants || !store.getBlock) return []
+  const invalid: string[] = []
+  for (const id of store.getClientIdsWithDescendants()) {
+    const block = store.getBlock(id)
+    if (block && block.isValid === false) invalid.push(block.name)
+  }
+  return invalid
+}

@@ -58,3 +58,14 @@ export function countChecked(front: StyleSnapshot, editor: StyleSnapshot): numbe
   }
   return checked
 }
+
+/** One validity mismatch per block the editor reports as invalid. */
+export function validityMismatches(page: string, invalidBlocks: string[]): Mismatch[] {
+  return invalidBlocks.map((name) => ({
+    page,
+    element: `block:${name}`,
+    property: 'validity',
+    front: 'valid',
+    editor: 'invalid',
+  }))
+}

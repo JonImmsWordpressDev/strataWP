@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { collectStyles } from '../collect'
+import { collectInvalidBlocks, collectStyles } from '../collect'
 import { PARITY_ELEMENTS } from '../elements'
 
 const run = (scope: string[]) =>
@@ -7,7 +7,19 @@ const run = (scope: string[]) =>
 
 afterEach(() => {
   document.body.innerHTML = ''
+  delete (window as unknown as { wp?: unknown }).wp
 })
+
+const fakeStore = (blocks: Record<string, { name: string; isValid: boolean }>) => {
+  ;(window as unknown as { wp: unknown }).wp = {
+    data: {
+      select: () => ({
+        getClientIdsWithDescendants: () => Object.keys(blocks),
+        getBlock: (id: string) => blocks[id],
+      }),
+    },
+  }
+}
 
 describe('collectStyles', () => {
   it('reads computed styles from the first matching scope', () => {
@@ -43,5 +55,26 @@ describe('collectStyles', () => {
     }
     const rebuilt = new Function('return (' + collectStyles.toString() + ')')()
     expect(rebuilt(input)).toEqual(collectStyles(input))
+  })
+})
+
+describe('collectInvalidBlocks', () => {
+  it('lists invalid blocks, including nested ones', () => {
+    fakeStore({
+      a: { name: 'core/group', isValid: true },
+      b: { name: 'core/cover', isValid: false },
+      c: { name: 'core/paragraph', isValid: false },
+    })
+    expect(collectInvalidBlocks()).toEqual(['core/cover', 'core/paragraph'])
+  })
+
+  it('returns [] without a block editor store', () => {
+    expect(collectInvalidBlocks()).toEqual([])
+  })
+
+  it('collectInvalidBlocks is serialisable', () => {
+    fakeStore({ b: { name: 'core/cover', isValid: false } })
+    const rebuilt = new Function('return (' + collectInvalidBlocks.toString() + ')')()
+    expect(rebuilt()).toEqual(collectInvalidBlocks())
   })
 })

@@ -28,7 +28,7 @@ export type StyleSnapshot = Record<string, Partial<Record<ParityProperty, string
 export interface Mismatch {
   page: string
   element: string
-  property: ParityProperty | 'missing'
+  property: ParityProperty | 'missing' | 'validity'
   front: string | null
   editor: string | null
 }
