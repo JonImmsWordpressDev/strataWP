@@ -412,3 +412,23 @@ describe.each(THEME_DIRS)('$label chrome and block CSS', ({ label, theme, dir })
     }
   )
 })
+
+describe.each(THEME_DIRS.filter(({ label }) => label !== 'examples/basic-theme'))(
+  '$label font variables',
+  ({ label, dir }) => {
+    // Ruling 6: the `--font-*` tokens alias the Fonts component's presets, so
+    // an enabled pairing reaches the SCSS that reads them. With Fonts off the
+    // presets do not exist and the system font fallback keeps today's look.
+    it(`${label} font variables defer to the Fonts presets`, () => {
+      const scss = stripComments(read(path.join(dir, 'src', 'scss', '_variables.scss')))
+      const value = (name: string) => new RegExp(`--${name}:\\s*([^;]+);`).exec(scss)?.[1].trim()
+
+      expect(value('font-heading')).toBe(
+        'var(--wp--preset--font-family--stratawp-heading, var(--wp--preset--font-family--system-font))'
+      )
+      expect(value('font-body')).toBe(
+        'var(--wp--preset--font-family--stratawp-body, var(--wp--preset--font-family--system-font))'
+      )
+    })
+  }
+)

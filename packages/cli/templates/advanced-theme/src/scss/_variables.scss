@@ -25,10 +25,11 @@
   --color-bg: var(--color-base);
   --color-bg-alt: var(--color-neutral);
 
-  // Typography — defaults for the tokens the partials consume. The Fonts
-  // component overrides these at wp_head when explicitly enabled.
-  --font-heading: var(--wp--preset--font-family--system-font);
-  --font-body: var(--wp--preset--font-family--system-font);
+  // Typography — the tokens the partials consume. The font tokens defer to
+  // the Fonts component's theme.json presets, which exist only while it is
+  // enabled; otherwise they fall back to the theme's system font.
+  --font-heading: var(--wp--preset--font-family--stratawp-heading, var(--wp--preset--font-family--system-font));
+  --font-body: var(--wp--preset--font-family--stratawp-body, var(--wp--preset--font-family--system-font));
   --font-size-base: var(--wp--preset--font-size--medium);
   --line-height-base: var(--wp--custom--line-height--body);
   --font-mono: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace;
