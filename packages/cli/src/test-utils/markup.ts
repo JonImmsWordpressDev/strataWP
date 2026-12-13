@@ -13,6 +13,9 @@ export function hasLogoBesideTitle(markup: string): boolean {
   return (between.match(/<!-- \/?wp:group/g) ?? []).length === 1
 }
 
+/** Blocks that loop over posts or products; titles inside them stay unlocked. */
+const LOOP_BLOCKS = new Set(['query', 'core/query', 'woocommerce/product-collection'])
+
 const LOCKED = new Set([
   'template-part:header',
   'template-part:footer',
@@ -28,9 +31,11 @@ const LOCKED = new Set([
 export function unlockedTemplateBlocks(markup: string): string[] {
   const missing: string[] = []
   let queryDepth = 0
-  for (const match of markup.matchAll(/<!-- (\/)?wp:([a-z-]+)(?: (\{.*?\}))?( \/)?(?: -->|-->)/g)) {
+  for (const match of markup.matchAll(
+    /<!-- (\/)?wp:([a-z/-]+)(?: (\{.*?\}))?( \/)?(?: -->|-->)/g
+  )) {
     const [comment, closing, name, json, selfClosing] = match
-    if (name === 'query') {
+    if (LOOP_BLOCKS.has(name)) {
       if (closing) queryDepth -= 1
       else if (!selfClosing) queryDepth += 1
       continue

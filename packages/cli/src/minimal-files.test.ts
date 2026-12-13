@@ -27,4 +27,14 @@ describe('minimal template files', () => {
     expect(buildMinimalPageTemplate()).toContain('wp:post-content')
     expect(buildMinimalIndexTemplate()).toContain('<!-- wp:post-title {"isLink":true} /-->')
   })
+
+  it('leaves a title inside a product collection loop unlocked', () => {
+    const markup = `<!-- wp:woocommerce/product-collection {"queryId":1} -->
+<!-- wp:woocommerce/product-template -->
+<!-- wp:post-title {"level":3} /-->
+<!-- /wp:woocommerce/product-template -->
+<!-- /wp:woocommerce/product-collection -->
+<!-- wp:post-title {"level":1} /-->`
+    expect(unlockedTemplateBlocks(markup)).toEqual(['<!-- wp:post-title {"level":1} /-->'])
+  })
 })
