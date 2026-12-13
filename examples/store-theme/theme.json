@@ -422,9 +422,6 @@
           "style": "solid",
           "width": "1px"
         },
-        "color": {
-          "text": "color-mix(in srgb, var(--wp--preset--color--contrast) 70%, var(--wp--preset--color--base))"
-        },
         "css": "& p {margin: 0;}",
         "elements": {
           "cite": {

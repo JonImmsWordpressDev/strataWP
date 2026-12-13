@@ -134,8 +134,12 @@ describe.each(THEME_DIRS)('$label', ({ label, dir }) => {
       const blocks = fs.readJsonSync(path.join(dir, 'theme.json')).styles?.blocks ?? {}
       for (const block of ['core/quote', 'core/pullquote']) {
         expect(blocks[block]?.typography?.fontStyle, `${block} fontStyle`).toBe('italic')
-        expect(blocks[block]?.color?.text, `${block} color.text`).toBe(QUOTE_TEXT_COLOR)
       }
+      expect(blocks['core/quote']?.color?.text, 'core/quote color.text').toBe(QUOTE_TEXT_COLOR)
+      // Core's pullquote CSS (`.wp-block-pullquote blockquote, .wp-block-pullquote p
+      // { color: inherit }`) kept the old bare `blockquote` colour off pullquote
+      // text, so it stays the inherited text colour and the front end is unchanged.
+      expect(blocks['core/pullquote']?.color?.text, 'core/pullquote color.text').toBeUndefined()
     }
   )
 
