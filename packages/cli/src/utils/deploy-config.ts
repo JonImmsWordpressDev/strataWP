@@ -34,7 +34,7 @@ export interface RsyncConfig {
 }
 
 export interface EnvironmentConfig {
-  type: 'ftp' | 'sftp' | 'ssh' | 'git'
+  type: 'ftp' | 'sftp' | 'ssh' | 'git' | 'local'
   host: string
   port: number
   username: string
@@ -54,6 +54,8 @@ export interface EnvironmentConfig {
   rsync?: RsyncConfig
   deleteRemoved?: boolean
   localWpCli?: string
+  wpCli?: string // For local environments: WP-CLI command line, split on whitespace
+  wpPath?: string // Passed to WP-CLI as --path=
 }
 
 export interface DefaultsConfig {
@@ -73,11 +75,11 @@ export class DeployConfigManager {
   private projectConfigPath: string
   private envPath: string
 
-  constructor() {
+  constructor(cwd: string = process.cwd()) {
     const homeDir = os.homedir()
     this.configPath = path.join(homeDir, '.stratawp', 'deploy-config.json')
-    this.projectConfigPath = path.join(process.cwd(), '.stratawp-deploy.json')
-    this.envPath = path.join(process.cwd(), '.env')
+    this.projectConfigPath = path.join(cwd, '.stratawp-deploy.json')
+    this.envPath = path.join(cwd, '.env')
   }
 
   /**

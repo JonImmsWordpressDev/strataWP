@@ -380,13 +380,15 @@ export async function deployCommand(environment: string, options: DeployOptions 
 /**
  * Create the appropriate deployer based on config type
  */
-function createDeployer(config: any): BaseDeployer {
+export function createDeployer(config: any): BaseDeployer {
   switch (config.type) {
     case 'ftp':
     case 'sftp':
       return new FTPDeployer(config)
     case 'ssh':
       return new SSHDeployer(config)
+    case 'local':
+      throw new Error('local environments are for bake, not deploy')
     // case 'git':
     //   return new GitDeployer(config)
     default:
