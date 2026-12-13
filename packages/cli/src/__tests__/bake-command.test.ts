@@ -527,6 +527,43 @@ describe('bakeCommand', () => {
       expect(plan.fonts.needed).toEqual(['assets/fonts/lora-400-normal.woff2'])
     })
 
+    it('"show both" on a styles conflict prints the record and theme.json settings and styles', async () => {
+      capture()
+      const conflicted = vi.fn(async () => ({
+        ...snapshot,
+        templates: [],
+        globalStyles: {
+          content: '{"version": 3, "styles": {"color": {"background": "#abcdef"}}}',
+          modifiedGmt: T,
+        },
+      }))
+      const cwd = gitTheme()
+      fs.writeFileSync(
+        path.join(cwd, 'theme.json'),
+        '{"version": 3, "settings": {"layout": {"contentSize": "640px"}}}\n'
+      )
+      let shown = false
+      const ask = vi.fn(async (q: { kind: string }) => {
+        if (q.kind === 'confirm') return true
+        if (!shown) {
+          shown = true
+          return 'show' as const
+        }
+        return 'skip' as const
+      })
+      await bakeCommand(
+        'local',
+        { only: 'styles', dryRun: true },
+        deps(cwd, { readSite: conflicted, interactive: true, ask })
+      )
+      expect(shown).toBe(true)
+      const text = out()
+      expect(text).not.toContain('(not on the site)')
+      expect(text).toMatch(/database version \(local\)[\s\S]*"background": "#abcdef"/)
+      expect(text).toMatch(/file version \(theme\.json\)[\s\S]*"contentSize": "640px"/)
+      expect(text).not.toMatch(/file version \(theme\.json\)[\s\S]*"version": 3/)
+    })
+
     it('flags URLs in the styles after a bake, and the next plan shows them by theme.json line', async () => {
       capture()
       const bg = 'https://example.com/wp-content/uploads/2026/01/bg.jpg'

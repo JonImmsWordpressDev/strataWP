@@ -6,6 +6,8 @@ import { reviewTheme } from '@stratawp/theme-review'
 import {
   BakeError,
   MANIFEST_FILE,
+  isPlainObject,
+  userStyles,
   applyWrites,
   buildPlan,
   existingThemeFontSources,
@@ -151,12 +153,33 @@ const promptAsker: Asker = async (q: Ask) => {
   return r.v as 'bake' | 'clear' | 'skip' | 'show'
 }
 
+/** The `settings` and `styles` of a theme.json-shaped object as pretty JSON, for "show both". */
+function stylesJson(value: { settings?: unknown; styles?: unknown }): string {
+  return JSON.stringify({ settings: value.settings ?? {}, styles: value.styles ?? {} }, null, 2)
+}
+
 function showBothFor(
   snapshot: SiteSnapshot,
   environment: string,
   cwd: string
 ): (item: PlanItem) => Promise<void> {
   return async (item) => {
+    if (item.kind === 'styles') {
+      // The record against theme.json: their settings and styles, the parts a styles bake merges.
+      const user = snapshot.globalStyles ? userStyles(snapshot.globalStyles.content) : null
+      const text = await readOrNull(path.join(cwd, 'theme.json'))
+      let file: unknown = null
+      try {
+        file = text === null ? null : JSON.parse(text)
+      } catch {
+        file = null
+      }
+      console.log(`── database version (${environment}) ──`)
+      console.log(user ? stylesJson(user) : '(not on the site)')
+      console.log(`── file version (theme.json) ──`)
+      console.log(isPlainObject(file) ? stylesJson(file) : (text ?? '(no file)'))
+      return
+    }
     const site = snapshot.templates.find(
       (t) =>
         t.slug === item.slug &&
@@ -196,8 +219,9 @@ function touchedKeys(before: string | null, after: string): string[] {
 const norm = (p: string) => path.posix.normalize(p.split(path.sep).join('/')).replace(/^\.\//, '')
 
 /**
- * Bakes Site Editor templates and parts into theme files. Reads the site, never writes to it:
- * database copies that were baked or cleared are only queued in the manifest for a later deploy.
+ * Bakes Site Editor templates and parts into theme files, and Global Styles into theme.json,
+ * copying the fonts they use into assets/fonts/. Reads the site, never writes to it: database
+ * copies that were baked or cleared are only queued in the manifest for a later deploy.
  */
 export async function bakeCommand(
   environment: string,
