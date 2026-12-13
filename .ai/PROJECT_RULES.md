@@ -148,6 +148,6 @@ Entry format:
 - **Decision (Ruling F):** `fontNeeds` reads uses from the user record with every `typography.fontFamilies` definition removed, so a definition's own `fontFace` `fontFamily` does not count as a use.
 - **Decision (Ruling H):** A planned font copy whose target exists with different bytes is flagged and not overwritten; identical bytes are skipped.
 - **Decision:** No remote URL is ever written into `theme.json` or a template. A font that cannot be copied is flagged and its family left out; flags never block a bake. Downloads are https only, 30 s per file, 5 MiB per file, 25 MiB per run, woff2/woff/ttf/otf only, bytes never executed, no credentials sent. The uncommitted check covers font files and `theme.json`.
-- **Decision (Ruling A):** `SiteSnapshot` gained required `fonts` and `styleVariation` fields, so every fixture carries them. The MCP `bake_plan` schema carries `BakePlan.fonts` (Ruling B).
+- **Decision (Ruling A):** `SiteSnapshot` gained required `fonts` and `styleVariation` fields, so every fixture carries them. Ruling B: if `BakePlan.fonts` broke the MCP tests or the contract check, the `bake_plan` output schema was to be updated and the snapshot regenerated; in the end Task 6 added `fonts` and `styleVariation` to the schema and regenerated the snapshot.
 - **Decision (Ruling C):** The in-step check in `styles.ts` must match what bake writes; a round-trip test enforces it.
-- **Dry run:** On the local jonimms.com site the Global Styles record is empty (no styles item) and no fonts were needed; templates and parts matched phase 2.
+- **Dry run:** On the local jonimms.com site the Global Styles record is empty (no styles item) and no `Fonts to copy` line appeared; templates and parts matched phase 2.
