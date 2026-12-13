@@ -75,7 +75,8 @@ export async function uncommittedFiles(themeDir: string, relPaths: string[]): Pr
 
 export interface FileWrite {
   relPath: string
-  content: string
+  /** A string is written as UTF-8, a Buffer as raw bytes (font files). */
+  content: string | Buffer
 }
 
 /** Test seam for failure injection. */
@@ -140,6 +141,18 @@ export async function applyWrites(
     if (lst?.isSymbolicLink()) {
       throw new BakeError(`Refusing to write "${writes[i].relPath}": it is a symlink.`)
     }
+    // A linked folder between the theme root and the target (assets, assets/fonts, parts) is
+    // refused even when it points back inside the theme.
+    let dir = path.dirname(targets[i])
+    while (dir !== root) {
+      const dl = await fs.lstat(dir).catch(() => null)
+      if (dl?.isSymbolicLink()) {
+        throw new BakeError(
+          `Refusing to write "${writes[i].relPath}": ${path.relative(root, dir)} is a symlink.`
+        )
+      }
+      dir = path.dirname(dir)
+    }
     const realAncestor = await nearestRealPath(targets[i])
     if (realAncestor !== realRoot && !inside(realRoot, realAncestor)) {
       throw new BakeError(
@@ -176,7 +189,9 @@ export async function applyWrites(
     try {
       for (let i = 0; i < writes.length; i++) {
         await fs.mkdir(path.dirname(stagedPath(i)), { recursive: true })
-        await fsOps.writeFile(stagedPath(i), writes[i].content, 'utf8')
+        const content = writes[i].content
+        if (typeof content === 'string') await fsOps.writeFile(stagedPath(i), content, 'utf8')
+        else await fsOps.writeFile(stagedPath(i), content)
         if (existed[i]) await fs.chmod(stagedPath(i), (await fs.stat(targets[i])).mode & 0o7777)
       }
       for (let i = 0; i < writes.length; i++) {

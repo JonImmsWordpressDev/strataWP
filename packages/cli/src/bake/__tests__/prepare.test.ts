@@ -73,7 +73,7 @@ describe('prepareBake', () => {
       'theme.json',
       MANIFEST_FILE,
     ])
-    const write = (rel: string) => out.writes.find((w) => w.relPath === rel)!.content
+    const write = (rel: string) => out.writes.find((w) => w.relPath === rel)!.content as string
     expect(write('templates/page.html')).not.toContain('"theme":')
     expect(write('parts/header.html')).not.toContain('"ref"')
     expect(write('parts/header.html')).toContain('Home')
@@ -126,7 +126,9 @@ describe('prepareBake', () => {
     expect(
       out.writes.some((w) => w.relPath.includes('archive') || w.relPath.includes('single'))
     ).toBe(false)
-    expect(JSON.parse(out.writes.at(-1)!.content)).toEqual(JSON.parse(JSON.stringify(out.manifest)))
+    expect(JSON.parse(out.writes.at(-1)!.content as string)).toEqual(
+      JSON.parse(JSON.stringify(out.manifest))
+    )
   })
 
   it('writes a plugin template without registering it', async () => {
@@ -176,7 +178,9 @@ describe('prepareBake', () => {
           '{\n  "version": 3,\n  "customTemplates": [{ "name": "page-wide", "title": "Old" }]\n}\n',
       })
     )
-    const json = JSON.parse(listed.writes.find((w) => w.relPath === 'theme.json')!.content)
+    const json = JSON.parse(
+      listed.writes.find((w) => w.relPath === 'theme.json')!.content as string
+    )
     expect(json.customTemplates).toEqual([{ name: 'page-wide', title: 'Wide' }])
 
     const unlisted = prepareBake(await input(base))
@@ -200,7 +204,7 @@ describe('prepareBake', () => {
         decisions: decide([['template:landing', 'bake']]),
       })
     )
-    const json = JSON.parse(out.writes.find((w) => w.relPath === 'theme.json')!.content)
+    const json = JSON.parse(out.writes.find((w) => w.relPath === 'theme.json')!.content as string)
     expect(json.customTemplates).toEqual([{ name: 'landing', title: 'landing' }])
   })
 
@@ -300,9 +304,9 @@ describe('prepareBake', () => {
     const files: Record<string, string> = { ...BAKE_FILES }
     for (const w of first.writes) {
       if (w.relPath.startsWith('templates/') || w.relPath.startsWith('parts/'))
-        files[w.relPath] = w.content
+        files[w.relPath] = w.content as string
     }
-    const manifest = JSON.parse(first.writes.at(-1)!.content) as BakeManifest
+    const manifest = JSON.parse(first.writes.at(-1)!.content as string) as BakeManifest
     const plan = await planFor(bakeSnapshot, files, manifest, committedAt)
     for (const key of [
       'template:page',
