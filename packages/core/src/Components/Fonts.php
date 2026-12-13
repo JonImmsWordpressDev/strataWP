@@ -1534,6 +1534,55 @@ class Fonts implements ComponentInterface {
 	}
 
 	/**
+	 * The theme's own font families and custom CSS, as the merged theme data
+	 * will have them.
+	 *
+	 * The filtered data keys presets by origin (`['theme' => [...]]`), so the
+	 * theme's list is read from the `theme` key, with a flat list accepted
+	 * too. In a child theme the filter sees only the child's theme.json, and
+	 * WordPress merges the parent's under it afterwards: a theme-origin
+	 * family list or `styles.css` in the update replaces the parent's. So
+	 * when the child does not set them, the parent's are used.
+	 *
+	 * @param array<string, mixed> $theme Theme data from get_data().
+	 * @return array{fontFamilies: array<int, mixed>, css: string}
+	 */
+	private function get_base_theme_data( array $theme ): array {
+		$families = self::theme_font_families( $theme );
+		$css      = isset( $theme['styles']['css'] ) ? (string) $theme['styles']['css'] : null;
+
+		if ( ( null === $families || null === $css ) && get_template_directory() !== get_stylesheet_directory() ) {
+			$parent = wp_json_file_decode( get_template_directory() . '/theme.json', array( 'associative' => true ) );
+			if ( is_array( $parent ) ) {
+				$families = $families ?? self::theme_font_families( $parent );
+				$css      = $css ?? ( isset( $parent['styles']['css'] ) ? (string) $parent['styles']['css'] : null );
+			}
+		}
+
+		return array(
+			'fontFamilies' => $families ?? array(),
+			'css'          => $css ?? '',
+		);
+	}
+
+	/**
+	 * The theme-origin font families in theme data, or null when it sets none.
+	 *
+	 * @param array<string, mixed> $theme Theme data, keyed by origin or as in a theme.json file.
+	 * @return array<int, mixed>|null
+	 */
+	private static function theme_font_families( array $theme ): ?array {
+		$families = $theme['settings']['typography']['fontFamilies'] ?? null;
+		if ( ! is_array( $families ) ) {
+			return null;
+		}
+		if ( array_is_list( $families ) ) {
+			return $families;
+		}
+		return isset( $families['theme'] ) && is_array( $families['theme'] ) ? array_values( $families['theme'] ) : null;
+	}
+
+	/**
 	 * Add the selected fonts to the theme's theme.json data.
 	 *
 	 * The theme's own font families are kept (minus any `stratawp-*` ones),
@@ -1542,11 +1591,20 @@ class Fonts implements ComponentInterface {
 	 * the body. `--font-heading` and `--font-body` are appended to the theme's
 	 * custom CSS for SCSS that reads them.
 	 *
-	 * @param \WP_Theme_JSON_Data $data Theme data.
-	 * @return \WP_Theme_JSON_Data
+	 * Not type-hinted: a plugin can apply this filter with its own data class
+	 * that is not a WP_Theme_JSON_Data subclass (WordPress keeps a
+	 * back-compat branch for that), so any object with `get_data()` and
+	 * `update_with()` is accepted and anything else is returned untouched.
+	 *
+	 * @param \WP_Theme_JSON_Data|mixed $data Theme data.
+	 * @return \WP_Theme_JSON_Data|mixed
 	 */
-	public function filter_theme_json( \WP_Theme_JSON_Data $data ): \WP_Theme_JSON_Data {
-		$theme = $data->get_data();
+	public function filter_theme_json( $data ) {
+		if ( ! is_object( $data ) || ! method_exists( $data, 'get_data' ) || ! method_exists( $data, 'update_with' ) ) {
+			return $data;
+		}
+
+		$base  = $this->get_base_theme_data( (array) $data->get_data() );
 		$mode  = $this->get_font_loading_mode();
 		$fonts = $this->get_selected_fonts();
 
@@ -1564,7 +1622,7 @@ class Fonts implements ComponentInterface {
 
 		$families = array_values(
 			array_filter(
-				(array) ( $theme['settings']['typography']['fontFamilies'] ?? array() ),
+				$base['fontFamilies'],
 				static fn ( $family ): bool => ! ( is_array( $family ) && str_starts_with( (string) ( $family['slug'] ?? '' ), 'stratawp-' ) )
 			)
 		);
@@ -1586,7 +1644,7 @@ class Fonts implements ComponentInterface {
 			$typography['lineHeight'] = (string) $line_height;
 		}
 
-		$css = (string) ( $theme['styles']['css'] ?? '' );
+		$css = $base['css'];
 
 		return $data->update_with(
 			array(

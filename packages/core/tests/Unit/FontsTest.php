@@ -46,6 +46,14 @@ CSS;
             static fn (string $title): string => trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($title)), '-')
         );
         Functions\when('get_transient')->justReturn(false);
+        // No child theme unless a test sets one up with stubChildTheme().
+        Functions\when('get_template_directory')->justReturn('/nonexistent/theme');
+        Functions\when('get_stylesheet_directory')->justReturn('/nonexistent/theme');
+        Functions\when('wp_json_file_decode')->alias(
+            static function (string $file, array $options = array()) {
+                return is_readable($file) ? json_decode((string) file_get_contents($file), !empty($options['associative'])) : null;
+            }
+        );
     }
 
     protected function tearDown(): void {
@@ -185,6 +193,96 @@ CSS;
             'var:preset|font-family|stratawp-heading',
             $update['styles']['elements']['heading']['typography']['fontFamily']
         );
+    }
+
+    public function test_child_theme_keeps_the_parent_families_and_css(): void {
+        // WordPress filters only the child's theme.json and merges the parent
+        // under it afterwards, so a theme-origin family list or styles.css in
+        // the update would replace the parent's. The parent's come along.
+        $this->stubChildTheme(
+            array(
+                'version'  => 3,
+                'settings' => array(
+                    'typography' => array(
+                        'fontFamilies' => array(
+                            array('slug' => 'system-font', 'name' => 'System', 'fontFamily' => 'system-ui, sans-serif'),
+                        ),
+                    ),
+                ),
+                'styles'   => array('css' => '.parent-rule{color:red}'),
+            )
+        );
+
+        $update = $this->filter(array('stratawp_font_loading_mode' => Fonts::MODE_GOOGLE_API));
+
+        $this->assertSame(
+            array('system-font', 'stratawp-heading', 'stratawp-body'),
+            array_column($update['settings']['typography']['fontFamilies'], 'slug')
+        );
+        $this->assertStringStartsWith('.parent-rule{color:red}', $update['styles']['css']);
+    }
+
+    public function test_child_theme_families_and_css_replace_the_parent_ones(): void {
+        $this->stubChildTheme(
+            array(
+                'version'  => 3,
+                'settings' => array(
+                    'typography' => array(
+                        'fontFamilies' => array(
+                            array('slug' => 'system-font', 'name' => 'System', 'fontFamily' => 'system-ui, sans-serif'),
+                        ),
+                    ),
+                ),
+                'styles'   => array('css' => '.parent-rule{color:red}'),
+            )
+        );
+
+        $update = $this->filter(
+            array('stratawp_font_loading_mode' => Fonts::MODE_GOOGLE_API),
+            array(
+                'version'  => 3,
+                'settings' => array(
+                    'typography' => array(
+                        'fontFamilies' => array(
+                            array('slug' => 'child-serif', 'name' => 'Child', 'fontFamily' => 'Georgia, serif'),
+                        ),
+                    ),
+                ),
+                'styles'   => array('css' => '.child-rule{color:blue}'),
+            )
+        );
+
+        $this->assertSame(
+            array('child-serif', 'stratawp-heading', 'stratawp-body'),
+            array_column($update['settings']['typography']['fontFamilies'], 'slug')
+        );
+        $this->assertStringStartsWith('.child-rule{color:blue}', $update['styles']['css']);
+        $this->assertStringNotContainsString('.parent-rule', $update['styles']['css']);
+    }
+
+    public function test_filter_accepts_a_compatible_data_object(): void {
+        // A plugin can apply the same filter with its own data class (not a
+        // WP_Theme_JSON_Data subclass); the filter must not reject it.
+        $this->mock_options(array('stratawp_font_loading_mode' => Fonts::MODE_GOOGLE_API));
+        Functions\when('get_theme_file_path')->alias(static fn (string $file): string => '/nonexistent/' . $file);
+        $data = new class () {
+            /** @var list<array<string, mixed>> */
+            public array $updates = array();
+
+            /** @return array<string, mixed> */
+            public function get_data(): array {
+                return array('version' => 3);
+            }
+
+            /** @param array<string, mixed> $new_data */
+            public function update_with(array $new_data): self {
+                $this->updates[] = $new_data;
+                return $this;
+            }
+        };
+
+        $this->assertSame($data, (new Fonts())->filter_theme_json($data));
+        $this->assertCount(1, $data->updates);
     }
 
     public function test_system_body_font_is_not_quoted(): void {
@@ -513,6 +611,19 @@ CSS;
             }
         );
         return $resolved;
+    }
+
+    /**
+     * Makes a child theme active whose parent's theme.json is $parent_json.
+     *
+     * @param array<string, mixed> $parent_json
+     */
+    private function stubChildTheme(array $parent_json): void {
+        $parent = $this->makeTheme(array());
+        $child  = $this->makeTheme(array());
+        file_put_contents($parent . '/theme.json', (string) json_encode($parent_json));
+        Functions\when('get_template_directory')->justReturn($parent);
+        Functions\when('get_stylesheet_directory')->justReturn($child);
     }
 
     private function removeDir(string $dir): void {
