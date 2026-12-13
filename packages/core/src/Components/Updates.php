@@ -109,7 +109,7 @@ class Updates implements ComponentInterface {
 		}
 
 		$theme_slug      = get_template();
-		$current_version = wp_get_theme()->get( 'Version' );
+		$current_version = $transient->checked[ $theme_slug ] ?? $this->get_parent_theme()->get( 'Version' );
 		$remote_version  = $release['version'];
 
 		if ( version_compare( $remote_version, $current_version, '>' ) ) {
@@ -149,7 +149,7 @@ class Updates implements ComponentInterface {
 			return $result;
 		}
 
-		$theme = wp_get_theme();
+		$theme = $this->get_parent_theme();
 
 		return (object) array(
 			'name'          => $theme->get( 'Name' ),
@@ -187,7 +187,8 @@ class Updates implements ComponentInterface {
 			return;
 		}
 
-		$current_version = wp_get_theme()->get( 'Version' );
+		$theme           = $this->get_parent_theme();
+		$current_version = $theme->get( 'Version' );
 
 		if ( ! version_compare( $release['version'], $current_version, '>' ) ) {
 			return;
@@ -203,12 +204,24 @@ class Updates implements ComponentInterface {
 			sprintf(
 				/* translators: 1: theme name, 2: new version number */
 				esc_html__( 'A new version of %1$s is available (%2$s).', 'stratawp' ),
-				'<strong>' . esc_html( wp_get_theme()->get( 'Name' ) ) . '</strong>',
+				'<strong>' . esc_html( $theme->get( 'Name' ) ) . '</strong>',
 				esc_html( $release['version'] )
 			),
 			esc_url( $update_url ),
 			esc_html__( 'Update Now', 'stratawp' )
 		);
+	}
+
+	/**
+	 * The theme this component updates
+	 *
+	 * Releases ship the parent (template) theme, so with a child theme
+	 * active its headers must come from the parent, not the stylesheet.
+	 *
+	 * @return \WP_Theme
+	 */
+	protected function get_parent_theme() {
+		return wp_get_theme( get_template() );
 	}
 
 	/**
