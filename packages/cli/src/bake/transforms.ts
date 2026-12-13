@@ -20,7 +20,11 @@ export interface TransformContext {
 export interface TransformResult {
   content: string
   inlinedMenus: number[] // menu post ids whose links were written inline
-  flags: Reference[] // references still site-specific after the transforms (fixable: false), plus missing menus
+  /**
+   * References still site-specific after the transforms, plus menus that could not be inlined. All are
+   * `fixable: false`, and every `line` is a 1-based line of the input (database) content.
+   */
+  flags: Reference[]
 }
 
 type Attrs = Record<string, unknown>
@@ -69,8 +73,21 @@ function relativiseText(text: string, site: Site): string {
   return text.replace(URL_RE, (raw) => {
     const url = cleanUrlMatch(raw)
     if (url.includes(UPLOADS) || !isOwnUrl(url, site)) return raw
-    return toRootRelative(url) + raw.slice(url.length)
+    return toRootRelative(url, site) + raw.slice(url.length)
   })
+}
+
+/** Markup outside block comments: own-site URLs only inside href, src and srcset values. */
+function relativiseMarkup(text: string, site: Site): string {
+  return text.replace(
+    /(\b(?:href|src|srcset)\s*=\s*)(?:"([^"]*)"|'([^']*)')/gi,
+    (all, head: string, dq?: string, sq?: string) => {
+      const value = dq ?? (sq as string)
+      const next = relativiseText(value, site)
+      if (next === value) return all
+      return dq !== undefined ? `${head}"${next}"` : `${head}'${next}'`
+    }
+  )
 }
 
 function relativiseValue(value: unknown, site: Site): unknown {
@@ -117,54 +134,85 @@ export function makePortable(content: string, ctx: TransformContext): TransformR
   const menuFlags: Reference[] = []
   const inlined: number[] = []
 
-  // Stage 1: inline menus.
+  // Stage 1: inline menus. `lineMap` maps each staged line back to its input line.
   const comments = parseComments(content)
+  const lineMap: number[] = []
+  let outLine = 1
   let staged = ''
+  const push = (text: string, inputLine: number, fixed: boolean): void => {
+    const newlines = text.split('\n').length - 1
+    for (let k = 0; k <= newlines; k++) {
+      lineMap[outLine + k] ??= fixed ? inputLine : inputLine + k
+    }
+    outLine += newlines
+    staged += text
+  }
+  const flag = (line: number, detail: string): void => {
+    menuFlags.push({ kind: 'menu', line, detail, fixable: false })
+  }
+
   let last = 0
+  let skipUntil = 0 // comments starting before this index belong to a block left unchanged
   for (let i = 0; i < comments.length; i++) {
     const c = comments[i]
+    if (c.index < skipUntil || c.index < last) continue
     if (c.closing || c.name !== 'navigation' || !c.attrs || typeof c.attrs.ref !== 'number')
       continue
-    if (c.index < last) continue
     const ref = c.attrs.ref
-    const menu = ctx.navigation.get(ref)
     const line = lineAt(content, c.index)
+    const menu = ctx.navigation.get(ref)
     if (!menu) {
-      menuFlags.push({
-        kind: 'menu',
-        line,
-        detail: `menu ${ref} not found on the site`,
-        fixable: false,
-      })
+      flag(line, `menu ${ref} not found on the site`)
+      continue
+    }
+    if (menu.content.trim() === '') {
+      flag(line, `menu ${ref} is empty on the site`)
       continue
     }
 
     let end = c.index + c.length
     if (!c.selfClosing) {
-      const rest = comments.slice(i + 1)
-      const stop = rest.find((n) => n.name === 'navigation')
-      if (!stop || !stop.closing) {
-        const detail = stop
-          ? `menu ${ref} not inlined: nested navigation block`
-          : `menu ${ref} not inlined: no closing navigation comment`
-        menuFlags.push({ kind: 'menu', line, detail, fixable: false })
+      let depth = 1
+      let nested = false
+      let closer: Comment | undefined
+      for (const n of comments.slice(i + 1)) {
+        if (n.name !== 'navigation') continue
+        if (n.closing) depth--
+        else {
+          nested = true
+          if (!n.selfClosing) depth++
+        }
+        if (depth === 0) {
+          closer = n
+          break
+        }
+      }
+      if (nested || !closer) {
+        flag(
+          line,
+          nested
+            ? `menu ${ref} not inlined: nested navigation block`
+            : `menu ${ref} not inlined: no closing navigation comment`
+        )
+        skipUntil = closer ? closer.index + closer.length : content.length
         continue
       }
-      end = stop.index + stop.length
+      end = closer.index + closer.length
     }
 
     const { ref: _ref, ...attrs } = c.attrs
     const inner = rewriteOpeners(menu.content, (name, a) =>
       name === 'navigation-link' || name === 'navigation-submenu' ? dropKey(a, 'id') : null
     ).trim()
-    staged += content.slice(last, c.index)
-    staged += `${opener('navigation', attrs, false)}\n${inner}\n<!-- /wp:navigation -->`
+    push(content.slice(last, c.index), lineAt(content, last), false)
+    push(`${opener('navigation', attrs, false)}\n${inner}\n<!-- /wp:navigation -->`, line, true)
     last = end
     if (!inlined.includes(ref)) inlined.push(ref)
   }
-  staged += content.slice(last)
+  push(content.slice(last), lineAt(content, last), false)
 
   // Stage 2: template-part theme attribute and own-site URLs, in markup and attribute strings.
+  // Line counts do not change here.
   const result = rewriteOpeners(
     staged,
     (name, attrs) => {
@@ -172,9 +220,12 @@ export function makePortable(content: string, ctx: TransformContext): TransformR
       const next = relativiseValue(base, site) as Attrs
       return JSON.stringify(next) === JSON.stringify(attrs) ? null : next
     },
-    (segment) => relativiseText(segment, site)
+    (segment) => relativiseMarkup(segment, site)
   )
 
-  const flags = [...scanReferences(result, ctx.homeUrl).filter((r) => !r.fixable), ...menuFlags]
-  return { content: result, inlinedMenus: inlined, flags }
+  // Whatever the scanner still finds is site-specific; its own menu refs are covered by menuFlags.
+  const leftovers = scanReferences(result, ctx.homeUrl)
+    .filter((r) => r.kind !== 'menu')
+    .map((r): Reference => ({ ...r, line: lineMap[r.line] ?? r.line, fixable: false }))
+  return { content: result, inlinedMenus: inlined, flags: [...leftovers, ...menuFlags] }
 }

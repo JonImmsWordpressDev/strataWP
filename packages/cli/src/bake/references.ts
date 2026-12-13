@@ -16,7 +16,7 @@ export const BLOCK_COMMENT_RE =
   /<!--\s+(\/)?wp:([a-z0-9-]+(?:\/[a-z0-9-]+)?)\s*(\{.*?\})?\s*(\/)?-->/g
 // absolute, protocol-relative (//host/...) or root-relative uploads (/wp-content/uploads/...) URLs
 export const URL_RE =
-  /(?:https?:\/\/|(?<![\w:/.-])\/\/)[^\s"'<>)\\]+|(?<![\w:/.-])\/wp-content\/uploads\/[^\s"'<>)\\]*/g
+  /(?:[Hh][Tt][Tt][Pp][Ss]?:\/\/|(?<![\w:/.-])\/\/)[^\s"'<>)\\]+|(?<![\w:/.-])\/wp-content\/uploads\/[^\s"'<>)\\]*/g
 const IMAGE_BLOCKS = new Set(['image', 'cover', 'media-text'])
 const FILE_BLOCKS = new Set(['file', 'video', 'audio'])
 const SPECIFIC_BLOCKS = new Set(['navigation', 'block', 'template-part', ...IMAGE_BLOCKS])
@@ -54,11 +54,18 @@ export function cleanUrlMatch(raw: string): string {
   return raw.split(/&(?:amp;)?(?:quot|#)/)[0].replace(/[.,;:!?]+$/, '')
 }
 
-/** Root-relative form of an own-site URL (path, query and fragment kept); the bare home URL becomes `/`. */
-export function toRootRelative(url: string): string {
+/**
+ * Root-relative form of an own-site URL: path, query and fragment kept, so a subdirectory home keeps
+ * its path. The bare home URL becomes `/` (or `/<subdir>/`).
+ */
+export function toRootRelative(url: string, site: Site): string {
   const parts = splitUrl(url)
   if (!parts) return url
-  return /^[?#]/.test(parts.tail) || parts.tail === '' ? `/${parts.tail}` : parts.tail
+  const at = parts.tail.search(/[?#]/)
+  const path = at === -1 ? parts.tail : parts.tail.slice(0, at)
+  const rest = at === -1 ? '' : parts.tail.slice(at)
+  if (path === '') return `/${rest}`
+  return path === site.path ? `${path}/${rest}` : parts.tail
 }
 
 function collectStrings(value: unknown, out: string[]): void {

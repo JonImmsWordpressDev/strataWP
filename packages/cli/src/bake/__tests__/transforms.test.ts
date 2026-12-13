@@ -98,4 +98,85 @@ describe('makePortable', () => {
     expect(r.content).toBe(src)
     expect(r.inlinedMenus).toEqual([])
   })
+
+  it('flags own-site URLs left in a comment with malformed JSON', () => {
+    const src = '<!-- wp:button {"url":"https://example.com/a/" BROKEN} /-->'
+    const r = makePortable(src, ctx())
+    expect(r.content).toBe(src)
+    expect(r.flags).toEqual([
+      { kind: 'site-url', line: 1, detail: 'https://example.com/a/', fixable: false },
+    ])
+  })
+
+  it('leaves everything inside a skipped navigation block alone', () => {
+    const src =
+      '<!-- wp:navigation {"ref":6} -->\n<!-- wp:navigation {"ref":6} /-->\n<!-- /wp:navigation -->'
+    const r = makePortable(src, ctx())
+    expect(r.content).toBe(src)
+    expect(r.inlinedMenus).toEqual([])
+  })
+
+  it('reports every flag line against the input', () => {
+    const src = [
+      '<!-- wp:paragraph -->',
+      '<!-- wp:navigation {"ref":12} /-->',
+      '<img src="https://example.com/wp-content/uploads/a.jpg">',
+    ].join('\n')
+    const r = makePortable(src, ctx())
+    expect(r.flags.map((f) => [f.kind, f.line])).toEqual([
+      ['uploads-url', 3],
+      ['menu', 2],
+    ])
+  })
+
+  it('maps lines after an inlined menu back to the input', () => {
+    const src = [
+      '<!-- wp:navigation {"ref":6} /-->',
+      '<!-- wp:html -->',
+      '<img src="https://example.com/wp-content/uploads/a.jpg">',
+    ].join('\n')
+    const r = makePortable(src, ctx())
+    expect(r.flags.map((f) => f.line)).toEqual([3])
+  })
+
+  it('leaves an empty menu unchanged and flags it', () => {
+    const src = '<!-- wp:navigation {"ref":7} /-->'
+    const c = ctx()
+    c.navigation.set(7, { content: '  \n' })
+    const r = makePortable(src, c)
+    expect(r.content).toBe(src)
+    expect(r.inlinedMenus).toEqual([])
+    expect(r.flags).toEqual([
+      { kind: 'menu', line: 1, detail: 'menu 7 is empty on the site', fixable: false },
+    ])
+  })
+
+  it('rewrites URLs only in href, src and srcset, not visible text', () => {
+    const r = makePortable(
+      '<p>See https://example.com/about <a href="https://example.com/about">x</a> <img srcset="https://example.com/a.png 1x, https://example.com/b.png 2x" src=\'https://example.com/a.png\'></p>',
+      ctx()
+    )
+    expect(r.content).toBe(
+      '<p>See https://example.com/about <a href="/about">x</a> <img srcset="/a.png 1x, /b.png 2x" src=\'/a.png\'></p>'
+    )
+  })
+
+  it('keeps a subdirectory home path', () => {
+    const c = { ...ctx(), homeUrl: 'https://example.com/blog' }
+    const r = makePortable(
+      '<a href="https://example.com/blog/about/">a</a><a href="https://example.com/blog">b</a><a href="https://example.com/blog?x=1">c</a><a href="https://example.com/other/">d</a>',
+      c
+    )
+    expect(r.content).toBe(
+      '<a href="/blog/about/">a</a><a href="/blog/">b</a><a href="/blog/?x=1">c</a><a href="https://example.com/other/">d</a>'
+    )
+  })
+
+  it('rewrites http and upper-case scheme URLs against an https home', () => {
+    const r = makePortable(
+      '<a href="http://example.com/x/">a</a><a href="HTTPS://EXAMPLE.COM/y">b</a>',
+      ctx()
+    )
+    expect(r.content).toBe('<a href="/x/">a</a><a href="/y">b</a>')
+  })
 })
