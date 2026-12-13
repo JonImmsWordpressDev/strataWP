@@ -258,6 +258,9 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
   for (const menu of editedMenus) {
     for (const item of items) {
       if (item.kind === 'styles' || !menu.inlinedInto.includes(item.file)) continue
+      // Only a database copy that still carries the menu ref can be re-inlined by a bake.
+      const idPattern = new RegExp(`^menu ${menu.id}(\\s|$)`)
+      if (!item.references.some((r) => r.kind === 'menu' && idPattern.test(r.detail))) continue
       if (item.classification.status === 'in-step') {
         item.classification = {
           status: 'bake',

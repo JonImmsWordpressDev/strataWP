@@ -247,6 +247,27 @@ describe('buildPlan', () => {
       expect(plan.openMenus).toEqual([])
     })
 
+    it('leaves an equal-basis item in step, and the menu open, when its database copy has no menu ref', async () => {
+      const plan = await buildPlan({
+        environment: 'local',
+        themeDir: themeDir({ 'parts/header.html': 'inlined header' }),
+        snapshot: {
+          ...snap(),
+          templates: [item('wp_template_part', 'header', 'inlined header', '2026-08-01T00:00:00Z')],
+        },
+        manifest: menuManifest(H_OLD),
+        committedAt,
+        only: ['parts'],
+      })
+      const header = plan.items.find((i) => i.key === 'part:header')
+      expect(header?.classification).toMatchObject({ status: 'in-step', basis: 'equal' })
+      expect(header?.refreshMenus).toBeUndefined()
+      expect(plan.driftCount).toBe(0)
+      expect(plan.openMenus).toEqual([
+        { id: 6, title: 'Main menu', inlinedInto: ['parts/header.html'] },
+      ])
+    })
+
     it('stays in step when the menu is unchanged', async () => {
       const plan = await run(menuManifest(sha256(normalise('new menu'))))
       const header = plan.items.find((i) => i.key === 'part:header')
