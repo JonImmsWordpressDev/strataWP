@@ -1,6 +1,6 @@
 {
   "name": "@stratawp/cli",
-  "version": "2.4.2",
+  "version": "2.5.0",
   "description": "CLI tool for StrataWP - create and manage WordPress themes",
   "author": "Jon Imms",
   "license": "GPL-3.0-or-later",
@@ -94,10 +94,10 @@
     "vitest": "^1.0.4"
   },
   "templateDependencies": {
-    "@stratawp/vite-plugin": "^0.3.0",
+    "@stratawp/vite-plugin": "^0.5.0",
     "@stratawp/stylelint-config": "^0.1.0",
-    "@stratawp/testing": "^0.3.0",
-    "@stratawp/theme-review": "^0.1.0",
-    "@stratawp/headless": "^0.8.0"
+    "@stratawp/testing": "^0.4.0",
+    "@stratawp/theme-review": "^0.2.0",
+    "@stratawp/headless": "^0.9.0"
   }
 }

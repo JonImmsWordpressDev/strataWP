@@ -1,5 +1,12 @@
 # @stratawp/sync
 
+## 0.1.3
+
+### Patch Changes
+
+- dc3b52e: Database dumps now write BINARY, VARBINARY and BLOB columns as hex literals (for example `X'ffffc0a8010a'`) instead of decoding the bytes as UTF-8 text, so binary data such as Wordfence's stored IP addresses survives `sync:db:pull`, `sync:db:push` and pre-restore backups unchanged.
+- 8e1d35c: Database restores now skip `--`, `#` and plain `/* */` comments when splitting a dump into statements, so the trailing `-- Dump completed on ...` line of a `wp db export` file is no longer sent as a query, and an apostrophe inside a comment can no longer swallow the statements after it. `/*!` versioned comments and `/*+` optimizer hints are kept.
+
 ## 0.1.2
 
 ### Patch Changes

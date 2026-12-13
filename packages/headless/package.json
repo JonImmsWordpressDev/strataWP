@@ -1,6 +1,6 @@
 {
   "name": "@stratawp/headless",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Headless WordPress utilities for StrataWP - REST API client, hooks, and framework integrations",
   "type": "module",
   "main": "./dist/index.js",

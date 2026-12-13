@@ -1,5 +1,31 @@
 # @stratawp/testing
 
+## 0.4.0
+
+### Minor Changes
+
+- 91c01b5: Add the editor parity harness: `./parity` comparison modules and `createParityConfig`, which log in once, compare computed styles of seeded patterns between the front end and the block editor, and write a merged report. It is report-only unless `STRATAWP_PARITY_STRICT=1` is set.
+
+  The dev block build now logs and skips a block that fails to compile, keeps building the others and the editor script, and no longer sends a full reload after a failed build.
+
+  The bundled templates limit hero button formats to bold and italic, drop the editor console log, and the basic template no longer ships the stale `block-editor.spec.ts`.
+
+### Patch Changes
+
+- 4dd58cf: The parity check now compares at a wider 1920px viewport, measures the header and footer groups, and reports blocks the editor marks invalid. Theme review adds THEME-014, which warns when block markup references a preset slug that theme.json does not define.
+
+  The CLI theme templates gain styling parity between the editor and the front end: a shared base stylesheet, header and footer built from blocks, block CSS, a Dark section style, and fixes to the query and other patterns.
+
+  The minimal template gets theme.json v3 typography and editor styles.
+
+  The default deploy config now includes `styles/**`, so Dark section style files ship with a deploy.
+
+  The vendored core in the templates adds the BlockStyles component and delivers the chosen font pairing through theme.json.
+
+- 4dbc46b: The CLI theme templates match the editor more closely: post content takes its line height from theme.json, the classic article spacing no longer reaches block templates and patterns, sized images and the page-home heading validate in WordPress 6.7 and current releases, and the page-link buttons use the current button markup.
+
+  The editor parity harness reads settled styles: it waits for pattern blocks in the editor to resolve and for running CSS animations before reading styles, measures the first visible match of each element (skipping fully transparent ones, such as a closed mini-cart drawer), compares social links through their list item (the editor renders the anchor as a button), and seeds the comments page with comments open and one approved comment so the front end renders the comments section.
+
 ## 0.3.0
 
 ### Minor Changes
