@@ -6,7 +6,9 @@ import { execaSync } from 'execa'
 import { bakeCommand, bakePlanCommand } from '../commands/bake'
 import { BakeError } from '../bake'
 import { committedAt, snapshot } from '../bake/__tests__/fixtures/snapshot'
-import { INTER, fontBytes, stylesSnapshot } from '../bake/__tests__/fixtures/bake'
+import { INTER, STYLES_RECORD, fontBytes, stylesSnapshot } from '../bake/__tests__/fixtures/bake'
+
+const T = '2026-11-20T12:00:00Z'
 
 const dirs: string[] = []
 
@@ -476,6 +478,53 @@ describe('bakeCommand', () => {
       expect(fs.existsSync(path.join(cwd, '.stratawp-bake.json'))).toBe(true)
       expect(fs.readFileSync(path.join(cwd, 'theme.json'), 'utf8')).not.toContain('https://')
       expect(process.exitCode).toBeUndefined()
+    })
+
+    it('a hosted font that failed to copy is still listed by the next plan', async () => {
+      capture()
+      const record = JSON.parse(STYLES_RECORD)
+      record.settings.typography.fontFamilies.custom = [
+        {
+          slug: 'lora',
+          name: 'Lora',
+          fontFamily: 'Lora, serif',
+          fontFace: [
+            {
+              fontFamily: 'Lora',
+              fontWeight: '400',
+              fontStyle: 'normal',
+              src: ['https://fonts.example.com/lora.woff2'],
+            },
+          ],
+        },
+      ]
+      record.styles.typography.fontFamily = 'var:preset|font-family|lora'
+      const hosted = vi.fn(async () => ({
+        ...stylesSnapshot,
+        globalStyles: { content: JSON.stringify(record), modifiedGmt: T },
+        fonts: [],
+      }))
+      const cwd = stylesTheme()
+      await bakeCommand('local', opts, fontDeps(cwd, { readSite: hosted }))
+      expect(out()).toContain('flag font lora')
+      expect(out()).toContain('still reference var:preset|font-family|lora')
+      expect(fs.readFileSync(path.join(cwd, 'theme.json'), 'utf8')).toContain(
+        'var:preset|font-family|lora'
+      )
+      execaSync('git', ['add', '-A'], { cwd })
+      execaSync(
+        'git',
+        ['-c', 'user.email=t@example.com', '-c', 'user.name=T', 'commit', '-q', '-m', 'bake'],
+        { cwd }
+      )
+
+      logged = []
+      await bakePlanCommand('local', { json: true }, fontDeps(cwd, { readSite: hosted }))
+      const plan = JSON.parse(logged[0])
+      expect(
+        plan.items.find((i: { key: string }) => i.key === 'styles').classification.status
+      ).toBe('in-step')
+      expect(plan.fonts.needed).toEqual(['assets/fonts/lora-400-normal.woff2'])
     })
 
     it('a failing site font read flags the fonts without aborting', async () => {

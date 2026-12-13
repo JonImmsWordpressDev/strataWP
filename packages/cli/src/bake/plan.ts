@@ -2,7 +2,12 @@ import fs from 'fs-extra'
 import path from 'path'
 import { BakeError } from './errors'
 import { classifyItem } from './classify'
-import { fontPlanFor, themeBlockFiles, themeJsonObject } from './font-needs'
+import {
+  existingThemeFontSources,
+  fontPlanFor,
+  themeBlockFiles,
+  themeJsonObject,
+} from './font-needs'
 import { normalise, sha256, stableStringify } from './hash'
 import type { BakeManifest } from './manifest'
 import { scanReferences } from './references'
@@ -99,6 +104,7 @@ async function planFontNeeds(
     snapshot,
     files: await themeBlockFiles(themeDir),
     themeJson: themeJsonObject(await readFileOrNull(path.join(themeDir, 'theme.json'))),
+    themeFiles: await existingThemeFontSources(themeDir, snapshot),
   })
   return { needed: fonts.copies.map((c) => c.relPath), unused: fonts.unused }
 }

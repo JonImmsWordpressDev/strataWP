@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest'
-import { fontNeeds, withoutFontFamilies } from '../font-needs'
+import { afterEach, describe, expect, it } from 'vitest'
+import fs from 'fs-extra'
+import os from 'os'
+import path from 'path'
+import { existingThemeFontSources, fontNeeds, withoutFontFamilies } from '../font-needs'
 import type { BakePlan, PlanItem } from '../plan'
 import type { Resolution } from '../prepare'
 import type { SiteSnapshot } from '../reader'
@@ -160,5 +163,105 @@ describe('fontNeeds', () => {
     })
     expect(result.copies).toEqual([])
     expect(result.unused).toEqual([])
+  })
+})
+
+describe('fontNeeds: the site record when the styles are not baked', () => {
+  it('copies a hosted font the theme uses but theme.json does not define', () => {
+    const record = JSON.stringify({
+      settings: {
+        typography: {
+          fontFamilies: {
+            custom: [
+              {
+                slug: 'lora',
+                name: 'Lora',
+                fontFamily: 'Lora, serif',
+                fontFace: [
+                  {
+                    fontFamily: 'Lora',
+                    fontWeight: '400',
+                    fontStyle: 'normal',
+                    src: 'https://fonts.example.com/lora.woff2',
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      },
+      styles: { typography: { fontFamily: 'var:preset|font-family|lora' } },
+    })
+    const themeJson = JSON.stringify({
+      version: 3,
+      styles: { typography: { fontFamily: 'var:preset|font-family|lora' } },
+    })
+    const result = fontNeeds({
+      plan: planOf({ ...planItem('styles', 'styles', null) }),
+      snapshot: { ...bakeSnapshot, globalStyles: { content: record, modifiedGmt: T } },
+      decisions: new Map(), // the styles item is in step: no decision
+      files: {},
+      themeJson,
+    })
+    expect(result.copies).toEqual([
+      {
+        relPath: 'assets/fonts/lora-400-normal.woff2',
+        from: { url: 'https://fonts.example.com/lora.woff2' },
+      },
+    ])
+    expect(result.unused).toEqual([])
+  })
+})
+
+describe('existingThemeFontSources', () => {
+  const dirs: string[] = []
+  afterEach(() => dirs.splice(0).forEach((d) => fs.removeSync(d)))
+
+  it('trusts only font files that exist inside the theme', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bake-srcs-'))
+    dirs.push(root)
+    const theme = path.join(root, 'theme')
+    fs.outputFileSync(path.join(theme, 'assets/fonts/vari/Vari.woff2'), 'v')
+    fs.outputFileSync(path.join(theme, 'functions.php'), '<?php')
+    fs.outputFileSync(path.join(root, 'outside.woff2'), 'o')
+    fs.ensureDirSync(path.join(theme, 'assets/fonts/vari'))
+    fs.symlinkSync(path.join(root, 'outside.woff2'), path.join(theme, 'assets/fonts/link.woff2'))
+    fs.ensureDirSync(path.join(theme, 'assets/fonts/dir.woff2'))
+    const srcs = [
+      'file:./assets/fonts/vari/Vari.woff2',
+      'file:./assets/fonts/missing.woff2',
+      'file:./../outside.woff2',
+      'file:./assets/fonts/link.woff2',
+      'file:./assets/fonts/dir.woff2',
+      'file:./functions.php',
+    ]
+    const record = JSON.stringify({
+      settings: {
+        typography: {
+          fontFamilies: {
+            theme: [
+              {
+                slug: 'vari',
+                fontFamily: 'Vari',
+                fontFace: srcs.map((src) => ({ fontWeight: '400', src })),
+              },
+            ],
+          },
+        },
+      },
+    })
+    const found = await existingThemeFontSources(theme, {
+      ...bakeSnapshot,
+      globalStyles: { content: record, modifiedGmt: T },
+    })
+    expect([...found]).toEqual(['file:./assets/fonts/vari/Vari.woff2'])
+  })
+
+  it('is empty without a record, or with one that is not valid JSON', async () => {
+    const theme = fs.mkdtempSync(path.join(os.tmpdir(), 'bake-srcs-'))
+    dirs.push(theme)
+    expect([...(await existingThemeFontSources(theme, bakeSnapshot))]).toEqual([])
+    const broken = { ...bakeSnapshot, globalStyles: { content: '{nope', modifiedGmt: T } }
+    expect([...(await existingThemeFontSources(theme, broken))]).toEqual([])
   })
 })

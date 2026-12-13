@@ -19,7 +19,10 @@ export interface FontPlan {
   copies: FontCopy[] // deduplicated by relPath
   unused: string[] // slugs activated or installed but used nowhere
   flags: Array<{ slug: string; detail: string }>
-  themeSources: string[] // the theme.json's own file: srcs, trusted as they are
+  /** `file:./` srcs trusted as they are: theme.json's own, and record srcs whose file the theme has. */
+  themeSources: string[]
+  /** Slugs the theme's styles and templates use. */
+  used: string[]
 }
 
 type Json = Record<string, unknown>
@@ -62,6 +65,7 @@ interface RecordFamily {
   fontFamily: string
   faces: RecordFace[]
   origin: string
+  raw: Json // the entry as the record holds it
 }
 
 function asString(value: unknown, fallback: string): string {
@@ -97,17 +101,21 @@ function toFamily(raw: unknown, origin: string): RecordFamily | null {
     fontFamily: asString(raw.fontFamily, raw.slug),
     faces,
     origin,
+    raw: raw as Json,
   }
 }
 
-/** The families under `typography.fontFamilies` of a settings object: a flat list or origin keys. */
+/**
+ * The families under `typography.fontFamilies` of a settings object: origin keys, or a flat list,
+ * which WordPress keys as `custom`.
+ */
 function familiesOf(settings: unknown): RecordFamily[] {
   if (!isPlainObject(settings) || !isPlainObject(settings.typography)) return []
   const list = settings.typography.fontFamilies
   const out: RecordFamily[] = []
   if (Array.isArray(list)) {
     for (const raw of list) {
-      const family = toFamily(raw, 'flat')
+      const family = toFamily(raw, 'custom')
       if (family) out.push(family)
     }
   } else if (isPlainObject(list)) {
@@ -156,7 +164,7 @@ function resolveSrc(
 ): Resolved | { problem: string } {
   if (src.startsWith(LOCAL_PREFIX)) {
     if (isThemeFontSrc(src) || trusted.has(src)) return { relPath: '', from: null, src }
-    return { problem: `src "${src}" is not a file directly in ${FONT_DIR}` }
+    return { problem: `src "${src}" is not a font file in this theme` }
   }
   let url: URL
   try {
@@ -206,17 +214,50 @@ function faceKey(weight: string, style: string): string {
   return `${weight}|${style}`
 }
 
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+/** Every `file:./` src of a record's font families, any origin, top level and blocks. */
+export function localFontSources(user: UserStyles | null): string[] {
+  const out = new Set<string>()
+  for (const family of recordFamiliesOf(user?.settings)) {
+    for (const face of family.faces) {
+      for (const src of face.srcs) if (src.startsWith(LOCAL_PREFIX)) out.add(src)
+    }
+  }
+  return [...out]
+}
+
+/** The flag note for a used font that theme.json will not define. */
+export function danglingNote(slug: string): string {
+  return `the theme's styles or templates still reference var:preset|font-family|${slug}, which theme.json does not define until this font is fixed`
+}
+
+/** The site renders a custom family over a theme one with the same slug. */
+const ORIGIN_RANK: Record<string, number> = { custom: 0, theme: 1 }
+
+/**
+ * The font plan. `user` is the Global Styles record when its styles are baked: every family it
+ * defines is planned (theme-origin ones even when unused, because a theme-origin list replaces
+ * theme.json's whole) or listed unused. `record` is the site's record when they are not: its
+ * families only fill slugs that are used and theme.json does not define. `themeFiles` are
+ * `file:./` srcs whose file the theme already has (checked by the caller).
+ */
 export function planFonts(input: {
   snapshotFonts: SiteSnapshot['fonts']
   user: UserStyles | null
+  record?: UserStyles | null
   usedText: string[]
   themeJson: object | null
+  themeFiles?: Iterable<string>
 }): FontPlan {
   const used = fontSlugsIn(input.usedText.join('\n'))
   const library = new Map(input.snapshotFonts.map((f) => [f.slug, f]))
-  const recordFamilies = recordFamiliesOf(input.user?.settings).filter(
-    (f) => f.origin !== 'default' && f.origin !== 'theme'
-  )
+  const baking = input.user !== null
+  const recordFamilies = recordFamiliesOf((input.user ?? input.record ?? null)?.settings)
+    .filter((f) => f.origin === 'custom' || f.origin === 'theme')
+    .sort((a, b) => ORIGIN_RANK[a.origin] - ORIGIN_RANK[b.origin])
   const record = new Map<string, RecordFamily>()
   for (const family of recordFamilies) if (!record.has(family.slug)) record.set(family.slug, family)
   const themeBySlug = new Map<string, unknown>()
@@ -224,7 +265,7 @@ export function planFonts(input: {
     if (isPlainObject(entry) && typeof entry.slug === 'string') themeBySlug.set(entry.slug, entry)
   }
 
-  const trusted = new Set<string>()
+  const trusted = new Set<string>(input.themeFiles ?? [])
   for (const entry of themeBySlug.values()) {
     if (!isPlainObject(entry) || !Array.isArray(entry.fontFace)) continue
     for (const face of entry.fontFace) {
@@ -237,28 +278,42 @@ export function planFonts(input: {
     unused: [],
     flags: [],
     themeSources: [...trusted],
+    used: [...used].sort(),
   }
   const copyFrom = new Map<string, string>() // relPath -> JSON of its source
 
-  for (const slug of [...new Set([...library.keys(), ...record.keys()])].sort()) {
-    if (!used.has(slug)) {
+  const candidates = new Set(library.keys())
+  for (const slug of record.keys()) if (baking || used.has(slug)) candidates.add(slug)
+
+  for (const slug of [...candidates].sort()) {
+    const lib = library.get(slug)
+    const rec = record.get(slug)
+    const themeOwned = baking && rec?.origin === 'theme'
+    if (!used.has(slug) && !themeOwned) {
       plan.unused.push(slug)
       continue
     }
-    const lib = library.get(slug)
-    const rec = record.get(slug)
     const inTheme = themeBySlug.get(slug)
+    const recNeedsBake =
+      rec?.faces.some((f) => f.srcs.some((s) => !isThemeFontSrc(s) && !trusted.has(s))) ?? false
     if (
       inTheme !== undefined &&
       hasOnlyLocalSources(inTheme, trusted) &&
       (hasFaces(inTheme) || !lib)
     ) {
+      // theme.json already carries the slug, and a custom entry upserted over it would only drop
+      // out again. A theme-origin list replaces theme.json's whole, so when its entry cannot be
+      // written as it is, theme.json's entry takes its place.
+      if (rec?.origin === 'theme' && recNeedsBake) {
+        plan.families.push(clone(inTheme) as FontFamilyEntry)
+      }
       continue
     }
-    const recNeedsBake = rec?.faces.some((f) =>
-      f.srcs.some((s) => !isThemeFontSrc(s) && !trusted.has(s))
-    )
-    if (!lib && !recNeedsBake) continue
+    if (!lib && !recNeedsBake) {
+      // Every source is already a theme file: the record's entry is written as it is.
+      if (rec) plan.families.push(clone(rec.raw) as unknown as FontFamilyEntry)
+      continue
+    }
 
     const problems: string[] = []
     const copies: FontCopy[] = []
@@ -331,7 +386,8 @@ export function planFonts(input: {
       own.set(copy.relPath, origin)
     }
     if (problems.length > 0) {
-      plan.flags.push({ slug, detail: problems.join('; ') })
+      const note = used.has(slug) ? `; ${danglingNote(slug)}` : ''
+      plan.flags.push({ slug, detail: problems.join('; ') + note })
       continue
     }
     for (const copy of copies) {

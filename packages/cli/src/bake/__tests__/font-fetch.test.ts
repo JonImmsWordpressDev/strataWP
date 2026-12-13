@@ -13,6 +13,7 @@ const plan = (copies: FontPlan['copies']): FontPlan => ({
   unused: [],
   flags: [],
   themeSources: [],
+  used: [],
 })
 
 describe('fetchFontBytes', () => {

@@ -8,6 +8,7 @@ import {
   MANIFEST_FILE,
   applyWrites,
   buildPlan,
+  existingThemeFontSources,
   fetchFontBytes,
   fontNeeds,
   readExistingFonts,
@@ -243,6 +244,7 @@ export async function bakeCommand(
       decisions: decided.decisions,
       files: await themeBlockFiles(cwd),
       themeJson,
+      themeFiles: await existingThemeFontSources(cwd, snapshot),
     })
     const existingFonts = await readExistingFonts(cwd, fontPlan)
     // A dry run fetches nothing: each copy gets stand-in bytes so the plan shows what would be written.

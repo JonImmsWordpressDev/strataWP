@@ -344,3 +344,139 @@ describe('theme-owned font sources', () => {
     expect((out.settings as any).typography.fontFamilies.custom).toEqual([])
   })
 })
+
+describe('theme-origin record families', () => {
+  const VARI = 'file:./assets/fonts/vari/Vari.woff2'
+  const family = (slug: string, src: string) => ({
+    slug,
+    name: slug,
+    fontFamily: slug,
+    fontFace: [{ fontFamily: slug, fontWeight: '400', fontStyle: 'normal', src: [src] }],
+  })
+  const variation = (...entries: unknown[]): UserStyles => ({
+    settings: { typography: { fontFamilies: { theme: entries } } },
+  })
+  const listOf = (u: UserStyles) => (u.settings as any).typography.fontFamilies.theme
+
+  it('keeps a variation font whose subfolder file exists in the theme', () => {
+    const u = variation(family('vari', VARI))
+    const plan = planFonts({
+      snapshotFonts: [],
+      user: u,
+      usedText: ['var:preset|font-family|vari'],
+      themeJson: { settings: {} },
+      themeFiles: [VARI],
+    })
+    expect(plan.flags).toEqual([])
+    expect(plan.copies).toEqual([])
+    expect(listOf(dropUnbakedFamilies(u, plan))).toEqual([family('vari', VARI)])
+  })
+
+  it('flags, never silently drops, a variation font whose file is not in the theme', () => {
+    const u = variation(family('vari', VARI))
+    const plan = planFonts({
+      snapshotFonts: [],
+      user: u,
+      usedText: ['var:preset|font-family|vari'],
+      themeJson: { settings: {} },
+    })
+    expect(plan.flags.map((f) => f.slug)).toEqual(['vari'])
+    expect(plan.flags[0].detail).toContain(VARI)
+    expect(listOf(dropUnbakedFamilies(u, plan))).toEqual([])
+  })
+
+  it("downloads a theme font's remote source like a custom one", () => {
+    const u = variation(family('serif', 'https://fonts.example.com/serif.woff2'))
+    const plan = planFonts({
+      snapshotFonts: [],
+      user: u,
+      usedText: [],
+      themeJson: { settings: {} },
+    })
+    expect(plan.copies).toEqual([
+      {
+        relPath: 'assets/fonts/serif-400-normal.woff2',
+        from: { url: 'https://fonts.example.com/serif.woff2' },
+      },
+    ])
+    expect(plan.unused).toEqual([])
+    expect(listOf(dropUnbakedFamilies(u, plan))[0].fontFace[0].src).toEqual([
+      'file:./assets/fonts/serif-400-normal.woff2',
+    ])
+  })
+
+  it("keeps theme.json's own entry when the record's theme list gives the slug a remote source", () => {
+    const own = family('inter', 'file:./assets/fonts/inter.woff2')
+    const u = variation(family('inter', 'https://fonts.example.com/inter.woff2'))
+    const plan = planFonts({
+      snapshotFonts: [],
+      user: u,
+      usedText: ['var:preset|font-family|inter'],
+      themeJson: { settings: { typography: { fontFamilies: [own] } } },
+    })
+    expect(plan.copies).toEqual([])
+    expect(plan.flags).toEqual([])
+    expect(listOf(dropUnbakedFamilies(u, plan))).toEqual([own])
+  })
+
+  it('never drops a used record entry without a flag', () => {
+    const cases: UserStyles[] = [
+      variation(family('a', 'file:./assets/fonts/missing/A.woff2')),
+      variation(family('a', 'http://fonts.example.com/a.woff2')),
+      user([family('a', 'data:font/woff2;base64,AAAA')]),
+      { settings: { typography: { fontFamilies: [family('a', 'https://x.example.com/a.eot')] } } },
+    ]
+    for (const u of cases) {
+      const plan = planFonts({
+        snapshotFonts: [],
+        user: u,
+        usedText: ['var:preset|font-family|a'],
+        themeJson: { settings: {} },
+      })
+      const kept = JSON.stringify(dropUnbakedFamilies(u, plan)).includes('"slug":"a"')
+      expect(kept || plan.flags.some((f) => f.slug === 'a'), JSON.stringify(u)).toBe(true)
+    }
+  })
+})
+
+describe('the site record when the styles are not baked', () => {
+  it('fills a used slug theme.json does not define, and lists none of its families as unused', () => {
+    const record = user([lora, { ...lora, slug: 'spare', name: 'Spare' }])
+    const plan = planFonts({
+      snapshotFonts: [],
+      user: null,
+      record,
+      usedText: ['{"styles":{"typography":{"fontFamily":"var:preset|font-family|lora"}}}'],
+      themeJson: { settings: {} },
+    })
+    expect(plan.copies.map((c) => c.relPath)).toEqual(['assets/fonts/lora-400-normal.woff2'])
+    expect(plan.families.map((f) => f.slug)).toEqual(['lora'])
+    expect(plan.unused).toEqual([])
+  })
+
+  it('says in a flag that the theme still references the undefined preset', () => {
+    const bad = {
+      ...lora,
+      fontFace: [{ ...lora.fontFace[0], src: 'http://fonts.example.com/lora.woff2' }],
+    }
+    const plan = planFonts({
+      snapshotFonts: [],
+      user: null,
+      record: user([bad]),
+      usedText: ['var:preset|font-family|lora'],
+      themeJson: { settings: {} },
+    })
+    expect(plan.flags).toHaveLength(1)
+    expect(plan.flags[0].detail).toContain('still reference var:preset|font-family|lora')
+  })
+
+  it('treats a flat record list as the custom origin', () => {
+    const plan = planFonts({
+      snapshotFonts: [],
+      user: { settings: { typography: { fontFamilies: [lora] } } },
+      usedText: [],
+      themeJson: null,
+    })
+    expect(plan.unused).toEqual(['lora'])
+  })
+})

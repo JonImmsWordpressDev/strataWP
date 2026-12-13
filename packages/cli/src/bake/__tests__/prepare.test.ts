@@ -31,7 +31,7 @@ afterEach(() => dirs.splice(0).forEach((d) => fs.removeSync(d)))
 const NOW = '2026-12-13T10:00:00Z'
 const committedAt = async () => '2026-12-13T00:00:00+00:00'
 const NO_FONTS: BakeInput['fonts'] = {
-  plan: { families: [], copies: [], unused: [], flags: [], themeSources: [] },
+  plan: { families: [], copies: [], unused: [], flags: [], themeSources: [], used: [] },
   bytes: new Map(),
 }
 
@@ -422,6 +422,8 @@ describe('prepareBake: Global Styles and fonts', () => {
     manifest?: BakeManifest | null
     bytes?: Record<string, Buffer | Error>
     existingFonts?: Map<string, Buffer>
+    /** `file:./` srcs whose file the theme has (existingThemeFontSources). */
+    themeFiles?: string[]
   }
 
   /** Plans against a real theme folder, works out the font needs, then prepares the bake. */
@@ -437,7 +439,14 @@ describe('prepareBake: Global Styles and fonts', () => {
     for (const it of plan.items) {
       if (it.kind !== 'styles' && !files.has(it.file)) files.set(it.file, null)
     }
-    const fontPlan = fontNeeds({ plan, snapshot, decisions, files, themeJson })
+    const fontPlan = fontNeeds({
+      plan,
+      snapshot,
+      decisions,
+      files,
+      themeJson,
+      themeFiles: c.themeFiles,
+    })
     const bytes = new Map<string, Buffer | Error>()
     for (const copy of fontPlan.copies) {
       bytes.set(copy.relPath, c.bytes?.[copy.relPath] ?? fontBytes(path.basename(copy.relPath)))
@@ -585,9 +594,44 @@ describe('prepareBake: Global Styles and fonts', () => {
         detail: expect.stringContaining('assets/fonts/inter-700.woff2: download timed out'),
       },
     ])
+    expect(out.fontFlags[0].detail).toContain('still reference var:preset|font-family|inter')
     expect(out.fonts).toEqual([])
     expect(out.summary.map((s) => s.key)).toEqual(['styles'])
     expect(out.manifest.environments.local.items.styles.resolution).toBe('bake')
+  })
+
+  it('keeps a variation font from the theme as the record holds it (string src, extra keys)', async () => {
+    const record = JSON.parse(STYLES_RECORD)
+    const vari = {
+      slug: 'vari',
+      name: 'Vari',
+      fontFamily: 'Vari, serif',
+      fontFace: [
+        {
+          fontFamily: 'Vari',
+          fontWeight: '400',
+          fontStyle: 'normal',
+          fontDisplay: 'swap',
+          src: 'file:./assets/fonts/vari/Vari.woff2',
+        },
+      ],
+    }
+    record.settings.typography.fontFamilies.theme = [vari]
+    record.styles.elements = {
+      heading: { typography: { fontFamily: 'var:preset|font-family|vari' } },
+    }
+    const snapshot: SiteSnapshot = {
+      ...stylesSnapshot,
+      globalStyles: { content: JSON.stringify(record), modifiedGmt: NOW },
+    }
+    const { out } = await stylesCase({
+      snapshot,
+      themeFiles: ['file:./assets/fonts/vari/Vari.woff2'],
+    })
+    const json = JSON.parse(textOf(out.writes, 'theme.json'))
+    const families = json.settings.typography.fontFamilies
+    expect(families.find((f: { slug: string }) => f.slug === 'vari')).toEqual(vari)
+    expect(out.fontFlags).toEqual([])
   })
 
   it('never overwrites a theme font with different bytes; identical bytes are not rewritten', async () => {

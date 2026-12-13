@@ -7,7 +7,7 @@ import { BakeError } from './errors'
 import { stableStringify } from './hash'
 import { cancelClear, queueClear, recordItem } from './manifest'
 import type { BakeManifest } from './manifest'
-import { dropUnbakedFamilies } from './fonts'
+import { danglingNote, dropUnbakedFamilies } from './fonts'
 import type { FontPlan } from './fonts'
 import { addFontFamilies, mergeGlobalStyles } from './merge-styles'
 import type { FontFamilyEntry, MergeResult } from './merge-styles'
@@ -67,11 +67,19 @@ function parse(text: string): Record<string, unknown> {
   }
 }
 
-/** The relPaths of the font files a family's faces point at. */
+/**
+ * The relPaths of the font files a family's faces point at. A family can be an entry kept as the
+ * record or theme.json holds it, so `fontFace` may be missing and a `src` may be one string.
+ */
 function familyFiles(family: FontFamilyEntry): string[] {
-  return family.fontFace.flatMap((face) =>
-    face.src.filter((s) => s.startsWith(LOCAL_PREFIX)).map((s) => s.slice(LOCAL_PREFIX.length))
-  )
+  const faces: unknown[] = Array.isArray(family.fontFace) ? family.fontFace : []
+  return faces.flatMap((face) => {
+    const src = isPlainObject(face) ? face.src : undefined
+    const srcs = Array.isArray(src) ? src : [src]
+    return srcs
+      .filter((s): s is string => typeof s === 'string' && s.startsWith(LOCAL_PREFIX))
+      .map((s) => s.slice(LOCAL_PREFIX.length))
+  })
 }
 
 /** The fontFamilies entries theme.json holds, by slug, whichever shape the list takes. */
@@ -127,13 +135,15 @@ export function prepareStylesAndFonts(input: StylesFontsInput): StylesFontsResul
     if (!existing) bytesFor.set(copy.relPath, bytes)
   }
   const families: FontFamilyEntry[] = []
+  const used = new Set(fonts.plan.used)
   for (const family of fonts.plan.families) {
     const failed = familyFiles(family)
       .map((rel) => problems.get(rel))
       .filter((p): p is string => p !== undefined)
-    if (failed.length > 0)
+    if (failed.length > 0) {
+      if (used.has(family.slug)) failed.push(danglingNote(family.slug))
       fontFlags.push({ kind: 'font', slug: family.slug, detail: failed.join('; ') })
-    else families.push(family)
+    } else families.push(family)
   }
   const written = new Set(families.flatMap(familyFiles))
   const fontWrites: FileWrite[] = []
