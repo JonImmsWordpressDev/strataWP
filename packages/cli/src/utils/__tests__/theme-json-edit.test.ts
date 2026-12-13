@@ -58,3 +58,51 @@ describe('registerCustomTemplate', () => {
     ])
   })
 })
+
+describe('registerCustomTemplate input validation', () => {
+  const entry = { name: 'a', title: 'A' }
+  it('throws a friendly error on invalid JSON', () => {
+    expect(() => registerCustomTemplate('{nope', entry)).toThrow('theme.json is not valid JSON')
+  })
+  it('throws on null and arrays', () => {
+    expect(() => registerCustomTemplate('null', entry)).toThrow(
+      'theme.json must contain a JSON object'
+    )
+    expect(() => registerCustomTemplate('[]', entry)).toThrow(
+      'theme.json must contain a JSON object'
+    )
+  })
+})
+
+describe('setTopLevelValue edge cases', () => {
+  it('leaves a nested key of the same name untouched', () => {
+    const src = '{\n  "settings": {\n    "customTemplates": [1]\n  }\n}\n'
+    const out = setTopLevelValue(src, 'customTemplates', [])
+    expect(JSON.parse(out)).toEqual({ settings: { customTemplates: [1] }, customTemplates: [] })
+  })
+  it('ignores the key text inside a string value', () => {
+    const src = '{\n  "title": "\\"customTemplates\\": x",\n  "customTemplates": [1]\n}\n'
+    const out = setTopLevelValue(src, 'customTemplates', [2])
+    expect(JSON.parse(out)).toEqual({ title: '"customTemplates": x', customTemplates: [2] })
+  })
+  it('uses tab indentation', () => {
+    const out = setTopLevelValue('{\n\t"a": 1\n}\n', 'b', [1])
+    expect(out).toBe('{\n\t"a": 1,\n\t"b": [\n\t\t1\n\t]\n}\n')
+  })
+  it('handles a file without a trailing newline', () => {
+    expect(setTopLevelValue('{\n  "a": 1\n}', 'b', 2)).toBe('{\n  "a": 1,\n  "b": 2\n}')
+    expect(setTopLevelValue('{\n  "a": 1\n}', 'a', 2)).toBe('{\n  "a": 2\n}')
+  })
+  it('replaces a scalar existing value', () => {
+    expect(setTopLevelValue('{\n  "a": 1,\n  "b": 2\n}\n', 'a', [])).toBe(
+      '{\n  "a": [],\n  "b": 2\n}\n'
+    )
+  })
+  it('keeps CRLF line endings', () => {
+    const src = '{\r\n  "a": 1\r\n}\r\n'
+    expect(setTopLevelValue(src, 'b', [1])).toBe(
+      '{\r\n  "a": 1,\r\n  "b": [\r\n    1\r\n  ]\r\n}\r\n'
+    )
+    expect(setTopLevelValue(src, 'a', [1])).toBe('{\r\n  "a": [\r\n    1\r\n  ]\r\n}\r\n')
+  })
+})

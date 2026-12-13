@@ -3,7 +3,7 @@
  * No process.exit, console.*, ora, fs, or process.cwd() calls.
  */
 import { generatePartHTML } from '../utils/templates'
-import { setTopLevelValue } from '../utils/theme-json-edit'
+import { parseThemeJson, setTopLevelValue } from '../utils/theme-json-edit'
 import { slugify } from '../utils/validation'
 import type { GeneratedFile, GenerateResult } from './types'
 
@@ -54,17 +54,7 @@ function toTitle(name: string): string {
  * @throws Error when theme.json is not a JSON object.
  */
 export function registerTemplatePart(themeJson: string, entry: TemplatePartEntry): string {
-  let data: unknown
-  try {
-    data = JSON.parse(themeJson)
-  } catch (error) {
-    throw new Error(`theme.json is not valid JSON: ${(error as Error).message}`)
-  }
-  if (data === null || typeof data !== 'object' || Array.isArray(data)) {
-    throw new Error('theme.json must contain a JSON object')
-  }
-
-  const json = data as Record<string, unknown>
+  const json = parseThemeJson(themeJson)
   const templateParts = Array.isArray(json.templateParts) ? [...json.templateParts] : []
   const registered = { area: entry.area, name: entry.name, title: entry.title }
   const index = templateParts.findIndex(

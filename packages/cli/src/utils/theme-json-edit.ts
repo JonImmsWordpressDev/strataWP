@@ -62,6 +62,24 @@ function findTopLevelValue(text: string, key: string): [number, number] | null {
 }
 
 /**
+ * Parse theme.json text into its root object.
+ *
+ * @throws Error when the text is not valid JSON or its root is not an object.
+ */
+export function parseThemeJson(text: string): Record<string, unknown> {
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch (error) {
+    throw new Error(`theme.json is not valid JSON: ${(error as Error).message}`)
+  }
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('theme.json must contain a JSON object')
+  }
+  return data as Record<string, unknown>
+}
+
+/**
  * Set one top-level key of theme.json. Only that key's value is rewritten: the
  * rest of the file keeps its exact text, and the new value uses the file's
  * indentation. A missing key is appended as the last top-level key.
@@ -69,20 +87,13 @@ function findTopLevelValue(text: string, key: string): [number, number] | null {
  * @throws Error when theme.json is not a JSON object.
  */
 export function setTopLevelValue(themeJson: string, key: string, value: unknown): string {
-  let data: unknown
-  try {
-    data = JSON.parse(themeJson)
-  } catch (error) {
-    throw new Error(`theme.json is not valid JSON: ${(error as Error).message}`)
-  }
-  if (data === null || typeof data !== 'object' || Array.isArray(data)) {
-    throw new Error('theme.json must contain a JSON object')
-  }
+  parseThemeJson(themeJson)
+  const eol = themeJson.includes('\r\n') ? '\r\n' : '\n'
 
   const indentMatch = themeJson.match(/\n([ \t]+)\S/)
   const indent = indentMatch ? indentMatch[1] : '  '
   // The value sits one level deep, so continuation lines get one extra indent.
-  const text = JSON.stringify(value, null, indent).split('\n').join(`\n${indent}`)
+  const text = JSON.stringify(value, null, indent).split('\n').join(`${eol}${indent}`)
 
   const span = findTopLevelValue(themeJson, key)
   if (span) {
@@ -95,7 +106,7 @@ export function setTopLevelValue(themeJson: string, key: string, value: unknown)
   const comma = themeJson[last] === '{' ? '' : ','
   return (
     themeJson.slice(0, last + 1) +
-    `${comma}\n${indent}${JSON.stringify(key)}: ${text}\n` +
+    `${comma}${eol}${indent}${JSON.stringify(key)}: ${text}${eol}` +
     themeJson.slice(close)
   )
 }
@@ -112,7 +123,7 @@ export interface CustomTemplateEntry {
  * @throws Error when theme.json is not a JSON object.
  */
 export function registerCustomTemplate(themeJson: string, entry: CustomTemplateEntry): string {
-  const current = (JSON.parse(themeJson) as { customTemplates?: unknown } | null)?.customTemplates
+  const current = parseThemeJson(themeJson).customTemplates
   const list = Array.isArray(current) ? [...current] : []
   const registered = { name: entry.name, title: entry.title }
   const index = list.findIndex(
