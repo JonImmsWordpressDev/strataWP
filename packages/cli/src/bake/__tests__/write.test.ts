@@ -126,7 +126,7 @@ describe('applyWrites', () => {
     const wrap = <T extends (...a: never[]) => unknown>(fn: T, name: string) =>
       (async (...a: unknown[]) => {
         if (name === op && ++n === nth) throw new Error('disk full')
-        return (fn as (...x: unknown[]) => unknown)(...a)
+        return (fn as unknown as (...x: unknown[]) => unknown)(...a)
       }) as unknown as T
     return {
       rename: wrap(real.rename, 'rename'),
