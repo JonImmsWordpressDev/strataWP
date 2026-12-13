@@ -5,8 +5,9 @@
  * Run inside wp-env: `wp eval-file wp-content/stratawp-parity/seed.php`.
  * Turns off the editor guides for `admin`, renders every pattern of the
  * active theme into its own published page (idempotent: pages are found by
- * slug and updated), then prints the seeded pages as JSON between
- * PARITY_JSON_BEGIN and PARITY_JSON_END for the parity spec to read.
+ * slug and updated), opens comments on the comments pattern's page and gives
+ * it one approved comment (added once), then prints the seeded pages as JSON
+ * between PARITY_JSON_BEGIN and PARITY_JSON_END for the parity spec to read.
  *
  * @package StrataWP
  */
@@ -72,6 +73,21 @@ if ( is_dir( $stratawp_parity_dir ) ) {
 }
 sort( $stratawp_parity_files );
 
+// The Comments block renders nothing on the front end when comments are
+// closed and the post has none, while the editor shows placeholder comments.
+// Opening comments on this page and adding one comment gives both sides a
+// comment, title and form to compare.
+$stratawp_parity_comments_slug = 'parity-comments';
+$stratawp_parity_comment       = array(
+	'comment_author'       => 'Parity Reviewer',
+	'comment_author_email' => 'parity-reviewer@example.com',
+	'comment_author_url'   => '',
+	'comment_content'      => 'A seeded comment so the front end renders the comments section.',
+	'comment_type'         => 'comment',
+	'comment_approved'     => 1,
+	'user_id'              => 0,
+);
+
 $stratawp_parity_pages = array();
 foreach ( $stratawp_parity_files as $stratawp_parity_path ) {
 	$stratawp_parity_relative = ltrim( str_replace( '\\', '/', substr( $stratawp_parity_path, strlen( $stratawp_parity_dir ) ) ), '/' );
@@ -85,6 +101,9 @@ foreach ( $stratawp_parity_files as $stratawp_parity_path ) {
 		'post_content' => $stratawp_parity_render( $stratawp_parity_path ),
 		'post_author'  => $stratawp_parity_admin->ID,
 	);
+	if ( $stratawp_parity_comments_slug === $stratawp_parity_slug ) {
+		$stratawp_parity_post['comment_status'] = 'open';
+	}
 
 	$stratawp_parity_existing = get_page_by_path( $stratawp_parity_slug, OBJECT, 'page' );
 	if ( $stratawp_parity_existing ) {
@@ -95,6 +114,26 @@ foreach ( $stratawp_parity_files as $stratawp_parity_path ) {
 	}
 	if ( is_wp_error( $stratawp_parity_id ) ) {
 		WP_CLI::error( "Parity seed: {$stratawp_parity_relative}: " . $stratawp_parity_id->get_error_message() );
+	}
+
+	if ( $stratawp_parity_comments_slug === $stratawp_parity_slug ) {
+		// Idempotent: add the comment only when this page has none from the seed.
+		$stratawp_parity_seeded_comments = get_comments(
+			array(
+				'post_id'      => $stratawp_parity_id,
+				'author_email' => $stratawp_parity_comment['comment_author_email'],
+				'status'       => 'all',
+				'count'        => true,
+			)
+		);
+		if ( 0 === (int) $stratawp_parity_seeded_comments ) {
+			$stratawp_parity_comment_id = wp_insert_comment(
+				array_merge( $stratawp_parity_comment, array( 'comment_post_ID' => $stratawp_parity_id ) )
+			);
+			if ( ! $stratawp_parity_comment_id ) {
+				WP_CLI::error( "Parity seed: {$stratawp_parity_relative}: could not insert the comment." );
+			}
+		}
 	}
 
 	$stratawp_parity_pages[] = array(
