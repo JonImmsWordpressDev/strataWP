@@ -117,6 +117,29 @@ describe('collectStyles visibility', () => {
     expect(run(['.wp-block-post-content']).h3?.color).toBe('rgb(4, 4, 4)')
   })
 
+  it('skips a first match with opacity: 0', () => {
+    document.body.innerHTML =
+      '<div class="wp-block-post-content">' +
+      '<p style="opacity: 0; color: rgb(1, 1, 1)">transparent</p>' +
+      '<p style="color: rgb(2, 2, 2)">shown</p></div>'
+    expect(run(['.wp-block-post-content']).p?.color).toBe('rgb(2, 2, 2)')
+  })
+
+  it('skips a first match inside an opacity: 0 ancestor, such as a closed drawer overlay', () => {
+    document.body.innerHTML =
+      '<div class="wp-block-post-content">' +
+      '<div style="opacity: 0" aria-hidden="true"><div><p style="color: rgb(1, 1, 1)">in drawer</p></div></div>' +
+      '</div>'
+    expect(run(['.wp-block-post-content']).p).toBeNull()
+  })
+
+  it('keeps a match that is only partly transparent', () => {
+    document.body.innerHTML =
+      '<div class="wp-block-post-content">' +
+      '<div style="opacity: 0.5"><p style="color: rgb(5, 5, 5)">faded</p></div></div>'
+    expect(run(['.wp-block-post-content']).p?.color).toBe('rgb(5, 5, 5)')
+  })
+
   it('returns null when every match is hidden', () => {
     document.body.innerHTML =
       '<div class="wp-block-post-content"><h1 style="display: none">hidden</h1></div>'

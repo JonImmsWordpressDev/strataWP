@@ -12,9 +12,10 @@ export const EDITOR_TEMPLATE_SCOPE: string[] = ['.editor-styles-wrapper', 'body'
 /**
  * Reads computed styles for every parity element inside the first scope
  * selector that matches. Each element is the first visible match in the
- * scope (no display: none on it or an ancestor, and not visibility: hidden),
- * or null when no match is visible. Self-contained (no references to module
- * scope) so Playwright can serialise it for page.evaluate.
+ * scope (no display: none or opacity: 0 on it or an ancestor, and not
+ * visibility: hidden), or null when no match is visible. Self-contained (no
+ * references to module scope) so Playwright can serialise it for
+ * page.evaluate.
  */
 export function collectStyles(input: {
   scope: string[]
@@ -26,11 +27,14 @@ export function collectStyles(input: {
     root = document.querySelector(selector)
     if (root) break
   }
-  // Display is checked up the tree because display: none on an ancestor
-  // does not show in the element's own computed display.
+  // Display and opacity are checked up the tree because display: none or
+  // opacity: 0 on an ancestor does not show in the element's own computed
+  // value. A fully transparent ancestor hides content that stays laid out,
+  // such as a closed off-canvas drawer.
   const isVisible = (candidate: Element): boolean => {
     for (let node: Element | null = candidate; node; node = node.parentElement) {
-      if (window.getComputedStyle(node).display === 'none') return false
+      const style = window.getComputedStyle(node)
+      if (style.display === 'none' || parseFloat(style.opacity) === 0) return false
     }
     return window.getComputedStyle(candidate).visibility !== 'hidden'
   }
