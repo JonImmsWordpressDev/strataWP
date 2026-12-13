@@ -6,6 +6,15 @@ import path from 'path'
 const execaMock = vi.hoisted(() => vi.fn())
 vi.mock('execa', () => ({ execa: execaMock }))
 
+const snapshotMock = vi.hoisted(() => ({
+  createSnapshot: vi.fn().mockResolvedValue({ id: 'x' }),
+}))
+vi.mock('@stratawp/sync', () => ({
+  SnapshotManager: class {
+    createSnapshot = snapshotMock.createSnapshot
+  },
+}))
+
 import { deployCommand } from '../../commands/deploy/index'
 
 let tmp: string
@@ -33,8 +42,10 @@ afterEach(async () => {
 
 describe('deployCommand with a local environment', () => {
   it('refuses before building or taking a snapshot', async () => {
+    const log = vi.spyOn(console, 'log')
     await deployCommand('local', { build: true })
     expect(execaMock).not.toHaveBeenCalled()
-    expect(await fs.pathExists(path.join(tmp, '.stratawp-snapshots'))).toBe(false)
+    expect(snapshotMock.createSnapshot).not.toHaveBeenCalled()
+    expect(log.mock.calls.flat().join('\n')).toMatch(/local environments are for bake/)
   })
 })
