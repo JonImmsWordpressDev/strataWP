@@ -22,6 +22,10 @@ const DEVICES = {
 } as const
 
 const GLOBAL_SETUP = fileURLToPath(new URL('./global-setup.js', import.meta.url))
+const PARITY_GLOBAL_SETUP = fileURLToPath(new URL('./parity-global-setup.js', import.meta.url))
+const PARITY_GLOBAL_TEARDOWN = fileURLToPath(
+  new URL('./parity-global-teardown.js', import.meta.url)
+)
 
 function resolveBaseURL(baseURL?: string): string {
   return baseURL ?? process.env.WP_BASE_URL ?? 'http://localhost:8888'
@@ -87,6 +91,41 @@ export function createVisualConfig(options: VisualConfigOptions): PlaywrightTest
       toHaveScreenshot: { maxDiffPixelRatio: ratio, animations: 'disabled' },
     },
     use: { baseURL: resolveBaseURL(options.baseURL) },
+    projects: [{ name: 'chromium', use: { ...DEVICES.chromium } }],
+  })
+}
+
+export interface ParityConfigOptions {
+  /** Directory containing the parity specs, relative to the config file. */
+  testDir: string
+  /** Defaults to WP_BASE_URL, then the wp-env URL. */
+  baseURL?: string
+  /** Where the login state, per-page results and report go. Default `parity-results`. */
+  outputDir?: string
+}
+
+/**
+ * Editor parity check: Chromium only, one worker, an admin login saved once
+ * in global setup, and a merged `parity-report.json` written in teardown.
+ */
+export function createParityConfig(options: ParityConfigOptions): PlaywrightTestConfig {
+  const outputDir = options.outputDir ?? 'parity-results'
+
+  return defineConfig({
+    testDir: options.testDir,
+    timeout: 90_000,
+    forbidOnly: !!process.env.CI,
+    retries: 0,
+    workers: 1,
+    reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list']],
+    globalSetup: PARITY_GLOBAL_SETUP,
+    globalTeardown: PARITY_GLOBAL_TEARDOWN,
+    metadata: { parityOutputDir: outputDir },
+    use: {
+      baseURL: resolveBaseURL(options.baseURL),
+      storageState: `${outputDir}/.auth/admin.json`,
+      trace: 'retain-on-failure',
+    },
     projects: [{ name: 'chromium', use: { ...DEVICES.chromium } }],
   })
 }
