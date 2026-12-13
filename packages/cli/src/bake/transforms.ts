@@ -3,6 +3,7 @@ import {
   URL_RE,
   UPLOADS,
   cleanUrlMatch,
+  collectStrings,
   isOwnUrl,
   parseSite,
   scanReferences,
@@ -77,17 +78,137 @@ function relativiseText(text: string, site: Site): string {
   })
 }
 
-/** Markup outside block comments: own-site URLs only inside href, src and srcset values. */
+/**
+ * Markup outside block comments: own-site URLs only inside href, src and srcset values, and inside
+ * `url(...)` in style values.
+ */
 function relativiseMarkup(text: string, site: Site): string {
   return text.replace(
-    /(\b(?:href|src|srcset)\s*=\s*)(?:"([^"]*)"|'([^']*)')/gi,
-    (all, head: string, dq?: string, sq?: string) => {
+    /(\b(href|src|srcset|style)\s*=\s*)(?:"([^"]*)"|'([^']*)')/gi,
+    (all, head: string, name: string, dq?: string, sq?: string) => {
       const value = dq ?? (sq as string)
-      const next = relativiseText(value, site)
+      const next =
+        name.toLowerCase() === 'style'
+          ? value.replace(/url\([^)]*\)/gi, (u) => relativiseText(u, site))
+          : relativiseText(value, site)
       if (next === value) return all
       return dq !== undefined ? `${head}"${next}"` : `${head}'${next}'`
     }
   )
+}
+
+/** URLs found in `text`, cleaned, with `&amp;` read as `&` so markup and JSON copies compare equal. */
+function urlsIn(text: string): Set<string> {
+  const out = new Set<string>()
+  for (const m of text.matchAll(URL_RE)) out.add(cleanUrlMatch(m[0]).replace(/&amp;/g, '&'))
+  return out
+}
+
+/** Own-site URLs in attribute strings that `relativiseText` makes root-relative. */
+function ownUrlsIn(attrs: Attrs, site: Site): Set<string> {
+  const strings: string[] = []
+  collectStrings(attrs, strings)
+  const out = new Set<string>()
+  for (const url of urlsIn(strings.join('\n'))) {
+    if (!url.includes(UPLOADS) && isOwnUrl(url, site)) out.add(url)
+  }
+  return out
+}
+
+/** Blocks whose content is shown as code or raw HTML: links in it are text, not markup to rewrite. */
+const VERBATIM_BLOCKS = new Set(['code', 'preformatted', 'html'])
+const isEmbed = (name: string): boolean => name === 'embed' || name.startsWith('core-embed/')
+const KEPT_NOTE = 'left absolute so the block stays valid'
+
+interface Kept {
+  from: number // 1-based lines of the block, opener to closer
+  to: number
+  urls: Set<string>
+}
+
+/**
+ * Stage 2: drops the template-part theme attribute and makes own-site URLs root-relative, block by
+ * block. A block whose attribute URL would still appear absolute in its own HTML (text between its
+ * opener and closer, nested blocks excluded) is left as it was, as is every embed, so the block's
+ * attribute JSON and its HTML never disagree. Those blocks are returned in `kept`.
+ */
+function portableBlocks(content: string, site: Site): { content: string; kept: Kept[] } {
+  const pieces: Array<{ orig: string; next: string }> = []
+  interface Frame {
+    name: string
+    index: number // of the opener in `content`
+    opener: number // piece index
+    revertTo: string
+    own: number[] // piece indexes of this block's own HTML
+    urls: Set<string>
+    embed: boolean
+    verbatim: boolean
+  }
+  const stack: Frame[] = []
+  const kept: Kept[] = []
+
+  const close = (f: Frame, end: number): void => {
+    if (f.urls.size === 0) return
+    if (!f.embed) {
+      const html = urlsIn(f.own.map((i) => pieces[i].next).join(''))
+      if (![...f.urls].some((u) => html.has(u))) return
+      pieces[f.opener].next = f.revertTo
+      for (const i of f.own) pieces[i].next = pieces[i].orig
+    }
+    kept.push({ from: lineAt(content, f.index), to: lineAt(content, end), urls: f.urls })
+  }
+
+  const addText = (text: string): void => {
+    if (text === '') return
+    const verbatim = stack.some((f) => f.verbatim)
+    pieces.push({ orig: text, next: verbatim ? text : relativiseMarkup(text, site) })
+    stack.at(-1)?.own.push(pieces.length - 1)
+  }
+
+  let last = 0
+  for (const c of parseComments(content)) {
+    addText(content.slice(last, c.index))
+    last = c.index + c.length
+    const raw = content.slice(c.index, last)
+    if (c.closing) {
+      pieces.push({ orig: raw, next: raw })
+      const at = stack.map((f) => f.name).lastIndexOf(c.name)
+      if (at !== -1) for (const f of stack.splice(at).reverse()) close(f, last)
+      continue
+    }
+
+    const embed = isEmbed(c.name)
+    let next = raw
+    let revertTo = raw
+    let urls = new Set<string>()
+    if (c.attrs) {
+      const base = c.name === 'template-part' ? (dropKey(c.attrs, 'theme') ?? c.attrs) : c.attrs
+      urls = ownUrlsIn(base, site)
+      if (!embed) {
+        if (base !== c.attrs) revertTo = opener(c.name, base, c.selfClosing)
+        const rel = relativiseValue(base, site) as Attrs
+        if (JSON.stringify(rel) !== JSON.stringify(c.attrs))
+          next = opener(c.name, rel, c.selfClosing)
+      }
+    }
+    pieces.push({ orig: raw, next })
+    const frame: Frame = {
+      name: c.name,
+      index: c.index,
+      opener: pieces.length - 1,
+      revertTo,
+      own: [],
+      urls,
+      embed,
+      verbatim: embed || VERBATIM_BLOCKS.has(c.name),
+    }
+    if (c.selfClosing) close(frame, last)
+    else stack.push(frame)
+  }
+  addText(content.slice(last))
+  for (const f of stack.splice(0).reverse()) close(f, content.length)
+
+  return { content: pieces.map((p) => p.next).join(''), kept }
 }
 
 function relativiseValue(value: unknown, site: Site): unknown {
@@ -104,19 +225,18 @@ function relativiseValue(value: unknown, site: Site): unknown {
 /** Rewrites opening comments through `edit` (returns new attrs, or null for no change). Other text is kept. */
 function rewriteOpeners(
   content: string,
-  edit: (name: string, attrs: Attrs) => Attrs | null,
-  text: (segment: string) => string = (s) => s
+  edit: (name: string, attrs: Attrs) => Attrs | null
 ): string {
   let out = ''
   let last = 0
   for (const c of parseComments(content)) {
-    out += text(content.slice(last, c.index))
+    out += content.slice(last, c.index)
     last = c.index + c.length
     const raw = content.slice(c.index, last)
     const next = !c.closing && c.attrs ? edit(c.name, c.attrs) : null
     out += next ? opener(c.name, next, c.selfClosing) : raw
   }
-  return out + text(content.slice(last))
+  return out + content.slice(last)
 }
 
 function dropKey(attrs: Attrs, key: string): Attrs | null {
@@ -213,19 +333,21 @@ export function makePortable(content: string, ctx: TransformContext): TransformR
 
   // Stage 2: template-part theme attribute and own-site URLs, in markup and attribute strings.
   // Line counts do not change here.
-  const result = rewriteOpeners(
-    staged,
-    (name, attrs) => {
-      const base = name === 'template-part' ? (dropKey(attrs, 'theme') ?? attrs) : attrs
-      const next = relativiseValue(base, site) as Attrs
-      return JSON.stringify(next) === JSON.stringify(attrs) ? null : next
-    },
-    (segment) => relativiseMarkup(segment, site)
-  )
+  const { content: result, kept } = portableBlocks(staged, site)
 
   // Whatever the scanner still finds is site-specific; its own menu refs are covered by menuFlags.
+  // A URL a block kept absolute on purpose says so.
+  const why = (r: Reference): string =>
+    r.kind === 'site-url' &&
+    kept.some(
+      (k) => r.line >= k.from && r.line <= k.to && k.urls.has(r.detail.replace(/&amp;/g, '&'))
+    )
+      ? `${r.detail} (${KEPT_NOTE})`
+      : r.detail
   const leftovers = scanReferences(result, ctx.homeUrl)
     .filter((r) => r.kind !== 'menu')
-    .map((r): Reference => ({ ...r, line: lineMap[r.line] ?? r.line, fixable: false }))
+    .map(
+      (r): Reference => ({ ...r, line: lineMap[r.line] ?? r.line, detail: why(r), fixable: false })
+    )
   return { content: result, inlinedMenus: inlined, flags: [...leftovers, ...menuFlags] }
 }

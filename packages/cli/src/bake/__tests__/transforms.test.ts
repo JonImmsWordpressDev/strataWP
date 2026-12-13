@@ -179,4 +179,119 @@ describe('makePortable', () => {
     )
     expect(r.content).toBe('<a href="/x/">a</a><a href="/y">b</a>')
   })
+
+  describe('keeps each block valid: attribute JSON and its own HTML agree', () => {
+    const KEPT = '(left absolute so the block stays valid)'
+    const noAbsolute = (content: string) => expect(content).not.toContain('https://example.com/')
+
+    it('cover with parallax: the url attribute and the style background both become relative', () => {
+      const src = [
+        '<!-- wp:cover {"url":"https://example.com/assets/bg.jpg","hasParallax":true,"dimRatio":50} -->',
+        '<div class="wp-block-cover has-parallax"><span aria-hidden="true" class="wp-block-cover__background has-background-dim"></span><div role="img" class="wp-block-cover__image-background has-parallax" style="background-position:50% 50%;background-image:url(https://example.com/assets/bg.jpg)"></div><div class="wp-block-cover__inner-container"><!-- wp:paragraph --><p>Hi</p><!-- /wp:paragraph --></div></div>',
+        '<!-- /wp:cover -->',
+      ].join('\n')
+      const r = makePortable(src, ctx())
+      expect(r.content).toBe(src.replaceAll('https://example.com/assets/', '/assets/'))
+      expect(r.content).toContain('{"url":"/assets/bg.jpg"')
+      expect(r.content).toContain('background-image:url(/assets/bg.jpg)')
+      noAbsolute(r.content)
+      expect(r.flags).toEqual([])
+    })
+
+    it('cover repeated: a quoted url() in the style becomes relative too', () => {
+      const src = [
+        '<!-- wp:cover {"url":"https://example.com/assets/tile.png","isRepeated":true} -->',
+        '<div class="wp-block-cover is-repeated"><div role="img" class="wp-block-cover__image-background is-repeated" style=\'background-position:50% 50%;background-image:url("https://example.com/assets/tile.png")\'></div><div class="wp-block-cover__inner-container"></div></div>',
+        '<!-- /wp:cover -->',
+      ].join('\n')
+      const r = makePortable(src, ctx())
+      expect(r.content).toBe(src.replaceAll('https://example.com/assets/', '/assets/'))
+      noAbsolute(r.content)
+    })
+
+    it('media-text with imageFill: the figure style and the img src both become relative', () => {
+      const src = [
+        '<!-- wp:media-text {"mediaType":"image","imageFill":true} -->',
+        '<div class="wp-block-media-text is-stacked-on-mobile is-image-fill"><figure class="wp-block-media-text__media" style="background-image:url(https://example.com/assets/m.jpg);background-position:50% 50%"><img src="https://example.com/assets/m.jpg" alt=""/></figure><div class="wp-block-media-text__content"></div></div>',
+        '<!-- /wp:media-text -->',
+      ].join('\n')
+      const r = makePortable(src, ctx())
+      expect(r.content).toBe(src.replaceAll('https://example.com/assets/', '/assets/'))
+      noAbsolute(r.content)
+    })
+
+    it('embed: never relativised, both copies stay absolute and are flagged', () => {
+      const src = [
+        '<!-- wp:embed {"url":"https://example.com/video/","type":"rich","providerNameSlug":"example"} -->',
+        '<figure class="wp-block-embed is-type-rich is-provider-example"><div class="wp-block-embed__wrapper">',
+        'https://example.com/video/',
+        '</div><figcaption><a href="https://example.com/video/">Watch</a></figcaption></figure>',
+        '<!-- /wp:embed -->',
+      ].join('\n')
+      const r = makePortable(src, ctx())
+      expect(r.content).toBe(src)
+      expect(r.flags.map((f) => [f.kind, f.line, f.detail])).toEqual([
+        ['site-url', 1, `https://example.com/video/ ${KEPT}`],
+        ['site-url', 3, `https://example.com/video/ ${KEPT}`],
+        ['site-url', 4, `https://example.com/video/ ${KEPT}`],
+      ])
+      expect(r.flags.every((f) => !f.fixable)).toBe(true)
+    })
+
+    it('reverts a block whose attribute URL also appears elsewhere in its own HTML, and flags why', () => {
+      const src = [
+        '<!-- wp:example/card {"link":"https://example.com/x/"} -->',
+        '<div class="card" data-link="https://example.com/x/"><a href="https://example.com/x/">More</a></div>',
+        '<!-- /wp:example/card -->',
+      ].join('\n')
+      const r = makePortable(src, ctx())
+      expect(r.content).toBe(src)
+      expect(r.flags.map((f) => [f.line, f.detail])).toEqual([
+        [1, `https://example.com/x/ ${KEPT}`],
+        [2, `https://example.com/x/ ${KEPT}`],
+        [2, `https://example.com/x/ ${KEPT}`],
+      ])
+    })
+
+    it('ignores nested blocks when checking a block’s own HTML', () => {
+      const src = [
+        '<!-- wp:group {"link":"https://example.com/x/"} -->',
+        '<div class="wp-block-group"><!-- wp:paragraph --><p>https://example.com/x/</p><!-- /wp:paragraph --></div>',
+        '<!-- /wp:group -->',
+      ].join('\n')
+      const r = makePortable(src, ctx())
+      expect(r.content).toBe(src.replace('{"link":"https://example.com/x/"}', '{"link":"/x/"}'))
+      expect(r.flags.map((f) => [f.line, f.detail])).toEqual([[2, 'https://example.com/x/']])
+    })
+  })
+
+  describe('code blocks', () => {
+    it('leaves links inside wp:code, wp:preformatted and wp:html content unchanged', () => {
+      const src = [
+        '<!-- wp:code -->',
+        '<pre class="wp-block-code"><code>&lt;a href="https://example.com/x/"&gt;</code></pre>',
+        '<!-- /wp:code -->',
+        '<!-- wp:preformatted -->',
+        '<pre class="wp-block-preformatted"><a href="https://example.com/y/">y</a></pre>',
+        '<!-- /wp:preformatted -->',
+        '<!-- wp:html -->',
+        '<a href="https://example.com/z/">z</a>',
+        '<!-- /wp:html -->',
+      ].join('\n')
+      const r = makePortable(src, ctx())
+      expect(r.content).toBe(src)
+      expect(r.flags.map((f) => [f.kind, f.line])).toEqual([
+        ['site-url', 2],
+        ['site-url', 5],
+        ['site-url', 8],
+      ])
+    })
+
+    it('still rewrites their attribute JSON', () => {
+      const src =
+        '<!-- wp:code {"metadata":{"name":"https://example.com/n/"}} -->\n<pre class="wp-block-code"><code>x</code></pre>\n<!-- /wp:code -->'
+      const r = makePortable(src, ctx())
+      expect(r.content).toBe(src.replace('https://example.com/n/', '/n/'))
+    })
+  })
 })

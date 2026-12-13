@@ -68,7 +68,7 @@ export function toRootRelative(url: string, site: Site): string {
   return path === site.path ? `${path}/${rest}` : parts.tail
 }
 
-function collectStrings(value: unknown, out: string[]): void {
+export function collectStrings(value: unknown, out: string[]): void {
   if (typeof value === 'string') out.push(value)
   else if (Array.isArray(value)) value.forEach((v) => collectStrings(v, out))
   else if (value && typeof value === 'object') {
