@@ -67,6 +67,15 @@ export function formatPlanText(plan: BakePlan): string {
     lines.push('Open flags (still site-specific in the theme):')
     for (const f of plan.openFlags) lines.push(`  ${f.file} line ${f.line}: ${f.kind} ${f.detail}`)
   }
+  if (plan.styleVariation) lines.push(`style variation "${plan.styleVariation}" was active`)
+  if (plan.fonts.needed.length > 0) {
+    lines.push('Fonts to copy:')
+    for (const f of plan.fonts.needed) lines.push(`  ${f}`)
+  }
+  if (plan.fonts.unused.length > 0) {
+    lines.push('Unused installed fonts:')
+    for (const f of plan.fonts.unused) lines.push(`  ${f}`)
+  }
   for (const w of plan.warnings) lines.push(`Warning: ${w}`)
 
   lines.push('', `Drift: ${plan.driftCount} item(s) differ from the theme.`)

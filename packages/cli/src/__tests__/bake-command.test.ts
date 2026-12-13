@@ -197,7 +197,7 @@ describe('bakeCommand', () => {
     expect(fs.existsSync(path.join(cwd, '.stratawp-bake-staging'))).toBe(false)
   })
 
-  it('says once that Global Styles arrive in a later phase, without failing', async () => {
+  it('decides the Global Styles item like a template: a conflict without a TTY is unresolved', async () => {
     capture()
     const styled = vi.fn(async () => ({
       ...snapshot,
@@ -212,8 +212,9 @@ describe('bakeCommand', () => {
       { acceptSuggested: true, yesToSafe: true, dryRun: true },
       deps(gitTheme(), { readSite: styled })
     )
-    expect(out().match(/arrive in a later bake phase/g)).toHaveLength(1)
-    expect(process.exitCode).toBeUndefined()
+    expect(out()).toMatch(/theme\.json +file has no commit date +→ CONFLICT/)
+    expect(out()).toContain('Unresolved: styles')
+    expect(process.exitCode).toBe(1)
   })
 
   it('--dry-run writes nothing and prints the paths', async () => {

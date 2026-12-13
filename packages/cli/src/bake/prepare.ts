@@ -11,6 +11,10 @@ import {
   setOpenFlags,
 } from './manifest'
 import type { BakeManifest } from './manifest'
+import type { FontPlan } from './fonts'
+import type { MergeResult } from './merge-styles'
+import { prepareStylesAndFonts } from './prepare-styles'
+import type { FontFlag } from './prepare-styles'
 import type { BakePlan, PlanItem } from './plan'
 import type { Reference } from './references'
 import {
@@ -35,6 +39,10 @@ export interface BakeInput {
   manifest: BakeManifest | null
   decisions: Map<string, Resolution> // item key → resolution; items with no decision are untouched
   now: string // ISO timestamp for bakedAt
+  /** The font plan (from fontNeeds) and each copy's bytes, keyed by relPath; an Error when the fetch failed. */
+  fonts: { plan: FontPlan; bytes: Map<string, Buffer | Error> }
+  /** Font files the theme already has at a copy's relPath, keyed by relPath. Missing: no file. */
+  existingFonts: Map<string, Buffer>
 }
 
 export interface BakeSummaryItem {
@@ -49,12 +57,23 @@ export interface BakeSummaryItem {
 }
 
 export interface BakeOutput {
-  writes: FileWrite[] // theme files, then theme.json (if changed), then the manifest last
+  writes: FileWrite[] // font files, theme files, then theme.json (if changed), then the manifest last
   manifest: BakeManifest
   summary: BakeSummaryItem[]
   refused: Array<{ key: string; reason: string }>
+  /** Font files written, by relPath. */
+  fonts: string[]
+  /** Fonts that could not be copied or registered. They never block a bake. */
+  fontFlags: FontFlag[]
+  /** Installed or activated fonts used nowhere: not copied. */
+  unusedFonts: string[]
+  /** Parts of the Global Styles record theme.json cannot hold, from the merge. */
+  reported: MergeResult['reported']
+  /** The style variation the site's Global Styles record names, else null. */
+  styleVariation: string | null
 }
 
+/** Printed by the command until it handles styles and fonts itself. */
 export const STYLES_LATER_MESSAGE = 'Global Styles and fonts arrive in a later bake phase'
 
 function listedCustomTemplate(themeJson: string | null, slug: string): boolean {
@@ -68,7 +87,8 @@ function listedCustomTemplate(themeJson: string | null, slug: string): boolean {
 
 /**
  * Turns the user's decisions into the exact file writes, the updated manifest and a summary.
- * Pure: it reads nothing and writes nothing. The manifest is the last write.
+ * Pure: it reads nothing and writes nothing. Writes go font files first, then templates and
+ * parts, then theme.json, then the manifest.
  */
 export function prepareBake(input: BakeInput): BakeOutput {
   const { plan, snapshot, files, decisions, now } = input
@@ -84,11 +104,7 @@ export function prepareBake(input: BakeInput): BakeOutput {
 
   for (const item of plan.items as PlanItem[]) {
     const resolution = decisions.get(item.key)
-    if (!resolution) continue
-    if (item.kind === 'styles') {
-      refused.push({ key: item.key, reason: STYLES_LATER_MESSAGE })
-      continue
-    }
+    if (!resolution || item.kind === 'styles') continue
     if (item.classification.status === 'in-step') continue
     const slug = item.slug ?? ''
     let relPath: string
@@ -194,10 +210,47 @@ export function prepareBake(input: BakeInput): BakeOutput {
     handled++
   }
 
-  if (handled > 0) {
-    if (themeJson !== null && themeJson !== input.themeJson)
-      writes.push({ relPath: 'theme.json', content: themeJson })
-    writes.push({ relPath: MANIFEST_FILE, content: serializeManifest(manifest) })
+  const stylesItem = plan.items.find((i) => i.kind === 'styles')
+  const stylesDecision = stylesItem ? decisions.get(stylesItem.key) : undefined
+  const styles = prepareStylesAndFonts({
+    env,
+    item: stylesItem,
+    resolution: stylesItem?.classification.status === 'in-step' ? undefined : stylesDecision,
+    snapshot,
+    themeJson,
+    manifest,
+    fonts: input.fonts,
+    existingFonts: input.existingFonts,
+    now,
+  })
+  themeJson = styles.themeJson
+  manifest = styles.manifest
+  if (styles.refused) refused.push(styles.refused)
+  if (styles.handled) {
+    summary.push({
+      key: 'styles',
+      resolution: styles.handled,
+      file: 'theme.json',
+      inlinedMenus: [],
+      flags: [],
+    })
+    handled++
   }
-  return { writes, manifest, summary, refused }
+
+  const ordered: FileWrite[] = [...styles.fontWrites, ...writes]
+  if (themeJson !== null && themeJson !== input.themeJson)
+    ordered.push({ relPath: 'theme.json', content: themeJson })
+  if (handled > 0 || styles.recorded)
+    ordered.push({ relPath: MANIFEST_FILE, content: serializeManifest(manifest) })
+  return {
+    writes: ordered,
+    manifest,
+    summary,
+    refused,
+    fonts: styles.fonts,
+    fontFlags: styles.fontFlags,
+    unusedFonts: input.fonts.plan.unused,
+    reported: styles.reported,
+    styleVariation: snapshot.styleVariation,
+  }
 }

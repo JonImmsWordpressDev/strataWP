@@ -230,6 +230,12 @@ export async function bakeCommand(
       manifest,
       decisions: decided.decisions,
       now: (deps.now ?? (() => new Date().toISOString()))(),
+      // No font is fetched yet: every font family that needs a copy is left out of theme.json.
+      fonts: {
+        plan: { families: [], copies: [], unused: [], flags: [], themeSources: [] },
+        bytes: new Map(),
+      },
+      existingFonts: new Map(),
     })
 
     const targets = result.writes.map((w) => w.relPath).filter((r) => r !== MANIFEST_FILE)

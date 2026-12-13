@@ -2,6 +2,8 @@ import fs from 'fs-extra'
 import path from 'path'
 import { BakeError } from './errors'
 import { classifyItem } from './classify'
+import { bakedContent, fontUsedText, themeJsonObject } from './font-needs'
+import { planFonts } from './fonts'
 import { normalise, sha256, stableStringify } from './hash'
 import type { BakeManifest } from './manifest'
 import { scanReferences } from './references'
@@ -35,6 +37,10 @@ export interface BakePlan {
   openFlags: Array<{ key: string; file: string; kind: string; line: number; detail: string }>
   driftCount: number // items whose status is not in-step
   warnings: string[]
+  /** Font files a bake of the items shown would copy (relPaths), and installed fonts used nowhere (slugs). Not drift. */
+  fonts: { needed: string[]; unused: string[] }
+  /** The style variation the site's Global Styles record names, else null. */
+  styleVariation: string | null
 }
 
 /** The plural spellings match the `--only=templates,parts,styles` flag. */
@@ -80,6 +86,50 @@ async function readThemeJson(themeDir: string): Promise<Record<string, unknown>>
 
 async function readFileOrNull(file: string): Promise<string | null> {
   return (await fs.pathExists(file)) ? fs.readFile(file, 'utf8') : null
+}
+
+/** Every `templates/*.html` and `parts/*.html` file of the theme, relPath to content. */
+async function themeBlockFiles(themeDir: string): Promise<Map<string, string>> {
+  const files = new Map<string, string>()
+  for (const folder of ['templates', 'parts']) {
+    const dir = path.join(themeDir, folder)
+    if (!(await fs.pathExists(dir))) continue
+    for (const name of (await fs.readdir(dir)).sort()) {
+      if (!name.endsWith('.html')) continue
+      const file = path.join(dir, name)
+      if ((await fs.stat(file)).isFile())
+        files.set(`${folder}/${name}`, await fs.readFile(file, 'utf8'))
+    }
+  }
+  return files
+}
+
+/** The fonts a bake of the items whose status is `bake` would copy, and the unused ones. */
+async function planFontNeeds(
+  themeDir: string,
+  snapshot: SiteSnapshot,
+  items: PlanItem[]
+): Promise<BakePlan['fonts']> {
+  const baked = new Map<string, string>()
+  let user: ReturnType<typeof userStyles> = null
+  for (const item of items) {
+    if (item.classification.status !== 'bake') continue
+    if (item.kind === 'styles') {
+      user = snapshot.globalStyles ? userStyles(snapshot.globalStyles.content) : null
+      continue
+    }
+    const entry = bakedContent(item, snapshot)
+    if (entry) baked.set(entry[0], entry[1])
+  }
+  const themeJson = themeJsonObject(await readFileOrNull(path.join(themeDir, 'theme.json')))
+  const files = await themeBlockFiles(themeDir)
+  const fonts = planFonts({
+    snapshotFonts: snapshot.fonts,
+    user,
+    usedText: fontUsedText({ files, baked, user, themeJson }),
+    themeJson,
+  })
+  return { needed: fonts.copies.map((c) => c.relPath), unused: fonts.unused }
 }
 
 export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
@@ -215,5 +265,7 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
     openFlags,
     driftCount: items.filter((i) => i.classification.status !== 'in-step').length,
     warnings,
+    fonts: await planFontNeeds(themeDir, snapshot, items),
+    styleVariation: snapshot.styleVariation,
   }
 }

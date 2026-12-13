@@ -1,0 +1,120 @@
+/**
+ * Which fonts a bake needs, worked out before any font bytes are fetched. Pure: no file system
+ * and no network.
+ */
+
+import { planFonts } from './fonts'
+import type { FontPlan } from './fonts'
+import type { BakePlan } from './plan'
+import type { Resolution } from './prepare'
+import type { SiteSnapshot } from './reader'
+import { isPlainObject, userStyles } from './styles'
+import type { UserStyles } from './styles'
+import { themeFilePath } from './write'
+
+type Json = Record<string, unknown>
+
+/**
+ * A deep copy of a theme.json-shaped object without its `fontFamilies` definitions (under
+ * `settings.typography` and `settings.blocks.<name>.typography`), so a definition's own fontFace
+ * "fontFamily" never counts as a use of that font.
+ */
+export function withoutFontFamilies(value: unknown): unknown {
+  if (!isPlainObject(value)) return value
+  const copy = JSON.parse(JSON.stringify(value)) as Json
+  const strip = (settings: unknown): void => {
+    if (isPlainObject(settings) && isPlainObject(settings.typography)) {
+      delete settings.typography.fontFamilies
+    }
+  }
+  const settings = copy.settings
+  strip(settings)
+  if (isPlainObject(settings) && isPlainObject(settings.blocks)) {
+    for (const block of Object.values(settings.blocks)) strip(block)
+  }
+  return copy
+}
+
+/**
+ * The texts whose font references count as uses: the theme's template and part files (a file
+ * about to be baked counts with its database content instead), plus theme.json and the baked
+ * Global Styles record, both without their fontFamilies definitions.
+ */
+export function fontUsedText(input: {
+  files: Iterable<[string, string | null]>
+  baked: Map<string, string> // relPath -> database content of an item being baked
+  user: UserStyles | null
+  themeJson: object | null
+}): string[] {
+  const text: string[] = []
+  for (const [relPath, content] of input.files) {
+    if (content !== null && !input.baked.has(relPath)) text.push(content)
+  }
+  text.push(...input.baked.values())
+  if (input.themeJson) text.push(JSON.stringify(withoutFontFamilies(input.themeJson)))
+  if (input.user) text.push(JSON.stringify(withoutFontFamilies(input.user)))
+  return text
+}
+
+/** theme.json text parsed into an object, or null when there is none or it is not valid JSON. */
+export function themeJsonObject(text: string | null): object | null {
+  if (text === null) return null
+  try {
+    const parsed: unknown = JSON.parse(text)
+    return isPlainObject(parsed) ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+/** The database content of a template or part, keyed by its theme file, or null when unknown. */
+export function bakedContent(
+  item: BakePlan['items'][number],
+  snapshot: SiteSnapshot
+): [string, string] | null {
+  if (item.kind === 'styles') return null
+  let relPath: string
+  try {
+    relPath = themeFilePath(item.kind, item.slug ?? '')
+  } catch {
+    return null
+  }
+  const type = item.kind === 'template' ? 'wp_template' : 'wp_template_part'
+  const site = snapshot.templates.find((t) => t.slug === item.slug && t.type === type)
+  return site ? [relPath, site.content] : null
+}
+
+/**
+ * The font plan for a set of decisions. `files` holds the theme's template and part files
+ * (relPath to content, null when there is no file); `themeJson` is the current theme.json text.
+ * The styles record counts only when the styles item is decided `bake`.
+ */
+export function fontNeeds(input: {
+  plan: BakePlan
+  snapshot: SiteSnapshot
+  decisions: Map<string, Resolution>
+  files: Record<string, string | null> | ReadonlyMap<string, string | null>
+  themeJson: string | null
+}): FontPlan {
+  const { plan, snapshot, decisions } = input
+  const baked = new Map<string, string>()
+  let user: UserStyles | null = null
+  for (const item of plan.items) {
+    if (decisions.get(item.key) !== 'bake') continue
+    if (item.kind === 'styles') {
+      user = snapshot.globalStyles ? userStyles(snapshot.globalStyles.content) : null
+      continue
+    }
+    const entry = bakedContent(item, snapshot)
+    if (entry) baked.set(entry[0], entry[1])
+  }
+  const files: Iterable<[string, string | null]> =
+    input.files instanceof Map ? input.files.entries() : Object.entries(input.files)
+  const themeJson = themeJsonObject(input.themeJson)
+  return planFonts({
+    snapshotFonts: snapshot.fonts,
+    user,
+    usedText: fontUsedText({ files, baked, user, themeJson }),
+    themeJson,
+  })
+}

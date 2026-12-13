@@ -61,7 +61,6 @@ export async function decideResolutions(
   let stopped = false
 
   for (const item of plan.items) {
-    if (item.kind === 'styles') continue
     const { status, suggested, reason } = item.classification
     if (status === 'in-step' || status === 'skipped') continue
 

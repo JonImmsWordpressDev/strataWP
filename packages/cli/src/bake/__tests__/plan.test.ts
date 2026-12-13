@@ -240,4 +240,38 @@ describe('buildPlan', () => {
       'Open flags (still site-specific in the theme):\n  parts/header.html line 2: menu menu 12'
     )
   })
+
+  it('reports the style variation, the fonts to copy and the unused fonts, outside the drift count', async () => {
+    const lora = {
+      slug: 'lora',
+      name: 'Lora',
+      fontFamily: 'Lora, serif',
+      faces: [
+        {
+          fontWeight: '400',
+          fontStyle: 'normal',
+          src: 'https://example.com/wp-content/uploads/fonts/lora-400.woff2',
+          file: 'lora-400.woff2',
+        },
+      ],
+    }
+    const mono = { ...lora, slug: 'mono', name: 'Mono', fontFamily: 'monospace', faces: [] }
+    const plan = await buildPlan({
+      environment: 'local',
+      themeDir: themeDir({
+        'templates/index.html':
+          '<!-- wp:paragraph {"fontFamily":"lora"} --><p>x</p><!-- /wp:paragraph -->',
+        'theme.json': '{"version":3}',
+      }),
+      snapshot: { ...snapshot, styleVariation: 'Midnight', fonts: [lora, mono] },
+      manifest: null,
+      committedAt,
+    })
+    expect(plan.styleVariation).toBe('Midnight')
+    expect(plan.fonts).toEqual({ needed: ['assets/fonts/lora-400.woff2'], unused: ['mono'] })
+    expect(plan.driftCount).toBe(6)
+    const text = formatPlanText(plan)
+    expect(text).toContain('style variation "Midnight" was active')
+    expect(text).toContain('Fonts to copy:\n  assets/fonts/lora-400.woff2')
+  })
 })
