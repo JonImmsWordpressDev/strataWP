@@ -7,11 +7,11 @@ import path from 'path'
 import os from 'os'
 import { fileURLToPath } from 'url'
 import { dirname } from 'path'
-import validatePackageName from 'validate-npm-package-name'
 import { customizeTheme, type ThemeConfig } from './customize-theme.js'
 import { getCliVersion, getTemplateDependencies } from './version.js'
 import { setupCompanionPlugin } from './utils/companion-plugin.js'
 import { buildMinimalFunctionsPhp } from './minimal-functions.js'
+import { validateThemeSlug } from './utils/validation.js'
 import {
   buildMinimalThemeJson,
   buildMinimalMainCss,
@@ -76,11 +76,8 @@ async function main() {
       message: 'Theme slug (directory name):',
       initial: (prev: string) => prev.toLowerCase().replace(/\s+/g, '-'),
       validate: (value: string) => {
-        const validation = validatePackageName(value)
-        if (!validation.validForNewPackages) {
-          return validation.errors?.[0] || 'Invalid package name'
-        }
-        return true
+        const validation = validateThemeSlug(value)
+        return validation.valid || validation.error || 'Invalid theme slug'
       },
     },
     {
