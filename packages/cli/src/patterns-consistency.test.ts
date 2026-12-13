@@ -3,7 +3,11 @@ import fs from 'fs-extra'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { THEME_DIRS } from './test-utils/scss'
-import { hasLogoBesideTitle } from './test-utils/markup'
+import {
+  firstBlockAttributes,
+  hasLogoBesideTitle,
+  unlockedTemplateBlocks,
+} from './test-utils/markup'
 
 /**
  * Pattern markup checks shared by the six themes (three examples and their
@@ -54,6 +58,21 @@ export const DARK_FULL_COPIES: string[] = [
   'pricing-four-columns',
   'testimonials',
   'testimonials-image',
+]
+
+/** Copy-heavy sections whose structure is fixed: editors change text, links and images only. */
+export const CONTENT_ONLY_PATTERNS: string[] = [
+  'hero-one-column',
+  'hero-two-columns',
+  'cta-button',
+  'cta-stacked',
+  'boxes-two',
+  'boxes-three',
+  'testimonials',
+  'testimonials-image',
+  'pricing-two-columns',
+  'pricing-three-columns',
+  'pricing-four-columns',
 ]
 
 const SECTION_BLOCK_TYPES = ['core/group', 'core/columns', 'core/column']
@@ -452,5 +471,24 @@ describe.each(THEME_DIRS)('$label header logo', ({ label, dir }) => {
     const source = read(path.join(dir, 'patterns', 'header-default.php'))
     expect(hasLogoBesideTitle(source)).toBe(true)
     expect(source).toContain('<!-- wp:site-logo {"width":48} /-->')
+  })
+})
+
+describe.each(THEME_DIRS)('$label locks', ({ label, dir }) => {
+  it(`${label} templates lock the header, footer, title and content`, () => {
+    const templates = path.join(dir, 'templates')
+    for (const file of fs.readdirSync(templates).filter((f) => f.endsWith('.html'))) {
+      expect(unlockedTemplateBlocks(read(path.join(templates, file))), file).toEqual([])
+    }
+  })
+
+  it(`${label} copy sections are content-only`, () => {
+    for (const name of CONTENT_ONLY_PATTERNS) {
+      const slugs = [name, ...(DARK_FULL_COPIES.includes(name) ? [`${name}-dark`] : [])]
+      for (const slug of slugs) {
+        const markup = markupOf(read(path.join(dir, 'patterns', `${slug}.php`)))
+        expect(firstBlockAttributes(markup).templateLock, slug).toBe('contentOnly')
+      }
+    }
   })
 })
