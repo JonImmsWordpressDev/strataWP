@@ -22,24 +22,25 @@ $stratawp_edit_theme  = 'basic-theme';
  * @return int
  */
 function stratawp_edit_find( $type, $name, $theme ) {
-	$query = array(
-		'post_type'      => $type,
-		'name'           => $name,
-		'post_status'    => 'publish',
-		'posts_per_page' => 2,
-		'fields'         => 'ids',
-		'no_found_rows'  => true,
-	);
-	if ( null !== $theme ) {
-		$query['tax_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
-			array(
-				'taxonomy' => 'wp_theme',
-				'field'    => 'name',
-				'terms'    => $theme,
-			),
-		);
+	// Not `name` + `tax_query`: passing `name` makes WP_Query singular and drops the tax_query.
+	// Query by type and status, then match the slug and the theme term here.
+	$ids = array();
+	foreach ( get_posts(
+		array(
+			'post_type'      => $type,
+			'post_status'    => 'publish',
+			'posts_per_page' => -1,
+			'no_found_rows'  => true,
+		)
+	) as $post ) {
+		if ( $post->post_name !== $name ) {
+			continue;
+		}
+		if ( null !== $theme && ! in_array( $theme, wp_get_object_terms( $post->ID, 'wp_theme', array( 'fields' => 'names' ) ), true ) ) {
+			continue;
+		}
+		$ids[] = $post->ID;
 	}
-	$ids = get_posts( $query );
 	if ( 1 !== count( $ids ) ) {
 		WP_CLI::error( "Expected one published {$type} named {$name}, found " . count( $ids ) . '.' );
 	}
