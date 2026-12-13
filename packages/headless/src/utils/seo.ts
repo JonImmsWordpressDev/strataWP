@@ -59,7 +59,7 @@ export function generatePostSEO(
   siteName: string,
   featuredImage?: WPMedia
 ): SEOMetadata {
-  const title = post.title.rendered
+  const title = decodeEntities(post.title.rendered)
   const description = extractExcerpt(post.excerpt.rendered, 160)
   const canonical = `${siteUrl}/${post.slug}`
 
@@ -102,7 +102,7 @@ export function generatePageSEO(
   siteName: string,
   featuredImage?: WPMedia
 ): SEOMetadata {
-  const title = page.title.rendered
+  const title = decodeEntities(page.title.rendered)
   const description = extractExcerpt(page.excerpt.rendered, 160)
   const canonical = `${siteUrl}/${page.slug}`
 
@@ -139,14 +139,7 @@ export function extractExcerpt(html: string, maxLength: number = 160): string {
   // Remove HTML tags
   const text = html.replace(/<[^>]*>/g, '')
 
-  // Decode HTML entities
-  const decoded = text
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#039;/g, "'")
-    .replace(/&nbsp;/g, ' ')
+  const decoded = decodeEntities(text)
 
   // Trim to max length
   if (decoded.length <= maxLength) {
@@ -154,6 +147,38 @@ export function extractExcerpt(html: string, maxLength: number = 160): string {
   }
 
   return decoded.substring(0, maxLength).trim() + '...'
+}
+
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  hellip: '\u2026',
+  ndash: '\u2013',
+  mdash: '\u2014',
+  lsquo: '\u2018',
+  rsquo: '\u2019',
+  ldquo: '\u201C',
+  rdquo: '\u201D',
+}
+
+/**
+ * Decode the HTML entities WordPress puts in rendered titles and excerpts
+ * (wptexturize output such as &#8217; and &hellip;) in a single pass, so
+ * an escaped entity like &amp;lt; decodes once to &lt;.
+ */
+export function decodeEntities(text: string): string {
+  return text.replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (match, entity: string) => {
+    if (entity[0] === '#') {
+      const hex = entity[1] === 'x' || entity[1] === 'X'
+      const code = parseInt(entity.slice(hex ? 2 : 1), hex ? 16 : 10)
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match
+    }
+    return NAMED_ENTITIES[entity.toLowerCase()] ?? match
+  })
 }
 
 /**
