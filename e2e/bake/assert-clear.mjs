@@ -84,7 +84,7 @@ const restoreLine = (log, key) => {
   const matches = log
     .map((line) =>
       new RegExp(
-        `^trashed ${key} \\(post (\\d+)\\) — restore with: wp post untrash (\\d+) && wp post update (\\d+) --post_status=publish$`
+        `^trashed ${key} \\(post (\\d+)\\) — restore with: wp eval 'wp_untrash_post\\( (\\d+) \\); wp_publish_post\\( (\\d+) \\);'$`
       ).exec(line)
     )
     .filter(Boolean)

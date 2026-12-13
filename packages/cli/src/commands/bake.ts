@@ -596,7 +596,7 @@ export async function clearBaked(
       }
     } else {
       console.log(
-        `trashed ${c.key} (post ${c.postId}) — restore with: wp post untrash ${c.postId} && wp post update ${c.postId} --post_status=publish`
+        `trashed ${c.key} (post ${c.postId}) — restore with: wp eval 'wp_untrash_post( ${c.postId} ); wp_publish_post( ${c.postId} );'`
       )
     }
   }

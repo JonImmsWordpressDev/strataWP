@@ -683,10 +683,10 @@ describe('bakeClearCommand', () => {
     delete after['.stratawp-bake.json']
     expect(after).toEqual(before)
     expect(out()).toContain(
-      'trashed template:single (post 41) — restore with: wp post untrash 41 && wp post update 41 --post_status=publish'
+      "trashed template:single (post 41) — restore with: wp eval 'wp_untrash_post( 41 ); wp_publish_post( 41 );'"
     )
     expect(out()).toContain(
-      'trashed part:footer (post 42) — restore with: wp post untrash 42 && wp post update 42 --post_status=publish'
+      "trashed part:footer (post 42) — restore with: wp eval 'wp_untrash_post( 42 ); wp_publish_post( 42 );'"
     )
     expect(out()).toContain('reset Global Styles (post 43)')
     expect(out()).toContain('template:page: edited on the site since the bake')
@@ -810,7 +810,7 @@ describe('bakeClearCommand', () => {
     expect(writeManifest).toHaveBeenCalledTimes(1)
     expect(process.exitCode).toBe(1)
     expect(out()).toContain(
-      'trashed template:single (post 41) — restore with: wp post untrash 41 && wp post update 41 --post_status=publish'
+      "trashed template:single (post 41) — restore with: wp eval 'wp_untrash_post( 41 ); wp_publish_post( 41 );'"
     )
     expect(out()).toContain('reset Global Styles (post 43)')
     expect(out()).toContain('previous Global Styles content (post 43): ')

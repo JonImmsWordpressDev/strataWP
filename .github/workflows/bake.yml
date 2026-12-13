@@ -239,16 +239,17 @@ jobs:
           command=$(sed -n -E 's/^trashed template:landing \(post [0-9]+\) — restore with: //p' clear1.log)
           test -n "$command"
           id=$(sed -n -E 's/^trashed template:landing \(post ([0-9]+)\).*/\1/p' clear1.log)
-          test "$command" = "wp post untrash $id && wp post update $id --post_status=publish"
-          untrash=${command%% && *}
-          update=${command#* && }
-          # shellcheck disable=SC2086
-          pnpm exec wp-env run cli $untrash
-          # shellcheck disable=SC2086
-          pnpm exec wp-env run cli $update
+          test "$command" = "wp eval 'wp_untrash_post( $id ); wp_publish_post( $id );'"
+          php=${command#wp eval \'}
+          php=${php%\'}
+          test "$php" = "wp_untrash_post( $id ); wp_publish_post( $id );"
+          pnpm exec wp-env run cli wp eval "$php"
           status=$(pnpm exec wp-env run cli wp post get "$id" --field=post_status 2>/dev/null | tr -d '\r' | grep -x -E 'publish|draft|trash|pending|private' || true)
           echo "Restored post $id status: $status"
           test "$status" = publish
+          slug=$(pnpm exec wp-env run cli wp post get "$id" --field=post_name 2>/dev/null | tr -d '\r' | grep -x -E '[a-z0-9_-]+' || true)
+          echo "Restored post $id slug: $slug"
+          test "$slug" = landing
           echo "$id" > restored-id.txt
 
       - name: Plan with the restored template
