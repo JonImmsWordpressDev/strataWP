@@ -78,3 +78,16 @@ describe('collectInvalidBlocks', () => {
     expect(rebuilt()).toEqual(collectInvalidBlocks())
   })
 })
+
+describe('collectStyles with social links', () => {
+  it('skips the social link anchor when reading the a element', () => {
+    document.body.innerHTML =
+      '<div class="wp-block-post-content">' +
+      '<ul class="wp-block-social-links"><li class="wp-block-social-link" style="color: rgb(5, 5, 5)">' +
+      '<a class="wp-block-social-link-anchor" href="#" style="color: rgb(1, 1, 1)">s</a></li></ul>' +
+      '<p><a href="#" style="color: rgb(2, 2, 2)">x</a></p></div>'
+    const snapshot = run(['.wp-block-post-content'])
+    expect(snapshot.a?.color).toBe('rgb(2, 2, 2)')
+    expect(snapshot['social-link']?.color).toBe('rgb(5, 5, 5)')
+  })
+})

@@ -28,7 +28,10 @@ export const PARITY_ELEMENTS: readonly ParityElement[] = [
   same('h2', 'h2', TYPE),
   same('h3', 'h3', TYPE),
   same('p', 'p', [...TYPE, 'max-width']),
-  same('a', 'a:not(.wp-element-button)', ['color']),
+  // The social link anchor is an <a> on the front end but a <button> in the
+  // editor, so it is compared through its list item (social-link) instead.
+  same('a', 'a:not(.wp-element-button):not(.wp-block-social-link-anchor)', ['color']),
+  same('social-link', '.wp-block-social-link', ['color', 'background-color', ...PADDING]),
   same('button', '.wp-element-button', [
     'font-family',
     'font-size',
