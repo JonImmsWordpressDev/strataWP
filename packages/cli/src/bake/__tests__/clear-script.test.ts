@@ -140,13 +140,26 @@ describe('buildClearCode', () => {
 
   it('checks the post against the theme, its type and the modified time before writing', () => {
     const code = buildClearCode('example-theme', [single, styles])
-    // Same query as the reader: published, the type, the theme term by name.
+    // Published posts of the type (and slug), then the theme's own by their term names.
     expect(code).toContain(`'post_status'      => 'publish'`)
-    expect(code).toContain(`'taxonomy' => 'wp_theme'`)
-    expect(code).toContain(`'field'    => 'name'`)
-    expect(code).toContain(`'terms'    => $stratawp_theme`)
-    expect(code).toContain(`$stratawp_args['name']        = $stratawp_slug;`)
+    expect(code).toContain(`$stratawp_args['name'] = $stratawp_slug;`)
     expect(code).toContain(`'date' => 'DESC'`)
+    expect(code).not.toContain("'tax_query'")
+    expect(code).not.toContain(`'numberposts' => 1`)
+    expect(code).not.toContain(`'numberposts' => 2`)
+    expect(code).toContain(`'numberposts'      => -1`)
+    expect(code).toContain(
+      `$stratawp_found_names = wp_get_post_terms( $stratawp_found->ID, 'wp_theme', array( 'fields' => 'names' ) );`
+    )
+    expect(code).toContain(`in_array( $stratawp_theme, $stratawp_found_names, true )`)
+    // Only this theme's posts count: zero is "not found", more than one a refused duplicate,
+    // and the styles pick is the newest of this theme's records.
+    const filter = code.indexOf('$stratawp_found_names = wp_get_post_terms(')
+    expect(filter).toBeGreaterThan(code.indexOf('get_posts( $stratawp_args )'))
+    expect(code.indexOf(`'not found'`)).toBeGreaterThan(filter)
+    expect(code).toContain('if ( empty( $stratawp_mine ) ) {')
+    expect(code).toContain('if ( ! $stratawp_styles && count( $stratawp_mine ) > 1 ) {')
+    expect(code).toContain('$stratawp_post = $stratawp_mine[0];')
     // The checks, each with its reason, all before the first write call.
     const firstWrite = Math.min(code.indexOf('wp_trash_post('), code.indexOf('wp_update_post('))
     for (const check of [

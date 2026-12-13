@@ -4,11 +4,12 @@
  * Styles record is reset with `wp_update_post` to what "Reset styles" saves. Nothing else is
  * written.
  *
- * The PHP resolves each post itself, with the reader's query (published, the type, the slug, the
- * theme's `wp_theme` term; for styles the theme's newest record), then checks the type, the theme
- * term, that `post_modified_gmt` still equals what the check read and that the sha256 of
- * `post_content` still equals the hash of the content the check read. Any mismatch is reported in
- * `failed` and the post is left alone.
+ * The PHP resolves each post itself, like the reader: the published posts of the type (and the
+ * slug), keeping only those whose `wp_theme` term names include the theme (never a tax_query,
+ * which WP_Query drops for a query by slug); exactly one must remain, and for styles the theme's
+ * newest record is taken. It then checks the type, the theme term, that `post_modified_gmt` still
+ * equals what the check read and that the sha256 of `post_content` still equals the hash of the
+ * content the check read. Any mismatch is reported in `failed` and the post is left alone.
  *
  * All input reaches the PHP as one JSON literal, built after the TypeScript checks below and
  * checked again in PHP. Compatible with PHP 8.1 and WordPress 6.7+.
@@ -123,40 +124,41 @@ foreach ( $stratawp_input['candidates'] as $stratawp_candidate ) {
 		continue;
 	}
 
+	// No tax_query: WP_Query skips it once 'name' makes the query singular, so another theme's
+	// post with this slug would come back too. Every post of the type (and slug) is read, and
+	// only this theme's posts, by their wp_theme term names, count.
 	$stratawp_args = array(
 		'post_type'        => $stratawp_type,
 		'post_status'      => 'publish',
+		'numberposts'      => -1,
 		'suppress_filters' => true,
-		'tax_query'        => array(
-			array(
-				'taxonomy' => 'wp_theme',
-				'field'    => 'name',
-				'terms'    => $stratawp_theme,
-			),
-		),
 	);
 	if ( $stratawp_styles ) {
-		// The reader's pick: newest first, one post (ID breaks ties).
-		$stratawp_args['numberposts'] = 1;
-		$stratawp_args['orderby']     = array(
+		// The reader's pick: this theme's newest record (ID breaks ties).
+		$stratawp_args['orderby'] = array(
 			'date' => 'DESC',
 			'ID'   => 'DESC',
 		);
 	} else {
-		// Two, so a duplicate slug is refused rather than guessed.
-		$stratawp_args['name']        = $stratawp_slug;
-		$stratawp_args['numberposts'] = 2;
+		$stratawp_args['name'] = $stratawp_slug;
 	}
-	$stratawp_posts = get_posts( $stratawp_args );
-	if ( empty( $stratawp_posts ) ) {
+	$stratawp_mine = array();
+	foreach ( get_posts( $stratawp_args ) as $stratawp_found ) {
+		$stratawp_found_names = wp_get_post_terms( $stratawp_found->ID, 'wp_theme', array( 'fields' => 'names' ) );
+		if ( ! is_wp_error( $stratawp_found_names ) && is_array( $stratawp_found_names ) && in_array( $stratawp_theme, $stratawp_found_names, true ) ) {
+			$stratawp_mine[] = $stratawp_found;
+		}
+	}
+	if ( empty( $stratawp_mine ) ) {
 		$stratawp_out['failed'][] = array( 'key' => $stratawp_key, 'reason' => 'not found' );
 		continue;
 	}
-	if ( count( $stratawp_posts ) > 1 ) {
+	// More than one of this theme's posts with the slug is refused rather than guessed.
+	if ( ! $stratawp_styles && count( $stratawp_mine ) > 1 ) {
 		$stratawp_out['failed'][] = array( 'key' => $stratawp_key, 'reason' => 'more than one post has this slug' );
 		continue;
 	}
-	$stratawp_post = $stratawp_posts[0];
+	$stratawp_post = $stratawp_mine[0];
 	$stratawp_id   = (int) $stratawp_post->ID;
 	if ( $stratawp_id <= 0 ) {
 		$stratawp_out['failed'][] = array( 'key' => $stratawp_key, 'reason' => 'not found' );

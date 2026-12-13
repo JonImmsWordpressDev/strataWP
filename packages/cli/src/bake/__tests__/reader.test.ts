@@ -104,6 +104,24 @@ describe('reader script constants', () => {
   it('picks Global Styles newest first like core', () => {
     expect(buildReaderCode('example-theme')).toMatch(/'date' => 'DESC'/)
   })
+
+  it("keeps only the theme's own templates, parts and styles, by their wp_theme term names", () => {
+    const code = buildReaderCode('example-theme')
+    // A tax_query is not relied on: posts are filtered by their terms in PHP.
+    expect(code).not.toContain("'tax_query'")
+    expect(code).toContain(
+      `$names = wp_get_post_terms( $post->ID, 'wp_theme', array( 'fields' => 'names' ) );`
+    )
+    expect(code).toContain(
+      `return ! is_wp_error( $names ) && is_array( $names ) && in_array( $theme, $names, true );`
+    )
+    expect(code).toContain('$has_theme( $post, $theme )')
+    // Templates and parts come from $themed, and so does the styles record, newest of this
+    // theme's records first, after the filter.
+    expect(code).toContain('foreach ( $themed( $type, $stratawp_theme ) as $post ) {')
+    expect(code).toContain('$styles_posts  = array_slice(')
+    expect(code).not.toContain(`'numberposts' => 1`)
+  })
 })
 
 describe('parseReaderOutput', () => {
