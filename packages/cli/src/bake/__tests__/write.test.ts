@@ -4,7 +4,7 @@ import fs from 'fs-extra'
 import os from 'os'
 import path from 'path'
 import { BakeError } from '../errors'
-import { applyWrites, STAGING_DIR, themeFilePath, uncommittedFiles } from '../write'
+import { applyWrites, STAGING_DIR, themeFilePath, uncommittedFiles, type FsOps } from '../write'
 
 const dirs: string[] = []
 const tmp = () => {
@@ -69,6 +69,16 @@ describe('uncommittedFiles', () => {
     ])
   })
 
+  it('throws a BakeError mentioning --force when git fails (corrupt index)', async () => {
+    const dir = tmp()
+    initRepo(dir)
+    fs.writeFileSync(path.join(dir, 'a.html'), 'x')
+    git(dir, ['add', '.'])
+    git(dir, ['commit', '-q', '-m', 'x'])
+    fs.writeFileSync(path.join(dir, '.git/index'), 'garbage')
+    await expect(uncommittedFiles(dir, ['a.html'])).rejects.toThrow(/--force/)
+  })
+
   it('returns [] outside git', async () => {
     const dir = tmp()
     fs.writeFileSync(path.join(dir, 'a.html'), 'x')
@@ -77,49 +87,81 @@ describe('uncommittedFiles', () => {
 })
 
 describe('applyWrites', () => {
+  const real: FsOps = { rename: fs.rename, copyFile: fs.copyFile, writeFile: fs.writeFile }
   const setup = () => {
     const dir = tmp()
     fs.mkdirSync(path.join(dir, 'templates'))
     fs.writeFileSync(path.join(dir, 'templates/index.html'), 'old-index')
     fs.writeFileSync(path.join(dir, 'templates/page.html'), 'old-page')
+    fs.writeFileSync(path.join(dir, 'bake.json'), 'old-manifest')
     return dir
+  }
+  const writes = () => [
+    { relPath: 'templates/index.html', content: 'new-index' },
+    { relPath: 'parts/sidebar.html', content: 'side' },
+    { relPath: 'templates/page.html', content: 'new-page' },
+    { relPath: 'bake.json', content: 'new-manifest' },
+  ]
+  const read = (dir: string, f: string) => fs.readFileSync(path.join(dir, f), 'utf8')
+  const expectUntouched = (dir: string) => {
+    expect(read(dir, 'templates/index.html')).toBe('old-index')
+    expect(read(dir, 'templates/page.html')).toBe('old-page')
+    expect(read(dir, 'bake.json')).toBe('old-manifest')
+    expect(fs.existsSync(path.join(dir, 'parts'))).toBe(false)
+    expect(fs.existsSync(path.join(dir, STAGING_DIR))).toBe(false)
   }
 
   it('writes every file and leaves no staging folder', async () => {
     const dir = setup()
-    await applyWrites(dir, [
-      { relPath: 'templates/index.html', content: 'new-index' },
-      { relPath: 'parts/sidebar.html', content: 'side' },
-      { relPath: 'bake.json', content: '{}' },
-    ])
-    expect(fs.readFileSync(path.join(dir, 'templates/index.html'), 'utf8')).toBe('new-index')
-    expect(fs.readFileSync(path.join(dir, 'parts/sidebar.html'), 'utf8')).toBe('side')
-    expect(fs.readFileSync(path.join(dir, 'bake.json'), 'utf8')).toBe('{}')
+    await applyWrites(dir, writes())
+    expect(read(dir, 'templates/index.html')).toBe('new-index')
+    expect(read(dir, 'parts/sidebar.html')).toBe('side')
+    expect(read(dir, 'templates/page.html')).toBe('new-page')
+    expect(read(dir, 'bake.json')).toBe('new-manifest')
     expect(fs.existsSync(path.join(dir, STAGING_DIR))).toBe(false)
   })
 
-  it('rolls back everything, including created folders, when a rename fails', async () => {
+  const failOn = (op: 'writeFile' | 'copyFile' | 'rename', nth: number): FsOps => {
+    let n = 0
+    const wrap = <T extends (...a: never[]) => unknown>(fn: T, name: string) =>
+      (async (...a: unknown[]) => {
+        if (name === op && ++n === nth) throw new Error('disk full')
+        return (fn as (...x: unknown[]) => unknown)(...a)
+      }) as unknown as T
+    return {
+      rename: wrap(real.rename, 'rename'),
+      copyFile: wrap(real.copyFile, 'copyFile'),
+      writeFile: wrap(real.writeFile, 'writeFile'),
+    }
+  }
+
+  it.each([
+    ['the staging write', 'writeFile', 3],
+    ['the backup copy', 'copyFile', 2],
+    ['the first rename', 'rename', 1],
+    ['the last (manifest) rename', 'rename', 4],
+  ] as const)('leaves the theme unchanged when %s fails', async (_label, op, nth) => {
     const dir = setup()
-    let calls = 0
-    const rename = (async (from: string, to: string) => {
-      if (++calls === 3) throw new Error('disk full')
-      return fs.rename(from, to)
-    }) as typeof fs.rename
-    await expect(
-      applyWrites(
-        dir,
-        [
-          { relPath: 'templates/index.html', content: 'new-index' },
-          { relPath: 'parts/sidebar.html', content: 'side' },
-          { relPath: 'templates/page.html', content: 'new-page' },
-        ],
-        { rename }
-      )
-    ).rejects.toThrow(/left unchanged/)
-    expect(fs.readFileSync(path.join(dir, 'templates/index.html'), 'utf8')).toBe('old-index')
-    expect(fs.readFileSync(path.join(dir, 'templates/page.html'), 'utf8')).toBe('old-page')
-    expect(fs.existsSync(path.join(dir, 'parts'))).toBe(false)
-    expect(fs.existsSync(path.join(dir, STAGING_DIR))).toBe(false)
+    await expect(applyWrites(dir, writes(), failOn(op, nth))).rejects.toThrow(/left unchanged/)
+    expectUntouched(dir)
+  })
+
+  it('keeps the staging backups and names them when the rollback fails', async () => {
+    const dir = setup()
+    let n = 0
+    const ops: FsOps = {
+      ...real,
+      rename: (async (from: string, to: string) => {
+        if (String(from).includes('backup')) throw new Error('restore denied')
+        if (++n === 3) throw new Error('disk full')
+        return fs.rename(from, to)
+      }) as typeof fs.rename,
+    }
+    const err = await applyWrites(dir, writes(), ops).catch((e) => e)
+    expect(err).toBeInstanceOf(BakeError)
+    expect(err.message).toMatch(/rollback was incomplete/)
+    expect(err.message).toMatch(/templates\/index\.html/)
+    expect(read(dir, `${STAGING_DIR}/backup/templates/index.html`)).toBe('old-index')
   })
 
   it('refuses a path outside the theme before writing anything', async () => {
@@ -130,9 +172,16 @@ describe('applyWrites', () => {
         { relPath: '../outside.html', content: 'x' },
       ])
     ).rejects.toThrow(BakeError)
-    expect(fs.readFileSync(path.join(dir, 'templates/index.html'), 'utf8')).toBe('old-index')
+    expect(read(dir, 'templates/index.html')).toBe('old-index')
     expect(fs.existsSync(path.join(dir, STAGING_DIR))).toBe(false)
     expect(fs.existsSync(path.join(dir, '..', 'outside.html'))).toBe(false)
+  })
+
+  it('refuses a staging-folder target whatever its case', async () => {
+    const dir = setup()
+    await expect(
+      applyWrites(dir, [{ relPath: '.STRATAWP-bake-staging/x', content: 'x' }])
+    ).rejects.toThrow(/staging/)
   })
 
   it('refuses to start when a staging folder is left over, and keeps it', async () => {
@@ -140,30 +189,31 @@ describe('applyWrites', () => {
     fs.mkdirSync(path.join(dir, STAGING_DIR))
     await expect(
       applyWrites(dir, [{ relPath: 'templates/index.html', content: 'x' }])
-    ).rejects.toThrow(/already exists/)
+    ).rejects.toThrow(/backup\/ folder may hold/)
     expect(fs.existsSync(path.join(dir, STAGING_DIR))).toBe(true)
-    expect(fs.readFileSync(path.join(dir, 'templates/index.html'), 'utf8')).toBe('old-index')
+    expect(read(dir, 'templates/index.html')).toBe('old-index')
   })
 
-  it('reports both errors when the rollback also fails', async () => {
+  it('refuses a symlinked folder, a symlinked target, and allows a symlinked theme root', async () => {
     const dir = setup()
-    const rename = (async () => {
-      throw new Error('disk full')
-    }) as unknown as typeof fs.rename
-    // Make the restore impossible: a directory where the backup copy must land.
-    const origCopy = fs.copyFile
-    let n = 0
-    ;(fs as unknown as { copyFile: unknown }).copyFile = async (...a: unknown[]) => {
-      if (++n === 2) throw new Error('restore denied')
-      return (origCopy as (...x: unknown[]) => unknown)(...a)
-    }
-    try {
-      await expect(
-        applyWrites(dir, [{ relPath: 'templates/index.html', content: 'x' }], { rename })
-      ).rejects.toThrow(/disk full[\s\S]*restore denied/)
-    } finally {
-      ;(fs as unknown as { copyFile: unknown }).copyFile = origCopy
-    }
-    expect(fs.existsSync(path.join(dir, STAGING_DIR))).toBe(false)
+    const outside = tmp()
+    fs.symlinkSync(outside, path.join(dir, 'parts'))
+    await expect(applyWrites(dir, [{ relPath: 'parts/a.html', content: 'x' }])).rejects.toThrow(
+      /symlink/
+    )
+    expect(fs.readdirSync(outside)).toEqual([])
+    fs.removeSync(path.join(dir, 'parts'))
+
+    fs.writeFileSync(path.join(outside, 'target.html'), 'keep')
+    fs.symlinkSync(path.join(outside, 'target.html'), path.join(dir, 'templates/link.html'))
+    await expect(
+      applyWrites(dir, [{ relPath: 'templates/link.html', content: 'x' }])
+    ).rejects.toThrow(/symlink/)
+    expect(read(outside, 'target.html')).toBe('keep')
+
+    const linkRoot = path.join(tmp(), 'theme-link')
+    fs.symlinkSync(dir, linkRoot)
+    await applyWrites(linkRoot, [{ relPath: 'parts/new.html', content: 'ok' }])
+    expect(read(dir, 'parts/new.html')).toBe('ok')
   })
 })

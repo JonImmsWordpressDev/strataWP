@@ -23,13 +23,29 @@ export function themeFilePath(kind: 'template' | 'part', slug: string): string {
 
 /**
  * The listed paths (relative to `themeDir`) that have uncommitted changes, untracked files
- * included. Empty when the folder is not in git. Works when the theme folder is a subfolder
- * of the repository.
+ * included. Empty when the folder is not in git or git is not installed. Any other git
+ * failure (a corrupt index, say) throws, because a check that fails open would let bake
+ * overwrite uncommitted work. Works when the theme folder is a subfolder of the repository.
  */
 export async function uncommittedFiles(themeDir: string, relPaths: string[]): Promise<string[]> {
   if (relPaths.length === 0) return []
+  const opts = {
+    cwd: themeDir,
+    shell: false,
+    env: { GIT_LITERAL_PATHSPECS: '1' },
+  } as const
   try {
-    const opts = { cwd: themeDir, shell: false } as const
+    const inside = await execa('git', ['rev-parse', '--is-inside-work-tree'], opts)
+    if (inside.stdout.trim() !== 'true') return []
+  } catch (err) {
+    const e = err as { code?: string; stderr?: string }
+    if (e.code === 'ENOENT') return []
+    if (/not a git repository/i.test(e.stderr ?? '')) return []
+    throw new BakeError(
+      `Could not check ${themeDir} for uncommitted changes: ${message(err)}. Fix git, or pass --force to skip the check.`
+    )
+  }
+  try {
     const prefix = (await execa('git', ['rev-parse', '--show-prefix'], opts)).stdout.trim()
     const status = await execa(
       'git',
@@ -50,8 +66,10 @@ export async function uncommittedFiles(themeDir: string, relPaths: string[]): Pr
       changed.add(file)
     }
     return relPaths.filter((p) => changed.has(path.posix.normalize(p.split(path.sep).join('/'))))
-  } catch {
-    return []
+  } catch (err) {
+    throw new BakeError(
+      `Could not check ${themeDir} for uncommitted changes: ${message(err)}. Fix git, or pass --force to skip the check.`
+    )
   }
 }
 
@@ -63,33 +81,48 @@ export interface FileWrite {
 /** Test seam for failure injection. */
 export interface FsOps {
   rename: typeof fs.rename
+  copyFile: typeof fs.copyFile
+  writeFile: typeof fs.writeFile
 }
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
+const inside = (root: string, abs: string) => {
+  const r = path.relative(root, abs)
+  return r !== '' && !r.startsWith('..') && !path.isAbsolute(r)
+}
+
+/** The real path of the nearest ancestor of `abs` (or `abs` itself) that exists. */
+async function nearestRealPath(abs: string): Promise<string> {
+  let cur = abs
+  while (!(await fs.pathExists(cur))) cur = path.dirname(cur)
+  return fs.realpath(cur)
+}
+
 /**
  * Write several files so that either all land or none do. New versions are staged inside the
  * theme folder (same filesystem, so each rename is atomic), existing files are backed up, then
- * the staged files are renamed into place in the given order. On any error every target is
- * restored, new files and the folders created for them are removed, and the staging folder is
- * always deleted.
+ * the staged files are renamed into place in the given order. On any error, only the targets
+ * already renamed into place are restored (by renaming their backup back) or removed, and the
+ * folders created for new files are removed. The staging folder is deleted unless the rollback
+ * was incomplete, in which case its `backup/` holds the originals.
  */
 export async function applyWrites(
   themeDir: string,
   writes: FileWrite[],
-  fsOps: FsOps = { rename: fs.rename }
+  fsOps: FsOps = { rename: fs.rename, copyFile: fs.copyFile, writeFile: fs.writeFile }
 ): Promise<void> {
   const root = path.resolve(themeDir)
   const stagingRoot = path.join(root, STAGING_DIR)
   const targets: string[] = []
   for (const w of writes) {
     const abs = path.resolve(root, w.relPath)
-    const rel = path.relative(root, abs)
-    if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) {
+    if (!inside(root, abs)) {
       throw new BakeError(`Refusing to write "${w.relPath}": it is outside the theme folder.`)
     }
+    const rel = path.relative(root, abs).toLowerCase()
     if (rel === STAGING_DIR || rel.startsWith(STAGING_DIR + path.sep)) {
       throw new BakeError(`Refusing to write "${w.relPath}": it is inside the bake staging folder.`)
     }
@@ -100,9 +133,25 @@ export async function applyWrites(
   }
   if (writes.length === 0) return
 
+  // Symlinks: compare real paths, so a linked folder or file cannot lead outside the theme.
+  const realRoot = await fs.realpath(root)
+  for (let i = 0; i < targets.length; i++) {
+    const lst = await fs.lstat(targets[i]).catch(() => null)
+    if (lst?.isSymbolicLink()) {
+      throw new BakeError(`Refusing to write "${writes[i].relPath}": it is a symlink.`)
+    }
+    const realAncestor = await nearestRealPath(targets[i])
+    if (realAncestor !== realRoot && !inside(realRoot, realAncestor)) {
+      throw new BakeError(
+        `Refusing to write "${writes[i].relPath}": it resolves outside the theme folder through a symlink.`
+      )
+    }
+  }
+
   if (await fs.pathExists(stagingRoot)) {
     throw new BakeError(
-      `${stagingRoot} already exists, probably left by an interrupted bake. Inspect it, delete it, and run bake again.`
+      `${stagingRoot} already exists, probably left by an interrupted bake. Its backup/ folder may hold ` +
+        `original copies of theme files. Inspect it, restore anything missing, delete it, and run bake again.`
     )
   }
 
@@ -118,35 +167,36 @@ export async function applyWrites(
   const existed = await Promise.all(targets.map((t) => fs.pathExists(t)))
 
   const rel = (abs: string) => path.relative(root, abs)
+  const stagedPath = (i: number) => path.join(stagingRoot, 'new', rel(targets[i]))
+  const backupPath = (i: number) => path.join(stagingRoot, 'backup', rel(targets[i]))
+  const replaced: number[] = []
+  let keepStaging = false
+  let failure: BakeError | null = null
   try {
     try {
       for (let i = 0; i < writes.length; i++) {
-        const staged = path.join(stagingRoot, 'new', rel(targets[i]))
-        await fs.mkdir(path.dirname(staged), { recursive: true })
-        await fs.writeFile(staged, writes[i].content, 'utf8')
-        if (existed[i]) await fs.chmod(staged, (await fs.stat(targets[i])).mode & 0o7777)
+        await fs.mkdir(path.dirname(stagedPath(i)), { recursive: true })
+        await fsOps.writeFile(stagedPath(i), writes[i].content, 'utf8')
+        if (existed[i]) await fs.chmod(stagedPath(i), (await fs.stat(targets[i])).mode & 0o7777)
       }
       for (let i = 0; i < writes.length; i++) {
         if (!existed[i]) continue
-        const backup = path.join(stagingRoot, 'backup', rel(targets[i]))
-        await fs.mkdir(path.dirname(backup), { recursive: true })
-        await fs.copyFile(targets[i], backup)
+        await fs.mkdir(path.dirname(backupPath(i)), { recursive: true })
+        await fsOps.copyFile(targets[i], backupPath(i))
       }
       for (let i = 0; i < writes.length; i++) {
         await fs.mkdir(path.dirname(targets[i]), { recursive: true })
-        await fsOps.rename(path.join(stagingRoot, 'new', rel(targets[i])), targets[i])
+        await fsOps.rename(stagedPath(i), targets[i])
+        replaced.push(i)
       }
     } catch (err) {
-      const rollbackErrors: string[] = []
-      for (let i = writes.length - 1; i >= 0; i--) {
+      const stuck: string[] = []
+      for (const i of [...replaced].reverse()) {
         try {
-          if (existed[i]) {
-            await fs.copyFile(path.join(stagingRoot, 'backup', rel(targets[i])), targets[i])
-          } else {
-            await fs.remove(targets[i])
-          }
-        } catch (rollbackErr) {
-          rollbackErrors.push(`${rel(targets[i])}: ${message(rollbackErr)}`)
+          if (existed[i]) await fsOps.rename(backupPath(i), targets[i])
+          else await fs.remove(targets[i])
+        } catch {
+          stuck.push(rel(targets[i]))
         }
       }
       for (const dir of [...missingDirs].sort((a, b) => b.length - a.length)) {
@@ -154,19 +204,30 @@ export async function applyWrites(
           if ((await fs.pathExists(dir)) && (await fs.readdir(dir)).length === 0) {
             await fs.rmdir(dir)
           }
-        } catch (rollbackErr) {
-          rollbackErrors.push(`${rel(dir)}: ${message(rollbackErr)}`)
+        } catch {
+          // An empty folder left behind is harmless.
         }
       }
-      if (rollbackErrors.length === 0) {
-        throw new BakeError(`Bake failed and the theme was left unchanged: ${message(err)}`)
+      if (stuck.length === 0) {
+        failure = new BakeError(`Bake failed and the theme was left unchanged: ${message(err)}`)
+      } else {
+        keepStaging = true
+        failure = new BakeError(
+          `Bake failed (${message(err)}) and the rollback was incomplete, so the theme may be partly changed. ` +
+            `The originals are kept in ${path.join(stagingRoot, 'backup')}: ${stuck.join(', ')}. ` +
+            `Copy them back into the theme, then delete ${stagingRoot}.`
+        )
       }
-      throw new BakeError(
-        `Bake failed (${message(err)}) and the rollback was incomplete, so the theme may be partly changed. ` +
-          `Restore these from git: ${rollbackErrors.join('; ')}`
-      )
     }
   } finally {
-    await fs.remove(stagingRoot).catch(() => undefined)
+    if (!keepStaging) {
+      try {
+        await fs.remove(stagingRoot)
+      } catch (rmErr) {
+        const note = `Could not delete ${stagingRoot} (${message(rmErr)}). Delete it before running bake again.`
+        failure = new BakeError(failure ? `${failure.message} ${note}` : note)
+      }
+    }
   }
+  if (failure) throw failure
 }
