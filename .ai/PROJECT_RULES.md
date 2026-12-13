@@ -136,4 +136,3 @@ Entry format:
 - **Decision:** A `clear` for an item with no theme file is refused (it would delete the only copy at deploy).
 - **Decision:** Own-site URLs become root-relative only in block attributes and in `href`/`src`/`srcset`; visible text and uploads URLs are left as they are and flagged. An empty menu post is not inlined.
 - **Decision:** New templates are registered in `customTemplates` when the slug is not a WordPress hierarchy slug or is already listed there; plugin templates are never registered.
-
