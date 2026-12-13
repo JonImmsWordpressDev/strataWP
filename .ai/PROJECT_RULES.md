@@ -89,3 +89,9 @@ Entry format:
 - **Context:** Custom blocks were not registering reliably and the editor script never reached the editor, so blocks did not appear or render in the block editor.
 - **Decision:** `@wordpress/*` imports are mapped to `wp.*` globals by an in-house externals mapping (no new third-party dependency). Each block is compiled as an IIFE into `dist/blocks/[block-name]/`, and `inc/blocks-generated.php` is now a data file that core registers inside the `init` callback, from `dist`. Core still honours old-style generated files in vendored themes. The theme's `editor.ts` bundle loads in the block editor. Blocks stay dynamic (`render.php`, `save: () => null`).
 - **Key Learning:** Core is vendored into themes, so new core behaviour must keep working against an old `blocks-generated.php`. Mirror every example change in the matching CLI template.
+
+### 📅 2026-12-13 - Editor parity harness (report-only)
+
+- **Context:** Nothing checked that the block editor looks like the front end; the old `block-editor.spec.ts` never ran in CI and checked no styling.
+- **Decision:** Parity is computed-style comparison on seeded pattern pages (`pnpm parity:seed`, then `pnpm test:parity`), per theme on WordPress 6.7 and latest, in `parity.yml`. It is report-only: tests pass even with mismatches, and only `STRATAWP_PARITY_STRICT=1` fails on them. The job is `continue-on-error` until editor parity phase 3. The stale `block-editor.spec.ts` (example and template) is retired.
+- **Key Learning:** The seed must be idempotent (CI seeds twice and compares page IDs), so reruns compare the same pages.
