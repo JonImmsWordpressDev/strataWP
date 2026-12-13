@@ -36,7 +36,7 @@ export interface SiteSnapshot {
   otherThemes: Array<{ type: string; slug: string; theme: string }>
 }
 
-export type Exec = (cmd: string, args: string[]) => Promise<string>
+export type Exec = (cmd: string, args: string[], timeoutMs?: number) => Promise<string>
 export type RunRemote = (
   config: EnvironmentConfig,
   command: string,
@@ -44,6 +44,12 @@ export type RunRemote = (
 ) => Promise<string>
 
 const SLUG_PATTERN = /^[A-Za-z0-9._-]+$/
+
+/** A PHP expression for `marker` built from two string parts, so the literal is never in the code. */
+function phpMarker(marker: string): string {
+  const mid = Math.floor(marker.length / 2)
+  return `'${marker.slice(0, mid)}' . '${marker.slice(mid)}'`
+}
 
 export function buildReaderCode(themeSlug: string): string {
   if (!SLUG_PATTERN.test(themeSlug)) {
@@ -53,8 +59,8 @@ export function buildReaderCode(themeSlug: string): string {
   }
   const values: Record<string, string> = {
     __THEME__: JSON.stringify(themeSlug),
-    __START__: START_MARKER,
-    __END__: END_MARKER,
+    __START__: phpMarker(START_MARKER),
+    __END__: phpMarker(END_MARKER),
     __VERSION__: String(READER_VERSION),
   }
   return READER_PHP.replace(/__(?:THEME|START|END|VERSION)__/g, (token) => values[token])
@@ -93,8 +99,8 @@ export function parseReaderOutput(stdout: string, environment: string): SiteSnap
   return data
 }
 
-const defaultExec: Exec = async (cmd, args) => {
-  const result = await execa(cmd, args, { shell: false, timeout: TIMEOUT_MS })
+const defaultExec: Exec = async (cmd, args, timeoutMs = TIMEOUT_MS) => {
+  const result = await execa(cmd, args, { shell: false, timeout: timeoutMs })
   return result.stdout
 }
 
@@ -132,12 +138,11 @@ export async function readSite(
     if (env.kind === 'local') {
       const exec = deps.exec ?? defaultExec
       const [cmd, ...base] = env.wpCli
-      stdout = await exec(cmd, [
-        ...base,
-        'eval',
-        code,
-        ...(env.wpPath ? ['--path=' + env.wpPath] : []),
-      ])
+      stdout = await exec(
+        cmd,
+        [...base, 'eval', code, ...(env.wpPath ? ['--path=' + env.wpPath] : [])],
+        deps.timeoutMs
+      )
     } else {
       const runRemote = deps.runRemote ?? defaultRunRemote
       const command = `wp eval ${shellQuote(code)}${env.wpPath ? ` --path=${shellQuote(env.wpPath)}` : ''}`
@@ -145,9 +150,16 @@ export async function readSite(
     }
   } catch (error) {
     if (error instanceof BakeError) throw error
-    const e = error as { timedOut?: boolean; stderr?: unknown; message?: string }
+    const e = error as { timedOut?: boolean; stderr?: unknown; message?: string; code?: unknown }
     if (e?.timedOut) {
-      throw new BakeError(`Reading environment "${env.name}" timed out after 120 s.`)
+      throw new BakeError(
+        `Reading environment "${env.name}" timed out after ${(deps.timeoutMs ?? TIMEOUT_MS) / 1000} s.`
+      )
+    }
+    if (env.kind === 'local' && e?.code === 'ENOENT') {
+      throw new BakeError(
+        `WP-CLI command "${env.wpCli[0]}" was not found for environment "${env.name}"`
+      )
     }
     // Never echo the command line: it carries the whole PHP script.
     const stderr = typeof e?.stderr === 'string' ? e.stderr.trim() : ''

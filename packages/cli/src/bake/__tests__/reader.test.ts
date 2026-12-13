@@ -47,7 +47,6 @@ describe('buildReaderCode', () => {
   it('embeds the slug as a string literal', () => {
     const code = buildReaderCode('jonimms-theme')
     expect(code).toContain('"jonimms-theme"')
-    expect(code).toContain('<<<STRATAWP-BAKE>>>')
   })
 
   it('rejects a slug that could inject code', () => {
@@ -67,8 +66,15 @@ describe('buildReaderCode', () => {
 describe('reader script constants', () => {
   it('builds the PHP from the shared markers and version', () => {
     const code = buildReaderCode('example-theme')
-    expect(code).toContain(`'${START_MARKER}'`)
-    expect(code).toContain(`'${END_MARKER}'`)
+    // The markers are built from two string parts: the literal never reaches the command line.
+    const joined = (marker: string) => {
+      const mid = Math.floor(marker.length / 2)
+      return `'${marker.slice(0, mid)}' . '${marker.slice(mid)}'`
+    }
+    expect(code).toContain(`echo ${joined(START_MARKER)} . wp_json_encode(`)
+    expect(code).toContain(`) . ${joined(END_MARKER)};`)
+    expect(code).not.toContain(START_MARKER)
+    expect(code).not.toContain(END_MARKER)
     expect(code).toContain(`'readerVersion'  => ${READER_VERSION}`)
     expect(code).not.toContain('__')
     expect(code).toContain('JSON_HEX_TAG')
@@ -201,11 +207,37 @@ describe('readSite', () => {
     expect(err.message).not.toMatch(/Command failed/)
   })
 
-  it('reports a timeout by environment name', async () => {
+  it('reports a timeout by environment name, with the real number of seconds', async () => {
     const exec = vi.fn().mockRejectedValue(Object.assign(new Error('x'), { timedOut: true }))
     await expect(
       readSite({ name: 'local', kind: 'local', wpCli: ['wp'] }, 'example-theme', { exec })
-    ).rejects.toThrow(/local.*timed out/)
+    ).rejects.toThrow(/local.*timed out after 120 s/)
+    await expect(
+      readSite({ name: 'local', kind: 'local', wpCli: ['wp'] }, 'example-theme', {
+        exec,
+        timeoutMs: 5000,
+      })
+    ).rejects.toThrow(/timed out after 5 s/)
+  })
+
+  it('passes timeoutMs to the local exec', async () => {
+    const exec = vi.fn().mockResolvedValue(wrap(snapshot))
+    await readSite({ name: 'l', kind: 'local', wpCli: ['wp'] }, 'example-theme', {
+      exec,
+      timeoutMs: 7000,
+    })
+    expect(exec.mock.calls[0][2]).toBe(7000)
+  })
+
+  it('names the command and environment when the local WP-CLI binary is missing', async () => {
+    const exec = vi.fn().mockRejectedValue(Object.assign(new Error('spawn'), { code: 'ENOENT' }))
+    const err = await readSite(
+      { name: 'local', kind: 'local', wpCli: ['/nope/wp'] },
+      'example-theme',
+      { exec }
+    ).catch((e) => e)
+    expect(err).toBeInstanceOf(BakeError)
+    expect(err.message).toBe('WP-CLI command "/nope/wp" was not found for environment "local"')
   })
 
   it('rejects a snapshot with the wrong shape', async () => {
