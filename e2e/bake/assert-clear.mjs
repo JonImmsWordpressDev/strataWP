@@ -310,6 +310,7 @@ if (stage === 'edited') {
   const after = posts('after')
   const log = lines('log')
   const header = one(edited(), 'wp_template_part', 'header', THEME)
+  const landing = one(edited(), 'wp_template', 'landing', THEME)
   for (const line of [
     'Ready to clear on ci:',
     '  part:header (move to the trash)',
@@ -334,7 +335,12 @@ if (stage === 'edited') {
   compare(
     before,
     after,
-    new Map([[header.id, (b, n) => trashed(b, n, 'part:header')]]),
+    new Map([
+      // The restored landing template was untrashed and trashed again on purpose, so only its
+      // modified time moved; it must be back in the trash with its content unchanged.
+      [landing.id, (b, n) => trashed(b, n, 'template:landing')],
+      [header.id, (b, n) => trashed(b, n, 'part:header')],
+    ]),
     'after the second clear'
   )
   assert.deepEqual(
