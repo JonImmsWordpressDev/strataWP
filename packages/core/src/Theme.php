@@ -156,6 +156,7 @@ class Theme {
 			new Components\Setup(),
 			new Components\Assets(),
 			new Components\Blocks(),
+			new Components\BlockStyles(),
 			new Components\Performance(),
 			new Components\Accessibility(),
 			new Components\ConditionalStyles(),

@@ -9,11 +9,13 @@ import {
   FRONT_TEMPLATE_SCOPE,
   PARITY_ELEMENTS,
   TEMPLATE_PARITY_ELEMENTS,
+  collectInvalidBlocks,
   collectStyles,
   compareSnapshots,
   countChecked,
   parseSeedOutput,
   recordParityResult,
+  validityMismatches,
   waitForFonts,
 } from '@stratawp/testing/parity'
 import type { ParityElement, SeedOutput, StyleSnapshot } from '@stratawp/testing/parity'
@@ -45,14 +47,18 @@ async function snapshot(
 async function compareAndRecord(
   name: string,
   front: StyleSnapshot,
-  editor: StyleSnapshot
+  editor: StyleSnapshot,
+  invalid: string[]
 ): Promise<void> {
-  const mismatches = compareSnapshots(name, front, editor)
+  const mismatches = [
+    ...compareSnapshots(name, front, editor),
+    ...validityMismatches(name, invalid),
+  ]
   const info = test.info()
   const outputDir = String(info.config.metadata.parityOutputDir ?? 'parity-results')
   await recordParityResult(outputDir, {
     page: name,
-    checked: countChecked(front, editor),
+    checked: countChecked(front, editor) + 1,
     mismatches,
   })
   await info.attach('mismatches', {
@@ -74,7 +80,9 @@ for (const seeded of seed.pages) {
     const canvas = await openPostEditor(page, seeded.id)
     const editor = await snapshot(canvas, EDITOR_SCOPE, 'editor', PARITY_ELEMENTS)
 
-    await compareAndRecord(seeded.pattern, front, editor)
+    const invalid = await page.evaluate(collectInvalidBlocks)
+
+    await compareAndRecord(seeded.pattern, front, editor, invalid)
   })
 }
 
@@ -99,6 +107,8 @@ for (const template of templates) {
     })
     const editor = await snapshot(canvas, EDITOR_TEMPLATE_SCOPE, 'editor', TEMPLATE_PARITY_ELEMENTS)
 
-    await compareAndRecord(name, front, editor)
+    const invalid = await page.evaluate(collectInvalidBlocks)
+
+    await compareAndRecord(name, front, editor, invalid)
   })
 }

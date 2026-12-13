@@ -35,9 +35,8 @@ class Setup implements ComponentInterface {
 		// Text domain
 		load_theme_textdomain( 'stratawp', get_template_directory() . '/languages' );
 
-		// Editor styles
+		// Editor styles: Assets registers the built stylesheets from the manifest.
 		add_theme_support( 'editor-styles' );
-		add_editor_style( 'dist/css/editor.css' );
 
 		// Post thumbnails
 		add_theme_support( 'post-thumbnails' );

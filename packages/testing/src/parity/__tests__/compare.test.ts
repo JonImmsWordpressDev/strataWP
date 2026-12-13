@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { compareSnapshots, countChecked, normalizeValue } from '../index'
+import { compareSnapshots, countChecked, normalizeValue, validityMismatches } from '../index'
 import type { StyleSnapshot } from '../index'
 
 describe('normalizeValue', () => {
@@ -58,5 +58,19 @@ describe('compareSnapshots', () => {
     const front: StyleSnapshot = { root: { color: 'rgb(0, 0, 0)', 'font-size': '16px' }, h1: null }
     const editor: StyleSnapshot = { root: { color: 'rgb(0, 0, 0)' }, h1: null }
     expect(countChecked(front, editor)).toBe(2)
+  })
+})
+
+describe('validityMismatches', () => {
+  it('reports each invalid block as a validity mismatch', () => {
+    expect(validityMismatches('p1', ['core/cover'])).toEqual([
+      {
+        page: 'p1',
+        element: 'block:core/cover',
+        property: 'validity',
+        front: 'valid',
+        editor: 'invalid',
+      },
+    ])
   })
 })

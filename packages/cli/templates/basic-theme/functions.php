@@ -22,6 +22,7 @@ use StrataWP\Theme;
 use StrataWP\Components\Setup;
 use StrataWP\Components\Assets;
 use StrataWP\Components\Blocks;
+use StrataWP\Components\BlockStyles;
 use StrataWP\Components\Performance;
 use StrataWP\Components\Fonts;
 use StrataBasic\Components\Navigation;
@@ -37,6 +38,7 @@ function strata_basic_init(): void {
 			new Setup(),
 			new Assets(),
 			new Blocks(),
+			new BlockStyles(),
 			new Performance(),
 			new Fonts(),
 			new Navigation(),

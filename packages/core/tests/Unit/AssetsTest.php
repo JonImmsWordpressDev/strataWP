@@ -24,8 +24,8 @@ final class AssetsTest extends TestCase {
     protected function tearDown(): void { Monkey\tearDown(); parent::tearDown(); }
 
     public function test_editor_canvas_styles_registered_from_js_entry_css_array(): void {
-        // admin_enqueue_scripts styles never reach the iframed apiVersion 3
-        // editor canvas — the built editor CSS must also be registered via
+        // Page-level wp-admin styles never reach the iframed apiVersion 3
+        // editor canvas, so the built editor CSS is registered only via
         // add_editor_style(), which WordPress injects into the canvas
         // (issue #41).
         $assets = new FakeManifestAssets();
@@ -69,7 +69,7 @@ final class AssetsTest extends TestCase {
     public function test_initialize_hooks_editor_canvas_style_registration(): void {
         Monkey\Actions\expectAdded('after_setup_theme')->once();
         Monkey\Actions\expectAdded('wp_enqueue_scripts')->twice();
-        Monkey\Actions\expectAdded('admin_enqueue_scripts')->once();
+        Monkey\Actions\expectAdded('admin_enqueue_scripts')->never();
         Monkey\Actions\expectAdded('enqueue_block_editor_assets')->once();
 
         (new FakeManifestAssets())->initialize();
@@ -100,60 +100,6 @@ final class AssetsTest extends TestCase {
         Functions\when('wp_style_add_data')->justReturn(true);
 
         $assets->callEnqueue('stratawp-main', 'src/js/main.ts', 'script');
-        $this->addToAssertionCount(1);
-    }
-
-    public function test_editor_css_loads_from_js_entry_css_array(): void {
-        Functions\when('get_template_directory_uri')->justReturn('https://example.test/t');
-        Functions\when('get_template_directory')->justReturn('/srv/t');
-        Functions\when('wp_style_add_data')->justReturn(true);
-        // The scaffolded vite.config defines editor as a JS entry, so the
-        // compiled CSS lives in the entry's `css` array — no standalone
-        // src/css/editor.css manifest key exists (issue #26).
-        $assets = new FakeManifestAssets();
-        $assets->fakeManifest = array(
-            'src/js/editor.ts' => array(
-                'file' => 'js/editor.ABC.js',
-                'css'  => array('css/editor.DEF.css'),
-            ),
-        );
-
-        Functions\expect('wp_enqueue_style')->once()
-            ->with('stratawp-editor-0', 'https://example.test/t/dist/css/editor.DEF.css', array(), '1.0.0');
-        // Styles only: Assets has never loaded editor JS in admin, and this
-        // fix must not start to.
-        Functions\expect('wp_enqueue_script')->never();
-
-        $assets->enqueue_editor_assets();
-        $this->addToAssertionCount(1);
-    }
-
-    public function test_editor_legacy_standalone_css_key_still_loads(): void {
-        Functions\when('get_template_directory_uri')->justReturn('https://example.test/t');
-        Functions\when('get_template_directory')->justReturn('/srv/t');
-        Functions\when('wp_style_add_data')->justReturn(true);
-        $assets = new FakeManifestAssets();
-        $assets->fakeManifest = array(
-            'src/css/editor.css' => array('file' => 'css/editor.OLD.css'),
-        );
-
-        Functions\expect('wp_enqueue_style')->once()
-            ->with('stratawp-editor', 'https://example.test/t/dist/css/editor.OLD.css', array(), '1.0.0');
-
-        $assets->enqueue_editor_assets();
-        $this->addToAssertionCount(1);
-    }
-
-    public function test_editor_enqueues_nothing_when_no_editor_entries_exist(): void {
-        $assets = new FakeManifestAssets();
-        $assets->fakeManifest = array(
-            'src/js/main.ts' => array('file' => 'js/main.ABC.js'),
-        );
-
-        Functions\expect('wp_enqueue_style')->never();
-        Functions\expect('wp_enqueue_script')->never();
-
-        $assets->enqueue_editor_assets();
         $this->addToAssertionCount(1);
     }
 

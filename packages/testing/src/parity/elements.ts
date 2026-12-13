@@ -48,10 +48,13 @@ export const PARITY_ELEMENTS: readonly ParityElement[] = [
   ]),
   same('group', '.wp-block-group', PADDING),
   same('header', 'header.wp-block-template-part', BAR),
+  // First match is the outermost group, which carries the chrome.
+  same('header-group', 'header.wp-block-template-part .wp-block-group', BAR),
   same('footer', 'footer.wp-block-template-part', BAR),
+  same('footer-group', 'footer.wp-block-template-part .wp-block-group', BAR),
 ]
 
-const TEMPLATE_KEYS = ['root', 'header', 'footer']
+const TEMPLATE_KEYS = ['root', 'header', 'header-group', 'footer', 'footer-group']
 
 /**
  * Elements compared in template tests: the template chrome only. The front

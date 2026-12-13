@@ -95,6 +95,13 @@ export function createVisualConfig(options: VisualConfigOptions): PlaywrightTest
   })
 }
 
+/**
+ * Parity viewport. WordPress fluid type stops growing at `layout.wideSize`
+ * (1200px). At 1280px the editor canvas, which loses about 280px to the
+ * inspector, is narrower than that, so headings were smaller in the editor.
+ */
+export const PARITY_VIEWPORT = { width: 1920, height: 1080 } as const
+
 export interface ParityConfigOptions {
   /** Directory containing the parity specs, relative to the config file. */
   testDir: string
@@ -129,6 +136,6 @@ export function createParityConfig(options: ParityConfigOptions): PlaywrightTest
       storageState: `${outputDir}/.auth/admin.json`,
       trace: 'retain-on-failure',
     },
-    projects: [{ name: 'chromium', use: { ...DEVICES.chromium } }],
+    projects: [{ name: 'chromium', use: { ...DEVICES.chromium, viewport: PARITY_VIEWPORT } }],
   })
 }

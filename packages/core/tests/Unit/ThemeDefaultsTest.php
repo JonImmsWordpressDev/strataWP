@@ -20,5 +20,6 @@ final class ThemeDefaultsTest extends TestCase {
         $this->assertContains('conditional-styles', $slugs);
         $this->assertContains('image-sizes', $slugs);
         $this->assertContains('critical-css', $slugs);
+        $this->assertContains('block-styles', $slugs);
     }
 }

@@ -27,6 +27,11 @@ describe('createParityConfig', () => {
     expect(config.metadata).toEqual({ parityOutputDir: 'parity-results' })
   })
 
+  it('uses a 1920x1080 viewport so fluid type reaches its maximum in the editor canvas', () => {
+    const config = createParityConfig({ testDir: './e2e/parity' })
+    expect(config.projects?.[0]?.use?.viewport).toEqual({ width: 1920, height: 1080 })
+  })
+
   it('keeps the login state and metadata under a custom outputDir', () => {
     const config = createParityConfig({ testDir: '.', outputDir: 'out/parity' })
     expect(config.use?.storageState).toBe('out/parity/.auth/admin.json')

@@ -41,7 +41,6 @@ class Assets implements ComponentInterface {
 		$this->add_font_preconnect();
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_fonts' ) );
-		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_editor_assets' ) );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_editor_script' ) );
 		add_action( 'after_setup_theme', array( $this, 'register_editor_styles' ) );
 	}
@@ -49,12 +48,12 @@ class Assets implements ComponentInterface {
 	/**
 	 * Register built editor CSS inside the block editor canvas
 	 *
-	 * Styles enqueued by enqueue_editor_assets() load page-level in
-	 * wp-admin, but with apiVersion 3 blocks the editor canvas is iframed
-	 * and page-level stylesheets never reach it. Paths registered via add_editor_style()
-	 * are injected into the canvas by WordPress, which leaves selectors
-	 * already containing .editor-styles-wrapper untransformed. Setup
-	 * declares the required 'editor-styles' theme support.
+	 * With apiVersion 3 blocks the editor canvas is iframed, so page-level
+	 * wp-admin stylesheets never reach it and the editor CSS is not enqueued
+	 * there. Paths registered via add_editor_style() are injected into the
+	 * canvas by WordPress, which leaves selectors already containing
+	 * .editor-styles-wrapper untransformed. Setup declares the required
+	 * 'editor-styles' theme support.
 	 */
 	public function register_editor_styles(): void {
 		$manifest = $this->get_manifest();
@@ -95,31 +94,6 @@ class Assets implements ComponentInterface {
 		// Enqueue main theme styles
 		if ( isset( $manifest['src/css/main.css'] ) ) {
 			$this->enqueue_from_manifest( 'stratawp-styles', 'src/css/main.css', 'style' );
-		}
-	}
-
-	/**
-	 * Enqueue editor assets
-	 */
-	public function enqueue_editor_assets(): void {
-		$manifest = $this->get_manifest();
-
-		if ( ! $manifest ) {
-			return;
-		}
-
-		// Standalone CSS entry, for themes that list src/css/editor.css as a Vite input.
-		if ( isset( $manifest['src/css/editor.css'] ) ) {
-			$this->enqueue_from_manifest( 'stratawp-editor', 'src/css/editor.css', 'style' );
-		}
-
-		// The scaffolded vite.config defines editor as a JS entry, so the compiled
-		// CSS lands in the entry's `css` array rather than a standalone manifest
-		// key. Styles only; the compiled editor script is loaded by
-		// enqueue_editor_script() on enqueue_block_editor_assets.
-		if ( isset( $manifest['src/js/editor.ts'] ) ) {
-			$entry = $manifest['src/js/editor.ts'];
-			$this->enqueue_entry_css( 'stratawp-editor', $entry, $this->entry_version( $entry ) );
 		}
 	}
 
