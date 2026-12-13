@@ -47,6 +47,7 @@ pnpm test:e2e
 ## Editor Parity
 
 - `pnpm parity:seed` seeds one page per pattern in wp-env; `pnpm test:parity` compares computed styles between the front end and the block editor and writes a merged report to `parity-results/`.
+- Each side waits for fonts and running CSS animations (two-second cap), then reads the first visible match of each element. Social links are compared through `.wp-block-social-link` (the editor renders the anchor as a button). The seed opens comments on the comments pattern's page and adds one approved comment so both sides render comments.
 - Report-only: tests pass with mismatches. Set `STRATAWP_PARITY_STRICT=1` to fail on them. CI runs it in `parity.yml` (non-blocking until editor parity phase 3).
 
 ## Definition of Done
