@@ -7,7 +7,7 @@
   padding: 4rem 2rem;
   background-size: cover;
   background-position: center;
-  color: #fff;
+  color: var(--wp--preset--color--base);
   text-align: center;
 }
 
@@ -17,7 +17,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: #000;
+  background-color: var(--wp--preset--color--contrast);
   z-index: 1;
 }
 
@@ -43,8 +43,8 @@
 .wp-block-strata-advanced-hero .hero-button {
   display: inline-block;
   padding: 1rem 2rem;
-  background-color: #3b82f6;
-  color: #fff;
+  background-color: var(--wp--preset--color--primary);
+  color: var(--wp--preset--color--base);
   text-decoration: none;
   border-radius: 0.5rem;
   font-weight: 600;
@@ -52,5 +52,5 @@
 }
 
 .wp-block-strata-advanced-hero .hero-button:hover {
-  background-color: #2563eb;
+  background-color: var(--wp--preset--color--secondary);
 }
