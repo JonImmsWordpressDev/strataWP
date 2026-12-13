@@ -652,6 +652,25 @@ describe('@stratawp/mcp bake_plan tool', () => {
     expect(called).toBe(0)
   })
 
+  it('fails on a malformed manifest before reading the site', async () => {
+    const themeDir = await themeWith({ local: { type: 'local', wpCli: 'wp' } })
+    await writeFile(join(themeDir, '.stratawp-bake.json'), '{nope')
+    let called = 0
+    const { client } = await connect(undefined, {
+      readSite: async () => {
+        called++
+        return snapshot
+      },
+    })
+    const res = await client.callTool({
+      name: 'bake_plan',
+      arguments: { themeDir, environment: 'local' },
+    })
+    expect(res.isError).toBe(true)
+    expect((res.content as Array<{ text: string }>)[0]?.text).toMatch(/stratawp-bake\.json/)
+    expect(called).toBe(0)
+  })
+
   it('validates the plan output for a real template item', async () => {
     const themeDir = await themeWith({ local: { type: 'local', wpCli: 'wp' } })
     const { client } = await connect(undefined, {

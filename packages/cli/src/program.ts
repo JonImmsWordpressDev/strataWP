@@ -23,6 +23,7 @@ import {
 } from './commands/rollback'
 import { syncDbPullCommand, syncDbPushCommand } from './commands/sync'
 import { bakePlanCommand } from './commands/bake'
+import type { BakePlanOptions } from './commands/bake'
 import { syncTemplatesCommand, listTemplatesCommand } from './commands/deploy/sync-templates'
 import { updateCommand } from './commands/update'
 import { iconsSetupCommand, iconsUpdateCommand, iconsListCommand } from './commands/icons'
@@ -245,7 +246,7 @@ export function createProgram(): Command {
     .option('--only <kinds>', 'Limit to templates, parts and/or styles (comma-separated)')
     .option('--json', 'Print the plan as JSON')
     .option('--theme <slug>', 'Theme slug on the site (default: the directory name)')
-    .action(bakePlanCommand)
+    .action((env: string, opts: BakePlanOptions) => bakePlanCommand(env, opts))
 
   // Update command
   program

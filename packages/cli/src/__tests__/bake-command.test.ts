@@ -128,6 +128,18 @@ describe('bakePlanCommand', () => {
     expect(out()).toContain('boom')
   })
 
+  it('fails on a malformed manifest before reading the site', async () => {
+    capture()
+    await bakePlanCommand(
+      'local',
+      {},
+      { readSite, committedAt, cwd: theme({ '.stratawp-bake.json': '{nope' }) }
+    )
+    expect(process.exitCode).toBe(1)
+    expect(out()).toMatch(/stratawp-bake\.json.*not valid JSON/)
+    expect(readSite).not.toHaveBeenCalled()
+  })
+
   it('rethrows other errors', async () => {
     capture()
     const failing = vi.fn(async () => {

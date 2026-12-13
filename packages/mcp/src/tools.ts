@@ -31,6 +31,7 @@ import {
   BakeError,
   buildPlan,
   fileCommittedAt,
+  isGitRepo,
   formatPlanText,
   loadBakeEnvironment,
   readManifest,
@@ -360,8 +361,8 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
             ],
           }
         }
-        const snapshot = await (deps.readSite ?? readSite)(env, basename(themeDir))
         const manifest = await readManifest(themeDir)
+        const snapshot = await (deps.readSite ?? readSite)(env, basename(themeDir))
         const plan = await buildPlan({
           environment,
           themeDir,
@@ -369,6 +370,7 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
           manifest,
           only: only as OnlyKind[] | undefined,
           committedAt: (rel) => fileCommittedAt(themeDir, rel),
+          inGit: () => isGitRepo(themeDir),
         })
         return {
           structuredContent: { ...plan },

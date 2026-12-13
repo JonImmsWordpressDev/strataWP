@@ -4,6 +4,7 @@ import {
   BakeError,
   buildPlan,
   fileCommittedAt,
+  isGitRepo,
   formatPlanText,
   loadBakeEnvironment,
   readManifest,
@@ -21,6 +22,7 @@ export interface BakePlanOptions {
 export interface BakePlanDeps {
   readSite?: typeof readSite
   committedAt?: (relPath: string) => Promise<string | null>
+  inGit?: () => Promise<boolean>
   cwd?: string
 }
 
@@ -56,8 +58,8 @@ export async function bakePlanCommand(
     await assertThemeDir(cwd)
     const slug = options.theme ?? path.basename(cwd)
     const env = await loadBakeEnvironment(cwd, environment)
-    const snapshot = await (deps.readSite ?? readSite)(env, slug)
     const manifest = await readManifest(cwd)
+    const snapshot = await (deps.readSite ?? readSite)(env, slug)
     const plan = await buildPlan({
       environment,
       themeDir: cwd,
@@ -65,6 +67,7 @@ export async function bakePlanCommand(
       manifest,
       only,
       committedAt: deps.committedAt ?? ((rel) => fileCommittedAt(cwd, rel)),
+      inGit: deps.inGit ?? (() => isGitRepo(cwd)),
     })
     console.log(options.json ? JSON.stringify(plan, null, 2) : formatPlanText(plan))
   } catch (error) {
