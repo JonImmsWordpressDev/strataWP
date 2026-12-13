@@ -26,7 +26,7 @@ $stratawp_bake_posts = array(
 		'type'    => 'wp_navigation',
 		'name'    => 'bake-test-menu',
 		'title'   => 'Bake test menu',
-		'content' => '<!-- wp:navigation-link {"label":"Home","type":"custom","url":"https://example.com/","kind":"custom"} /-->',
+		'content' => '<!-- wp:navigation-link {"label":"Home","type":"custom","id":42,"url":"https://example.com/","kind":"custom"} /-->',
 	),
 	array(
 		'type'    => 'wp_template',

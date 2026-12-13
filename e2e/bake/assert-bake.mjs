@@ -58,6 +58,10 @@ assert.ok(
   'parts/header.html has the navigation-link block'
 )
 assert.ok(!header.includes('"ref":'), 'parts/header.html has no "ref":')
+assert.ok(
+  !header.includes('"id":'),
+  'parts/header.html has no "id": (the seeded menu item id is dropped)'
+)
 
 // No baked file keeps the local site's address.
 for (const [name, content] of Object.entries({ index, landing, header })) {
