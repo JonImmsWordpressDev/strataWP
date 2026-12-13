@@ -2,7 +2,8 @@
  * The PHP that `wp eval` runs on a site. It only reads: get_posts, get_block_template,
  * the post terms and a few site facts. Nothing is created, updated or deleted.
  *
- * `__THEME__`, `__START__`, `__END__` and `__VERSION__` are replaced with a JSON string literal after the slug check in buildReaderCode.
+ * `__THEME__` (a JSON string literal, after the slug check), `__START__`, `__END__` and
+ * `__VERSION__` are replaced in one pass by buildReaderCode.
  * Compatible with PHP 8.1 and WordPress 6.7+.
  */
 

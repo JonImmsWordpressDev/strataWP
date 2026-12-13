@@ -167,6 +167,26 @@ describe('readSite', () => {
     expect(sshStub.disconnect).toHaveBeenCalledTimes(1)
   })
 
+  it('closes the connection and names the environment when the remote command hangs', async () => {
+    sshStub.connect.mockResolvedValue(undefined)
+    sshStub.disconnect.mockClear()
+    sshStub.disconnect.mockResolvedValue(undefined)
+    sshStub.executeCommand.mockReturnValue(new Promise(() => {}))
+    const config = { type: 'ssh', host: 'example.com' } as unknown as EnvironmentConfig
+    const err = await readSite({ name: 'production', kind: 'ssh', config }, 'example-theme', {
+      timeoutMs: 20,
+    }).catch((e) => e)
+    expect(err).toBeInstanceOf(BakeError)
+    expect(err.message).toMatch(/production.*timed out/)
+    expect(sshStub.disconnect).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not rewrite placeholders inside the slug', () => {
+    for (const slug of ['__END__', '__START__', '__VERSION__']) {
+      expect(buildReaderCode(slug)).toContain(`$stratawp_theme = "${slug}";`)
+    }
+  })
+
   it('reports stderr, not the command line, when a local run fails', async () => {
     const exec = vi
       .fn()

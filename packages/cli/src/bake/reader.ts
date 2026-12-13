@@ -37,7 +37,11 @@ export interface SiteSnapshot {
 }
 
 export type Exec = (cmd: string, args: string[]) => Promise<string>
-export type RunRemote = (config: EnvironmentConfig, command: string) => Promise<string>
+export type RunRemote = (
+  config: EnvironmentConfig,
+  command: string,
+  timeoutMs?: number
+) => Promise<string>
 
 const SLUG_PATTERN = /^[A-Za-z0-9._-]+$/
 
@@ -47,14 +51,13 @@ export function buildReaderCode(themeSlug: string): string {
       `Theme slug "${themeSlug}" has characters outside A-Z, a-z, 0-9, ".", "_" and "-".`
     )
   }
-  return READER_PHP.split('__THEME__')
-    .join(JSON.stringify(themeSlug))
-    .split('__START__')
-    .join(START_MARKER)
-    .split('__END__')
-    .join(END_MARKER)
-    .split('__VERSION__')
-    .join(String(READER_VERSION))
+  const values: Record<string, string> = {
+    __THEME__: JSON.stringify(themeSlug),
+    __START__: START_MARKER,
+    __END__: END_MARKER,
+    __VERSION__: String(READER_VERSION),
+  }
+  return READER_PHP.replace(/__(?:THEME|START|END|VERSION)__/g, (token) => values[token])
 }
 
 export function parseReaderOutput(stdout: string, environment: string): SiteSnapshot {
@@ -95,25 +98,23 @@ const defaultExec: Exec = async (cmd, args) => {
   return result.stdout
 }
 
-const defaultRunRemote: RunRemote = async (config, command) => {
+const defaultRunRemote: RunRemote = async (config, command, timeoutMs = TIMEOUT_MS) => {
   const deployer = new SSHDeployer(config)
-  await deployer.connect()
+  let timer: NodeJS.Timeout | undefined
   try {
-    return await deployer.executeCommand(command)
+    await deployer.connect()
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(Object.assign(new Error('timed out'), { timedOut: true })),
+        timeoutMs
+      )
+    })
+    return await Promise.race([deployer.executeCommand(command), timeout])
   } finally {
+    clearTimeout(timer)
+    // Also runs when the timer fires, so a hung command does not keep the socket open.
     await deployer.disconnect()
   }
-}
-
-function withTimeout<T>(promise: Promise<T>, environment: string): Promise<T> {
-  let timer: NodeJS.Timeout
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new BakeError(`Reading environment "${environment}" timed out after 120 s.`)),
-      TIMEOUT_MS
-    )
-  })
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
 }
 
 function shellQuote(value: string): string {
@@ -123,7 +124,7 @@ function shellQuote(value: string): string {
 export async function readSite(
   env: BakeEnvironment,
   themeSlug: string,
-  deps: { exec?: Exec; runRemote?: RunRemote } = {}
+  deps: { exec?: Exec; runRemote?: RunRemote; timeoutMs?: number } = {}
 ): Promise<SiteSnapshot> {
   const code = buildReaderCode(themeSlug)
   let stdout: string
@@ -140,7 +141,7 @@ export async function readSite(
     } else {
       const runRemote = deps.runRemote ?? defaultRunRemote
       const command = `wp eval ${shellQuote(code)}${env.wpPath ? ` --path=${shellQuote(env.wpPath)}` : ''}`
-      stdout = await withTimeout(runRemote(env.config, command), env.name)
+      stdout = await runRemote(env.config, command, deps.timeoutMs)
     }
   } catch (error) {
     if (error instanceof BakeError) throw error
