@@ -16,6 +16,7 @@ import {
   parseSeedOutput,
   recordParityResult,
   validityMismatches,
+  waitForAnimations,
   waitForFonts,
 } from '@stratawp/testing/parity'
 import type { ParityElement, SeedOutput, StyleSnapshot } from '@stratawp/testing/parity'
@@ -40,6 +41,9 @@ async function snapshot(
   elements: readonly ParityElement[]
 ): Promise<StyleSnapshot> {
   await target.evaluate(waitForFonts)
+  // Theme transitions (for example on font-size) can still be running after
+  // the editor mounts blocks; read styles once they have settled.
+  await target.evaluate(waitForAnimations, 2000)
   return target.evaluate(collectStyles, { scope, side, elements: [...elements] })
 }
 

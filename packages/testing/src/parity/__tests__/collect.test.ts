@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { collectInvalidBlocks, collectStyles } from '../collect'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { collectInvalidBlocks, collectStyles, waitForAnimations } from '../collect'
 import { PARITY_ELEMENTS } from '../elements'
 
 const run = (scope: string[]) =>
@@ -135,5 +135,93 @@ describe('collectStyles visibility', () => {
     }
     const rebuilt = new Function('return (' + collectStyles.toString() + ')')()
     expect(rebuilt(input).p?.color).toBe('rgb(2, 2, 2)')
+  })
+})
+
+describe('waitForAnimations', () => {
+  type FakeAnimation = { finished: Promise<unknown> }
+  const setAnimations = (animations: FakeAnimation[] | undefined) => {
+    ;(document as unknown as { getAnimations?: () => FakeAnimation[] }).getAnimations =
+      animations && (() => animations)
+  }
+  const deferred = () => {
+    let resolve!: () => void
+    let reject!: (error: Error) => void
+    const promise = new Promise<void>((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+    return { promise, resolve, reject }
+  }
+  const settled = (promise: Promise<void>) => {
+    const state = { done: false }
+    void promise.then(() => {
+      state.done = true
+    })
+    return state
+  }
+
+  afterEach(() => {
+    vi.useRealTimers()
+    delete (document as unknown as { getAnimations?: unknown }).getAnimations
+  })
+
+  it('resolves only once every running animation has finished', async () => {
+    const first = deferred()
+    const second = deferred()
+    setAnimations([{ finished: first.promise }, { finished: second.promise }])
+    const state = settled(waitForAnimations())
+    first.resolve()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(state.done).toBe(false)
+    second.resolve()
+    await vi.waitFor(() => expect(state.done).toBe(true))
+  })
+
+  it('treats a cancelled animation as finished', async () => {
+    const cancelled = deferred()
+    setAnimations([{ finished: cancelled.promise }])
+    const wait = waitForAnimations()
+    cancelled.reject(new Error('AbortError'))
+    await expect(wait).resolves.toBeUndefined()
+  })
+
+  it('stops waiting after the timeout when an animation never finishes', async () => {
+    vi.useFakeTimers()
+    setAnimations([{ finished: new Promise(() => {}) }])
+    const state = settled(waitForAnimations(500))
+    await vi.advanceTimersByTimeAsync(499)
+    expect(state.done).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(state.done).toBe(true)
+  })
+
+  it('defaults the timeout to two seconds', async () => {
+    vi.useFakeTimers()
+    setAnimations([{ finished: new Promise(() => {}) }])
+    const state = settled(waitForAnimations())
+    await vi.advanceTimersByTimeAsync(1999)
+    expect(state.done).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(state.done).toBe(true)
+  })
+
+  it('resolves at once when nothing is animating or getAnimations is missing', async () => {
+    setAnimations([])
+    await expect(waitForAnimations()).resolves.toBeUndefined()
+    setAnimations(undefined)
+    await expect(waitForAnimations()).resolves.toBeUndefined()
+  })
+
+  it('is serialisable', async () => {
+    vi.useFakeTimers()
+    setAnimations([{ finished: new Promise(() => {}) }])
+    const rebuilt = new Function('return (' + waitForAnimations.toString() + ')')() as (
+      timeout?: number
+    ) => Promise<void>
+    const state = settled(rebuilt(300))
+    await vi.advanceTimersByTimeAsync(300)
+    expect(state.done).toBe(true)
   })
 })

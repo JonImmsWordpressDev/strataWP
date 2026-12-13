@@ -71,6 +71,26 @@ export async function waitForFonts(): Promise<void> {
 }
 
 /**
+ * Waits for running CSS animations and transitions to finish, capped at
+ * `timeout` milliseconds (two seconds by default), so styles are read once
+ * they have settled. A cancelled animation counts as finished. Self-contained
+ * for page.evaluate.
+ */
+export async function waitForAnimations(timeout = 2000): Promise<void> {
+  if (typeof document.getAnimations !== 'function') return
+  const animations = document.getAnimations()
+  if (animations.length === 0) return
+  let timer: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([
+    Promise.all(animations.map((animation) => animation.finished.catch(() => undefined))),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, timeout)
+    }),
+  ])
+  clearTimeout(timer)
+}
+
+/**
  * Names of the blocks the editor marks invalid (block validation failed).
  * Self-contained for page.evaluate; run it on the top-level editor page.
  */
