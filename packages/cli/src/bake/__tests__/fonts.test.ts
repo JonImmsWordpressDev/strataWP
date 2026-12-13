@@ -197,6 +197,64 @@ describe('planFonts', () => {
   })
 })
 
+describe('planFonts validation', () => {
+  const withSrc = (src: string) => ({
+    ...lora,
+    fontFace: [{ fontFamily: 'Lora', fontWeight: '400', fontStyle: 'normal', src }],
+  })
+  it.each([
+    'file:./../../x.woff2',
+    'file:./a b.woff2',
+    'file:./other/dir/x.woff2',
+    'file:./assets/fonts/..',
+    'file:./assets/fonts/sub/x.woff2',
+  ])('flags the bad local src %s', (src) => {
+    const plan = planFonts({
+      snapshotFonts: [],
+      user: user([withSrc(src)]),
+      usedText: ['var:preset|font-family|lora'],
+      themeJson: null,
+    })
+    expect(plan.families).toEqual([])
+    expect(plan.flags).toHaveLength(1)
+    expect(plan.flags[0].detail).toContain(src)
+  })
+
+  it('flags a later family whose file name collides with another source', () => {
+    const a = withSrc('https://fonts.example.com/a.woff2')
+    const b: Fonts[number] = {
+      slug: 'lora',
+      name: 'Lora',
+      fontFamily: 'Lora',
+      faces: [{ fontWeight: '400', fontStyle: 'normal', src: 'x', file: 'zeta-400-normal.woff2' }],
+    }
+    const plan = planFonts({
+      snapshotFonts: [b],
+      user: user([
+        {
+          ...a,
+          slug: 'zeta',
+          name: 'Zeta',
+          fontFace: [{ ...a.fontFace[0], src: 'https://fonts.example.com/z.woff2' }],
+        },
+      ]),
+      usedText: ['var:preset|font-family|lora var:preset|font-family|zeta'],
+      themeJson: null,
+    })
+    expect(plan.families.map((f) => f.slug)).toEqual(['lora'])
+    expect(plan.flags.map((f) => f.slug)).toEqual(['zeta'])
+    expect(plan.copies).toHaveLength(1)
+  })
+
+  it('drops record entries with an unsafe local src', () => {
+    const bad = withSrc('file:./../x.woff2')
+    const u = user([bad])
+    const plan = planFonts({ snapshotFonts: [], user: u, usedText: [], themeJson: null })
+    const out = dropUnbakedFamilies(u, plan)
+    expect((out.settings as any).typography.fontFamilies.custom).toEqual([])
+  })
+})
+
 describe('dropUnbakedFamilies', () => {
   it('removes unused custom families and rewrites baked ones', () => {
     const u = user([lora, { ...lora, slug: 'spare', name: 'Spare' }])

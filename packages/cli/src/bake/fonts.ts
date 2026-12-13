@@ -26,6 +26,13 @@ type Json = Record<string, unknown>
 const FILE_PATTERN = /^[A-Za-z0-9._-]+$/
 const LOCAL_PREFIX = 'file:./'
 const FONT_DIR = 'assets/fonts/'
+const THEME_FONT_SRC = /^file:\.\/assets\/fonts\/([A-Za-z0-9._-]+)$/
+
+/** A src that points at a file directly inside the theme's assets/fonts folder. */
+function isThemeFontSrc(src: string): boolean {
+  const match = THEME_FONT_SRC.exec(src)
+  return match !== null && match[1] !== '.' && match[1] !== '..'
+}
 
 /** Slugs used through `var:preset|font-family|x`, `var(--wp--preset--font-family--x)` or `"fontFamily":"x"`. */
 export function fontSlugsIn(text: string): Set<string> {
@@ -136,7 +143,10 @@ function resolveSrc(
   style: string,
   src: string
 ): Resolved | { problem: string } {
-  if (src.startsWith(LOCAL_PREFIX)) return { relPath: '', from: null, src }
+  if (src.startsWith(LOCAL_PREFIX)) {
+    if (isThemeFontSrc(src)) return { relPath: '', from: null, src }
+    return { problem: `src "${src}" is not a file directly in ${FONT_DIR}` }
+  }
   let url: URL
   try {
     url = new URL(src)
@@ -161,7 +171,7 @@ function hasOnlyLocalSources(entry: unknown): boolean {
   if (!isPlainObject(entry) || !Array.isArray(entry.fontFace)) return true
   return entry.fontFace.every((face) => {
     const f = toFace(face)
-    return f !== null && f.srcs.every((s) => s.startsWith(LOCAL_PREFIX))
+    return f !== null && f.srcs.every(isThemeFontSrc)
   })
 }
 
@@ -204,7 +214,7 @@ export function planFonts(input: {
   }
 
   const plan: FontPlan = { families: [], copies: [], unused: [], flags: [] }
-  const copyPaths = new Set<string>()
+  const copyFrom = new Map<string, string>() // relPath -> JSON of its source
 
   for (const slug of [...new Set([...library.keys(), ...record.keys()])].sort()) {
     if (!used.has(slug)) {
@@ -217,7 +227,7 @@ export function planFonts(input: {
     if (inTheme !== undefined && hasOnlyLocalSources(inTheme) && (hasFaces(inTheme) || !lib)) {
       continue
     }
-    const recNeedsBake = rec?.faces.some((f) => f.srcs.some((s) => !s.startsWith(LOCAL_PREFIX)))
+    const recNeedsBake = rec?.faces.some((f) => f.srcs.some((s) => !isThemeFontSrc(s)))
     if (!lib && !recNeedsBake) continue
 
     const problems: string[] = []
@@ -281,13 +291,22 @@ export function planFonts(input: {
       })
     }
 
+    const own = new Map<string, string>()
+    for (const copy of copies) {
+      const origin = JSON.stringify(copy.from)
+      const taken = copyFrom.get(copy.relPath) ?? own.get(copy.relPath)
+      if (taken !== undefined && taken !== origin) {
+        problems.push(`file name "${copy.relPath}" is already used by a different font file`)
+      }
+      own.set(copy.relPath, origin)
+    }
     if (problems.length > 0) {
       plan.flags.push({ slug, detail: problems.join('; ') })
       continue
     }
     for (const copy of copies) {
-      if (copyPaths.has(copy.relPath)) continue
-      copyPaths.add(copy.relPath)
+      if (copyFrom.has(copy.relPath)) continue
+      copyFrom.set(copy.relPath, JSON.stringify(copy.from))
       plan.copies.push(copy)
     }
     plan.families.push({
