@@ -3,6 +3,8 @@
  * Title: Sample pricing page.
  * Slug: strata-store/page-pricing
  * Categories: strata-store-page
+ * Block Types: core/post-content
+ * Post Types: page
  */
 ?>
 <!-- wp:group {"align":"wide","style":{"spacing":{"padding":{"top":"var:preset|spacing|small","bottom":"var:preset|spacing|large"}}},"layout":{"type":"constrained"}} -->

@@ -3,6 +3,8 @@
  * Title: Sample home page.
  * Slug: strata-store/page-home
  * Categories: strata-store-page
+ * Block Types: core/post-content
+ * Post Types: page
  */
 ?>
 <!-- wp:group {"align":"full","style":{"spacing":{"padding":{"right":"30px","bottom":"var:preset|spacing|x-large","left":"30px","top":"70px"},"margin":{"top":"0px"},"blockGap":"10px"}},"layout":{"type":"constrained","wideSize":"800px"}} -->

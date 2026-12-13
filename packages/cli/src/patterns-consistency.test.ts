@@ -374,6 +374,66 @@ describe.each(THEME_DIRS)('$label markup', ({ label, dir }) => {
   })
 })
 
+/** The pattern categories WordPress core registers and the themes use as they are. */
+export const CORE_PATTERN_CATEGORIES: string[] = [
+  'call-to-action',
+  'featured',
+  'footer',
+  'header',
+  'posts',
+  'testimonials',
+]
+
+/** The docblock headers of every pattern under `patterns/`, subfolders included. */
+export function patternHeaders(
+  dir: string
+): Array<{ file: string; headers: Record<string, string> }> {
+  const walk = (d: string): string[] =>
+    fs.readdirSync(d, { withFileTypes: true }).flatMap((entry) => {
+      const full = path.join(d, entry.name)
+      return entry.isDirectory() ? walk(full) : [full]
+    })
+  const root = path.join(dir, 'patterns')
+  if (!fs.existsSync(root)) return []
+  return walk(root)
+    .filter((file) => file.endsWith('.php'))
+    .sort()
+    .map((file) => {
+      const source = read(file)
+      const docblock = /\/\*\*(.*?)\*\//s.exec(source)?.[1] ?? ''
+      const headers: Record<string, string> = {}
+      for (const m of docblock.matchAll(/^\s*\*\s*([A-Za-z][A-Za-z ]*?):\s*(.+?)\s*$/gm)) {
+        headers[m[1]] = m[2]
+      }
+      return { file: path.relative(dir, file), headers }
+    })
+}
+
+describe.each(THEME_DIRS)('$label pattern headers', ({ label, dir }) => {
+  it(`${label} registers every pattern category it uses`, () => {
+    const functions = read(path.join(dir, 'functions.php'))
+    const registered = [...functions.matchAll(/register_block_pattern_category\(\s*'([^']+)'/g)].map(
+      (m) => m[1]
+    )
+    for (const { file, headers } of patternHeaders(dir)) {
+      for (const slug of (headers.Categories ?? '').split(',').map((c) => c.trim()).filter(Boolean)) {
+        const known = CORE_PATTERN_CATEGORIES.includes(slug) || registered.includes(slug)
+        expect(known, `${file} uses the unregistered category ${slug}`).toBe(true)
+      }
+    }
+  })
+
+  it(`${label} offers the page patterns as new-page starters`, () => {
+    const headers = patternHeaders(dir)
+    for (const name of ['page-home', 'page-about', 'page-pricing']) {
+      const found = headers.find((h) => h.file === path.join('patterns', `${name}.php`))
+      expect(found, `${name}.php exists`).toBeDefined()
+      expect(found?.headers['Block Types'], `${name} Block Types`).toBe('core/post-content')
+      expect(found?.headers['Post Types'], `${name} Post Types`).toBe('page')
+    }
+  })
+})
+
 describe('packaging', () => {
   it('release zip and deploy ship styles/', () => {
     const release = read(path.join(repoRoot, '.github', 'workflows', 'release-theme.yml'))

@@ -3,6 +3,8 @@
  * Title: Sample about page.
  * Slug: strata-advanced/page-about
  * Categories: strata-advanced-page
+ * Block Types: core/post-content
+ * Post Types: page
  */
 ?>
 <!-- wp:group {"align":"full","style":{"spacing":{"padding":{"top":"70px","bottom":"var:preset|spacing|x-large","right":"30px","left":"30px"}}},"layout":{"type":"constrained"}} -->

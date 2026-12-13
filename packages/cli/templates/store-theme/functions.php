@@ -160,6 +160,10 @@ function strata_store_register_pattern_categories(): void {
 		'strata-store-pricing',
 		array( 'label' => __( 'Pricing', 'strata-store' ) )
 	);
+	register_block_pattern_category(
+		'woocommerce',
+		array( 'label' => __( 'Shop', 'strata-store' ) )
+	);
 }
 
 add_action( 'init', 'strata_store_register_pattern_categories' );
