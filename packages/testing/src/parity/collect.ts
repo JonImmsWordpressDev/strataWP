@@ -1,0 +1,51 @@
+import type { ParityElement, StyleSnapshot } from './types'
+
+export const FRONT_SCOPE: string[] = ['.wp-block-post-content', 'main', 'body']
+export const EDITOR_SCOPE: string[] = [
+  '.wp-block-post-content',
+  '.is-root-container',
+  '.editor-styles-wrapper',
+]
+export const FRONT_TEMPLATE_SCOPE: string[] = ['body']
+export const EDITOR_TEMPLATE_SCOPE: string[] = ['.editor-styles-wrapper', 'body']
+
+/**
+ * Reads computed styles for every parity element inside the first scope
+ * selector that matches. Self-contained (no references to module scope) so
+ * Playwright can serialise it for page.evaluate.
+ */
+export function collectStyles(input: {
+  scope: string[]
+  side: 'front' | 'editor'
+  elements: ParityElement[]
+}): StyleSnapshot {
+  let root: Element | null = null
+  for (const selector of input.scope) {
+    root = document.querySelector(selector)
+    if (root) break
+  }
+  const snapshot: StyleSnapshot = {}
+  for (const element of input.elements) {
+    const selector = input.side === 'front' ? element.front : element.editor
+    const target = !root ? null : selector === '' ? root : root.querySelector(selector)
+    if (!target) {
+      snapshot[element.key] = null
+      continue
+    }
+    const computed = window.getComputedStyle(target)
+    const values: Record<string, string> = {}
+    for (const property of element.properties) {
+      values[property] = computed.getPropertyValue(property)
+    }
+    snapshot[element.key] = values
+  }
+  return snapshot
+}
+
+/** Waits for web fonts, capped at five seconds. Self-contained for page.evaluate. */
+export async function waitForFonts(): Promise<void> {
+  await Promise.race([
+    document.fonts.ready,
+    new Promise<void>((resolve) => setTimeout(resolve, 5000)),
+  ])
+}
