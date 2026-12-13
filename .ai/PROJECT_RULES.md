@@ -68,7 +68,7 @@ Entry format:
 ### 📅 2026-10-05 - Theme review and theme-type detection
 
 - **Context:** Agents and maintainers needed a deterministic way to check themes against the WordPress.org guidelines.
-- **Decision:** Theme review is a deterministic checker (`@stratawp/theme-review`) plus the `theme-review` agent skill; the package is dependency-light and its heuristic rules (text domain, prefixes, remote assets) are warnings, so only `--strict` fails on them. Theme type (block, classic, hybrid) is detected from files, with a `stratawp.themeType` override in `package.json`; all six StrataWP themes classify as hybrid. The self-check is a blocking `pnpm review` step in the `js` CI job. See `docs/ai-tooling.md`.
+- **Decision:** Theme review is a deterministic checker (`@stratawp/theme-review`) plus the `theme-review` agent skill; the package is dependency-light and its heuristic rules (text domain, prefixes, remote assets) are warnings, so only `--strict` fails on them. Theme type (block, classic, hybrid) is detected from files, with a `stratawp.themeType` override in `package.json`; the six StrataWP themes classified as hybrid when this was decided, and are pure block themes since phase 4 (see the 2026-12-13 entry below). The self-check is a blocking `pnpm review` step in the `js` CI job. See `docs/ai-tooling.md`.
 - **Key Learning:** `@stratawp/theme-review` is a new package: it needs a manual first publish and a trusted-publisher entry (repo + `publish-npm.yml`) before the release tag, because the CLI templates pin it.
 
 ### 📅 2026-10-05 - Screenshots and visual compare
@@ -113,3 +113,9 @@ Entry format:
 - **Context:** Parity run 49075601839 on `fix/editor-parity-zero` (https://github.com/JonImmsWordpressDev/strataWP/actions/runs/49075601839) reported `mismatched: 0` in all six cells: basic and advanced 53 pages and 1626 checks each, store 57 pages and 1750 checks, on WordPress 6.7 and latest. The phase 2 baseline was about 35% mismatched.
 - **Decision:** `parity.yml` is strict and blocking: no `continue-on-error`, `STRATAWP_PARITY_STRICT: '1'` on the parity step, and a missing `parity-report.json` is an error.
 - **No-weakening rule:** A parity failure is fixed in the theme, or by a like-for-like harness readiness or visibility rule. Never skip pages or ignore properties without a maintainer ruling. Triage starts from the `parity-report.json` artifact of the failing cell.
+
+### 📅 2026-12-13 - Bundled themes are pure block themes
+
+- **Context:** Editor parity phase 4 removed the classic layer from the bundled themes.
+- **Decision:** Bundled themes are pure block themes (classic layer removed in phase 4); editors see only theme patterns (`stratawp_theme_patterns_only`).
+- **Key Learning:** The Site Editor resolves a `wp:pattern` reference only when the pattern's `Post Types` header includes the type being edited (`wp_template` for templates). Templates embed hidden patterns (for example `home-content`) and the page-starter patterns reference them.

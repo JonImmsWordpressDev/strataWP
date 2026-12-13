@@ -122,6 +122,11 @@ StrataWP uses a component-based architecture inspired by a prior-art WordPress s
 
 5. **Block styles and per-block core CSS** (`packages/core/src/Components/BlockStyles.php`): plain CSS for a core block goes in `assets/css/blocks/core/<block>.css` (for example `navigation.css` styles `core/navigation`). BlockStyles enqueues each file with `wp_enqueue_block_style` (handle `stratawp-core-<block>`, or `stratawp-child-core-<block>` for a child theme's copy, which loads after the parent's), so WordPress loads it only with the block and in the editor canvas as well as on the front end. The four block styles carry their CSS inline through `register_block_style`; add, change or remove styles with the `stratawp_block_styles` filter, which receives a list of `blocks`, `name`, `label` and `inline_style` entries. The built editor stylesheet reaches the canvas only through `add_editor_style` (Assets); nothing is enqueued page-level in wp-admin.
 
+### Core Filters and Content Width
+
+- `stratawp_theme_patterns_only` (default `true`): editors see only the theme's patterns. Return `false` to bring back core and Pattern Directory patterns.
+- `$content_width` comes from `theme.json` `contentSize` when it is in pixels (640px in the bundled themes), and falls back to 1200 otherwise. It is still filterable with `stratawp_content_width`.
+
 ### Component Extensibility
 
 The Theme constructor applies a `stratawp_theme_components` filter, allowing child themes and plugins to add, remove, or replace components:
