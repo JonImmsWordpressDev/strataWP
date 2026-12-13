@@ -117,6 +117,9 @@ export function createParityConfig(options: ParityConfigOptions): PlaywrightTest
     forbidOnly: !!process.env.CI,
     retries: 0,
     workers: 1,
+    // Stop early on a systemic editor failure in CI, so the run ends inside
+    // the job timeout and global teardown still writes the report.
+    maxFailures: process.env.CI ? 5 : 0,
     reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list']],
     globalSetup: PARITY_GLOBAL_SETUP,
     globalTeardown: PARITY_GLOBAL_TEARDOWN,

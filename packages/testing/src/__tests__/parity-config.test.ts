@@ -5,10 +5,13 @@ import { loginAndSaveState } from '../parity-global-setup'
 import type { BrowserLike } from '../parity-global-setup'
 
 const original = process.env.WP_BASE_URL
+const originalCI = process.env.CI
 
 afterEach(() => {
   if (original === undefined) delete process.env.WP_BASE_URL
   else process.env.WP_BASE_URL = original
+  if (originalCI === undefined) delete process.env.CI
+  else process.env.CI = originalCI
 })
 
 describe('createParityConfig', () => {
@@ -28,6 +31,13 @@ describe('createParityConfig', () => {
     const config = createParityConfig({ testDir: '.', outputDir: 'out/parity' })
     expect(config.use?.storageState).toBe('out/parity/.auth/admin.json')
     expect(config.metadata).toEqual({ parityOutputDir: 'out/parity' })
+  })
+
+  it('stops after 5 failures in CI so teardown still writes the report', () => {
+    process.env.CI = 'true'
+    expect(createParityConfig({ testDir: '.' }).maxFailures).toBe(5)
+    delete process.env.CI
+    expect(createParityConfig({ testDir: '.' }).maxFailures).toBe(0)
   })
 
   it('wires parity global setup and teardown', () => {
