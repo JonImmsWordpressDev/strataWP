@@ -3,6 +3,7 @@ import fs from 'fs-extra'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { THEME_DIRS } from './test-utils/scss'
+import { hasLogoBesideTitle } from './test-utils/markup'
 
 /**
  * Pattern markup checks shared by the six themes (three examples and their
@@ -443,5 +444,13 @@ describe('packaging', () => {
     expect(release).toContain('"${THEME_DIR}"/styles')
     const deploy = read(path.join(repoRoot, 'packages', 'cli', 'src', 'utils', 'deploy-config.ts'))
     expect(deploy).toContain("'styles/**'")
+  })
+})
+
+describe.each(THEME_DIRS)('$label header logo', ({ label, dir }) => {
+  it(`${label} header patterns show the site logo beside the title`, () => {
+    const source = read(path.join(dir, 'patterns', 'header-default.php'))
+    expect(hasLogoBesideTitle(source)).toBe(true)
+    expect(source).toContain('<!-- wp:site-logo {"width":48} /-->')
   })
 })
