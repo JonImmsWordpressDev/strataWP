@@ -3,7 +3,7 @@
  * Helper functions for WordPress E2E testing with Playwright
  */
 
-import type { Page, Locator } from '@playwright/test'
+import type { Page, Locator, Frame } from '@playwright/test'
 
 /**
  * WordPress login helper
@@ -231,4 +231,75 @@ export function setupConsoleErrorTracking(page: Page): string[] {
   })
 
   return errors
+}
+
+/**
+ * URL of the post editor for a post ID
+ */
+export function postEditorUrl(postId: number): string {
+  return `/wp-admin/post.php?post=${postId}&action=edit`
+}
+
+/**
+ * URL of the Site Editor canvas for a template or template part
+ */
+export function siteEditorUrl(opts: {
+  postType: 'wp_template' | 'wp_template_part'
+  postId: string
+}): string {
+  return `/wp-admin/site-editor.php?postType=${opts.postType}&postId=${encodeURIComponent(opts.postId)}&canvas=edit`
+}
+
+/**
+ * Resolve the editor canvas: the content frame of the editor-canvas iframe
+ * when it is attached within 10s, otherwise the page itself (a canvas that
+ * is not iframed).
+ */
+export async function editorCanvas(page: Page): Promise<Frame | Page> {
+  try {
+    const handle = await page.waitForSelector('iframe[name="editor-canvas"]', {
+      state: 'attached',
+      timeout: 10000,
+    })
+    const frame = await handle.contentFrame()
+    return frame ?? page
+  } catch {
+    return page
+  }
+}
+
+/**
+ * Close welcome guides and other editor modals (Escape, at most 3 times)
+ */
+export async function dismissEditorModals(page: Page): Promise<void> {
+  for (let i = 0; i < 3; i++) {
+    if (!(await page.isVisible('.components-modal__screen-overlay'))) return
+    await page.keyboard.press('Escape')
+  }
+}
+
+async function readyCanvas(page: Page): Promise<Frame | Page> {
+  const canvas = await editorCanvas(page)
+  await canvas.waitForSelector('.editor-styles-wrapper')
+  await dismissEditorModals(page)
+  return canvas
+}
+
+/**
+ * Open the post editor and return its canvas once styled content is present
+ */
+export async function openPostEditor(page: Page, postId: number): Promise<Frame | Page> {
+  await page.goto(postEditorUrl(postId))
+  return readyCanvas(page)
+}
+
+/**
+ * Open the Site Editor for a template or part and return its canvas
+ */
+export async function openSiteEditor(
+  page: Page,
+  opts: { postType: 'wp_template' | 'wp_template_part'; postId: string }
+): Promise<Frame | Page> {
+  await page.goto(siteEditorUrl(opts))
+  return readyCanvas(page)
 }
