@@ -4,9 +4,9 @@ import type { Classification } from './types'
 
 export interface ClassifyInput {
   dbContent: string
-  dbModifiedGmt: string // ISO 8601
+  dbModifiedGmt: string // ISO 8601 with a Z or ±hh:mm offset
   fileContent: string | null // null: no theme file
-  fileCommittedAt: string | null // null: no commit, or uncommitted changes
+  fileCommittedAt: string | null // ISO 8601 with a Z or ±hh:mm offset; null: no commit, or uncommitted changes
   manifestItem?: ManifestItem
   dbHash?: string // override, used for styles
   fileHash?: string | null // override, used for styles
@@ -24,7 +24,8 @@ function result(
 export function classifyItem(input: ClassifyInput): Classification {
   const { dbContent, fileContent, manifestItem } = input
 
-  if (fileContent !== null && normalise(dbContent) === normalise(fileContent)) {
+  const hasOverride = input.dbHash !== undefined || input.fileHash !== undefined
+  if (!hasOverride && fileContent !== null && normalise(dbContent) === normalise(fileContent)) {
     return result('in-step', 'equal', 'database and file match')
   }
 
@@ -53,8 +54,9 @@ export function classifyItem(input: ClassifyInput): Classification {
     return result('conflict', 'first-contact', 'file has no commit date')
   }
 
-  const dbTime = Date.parse(input.dbModifiedGmt)
-  const fileTime = Date.parse(input.fileCommittedAt)
+  const hasOffset = (iso: string) => /(Z|[+-]\d{2}:?\d{2})$/i.test(iso.trim())
+  const dbTime = hasOffset(input.dbModifiedGmt) ? Date.parse(input.dbModifiedGmt) : NaN
+  const fileTime = hasOffset(input.fileCommittedAt) ? Date.parse(input.fileCommittedAt) : NaN
   if (Number.isNaN(dbTime) || Number.isNaN(fileTime)) {
     return result('conflict', 'first-contact', 'a date could not be read')
   }

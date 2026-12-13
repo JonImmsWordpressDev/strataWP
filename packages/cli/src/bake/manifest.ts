@@ -40,11 +40,24 @@ export async function readManifest(themeDir: string): Promise<BakeManifest | nul
     throw new BakeError(`${MANIFEST_FILE} is not valid JSON (${detail}). Fix or remove it.`)
   }
 
-  const version = (parsed as { version?: unknown } | null)?.version
-  if (version !== 1) {
-    throw new BakeError(
-      `${MANIFEST_FILE} has version ${String(version)}, but this CLI reads version 1. Update @stratawp/cli.`
+  const bad = (problem: string) => new BakeError(`${MANIFEST_FILE} ${problem}. Fix or remove it.`)
+  const isObject = (v: unknown): v is Record<string, unknown> =>
+    v !== null && typeof v === 'object' && !Array.isArray(v)
+
+  if (!isObject(parsed)) throw bad('is not a JSON object')
+  if (parsed.version !== 1) {
+    throw bad(
+      parsed.version === undefined
+        ? 'has no version, but this CLI reads version 1'
+        : `has version ${String(parsed.version)}, but this CLI reads version 1`
     )
   }
-  return parsed as BakeManifest
+  if (!isObject(parsed.environments)) throw bad('has no "environments" object')
+  for (const [name, env] of Object.entries(parsed.environments)) {
+    if (!isObject(env)) throw bad(`has an invalid environment "${name}"`)
+    if (env.items !== undefined && !isObject(env.items)) {
+      throw bad(`has an invalid "items" for environment "${name}"`)
+    }
+  }
+  return parsed as unknown as BakeManifest
 }

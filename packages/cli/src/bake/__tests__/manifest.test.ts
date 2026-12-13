@@ -30,6 +30,18 @@ describe('readManifest', () => {
     await expect(readManifest(dir)).rejects.toThrow(/version 2/)
   })
 
+  it.each([
+    ['{"version":1}', /\.stratawp-bake\.json.*environments/],
+    ['{"version":1,"environments":[]}', /\.stratawp-bake\.json.*environments/],
+    ['{}', /\.stratawp-bake\.json has no version/],
+    ['{"version":1,"environments":{"local":{"items":[]}}}', /items.*local/],
+  ])('rejects the malformed manifest %s', async (body, re) => {
+    await fs.writeFile(path.join(dir, MANIFEST_FILE), body)
+    const err = await readManifest(dir).catch((e) => e)
+    expect(err).toBeInstanceOf(BakeError)
+    expect(err.message).toMatch(re)
+  })
+
   it('reads a valid manifest', async () => {
     const m = { version: 1, environments: {} }
     await fs.writeJSON(path.join(dir, MANIFEST_FILE), m)

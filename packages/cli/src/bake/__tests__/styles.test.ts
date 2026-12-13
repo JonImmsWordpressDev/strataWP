@@ -41,15 +41,21 @@ describe('styles helpers', () => {
     expect(stylesInStep(arr!, theme)).toBe(false)
   })
 
-  it('hashes the user side stably and the file side by the user leaf paths', () => {
-    const user = userStyles(JSON.stringify({ styles: { color: { text: '#222' } } }))!
-    expect(stylesDbHash(user)).toBe(stylesFileHash(user, theme))
-    const changed = { ...theme, settings: { layout: { contentSize: '99rem' } } }
-    expect(stylesFileHash(user, changed)).toBe(stylesFileHash(user, theme))
+  it('treats a record with only empty objects as nothing customised', () => {
+    expect(userStyles('{"styles":{"color":{}}}')).toBeNull()
   })
 
-  it('file hash differs when a user leaf differs in the file', () => {
-    const user = userStyles(JSON.stringify({ styles: { color: { text: '#333' } } }))!
-    expect(stylesFileHash(user, theme)).not.toBe(stylesDbHash(user))
+  it('db hash ignores empty objects', () => {
+    const a = userStyles(JSON.stringify({ styles: { color: { text: '#222' }, spacing: {} } }))!
+    const b = userStyles(JSON.stringify({ styles: { color: { text: '#222' } } }))!
+    expect(stylesDbHash(a)).toBe(stylesDbHash(b))
+  })
+
+  it('file hash covers settings and styles only, independent of the user leaves', () => {
+    expect(stylesFileHash(theme)).toBe(stylesFileHash({ ...theme, version: 99, title: 'x' }))
+    expect(stylesFileHash(theme)).not.toBe(
+      stylesFileHash({ ...theme, styles: { color: { text: '#000' } } })
+    )
+    expect(stylesFileHash({})).toBe(stylesFileHash({ settings: {}, styles: {} }))
   })
 })

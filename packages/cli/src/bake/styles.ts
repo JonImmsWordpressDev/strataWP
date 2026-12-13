@@ -28,7 +28,7 @@ export function userStyles(dbJson: string): UserStyles | null {
   const out: UserStyles = {}
   for (const key of ['settings', 'styles'] as const) {
     const part = parsed[key]
-    if (isPlainObject(part) && Object.keys(part).length > 0) out[key] = part
+    if (isPlainObject(part) && leafPaths(part).length > 0) out[key] = part
   }
   return out.settings || out.styles ? out : null
 }
@@ -55,21 +55,28 @@ export function stylesInStep(user: UserStyles, themeJson: object): boolean {
     .every((p) => stableStringify(getAt(user, p)) === stableStringify(getAt(themeJson, p)))
 }
 
-export function stylesDbHash(user: UserStyles): string {
-  return sha256(stableStringify(user))
+/** Drops empty objects, recursively, so they never change a hash. */
+function prune(value: unknown): unknown {
+  if (Array.isArray(value)) return value
+  if (!isPlainObject(value)) return value
+  const out: Json = {}
+  for (const key of Object.keys(value)) {
+    const child = prune(value[key])
+    if (isPlainObject(child) && Object.keys(child).length === 0) continue
+    out[key] = child
+  }
+  return out
 }
 
-/** Hash of `themeJson` picked at the leaf paths `user` sets; other keys are ignored. */
-export function stylesFileHash(user: UserStyles, themeJson: object): string {
-  const picked: Json = {}
-  for (const p of leafPaths(user).filter((x) => x.length > 0)) {
-    const value = getAt(themeJson, p)
-    if (value === undefined) continue
-    let cur = picked
-    p.slice(0, -1).forEach((key) => {
-      cur = (cur[key] = isPlainObject(cur[key]) ? cur[key] : {}) as Json
-    })
-    cur[p[p.length - 1]] = value
-  }
-  return sha256(stableStringify(picked))
+export function stylesDbHash(user: UserStyles): string {
+  return sha256(stableStringify(prune(user)))
+}
+
+/**
+ * Hash of the theme.json side: its `settings` and `styles`. It does not depend on which values
+ * the admin has customised, so an ordinary database edit never moves it.
+ */
+export function stylesFileHash(themeJson: object): string {
+  const { settings, styles } = themeJson as Json
+  return sha256(stableStringify({ settings: settings ?? {}, styles: styles ?? {} }))
 }
