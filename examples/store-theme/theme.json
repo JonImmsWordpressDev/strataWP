@@ -422,6 +422,9 @@
           "style": "solid",
           "width": "1px"
         },
+        "color": {
+          "text": "color-mix(in srgb, var(--wp--preset--color--contrast) 70%, var(--wp--preset--color--base))"
+        },
         "css": "& p {margin: 0;}",
         "elements": {
           "cite": {
@@ -441,6 +444,7 @@
         },
         "typography": {
           "fontSize": "var(--wp--preset--font-size--medium)",
+          "fontStyle": "italic",
           "lineHeight": "var(--wp--custom--line-height--medium)"
         }
       },
@@ -449,6 +453,9 @@
           "color": "var(--wp--preset--color--contrast)",
           "style": "solid",
           "width": "1px"
+        },
+        "color": {
+          "text": "color-mix(in srgb, var(--wp--preset--color--contrast) 70%, var(--wp--preset--color--base))"
         },
         "css": "& p {margin: 0;}",
         "elements": {
@@ -466,6 +473,9 @@
             "bottom": "var(--wp--custom--spacing--gap)",
             "left": "var(--wp--custom--spacing--gap)"
           }
+        },
+        "typography": {
+          "fontStyle": "italic"
         }
       },
       "core/separator": {

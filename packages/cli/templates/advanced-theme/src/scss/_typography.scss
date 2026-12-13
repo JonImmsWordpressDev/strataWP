@@ -5,7 +5,6 @@
 // Headings — sizes, weight, and line-height come from theme.json
 // (styles.elements.heading / h1–h6); only rhythm is set here.
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-heading);
   margin-top: 0;
 }
 
@@ -40,13 +39,10 @@ ul, ol {
   padding-left: 2rem;
 }
 
-// Blockquotes
+// Blockquotes — the quote look (border, padding, italic, colour) comes
+// from theme.json (styles.blocks core/quote and core/pullquote).
 blockquote {
   margin: 2rem 0;
-  padding: 1rem 2rem;
-  border-left: 4px solid var(--color-primary);
-  font-style: italic;
-  color: var(--color-text-light);
 
   p:last-child {
     margin-bottom: 0;
