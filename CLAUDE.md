@@ -407,11 +407,14 @@ Themes follow WordPress Block Theme conventions:
 2. **Block compilation**:
    - Each block in `src/blocks/[block-name]/` has:
      - `block.json`: Block metadata
-     - `index.tsx`: Edit component (editor)
-     - `save.tsx`: Save component (frontend render)
-   - Compiled to `dist/blocks/[block-name]/` (`index.js`, `block.json`, `render.php`), so registration reads from `dist`
+     - `index.tsx`: Registers the block (`registerBlockType` with `edit` and `save: () => null`)
+     - `edit.tsx`: Edit component (the editor UI)
+     - `render.php`: Front-end output, rendered on the server
+   - Compiled to `dist/blocks/[block-name]/` (`index.js`, `index.asset.php`, `block.json`, `render.php`), so registration reads from `dist`
    - Blocks stay dynamic: `render.php` renders on the server and `save` returns `null`
-   - `src/js/editor.ts` is loaded in the block editor as well as the front end entry points
+   - Block scripts and styles are enqueued from the compiled `block.json` and its `*.asset.php` files, not from the theme manifest
+   - `viewScriptModule` with a `file:` source is not supported yet (the build fails); use `viewScript` for front-end code
+   - `src/js/editor.ts` is compiled separately and loaded only in the block editor, never on the front end
 
 3. **Output**:
    - Builds to `dist/` directory

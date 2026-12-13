@@ -13,15 +13,15 @@ Scaffold — never hand-roll:
 stratawp block:new hero
 ```
 
-This creates `src/blocks/hero/` with `block.json`, `index.tsx` (editor), `save.tsx` (front end), and styles.
+This creates `src/blocks/hero/` with `block.json`, `index.tsx` (registers the block), `edit.tsx` (the editor UI), `render.php` (front-end output) and `style.css`.
 
 Rules:
 
 - **Auto-registration:** the build scans `src/blocks/**/block.json` and regenerates `inc/blocks-generated.php`. Never edit that file.
 - **apiVersion 3** for all new blocks; namespace = theme slug.
-- **Dynamic output** uses `render.php` + `"render"` in `block.json`; static output lives in `save.tsx`.
-- **Changing a shipped block's attributes or save output requires a `deprecated` entry** — otherwise existing content shows block-recovery errors.
-- Front-end behavior should prefer the Interactivity API (`viewScriptModule`, `data-wp-*` directives) over ad-hoc scripts.
+- **Blocks are dynamic:** front-end output lives in `render.php` (`"render"` in `block.json`) and `save` returns `null`. Block scripts and styles are enqueued from the compiled `block.json` and its `*.asset.php` files; `src/js/editor.ts` loads only in the block editor.
+- **Changing a shipped block's attributes requires a `deprecated` entry** — otherwise existing content shows block-recovery errors.
+- Front-end scripts use `viewScript` (`"file:./view.ts"`). A `file:` source in `viewScriptModule` is not supported yet and fails the build.
 
 Verify: `pnpm build`, then insert the block in the editor — no console errors, no "attempt block recovery" prompts.
 
