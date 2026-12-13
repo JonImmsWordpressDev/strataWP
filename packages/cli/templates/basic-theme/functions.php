@@ -25,8 +25,6 @@ use StrataWP\Components\Blocks;
 use StrataWP\Components\BlockStyles;
 use StrataWP\Components\Performance;
 use StrataWP\Components\Fonts;
-use StrataBasic\Components\Navigation;
-use StrataBasic\Components\Customizer;
 
 /**
  * Initialize the theme
@@ -41,8 +39,6 @@ function strata_basic_init(): void {
 			new BlockStyles(),
 			new Performance(),
 			new Fonts(),
-			new Navigation(),
-			new Customizer(),
 		)
 	);
 

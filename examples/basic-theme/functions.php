@@ -30,8 +30,6 @@ use StrataWP\Components\CriticalCss;
 use StrataWP\Components\Fonts;
 use StrataWP\Components\Icons;
 use StrataWP\Components\Updates;
-use StrataBasic\Components\Navigation;
-use StrataBasic\Components\Customizer;
 
 /**
  * Initialize the theme
@@ -51,8 +49,6 @@ function strata_basic_init(): void {
 			new Fonts(),
 			new Icons(),
 			new Updates( 'JonImmsWordpressDev/strataWP', 'strata-basic.zip' ),
-			new Navigation(),
-			new Customizer(),
 		)
 	);
 

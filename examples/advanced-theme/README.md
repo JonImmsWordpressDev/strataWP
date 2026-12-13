@@ -181,7 +181,6 @@ advanced-theme/
 │   │   ├── _typography.scss
 │   │   ├── _base.scss     # Shared with the editor canvas
 │   │   ├── editor.scss    # Editor canvas entry
-│   │   ├── _navigation.scss
 │   │   ├── _utilities.scss
 │   │   └── ...
 │   └── js/                # TypeScript/JavaScript

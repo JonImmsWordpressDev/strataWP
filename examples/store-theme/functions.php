@@ -25,8 +25,6 @@ use StrataWP\Components\Blocks;
 use StrataWP\Components\BlockStyles;
 use StrataWP\Components\Performance;
 use StrataWP\Components\Fonts;
-use StrataStore\Components\Navigation;
-use StrataStore\Components\Customizer;
 use StrataStore\Components\WooCommerceIntegration;
 
 /**
@@ -42,8 +40,6 @@ function strata_store_init(): void {
 			new BlockStyles(),
 			new Performance(),
 			new Fonts(),
-			new Navigation(),
-			new Customizer(),
 			new WooCommerceIntegration(),
 		)
 	);

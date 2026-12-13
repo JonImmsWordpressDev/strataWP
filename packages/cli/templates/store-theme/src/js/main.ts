@@ -8,22 +8,6 @@
 import '../scss/main.scss'
 
 /**
- * Mobile menu toggle
- */
-function initMobileMenu(): void {
-  const toggle = document.querySelector<HTMLButtonElement>('.menu-toggle')
-  const nav = document.querySelector<HTMLElement>('.main-navigation')
-
-  if (!toggle || !nav) return
-
-  toggle.addEventListener('click', () => {
-    const isExpanded = toggle.getAttribute('aria-expanded') === 'true'
-    toggle.setAttribute('aria-expanded', String(!isExpanded))
-    nav.classList.toggle('toggled')
-  })
-}
-
-/**
  * Smooth scroll for anchor links
  */
 function initSmoothScroll(): void {
@@ -48,7 +32,6 @@ function initSmoothScroll(): void {
  * Initialize theme
  */
 function init(): void {
-  initMobileMenu()
   initSmoothScroll()
 
   console.log('⚒️ StrataWP theme loaded!')

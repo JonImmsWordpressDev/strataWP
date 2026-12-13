@@ -3,7 +3,9 @@ import fs from 'fs-extra'
 import path from 'path'
 import { execFileSync } from 'child_process'
 import { fileURLToPath } from 'url'
+import { detectTheme } from '@stratawp/theme-review'
 import { SKIP_DIRS } from './utils/theme-tokens.js'
+import { THEME_DIRS } from './test-utils/scss'
 
 /**
  * Lint for the advanced and store example themes.
@@ -118,7 +120,10 @@ describe('all examples', () => {
     for (const exampleName of ['basic-theme', 'advanced-theme', 'store-theme']) {
       const examplePath = path.join(examplesDir, exampleName)
       // Tracked files only: generated folders (playwright-report, test-results) are not theme content.
-      const tracked = execFileSync('git', ['ls-files', '-z', '.'], { cwd: examplePath, encoding: 'utf-8' })
+      const tracked = execFileSync('git', ['ls-files', '-z', '.'], {
+        cwd: examplePath,
+        encoding: 'utf-8',
+      })
         .split('\0')
         .filter(Boolean)
       for (const rel of tracked) {
@@ -132,5 +137,21 @@ describe('all examples', () => {
       }
     }
     expect(offenders).toEqual([])
+  })
+})
+
+describe.each(THEME_DIRS)('$label', ({ label, dir }) => {
+  it(`${label} each bundled theme is detected as a block theme`, () => {
+    expect(detectTheme(dir).themeType).toBe('block')
+    for (const gone of [
+      'header.php',
+      'footer.php',
+      'parts/content.php',
+      'parts/content-none.php',
+      'inc/Components/Customizer.php',
+      'inc/Components/Navigation.php',
+    ]) {
+      expect(fs.existsSync(path.join(dir, gone)), `${label}/${gone}`).toBe(false)
+    }
   })
 })

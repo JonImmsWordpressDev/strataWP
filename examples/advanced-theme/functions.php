@@ -27,8 +27,6 @@ use StrataWP\Components\Blocks;
 use StrataWP\Components\BlockStyles;
 use StrataWP\Components\Performance;
 use StrataWP\Components\Fonts;
-use StrataAdvanced\Components\Navigation;
-use StrataAdvanced\Components\Customizer;
 use StrataAdvanced\Components\AdvancedLayouts;
 use StrataAdvanced\Components\MetaBoxes;
 
@@ -45,8 +43,6 @@ function strata_advanced_init(): void {
 			new BlockStyles(),
 			new Performance(),
 			new Fonts(),
-			new Navigation(),
-			new Customizer(),
 			new AdvancedLayouts(),
 			new MetaBoxes(),
 		)

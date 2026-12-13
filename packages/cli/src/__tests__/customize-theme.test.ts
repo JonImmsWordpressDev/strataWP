@@ -107,8 +107,8 @@ describe('customizeTheme', () => {
       const { reviewTheme } = await import('@stratawp/theme-review')
       const report = reviewTheme(themePath)
       expect(report.summary.errors).toBe(0)
-      // The CLI templates are classified hybrid (block theme plus PHP includes).
-      expect(report.themeType).toBe('hybrid')
+      // The CLI templates are pure block themes.
+      expect(report.themeType).toBe('block')
       expect(report.typeSource).toBe('detected')
 
       // Negative control on a copy: the rules must demonstrably run on a
