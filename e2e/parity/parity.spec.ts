@@ -8,6 +8,7 @@ import {
   FRONT_SCOPE,
   FRONT_TEMPLATE_SCOPE,
   PARITY_ELEMENTS,
+  TEMPLATE_PARITY_ELEMENTS,
   collectStyles,
   compareSnapshots,
   countChecked,
@@ -15,11 +16,10 @@ import {
   recordParityResult,
   waitForFonts,
 } from '@stratawp/testing/parity'
-import type { SeedOutput, StyleSnapshot } from '@stratawp/testing/parity'
+import type { ParityElement, SeedOutput, StyleSnapshot } from '@stratawp/testing/parity'
 import { openPostEditor, openSiteEditor } from '@stratawp/testing/playwright'
 
 const SEED_FILE = fileURLToPath(new URL('./.seeded.txt', import.meta.url))
-const ELEMENTS = [...PARITY_ELEMENTS]
 
 function readSeed(): SeedOutput {
   let stdout: string
@@ -34,10 +34,11 @@ function readSeed(): SeedOutput {
 async function snapshot(
   target: Page | Frame,
   scope: string[],
-  side: 'front' | 'editor'
+  side: 'front' | 'editor',
+  elements: readonly ParityElement[]
 ): Promise<StyleSnapshot> {
   await target.evaluate(waitForFonts)
-  return target.evaluate(collectStyles, { scope, side, elements: ELEMENTS })
+  return target.evaluate(collectStyles, { scope, side, elements: [...elements] })
 }
 
 /** Compares, records the result for the report, attaches mismatches and fails only in strict mode. */
@@ -67,11 +68,11 @@ const seed = readSeed()
 
 for (const seeded of seed.pages) {
   test(seeded.pattern, async ({ page }) => {
-    await page.goto(seeded.url, { waitUntil: 'domcontentloaded' })
-    const front = await snapshot(page, FRONT_SCOPE, 'front')
+    await page.goto(seeded.url, { waitUntil: 'load' })
+    const front = await snapshot(page, FRONT_SCOPE, 'front', PARITY_ELEMENTS)
 
     const canvas = await openPostEditor(page, seeded.id)
-    const editor = await snapshot(canvas, EDITOR_SCOPE, 'editor')
+    const editor = await snapshot(canvas, EDITOR_SCOPE, 'editor', PARITY_ELEMENTS)
 
     await compareAndRecord(seeded.pattern, front, editor)
   })
@@ -83,18 +84,20 @@ const templates: { slug: string; url: string | undefined }[] = [
   { slug: seed.frontTemplate, url: '/' },
 ]
 
+// Template tests compare only the chrome (root, header, footer): the front
+// end shows real post content where the Site Editor shows a placeholder.
 for (const template of templates) {
   const name = `template: ${template.slug}`
   test(name, async ({ page }) => {
     test.skip(!template.url, 'No seeded page to render the page template')
-    await page.goto(template.url as string, { waitUntil: 'domcontentloaded' })
-    const front = await snapshot(page, FRONT_TEMPLATE_SCOPE, 'front')
+    await page.goto(template.url as string, { waitUntil: 'load' })
+    const front = await snapshot(page, FRONT_TEMPLATE_SCOPE, 'front', TEMPLATE_PARITY_ELEMENTS)
 
     const canvas = await openSiteEditor(page, {
       postType: 'wp_template',
       postId: `${seed.stylesheet}//${template.slug}`,
     })
-    const editor = await snapshot(canvas, EDITOR_TEMPLATE_SCOPE, 'editor')
+    const editor = await snapshot(canvas, EDITOR_TEMPLATE_SCOPE, 'editor', TEMPLATE_PARITY_ELEMENTS)
 
     await compareAndRecord(name, front, editor)
   })

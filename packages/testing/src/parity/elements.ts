@@ -50,3 +50,14 @@ export const PARITY_ELEMENTS: readonly ParityElement[] = [
   same('header', 'header.wp-block-template-part', BAR),
   same('footer', 'footer.wp-block-template-part', BAR),
 ]
+
+const TEMPLATE_KEYS = ['root', 'header', 'footer']
+
+/**
+ * Elements compared in template tests: the template chrome only. The front
+ * end renders real post content where the Site Editor shows the post-content
+ * placeholder, so content elements would match different elements or nothing.
+ */
+export const TEMPLATE_PARITY_ELEMENTS: readonly ParityElement[] = PARITY_ELEMENTS.filter(
+  (element) => TEMPLATE_KEYS.includes(element.key)
+)
