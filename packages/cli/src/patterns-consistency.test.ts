@@ -335,6 +335,24 @@ describe.each(THEME_DIRS)('$label markup', ({ label, dir }) => {
     expect(count).toBeGreaterThan(0)
   })
 
+  // WordPress 6.7 reads a block's anchor from the root element's id and
+  // ignores the comment. Current WordPress keeps the anchor in the comment
+  // and save() writes it back as the id, so an anchor without the matching
+  // id makes the block invalid there.
+  it(`${label} writes every block anchor as the root element id`, () => {
+    for (const file of files) {
+      const clean = read(file).replace(/<\?php.*?\?>/gs, 'X')
+      for (const m of clean.matchAll(/<!--\s+wp:[a-z0-9/-]+\s+(\{.*?\})\s+(\/?)-->/gs)) {
+        const anchor = (JSON.parse(m[1]) as { anchor?: string }).anchor
+        if (anchor === undefined) continue
+        const where = `${path.relative(dir, file)} anchor ${anchor}`
+        expect(m[2], `${where} is on a block with markup`).toBe('')
+        const root = /^\s*<[a-z0-9]+([^>]*)>/.exec(clean.slice((m.index ?? 0) + m[0].length))
+        expect(/\bid="([^"]*)"/.exec(root?.[1] ?? '')?.[1], where).toBe(anchor)
+      }
+    }
+  })
+
   it(`${label} has no dead classNames`, () => {
     const dead = new RegExp(
       `(?:"className":"[^"]*|\\bclass="[^"]*)(?<![\\w-])(?:${DEAD_CLASSES.join('|')})(?![\\w-])`
