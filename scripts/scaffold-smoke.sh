@@ -64,9 +64,14 @@ for t in "${templates[@]}"; do
     echo "::error::$slug: theme activation failed"; failed=1; echo "::endgroup::"; continue
   fi
   if [ "$t" != minimal ]; then
-    loaded="$("$wp_env" run cli wp eval 'echo class_exists("StrataWP\\Theme") ? "yes" : "no";' 2>&1 | tail -1)"
-    if [ "$loaded" != yes ]; then
-      echo "::error::$slug: StrataWP\\Theme is not loaded ($loaded)"; failed=1
+    # wp-env prints its own "✔ Ran ..." status (which repeats the command) on the
+    # same stream, so read a marker rather than the last line of output.
+    output="$("$wp_env" run cli wp eval 'echo PHP_EOL . "STRATAWP_CORE=" . (class_exists("StrataWP\\Theme") ? "yes" : "no") . PHP_EOL;' 2>&1)"
+    loaded="$(printf '%s\n' "$output" | grep -oE 'STRATAWP_CORE=(yes|no)' | head -1)"
+    if [ "$loaded" != STRATAWP_CORE=yes ]; then
+      echo "::error::$slug: StrataWP\\Theme is not loaded"
+      printf '%s\n' "$output"
+      failed=1
     fi
   fi
   body="$(mktemp)"
