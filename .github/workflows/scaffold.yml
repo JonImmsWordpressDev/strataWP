@@ -1,0 +1,55 @@
+name: Scaffold from packed CLI
+
+# Packs @stratawp/cli, scaffolds every template from the tarball outside the
+# monorepo, and boots each theme in wp-env. The other e2e jobs run against
+# examples/, where Composer's path repository resolves inside the monorepo,
+# so they cannot see what a user gets from `npx create-stratawp`.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scaffold-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scaffold:
+    name: Scaffold, build and boot every template (wp-env)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: pnpm
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build the CLI and the packages it bundles
+        run: pnpm --filter @stratawp/cli... build
+
+      - name: Pack, scaffold, build, activate and request each theme
+        run: scripts/scaffold-smoke.sh "$RUNNER_TEMP/scaffold"
+
+      - name: WordPress logs
+        if: failure()
+        working-directory: ${{ runner.temp }}/scaffold/sites
+        run: '"$GITHUB_WORKSPACE/node_modules/.bin/wp-env" logs all --watch=false || true'

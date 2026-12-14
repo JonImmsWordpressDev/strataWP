@@ -1,19 +1,10 @@
 {
-  "name": "stratawp/basic-theme",
-  "description": "Basic example theme built with StrataWP",
+  "name": "stratawp/store-theme",
+  "description": "Store theme built with StrataWP",
   "type": "wordpress-theme",
   "license": "GPL-3.0-or-later",
   "require": {
     "php": ">=8.1"
-  },
-  "repositories": [
-    {
-      "type": "path",
-      "url": "../../packages/core"
-    }
-  ],
-  "require": {
-    "stratawp/core": "@dev"
   },
   "autoload": {
     "psr-4": {

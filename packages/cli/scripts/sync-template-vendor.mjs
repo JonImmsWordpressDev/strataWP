@@ -28,7 +28,10 @@ for (const template of templates) {
   const target = join(cliRoot, 'templates', template, 'vendor', 'stratawp', 'core')
   await rm(join(target, 'src'), { recursive: true, force: true })
   await cp(join(coreRoot, 'src'), join(target, 'src'), { recursive: true })
-  for (const file of ['composer.json', 'README.md']) {
+  // autoload.php is the Composer-free loader the templates' functions.php
+  // requires: a scaffolded theme has no vendor/autoload.php until its owner
+  // runs Composer, and must boot without it.
+  for (const file of ['autoload.php', 'composer.json', 'README.md']) {
     await cp(join(coreRoot, file), join(target, file))
   }
   console.log(`sync-template-vendor: refreshed ${template}/vendor/stratawp/core`)

@@ -112,7 +112,9 @@ StrataWP uses a component-based architecture inspired by a prior-art WordPress s
 4. **Theme initialization** (in `functions.php`):
 
    ```php
-   require_once __DIR__ . '/vendor/autoload.php';
+   // Core ships in the theme; its autoloader needs no Composer.
+   require_once __DIR__ . '/vendor/stratawp/core/autoload.php';
+   stratawp_autoload_psr4( 'MyTheme\\', __DIR__ . '/inc/' );
    $theme = new \StrataWP\Theme([
        new \StrataWP\Components\Setup(),
        new \MyTheme\Components\CustomComponent(),

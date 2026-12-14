@@ -13,6 +13,12 @@ import { setupCompanionPlugin } from './utils/companion-plugin.js'
 import { buildMinimalFunctionsPhp } from './minimal-functions.js'
 import { validateThemeSlug } from './utils/validation.js'
 import {
+  CREATE_USAGE,
+  parseCreateArgs,
+  withDefaults,
+  type CreateOptions,
+} from './create-options.js'
+import {
   buildMinimalThemeJson,
   buildMinimalMainCss,
   buildMinimalHeaderPart,
@@ -64,8 +70,35 @@ const TEMPLATE_CHOICES = [
 ]
 
 async function main() {
+  let options: CreateOptions
+  try {
+    options = parseCreateArgs(process.argv.slice(2))
+  } catch (error) {
+    console.error(chalk.red(`\n✖ ${(error as Error).message}\n`))
+    console.error(CREATE_USAGE)
+    process.exit(1)
+  }
+  if (options.help) {
+    console.log(CREATE_USAGE)
+    return
+  }
+
   console.log(chalk.bold.cyan('\n⚡ Create StrataWP Theme\n'))
 
+  if (options.yes) {
+    let config: ThemeConfig
+    try {
+      config = withDefaults(options.answers)
+    } catch (error) {
+      console.error(chalk.red(`\n✖ ${(error as Error).message}\n`))
+      process.exit(1)
+    }
+    await createTheme(config, options)
+    return
+  }
+
+  // Flags given on the command line answer their prompt; the rest are asked.
+  prompts.override(options.answers)
   const response = await prompts([
     {
       type: 'text',
@@ -160,10 +193,13 @@ async function main() {
 
   const config: ThemeConfig = response
 
-  await createTheme(config)
+  await createTheme(config, options)
 }
 
-async function createTheme(config: ThemeConfig) {
+async function createTheme(
+  config: ThemeConfig,
+  options: Pick<CreateOptions, 'yes' | 'skipInstall'>
+) {
   const spinner = ora('Creating theme...').start()
 
   try {
@@ -210,12 +246,12 @@ async function createTheme(config: ThemeConfig) {
       }
     }
 
-    spinner.text = 'Installing dependencies...'
-
-    // Install dependencies
-    await execa('pnpm', ['install'], { cwd: themePath })
-    if (headless) {
-      await execa('pnpm', ['install'], { cwd: frontendPath })
+    if (!options.skipInstall) {
+      spinner.text = 'Installing dependencies...'
+      await execa('pnpm', ['install'], { cwd: themePath })
+      if (headless) {
+        await execa('pnpm', ['install'], { cwd: frontendPath })
+      }
     }
 
     spinner.succeed(chalk.green('Theme created successfully!'))
@@ -223,7 +259,9 @@ async function createTheme(config: ThemeConfig) {
     // Offer to link to WordPress; the advanced theme's content types live in a companion plugin
     const companion = await setupCompanionPlugin({
       templateName: TEMPLATE_DIRS[config.template as keyof typeof TEMPLATE_DIRS] ?? config.template,
-      link: () => offerWordPressLinking(themePath, config.slug),
+      // --yes asks nothing: no WordPress link, so no companion plugin install.
+      link: () =>
+        options.yes ? Promise.resolve(undefined) : offerWordPressLinking(themePath, config.slug),
       confirm: async () => {
         const { install } = await prompts({
           type: 'confirm',
@@ -245,6 +283,7 @@ async function createTheme(config: ThemeConfig) {
 
     console.log(chalk.cyan('\n📦 Next steps:\n'))
     console.log(`  cd ${config.slug}`)
+    if (options.skipInstall) console.log('  pnpm install')
     console.log('  pnpm dev')
     if (headless) {
       console.log(chalk.cyan('\n🌐 Headless frontend:\n'))
