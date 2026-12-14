@@ -26,6 +26,7 @@ interface EnvironmentConfig {
   ssh?: SSHConfig
   wpPath?: string // WordPress path on remote server (required when using SSH)
   wpCliPath?: string // Optional custom WP-CLI path
+  protected?: boolean // sync:db:push makes you type the environment name; --force cannot skip it
   database: {
     host: string
     port?: number
@@ -87,6 +88,7 @@ export async function syncDbPullCommand(
     console.log(chalk.dim('\nNote: SSH config is recommended for production databases that only'))
     console.log(chalk.dim('allow local connections. Set STRATAWP_SSH_PASSPHRASE env var for'))
     console.log(chalk.dim('encrypted keys to avoid passphrase prompts.'))
+    process.exitCode = 1
     return
   }
 
@@ -96,11 +98,13 @@ export async function syncDbPullCommand(
   if (!remoteEnv) {
     console.log(chalk.red(`Environment "${environment}" not found in config.`))
     console.log(chalk.dim(`Available environments: ${Object.keys(config.environments).join(', ')}`))
+    process.exitCode = 1
     return
   }
 
   if (!localEnv) {
     console.log(chalk.red('Local environment not configured in .stratawp-sync.json'))
+    process.exitCode = 1
     return
   }
 
@@ -118,6 +122,7 @@ export async function syncDbPullCommand(
       if (!remoteEnv.wpPath) {
         spinner.fail('SSH sync requires wpPath to be configured')
         console.log(chalk.dim('Add "wpPath": "/path/to/wordpress" to your environment config'))
+        process.exitCode = 1
         return
       }
 
@@ -179,6 +184,7 @@ export async function syncDbPullCommand(
 
       if (!confirmed) {
         console.log(chalk.yellow('Cancelled.'))
+        process.exitCode = 1
         return
       }
     }
@@ -196,17 +202,31 @@ export async function syncDbPullCommand(
 
     spinner.text = 'Importing database...'
 
-    await restorer.restoreFromSQL(sql, {
+    const result = await restorer.restoreFromSQL(sql, {
       urlReplacements:
         options.urlReplace === false ? [] : [{ from: remoteEnv.url, to: localEnv.url }],
+      atomic: true,
     })
 
     spinner.succeed(`Database synced from ${environment}`)
     console.log(chalk.dim(`  Backup saved to: ${backupPath}`))
+    warnLeftoverTables(result?.leftoverTables)
   } catch (error) {
     spinner.fail('Sync failed')
     console.error(chalk.red(error instanceof Error ? error.message : String(error)))
+    process.exitCode = 1
   }
+}
+
+/** Retired copies of the replaced tables that could not be dropped after a successful swap. */
+function warnLeftoverTables(tables: string[] | undefined) {
+  if (!tables?.length) return
+  console.log(
+    chalk.yellow(
+      `  The import succeeded, but these copies of the replaced tables could not be dropped: ${tables.join(', ')}`
+    )
+  )
+  console.log(chalk.dim('  They are safe to drop once you have checked the site.'))
 }
 
 export async function syncDbPushCommand(
@@ -223,6 +243,7 @@ export async function syncDbPushCommand(
 
   if (!config) {
     console.log(chalk.red('No sync configuration found.'))
+    process.exitCode = 1
     return
   }
 
@@ -231,54 +252,108 @@ export async function syncDbPushCommand(
 
   if (!remoteEnv || !localEnv) {
     console.log(chalk.red('Environment not found in config.'))
+    process.exitCode = 1
     return
   }
 
-  if (environment === 'production' && !options.force && !options.dryRun) {
-    console.log(chalk.bold.red('\n⚠️  WARNING: Pushing to production!'))
+  const target = `${remoteEnv.database.database} on ${remoteEnv.database.host}`
 
-    const { confirmed } = await prompts({
-      type: 'confirm',
-      name: 'confirmed',
-      message: 'Are you sure you want to overwrite the production database?',
-      initial: false,
-    })
-
-    if (!confirmed) {
-      console.log(chalk.yellow('Cancelled.'))
-      return
-    }
+  // Every push asks first. --force skips that, except for a protected
+  // environment, where the user must type its name.
+  if (!options.dryRun && !(await confirmPush(environment, remoteEnv, target, options.force))) {
+    console.log(chalk.yellow('Cancelled. Nothing was changed.'))
+    process.exitCode = 1
+    return
   }
 
   const spinner = ora('Dumping local database...').start()
 
+  let sql: string
   try {
     const dumper = new DatabaseDumper(localEnv.database)
-    const sql = await dumper.generateDumpSQL(
-      options.tables ? { tables: options.tables.split(',') } : {}
+    sql = await dumper.generateDumpSQL(options.tables ? { tables: options.tables.split(',') } : {})
+  } catch (error) {
+    spinner.fail('Could not dump the local database')
+    console.error(chalk.red(error instanceof Error ? error.message : String(error)))
+    process.exitCode = 1
+    return
+  }
+
+  if (options.dryRun) {
+    spinner.stop()
+    console.log(chalk.yellow('\nDry run - no changes made.'))
+    console.log(chalk.dim(`Would back up ${target}, then push ${sql.length} bytes of SQL`))
+    return
+  }
+
+  const restorer = new DatabaseRestorer(remoteEnv.database)
+
+  // Back up the remote first. Without a backup there is no push.
+  let backupPath: string
+  try {
+    spinner.text = `Backing up ${target}...`
+    backupPath = await restorer.createBackup(environment)
+  } catch (error) {
+    spinner.fail(`Could not back up ${environment}`)
+    console.error(
+      chalk.red(`Backup failed: ${error instanceof Error ? error.message : String(error)}`)
     )
+    console.log(chalk.yellow(`No changes were made to ${environment}.`))
+    process.exitCode = 1
+    return
+  }
 
-    if (options.dryRun) {
-      spinner.stop()
-      console.log(chalk.yellow('\nDry run - no changes made.'))
-      console.log(chalk.dim(`Would push ${sql.length} bytes of SQL`))
-      return
-    }
-
+  try {
     spinner.text = `Pushing to ${environment}...`
-
-    const restorer = new DatabaseRestorer(remoteEnv.database)
-
-    await restorer.restoreFromSQL(sql, {
+    const result = await restorer.restoreFromSQL(sql, {
       urlReplacements:
         options.urlReplace === false ? [] : [{ from: localEnv.url, to: remoteEnv.url }],
+      atomic: true,
     })
 
     spinner.succeed(`Database pushed to ${environment}`)
+    console.log(chalk.dim(`  Backup of the previous ${environment} database: ${backupPath}`))
+    warnLeftoverTables(result?.leftoverTables)
   } catch (error) {
-    spinner.fail('Push failed')
+    spinner.fail(`Push to ${environment} failed`)
     console.error(chalk.red(error instanceof Error ? error.message : String(error)))
+    console.log(
+      chalk.yellow(
+        `${environment} is unchanged: the push loads into staging tables and only swaps them in once every table has loaded.`
+      )
+    )
+    console.log(chalk.dim(`  Backup taken before the push: ${backupPath}`))
+    process.exitCode = 1
   }
+}
+
+/** Ask before overwriting a remote database. Protected environments must type their name. */
+async function confirmPush(
+  environment: string,
+  env: EnvironmentConfig,
+  target: string,
+  force?: boolean
+): Promise<boolean> {
+  if (env.protected) {
+    console.log(chalk.bold.red(`\n⚠️  ${environment} is protected. This overwrites ${target}.`))
+    const { typed } = await prompts({
+      type: 'text',
+      name: 'typed',
+      message: `Type "${environment}" to push:`,
+    })
+    return typed === environment
+  }
+
+  if (force) return true
+
+  console.log(chalk.bold.yellow(`\n⚠️  This overwrites ${target} with your local database.`))
+  const { confirmed } = await prompts({
+    type: 'confirm',
+    name: 'confirmed',
+    message: `Push to ${environment}? A backup is taken first.`,
+    initial: false,
+  })
+  return confirmed === true
 }
 
 async function loadSyncConfig(): Promise<SyncConfig | null> {

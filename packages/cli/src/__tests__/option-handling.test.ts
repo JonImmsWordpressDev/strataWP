@@ -168,19 +168,26 @@ describe('sync:db', () => {
 
   it('pull --no-url-replace restores without URL replacements', async () => {
     await syncDbPullCommand('production', { urlReplace: false })
-    expect(m.restoreFromSQL).toHaveBeenCalledWith(expect.any(String), { urlReplacements: [] })
+    expect(m.restoreFromSQL).toHaveBeenCalledWith(expect.any(String), {
+      urlReplacements: [],
+      atomic: true,
+    })
   })
 
   it('pull replaces URLs by default', async () => {
     await syncDbPullCommand('production', {})
     expect(m.restoreFromSQL).toHaveBeenCalledWith(expect.any(String), {
       urlReplacements: [{ from: 'http://remote.test', to: 'http://local.test' }],
+      atomic: true,
     })
   })
 
   it('push --no-url-replace restores without URL replacements', async () => {
     await syncDbPushCommand('production', { urlReplace: false, force: true })
-    expect(m.restoreFromSQL).toHaveBeenCalledWith(expect.any(String), { urlReplacements: [] })
+    expect(m.restoreFromSQL).toHaveBeenCalledWith(expect.any(String), {
+      urlReplacements: [],
+      atomic: true,
+    })
   })
 
   it('push --dry-run to production does not ask for confirmation', async () => {
