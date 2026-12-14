@@ -11,6 +11,32 @@ import path from 'path'
 import fs from 'fs-extra'
 import pLimit from 'p-limit'
 import { execa } from 'execa'
+import { HostKeyError, createHostVerifier } from '@stratawp/sync'
+import type { EnvironmentConfig } from '../utils/deploy-config'
+
+/**
+ * The ssh command rsync runs (-e). Host keys are always checked: the SSH
+ * connection made before rsync has already verified (or, with accept-new,
+ * recorded) the server's key in the same known_hosts file.
+ */
+export function rsyncSshCommand(
+  config: Pick<EnvironmentConfig, 'port' | 'privateKey' | 'knownHostsPath' | 'hostKeyChecking'>
+): string {
+  let command = `ssh -p ${config.port || 22}`
+
+  if (config.privateKey) {
+    const keyPath = config.privateKey.replace('~', process.env.HOME || '')
+    command += ` -i "${keyPath}"`
+  }
+
+  command += ` -o StrictHostKeyChecking=${config.hostKeyChecking === 'accept-new' ? 'accept-new' : 'yes'}`
+
+  if (config.knownHostsPath) {
+    command += ` -o UserKnownHostsFile="${config.knownHostsPath.replace('~', process.env.HOME || '')}"`
+  }
+
+  return command
+}
 
 export class SSHDeployer extends BaseDeployer {
   private ssh: NodeSSH
@@ -51,13 +77,27 @@ export class SSHDeployer extends BaseDeployer {
         }
       }
 
-      await this.ssh.connect(sshConfig)
+      const { hostVerifier, takeError } = createHostVerifier({
+        host: this.config.host,
+        port: this.config.port || 22,
+        knownHostsPath: this.config.knownHostsPath,
+        hostKeyChecking: this.config.hostKeyChecking,
+      })
+      sshConfig.hostVerifier = hostVerifier
+
+      try {
+        await this.ssh.connect(sshConfig)
+      } catch (error) {
+        // ssh2 only says "Host denied"; throw the reason and fingerprint instead.
+        throw takeError() ?? error
+      }
       this.isConnected = true
 
       // Check if rsync is available on remote
       await this.checkRsyncAvailability()
     } catch (error) {
       this.isConnected = false
+      if (error instanceof HostKeyError) throw error
       throw new Error(
         `Failed to connect to SSH server: ${error instanceof Error ? error.message : 'Unknown error'}`
       )
@@ -109,6 +149,8 @@ export class SSHDeployer extends BaseDeployer {
       await this.disconnect()
       return result.stdout.includes('exists') || result.code === 0
     } catch (error) {
+      // A host key problem needs the user's attention, not a generic "failed".
+      if (error instanceof HostKeyError) throw error
       return false
     }
   }
@@ -147,16 +189,7 @@ export class SSHDeployer extends BaseDeployer {
     // Get local base path (common parent directory of all files)
     const localBasePath = process.cwd()
 
-    // Build SSH command with proper key handling
-    let sshCommand = `ssh -p ${this.config.port || 22}`
-
-    // Include SSH key if configured
-    if (this.config.privateKey) {
-      const keyPath = this.config.privateKey.replace('~', process.env.HOME || '')
-      sshCommand += ` -i "${keyPath}"`
-    }
-
-    sshCommand += ' -o StrictHostKeyChecking=no'
+    const sshCommand = rsyncSshCommand(this.config)
 
     // Build rsync arguments
     const args: string[] = [

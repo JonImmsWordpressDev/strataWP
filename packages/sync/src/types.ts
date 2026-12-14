@@ -15,6 +15,8 @@ export interface SSHConfig {
   privateKey?: string
   password?: string
   passphrase?: string // Passphrase for encrypted private keys
+  knownHostsPath?: string // Defaults to ~/.ssh/known_hosts
+  hostKeyChecking?: 'yes' | 'accept-new' // Defaults to 'yes': unknown hosts are refused
 }
 
 export interface EnvironmentConfig {

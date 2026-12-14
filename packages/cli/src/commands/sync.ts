@@ -16,6 +16,8 @@ interface SSHConfig {
   user: string
   key?: string
   passphrase?: string
+  knownHostsPath?: string // Defaults to ~/.ssh/known_hosts
+  hostKeyChecking?: 'yes' | 'accept-new' // Defaults to 'yes': unknown hosts are refused
 }
 
 interface EnvironmentConfig {
@@ -140,6 +142,8 @@ export async function syncDbPullCommand(
           username: remoteEnv.ssh.user,
           privateKey: remoteEnv.ssh.key,
           passphrase,
+          knownHostsPath: remoteEnv.ssh.knownHostsPath,
+          hostKeyChecking: remoteEnv.ssh.hostKeyChecking,
         },
         wpPath: remoteEnv.wpPath,
         wpCliPath: remoteEnv.wpCliPath,

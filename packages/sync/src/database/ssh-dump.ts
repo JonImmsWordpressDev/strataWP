@@ -12,6 +12,7 @@ import * as fs from 'fs/promises'
 import * as path from 'path'
 import * as os from 'os'
 import type { SSHConfig, DumpOptions } from '../types.js'
+import { createHostVerifier } from '../ssh/known-hosts.js'
 
 export interface SSHDumpConfig {
   ssh: SSHConfig
@@ -58,7 +59,20 @@ export class SSHDatabaseDumper {
       }
     }
 
-    await this.ssh.connect(sshConfig)
+    const { hostVerifier, takeError } = createHostVerifier({
+      host: this.config.ssh.host,
+      port: this.config.ssh.port || 22,
+      knownHostsPath: this.config.ssh.knownHostsPath,
+      hostKeyChecking: this.config.ssh.hostKeyChecking,
+    })
+    sshConfig.hostVerifier = hostVerifier
+
+    try {
+      await this.ssh.connect(sshConfig)
+    } catch (error) {
+      // ssh2 only says "Host denied"; throw the reason and fingerprint instead.
+      throw takeError() ?? error
+    }
   }
 
   /**

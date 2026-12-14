@@ -3,4 +3,5 @@
 export * from './database/index.js'
 export * from './snapshots/index.js'
 export * from './diff/index.js'
+export * from './ssh/index.js'
 export * from './types.js'

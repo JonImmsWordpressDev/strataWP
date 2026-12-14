@@ -10,6 +10,7 @@ import SFTPClient from 'ssh2-sftp-client'
 import path from 'path'
 import fs from 'fs-extra'
 import pLimit from 'p-limit'
+import { HostKeyError, createHostVerifier } from '@stratawp/sync'
 
 export class FTPDeployer extends BaseDeployer {
   private ftpClient?: FTPClient
@@ -34,6 +35,7 @@ export class FTPDeployer extends BaseDeployer {
       this.isConnected = true
     } catch (error) {
       this.isConnected = false
+      if (error instanceof HostKeyError) throw error
       throw new Error(
         `Failed to connect to ${this.isSFTP ? 'SFTP' : 'FTP'} server: ${error instanceof Error ? error.message : 'Unknown error'}`
       )
@@ -75,7 +77,20 @@ export class FTPDeployer extends BaseDeployer {
       connectOptions.privateKey = await fs.readFile(keyPath)
     }
 
-    await this.sftpClient.connect(connectOptions)
+    const { hostVerifier, takeError } = createHostVerifier({
+      host: this.config.host,
+      port: this.config.port || 22,
+      knownHostsPath: this.config.knownHostsPath,
+      hostKeyChecking: this.config.hostKeyChecking,
+    })
+    connectOptions.hostVerifier = hostVerifier
+
+    try {
+      await this.sftpClient.connect(connectOptions)
+    } catch (error) {
+      // ssh2 only says "Host denied"; throw the reason and fingerprint instead.
+      throw takeError() ?? error
+    }
   }
 
   /**
@@ -105,6 +120,8 @@ export class FTPDeployer extends BaseDeployer {
       await this.disconnect()
       return true
     } catch (error) {
+      // A host key problem needs the user's attention, not a generic "failed".
+      if (error instanceof HostKeyError) throw error
       return false
     }
   }

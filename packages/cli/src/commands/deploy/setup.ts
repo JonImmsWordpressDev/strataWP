@@ -10,6 +10,7 @@ import { DeployConfigManager } from '../../utils/deploy-config'
 import { FTPDeployer } from '../../deployers/ftp'
 import { SSHDeployer } from '../../deployers/ssh'
 import type { EnvironmentConfig } from '../../utils/deploy-config'
+import { HostKeyError, trustHostKey } from '@stratawp/sync'
 
 export async function setupCommand() {
   console.log(chalk.cyan('\n🚀 Deployment Setup Wizard\n'))
@@ -325,32 +326,58 @@ export async function setupCommand() {
 
   // Test connection
   console.log(chalk.yellow('\n⏳ Testing connection...\n'))
-  const spinner = ora('Connecting to server').start()
 
-  try {
-    const deployer =
-      deploymentType === 'ssh' ? new SSHDeployer(envConfig) : new FTPDeployer(envConfig)
-    const testResult = await deployer.testConnection()
+  // At most one retry, after the user trusts an unknown SSH host key.
+  let trustedHostKey = false
+  for (;;) {
+    const spinner = ora('Connecting to server').start()
 
-    if (testResult) {
-      spinner.succeed(chalk.green('Connection successful!'))
-    } else {
+    try {
+      const deployer =
+        deploymentType === 'ssh' ? new SSHDeployer(envConfig) : new FTPDeployer(envConfig)
+      const testResult = await deployer.testConnection()
+
+      if (testResult) {
+        spinner.succeed(chalk.green('Connection successful!'))
+        break
+      }
       spinner.fail(chalk.red('Connection failed'))
-      const { saveAnyway } = await prompts({
-        type: 'confirm',
-        name: 'saveAnyway',
-        message: 'Save configuration anyway?',
-        initial: false,
-      })
+    } catch (error) {
+      if (error instanceof HostKeyError && error.reason === 'unknown' && !trustedHostKey) {
+        spinner.warn(chalk.yellow(`${error.host} is not a known SSH host yet`))
+        console.log(
+          chalk.white(
+            `\n  The server offered a ${error.keyType} key with fingerprint:\n  ${chalk.bold(error.fingerprint)}\n`
+          )
+        )
+        console.log(
+          chalk.white(
+            '  Check it against the fingerprint your host publishes before you trust it.\n'
+          )
+        )
+        const { trust } = await prompts({
+          type: 'confirm',
+          name: 'trust',
+          message: `Trust this host key and add it to ${error.knownHostsPath}?`,
+          initial: false,
+        })
 
-      if (!saveAnyway) {
-        console.log(chalk.red('\n✖ Setup cancelled\n'))
-        return
+        if (trust) {
+          trustHostKey(error.key, {
+            host: error.host,
+            port: error.port,
+            knownHostsPath: error.knownHostsPath,
+          })
+          trustedHostKey = true
+          continue
+        }
+      } else {
+        spinner.fail(chalk.red('Connection test failed'))
+        console.log(
+          chalk.red(`Error: ${error instanceof Error ? error.message : 'Unknown error'}\n`)
+        )
       }
     }
-  } catch (error) {
-    spinner.fail(chalk.red('Connection test failed'))
-    console.log(chalk.red(`Error: ${error instanceof Error ? error.message : 'Unknown error'}\n`))
 
     const { saveAnyway } = await prompts({
       type: 'confirm',
@@ -363,6 +390,7 @@ export async function setupCommand() {
       console.log(chalk.red('\n✖ Setup cancelled\n'))
       return
     }
+    break
   }
 
   // Save configuration
