@@ -8,6 +8,7 @@ import {
   hasLogoBesideTitle,
   unlockedTemplateBlocks,
 } from './test-utils/markup'
+import { shouldBundle } from './commands/bundle'
 
 /**
  * Pattern markup checks shared by the six themes (three examples and their
@@ -484,7 +485,9 @@ describe.each(THEME_DIRS)('$label pattern headers', ({ label, dir }) => {
 describe('packaging', () => {
   it('release zip and deploy ship styles/', () => {
     const release = read(path.join(repoRoot, '.github', 'workflows', 'release-theme.yml'))
-    expect(release).toContain('"${THEME_DIR}"/styles')
+    // The release zip is built by `stratawp bundle`, which includes styles/.
+    expect(release).toContain('bundle --no-build --zip')
+    expect(shouldBundle('styles/dark.json')).toBe(true)
     const deploy = read(path.join(repoRoot, 'packages', 'cli', 'src', 'utils', 'deploy-config.ts'))
     expect(deploy).toContain("'styles/**'")
   })

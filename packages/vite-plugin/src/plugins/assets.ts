@@ -60,8 +60,8 @@ export function strataWPAssets(options: AssetOptions = {}): Plugin {
           assetsDir: '',
           assetsInlineLimit: 0, // Don't inline assets
 
-          // Sourcemaps for debugging
-          sourcemap: true,
+          // No sourcemap setting here: Vite's default (off) keeps .map files
+          // out of production builds, and a theme can still set build.sourcemap.
         },
       }
     },

@@ -46,36 +46,14 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           sed -i "s/^Version: .*/Version: ${VERSION}/" style.css
 
-      - name: Package theme zip
+      - name: Bundle theme zip
+        working-directory: examples/basic-theme
+        # dist/ was built by "pnpm build" above. bundle copies only what
+        # WordPress needs (no src/, node_modules/ or .map files) into
+        # <out>/strata-basic/ and zips it as <out>/strata-basic.zip.
         run: |
-          THEME_DIR="examples/basic-theme"
-          ZIP_NAME="strata-basic.zip"
-
-          # Create a clean staging directory
-          mkdir -p /tmp/strata-basic
-
-          # Copy production files
-          cp -r "${THEME_DIR}"/dist /tmp/strata-basic/ 2>/dev/null || true
-          cp -r "${THEME_DIR}"/vendor /tmp/strata-basic/ 2>/dev/null || true
-          cp -r "${THEME_DIR}"/templates /tmp/strata-basic/ 2>/dev/null || true
-          cp -r "${THEME_DIR}"/parts /tmp/strata-basic/ 2>/dev/null || true
-          cp -r "${THEME_DIR}"/patterns /tmp/strata-basic/ 2>/dev/null || true
-          cp -r "${THEME_DIR}"/inc /tmp/strata-basic/ 2>/dev/null || true
-          cp -r "${THEME_DIR}"/assets /tmp/strata-basic/ 2>/dev/null || true
-          cp -r "${THEME_DIR}"/styles /tmp/strata-basic/ 2>/dev/null || true
-          cp -r "${THEME_DIR}"/languages /tmp/strata-basic/ 2>/dev/null || true
-
-          # Copy PHP files from theme root
-          cp "${THEME_DIR}"/*.php /tmp/strata-basic/ 2>/dev/null || true
-
-          # Copy required theme files
-          cp "${THEME_DIR}"/style.css /tmp/strata-basic/
-          cp "${THEME_DIR}"/theme.json /tmp/strata-basic/ 2>/dev/null || true
-          cp "${THEME_DIR}"/screenshot.png /tmp/strata-basic/ 2>/dev/null || true
-
-          # Create zip
-          cd /tmp
-          zip -r "${GITHUB_WORKSPACE}/${ZIP_NAME}" strata-basic/
+          node ../../packages/cli/dist/index.js bundle --no-build --zip --out "${RUNNER_TEMP}/bundle"
+          cp "${RUNNER_TEMP}/bundle/strata-basic.zip" "${GITHUB_WORKSPACE}/strata-basic.zip"
 
       - name: Attach zip to release
         uses: softprops/action-gh-release@v2
