@@ -55,9 +55,39 @@ Username: your-username
 Remote Path: /public_html/wp-content/themes/my-theme
 ```
 
-### FTP (Basic File Transfer)
+### FTP (FTPS by default)
 
-Standard FTP is less secure but widely supported. Use SFTP when possible.
+StrataWP connects to FTP servers over TLS (FTPS) unless you turn it off:
+
+- On port 21 (or any port but 990) it uses explicit TLS (`AUTH TLS`).
+- On port 990 it uses implicit TLS.
+- The server's certificate is verified.
+
+Most hosts support FTPS. Use SFTP when your host offers it.
+
+If a server supports neither FTPS nor SFTP, set `"secure": false` on the environment. `deploy:setup` asks about this. Plain FTP sends your password and files in plain text, and StrataWP warns on every connection.
+
+### SSH host keys (SFTP, SSH/rsync, database pulls)
+
+Every SSH connection checks the server's host key against `~/.ssh/known_hosts`, as OpenSSH does:
+
+- **Known key:** connects.
+- **Unknown host:** refused. The error shows the key's SHA256 fingerprint and the `ssh-keyscan` command to trust it. `deploy:setup` shows the fingerprint and offers to trust it for you. Check it against the fingerprint your host publishes first.
+- **Changed key:** always refused. This can mean someone is intercepting the connection, or the server was rebuilt. Confirm the new fingerprint with your host, then remove the old entry with `ssh-keygen -R <host>`.
+
+If you have connected to the server with `ssh` or `rsync` before, its key is already in `known_hosts`.
+
+Two optional settings per environment:
+
+```json
+{
+  "hostKeyChecking": "accept-new",
+  "knownHostsPath": "~/.ssh/known_hosts_deploy"
+}
+```
+
+- `"hostKeyChecking": "accept-new"` records a new host's key on first connect. Changed keys are still refused.
+- `"knownHostsPath"` reads a different known_hosts file.
 
 ### SSH/rsync (Recommended for VPS/Cloud)
 
@@ -374,6 +404,9 @@ stratawp --help
 - Verify your host, port, and credentials
 - Check if SFTP is enabled on your server
 - Try using port 21 for FTP or 22 for SFTP
+- **"Host key for … is not in known_hosts"**: see [SSH host keys](#ssh-host-keys-sftp-sshrsync-database-pulls). Confirm the fingerprint, then trust it.
+- **"Host key for … does not match"**: the server's key changed. Don't connect until your host confirms the new fingerprint.
+- **FTP fails since FTPS became the default**: switch to SFTP if your host offers it. Only as a last resort, set `"secure": false`.
 - Contact your hosting provider if issues persist
 
 ### Build Failed
