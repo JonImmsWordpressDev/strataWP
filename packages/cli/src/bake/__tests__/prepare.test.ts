@@ -126,6 +126,47 @@ describe('prepareBake', () => {
     )
   })
 
+  it('does not report a registration when theme.json already lists the entry as it is', async () => {
+    const themeJson = `{
+  "version": 3,
+  "templateParts": [{ "area": "uncategorized", "name": "sidebar", "title": "Sidebar" }],
+  "customTemplates": [{ "name": "landing", "title": "Landing" }]
+}
+`
+    const out = prepareBake(await input({ themeJson }))
+    expect(out.summary.find((s) => s.key === 'part:sidebar')?.registered).toBeUndefined()
+    expect(out.summary.find((s) => s.key === 'template:landing')?.registered).toBeUndefined()
+    expect(out.writes.map((w) => w.relPath)).not.toContain('theme.json')
+    expect(out.writes.map((w) => w.relPath)).toContain('parts/sidebar.html')
+  })
+
+  it('keeps extra fields of an entry theme.json already lists', async () => {
+    const themeJson = `{
+  "version": 3,
+  "templateParts": [],
+  "customTemplates": [{ "name": "landing", "title": "Landing", "postTypes": ["page"] }]
+}
+`
+    const out = prepareBake(await input({ themeJson }))
+    expect(out.summary.find((s) => s.key === 'template:landing')?.registered).toBeUndefined()
+    expect(JSON.parse(textOf(out.writes, 'theme.json')).customTemplates).toEqual([
+      { name: 'landing', title: 'Landing', postTypes: ['page'] },
+    ])
+  })
+
+  it('reports a registration when theme.json lists the entry with a different title', async () => {
+    const themeJson = `{
+  "version": 3,
+  "templateParts": [{ "area": "uncategorized", "name": "sidebar", "title": "Old title" }]
+}
+`
+    const out = prepareBake(await input({ themeJson }))
+    expect(out.summary.find((s) => s.key === 'part:sidebar')?.registered).toBe('templateParts')
+    expect(JSON.parse(textOf(out.writes, 'theme.json')).templateParts).toEqual([
+      { area: 'uncategorized', name: 'sidebar', title: 'Sidebar' },
+    ])
+  })
+
   it('without a theme.json: writes the files, never a theme.json, and notes what to add', async () => {
     const out = prepareBake(await input({ themeJson: null }))
     expect(out.writes.map((w) => w.relPath)).not.toContain('theme.json')
