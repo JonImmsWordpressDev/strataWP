@@ -98,6 +98,23 @@ export interface RestoreOptions {
   tables?: string[]
   urlReplacements?: UrlReplacement[]
   dryRun?: boolean
+  /**
+   * Load every table into a staging copy, then swap them all in with one
+   * RENAME TABLE. If anything fails before the swap, the staging copies are
+   * dropped and the live tables are untouched. Only accepts the statements a
+   * table dump contains (DROP/CREATE/ALTER TABLE, INSERT, SET, LOCK/UNLOCK).
+   */
+  atomic?: boolean
+}
+
+export interface RestoreResult {
+  /** Statements executed */
+  statements: number
+  /**
+   * Atomic restore only: retired copies of the old tables that could not be
+   * dropped after a successful swap. The restore itself succeeded.
+   */
+  leftoverTables: string[]
 }
 
 export interface SyncResult {

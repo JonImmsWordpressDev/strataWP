@@ -32,7 +32,29 @@ stratawp sync:db:push staging
 --tables=wp_posts,wp_postmeta   # Sync specific tables only
 --no-url-replace                # Skip automatic URL replacement
 --dry-run                       # Preview without making changes
---force                         # Skip confirmation for production
+--force                         # Skip the push confirmation (not for protected environments)
+```
+
+`sync:db:push` overwrites a remote database, so it:
+
+- asks before every push. `--force` skips the question, except for an environment with `"protected": true`, where you must type its name;
+- backs up the remote database to `.stratawp-snapshots/` first, and stops with nothing changed if the backup fails;
+- loads every table into a staging copy, then swaps them in with one `RENAME TABLE`. If anything fails before the swap, the staging copies are dropped and the remote is unchanged;
+- exits with code 1 whenever the push or pull does not complete, so scripts and CI can tell.
+
+`sync:db:pull` restores into your local database the same atomic way, after backing it up.
+
+```json
+{
+  "environments": {
+    "production": {
+      "name": "production",
+      "url": "https://example.com",
+      "protected": true,
+      "database": { "host": "…", "user": "…", "password": "…", "database": "…" }
+    }
+  }
+}
 ```
 
 ### Rollback Commands
