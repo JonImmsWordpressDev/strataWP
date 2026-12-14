@@ -46,7 +46,7 @@ export interface EnvironmentConfig {
   remoteName?: string // For git deployments
   branch?: string // For git deployments
   provider?: string // For managed hosting (wpengine, flywheel, etc.)
-  secure?: boolean // For FTP (use FTPS)
+  secure?: boolean // For FTP: FTPS (TLS) unless explicitly false; implicit TLS on port 990
   buildBefore: boolean
   commitBuiltAssets?: boolean // For git deployments
   database?: DatabaseConfig

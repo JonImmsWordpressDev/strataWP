@@ -12,6 +12,16 @@ import fs from 'fs-extra'
 import pLimit from 'p-limit'
 import { HostKeyError, createHostVerifier } from '@stratawp/sync'
 
+/**
+ * TLS mode for basic-ftp. FTPS is the default: explicit TLS (AUTH TLS) on any
+ * port, implicit TLS on 990. Plain FTP only when secure is explicitly false.
+ * The server certificate is verified (basic-ftp's default).
+ */
+export function ftpTlsMode(secure: boolean | undefined, port: number): boolean | 'implicit' {
+  if (secure === false) return false
+  return port === 990 ? 'implicit' : true
+}
+
 export class FTPDeployer extends BaseDeployer {
   private ftpClient?: FTPClient
   private sftpClient?: SFTPClient
@@ -49,13 +59,34 @@ export class FTPDeployer extends BaseDeployer {
     this.ftpClient = new FTPClient()
     this.ftpClient.ftp.verbose = false
 
-    await this.ftpClient.access({
-      host: this.config.host,
-      port: this.config.port || 21,
-      user: this.config.username,
-      password: this.config.password,
-      secure: this.config.secure || false,
-    })
+    const port = this.config.port || 21
+    const secure = ftpTlsMode(this.config.secure, port)
+
+    if (!secure) {
+      console.warn(
+        `⚠️  ${this.config.host}: plain FTP sends your password and files in plain text. ` +
+          'Use SFTP if your host offers it, or remove "secure": false to use FTPS.'
+      )
+    }
+
+    try {
+      await this.ftpClient.access({
+        host: this.config.host,
+        port,
+        user: this.config.username,
+        password: this.config.password,
+        secure,
+      })
+    } catch (error) {
+      if (!secure) throw error
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new Error(
+        `${reason}\n` +
+          'StrataWP connects to FTP servers over TLS (FTPS) by default. If this server does not support FTPS, ' +
+          'switch the environment to SFTP if your host offers it. Only if neither is available, set "secure": false ' +
+          'on the environment to send your password in plain text.'
+      )
+    }
   }
 
   /**

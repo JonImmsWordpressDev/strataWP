@@ -65,7 +65,7 @@ export async function setupCommand() {
       {
         title: 'FTP',
         value: 'ftp',
-        description: 'Standard file transfer - less secure',
+        description: 'FTP over TLS (FTPS) by default - use SFTP if your host offers it',
       },
       {
         title: 'SSH/rsync',
@@ -105,6 +105,26 @@ export async function setupCommand() {
     message: 'Port:',
     initial: deploymentType === 'sftp' || deploymentType === 'ssh' ? 22 : 21,
   })
+
+  // FTP: encrypt with TLS (FTPS) unless the user explicitly opts out
+  let secure: boolean | undefined
+  if (deploymentType === 'ftp') {
+    const { useFtps } = await prompts({
+      type: 'confirm',
+      name: 'useFtps',
+      message: 'Encrypt the connection with TLS (FTPS)? Most hosts support it.',
+      initial: true,
+    })
+    secure = useFtps !== false
+
+    if (!secure) {
+      console.log(
+        chalk.yellow(
+          '\n⚠️  Plain FTP sends your password and files in plain text. Use SFTP if your host offers it.\n'
+        )
+      )
+    }
+  }
 
   const { username } = await prompts({
     type: 'text',
@@ -309,6 +329,7 @@ export async function setupCommand() {
     remotePath,
     buildBefore,
     database: databaseConfig,
+    ...(secure === undefined ? {} : { secure }),
   }
 
   // Add SSH-specific config
