@@ -132,12 +132,16 @@ export class DeployConfigManager {
   }
 
   /**
-   * Save configuration to file
+   * Save configuration to file.
+   *
+   * Pass the raw configuration, as read from disk with its ${VAR} references
+   * intact — never the result of load(), which has secrets resolved from .env.
+   * The file is written readable by its owner only, because it may hold
+   * credentials the user chose to store in plain text.
    */
   async save(config: DeploymentConfig, useProjectConfig = false): Promise<void> {
     const targetPath = useProjectConfig ? this.projectConfigPath : this.configPath
-    await fs.ensureDir(path.dirname(targetPath))
-    await fs.writeJSON(targetPath, config, { spaces: 2 })
+    await this.writeConfigFile(targetPath, config)
   }
 
   /**
@@ -148,32 +152,54 @@ export class DeployConfigManager {
     envConfig: EnvironmentConfig,
     useProjectConfig = false
   ): Promise<void> {
-    let config = await this.load()
-
-    if (!config) {
-      // Create new config with defaults
-      config = {
-        version: '1.0',
-        environments: {},
-        defaults: this.getDefaultConfig(),
-      }
+    // Read the target file unresolved: load() would merge in the other file's
+    // environments and replace ${VAR} references with the secrets themselves.
+    const targetPath = useProjectConfig ? this.projectConfigPath : this.configPath
+    const config = (await this.readRawConfig(targetPath)) ?? {
+      version: '1.0',
+      environments: {},
+      defaults: this.getDefaultConfig(),
     }
 
     config.environments[environment] = envConfig
-    await this.save(config, useProjectConfig)
+    await this.writeConfigFile(targetPath, config)
   }
 
   /**
-   * Delete an environment configuration
+   * Delete an environment configuration from the file that holds it
    */
   async deleteEnvironment(environment: string): Promise<void> {
-    const config = await this.load()
-    if (!config) {
-      return
+    // Same lookup order as load(): the project file wins over the global one.
+    for (const configPath of [this.projectConfigPath, this.configPath]) {
+      const config = await this.readRawConfig(configPath)
+      if (config && environment in config.environments) {
+        delete config.environments[environment]
+        await this.writeConfigFile(configPath, config)
+        return
+      }
     }
+  }
 
-    delete config.environments[environment]
-    await this.save(config)
+  /**
+   * Read a config file exactly as stored, with ${VAR} references unresolved
+   */
+  private async readRawConfig(configPath: string): Promise<DeploymentConfig | null> {
+    if (!(await fs.pathExists(configPath))) {
+      return null
+    }
+    const config = (await fs.readJSON(configPath)) as DeploymentConfig
+    config.environments ??= {}
+    return config
+  }
+
+  /**
+   * Write a config file with owner-only permissions (0600)
+   */
+  private async writeConfigFile(configPath: string, config: DeploymentConfig): Promise<void> {
+    await fs.ensureDir(path.dirname(configPath))
+    await fs.writeJSON(configPath, config, { spaces: 2, mode: 0o600 })
+    // writeFile's mode only applies when it creates the file; tighten existing ones too.
+    await fs.chmod(configPath, 0o600)
   }
 
   /**
