@@ -15,6 +15,16 @@ This will guide you through creating a new WordPress theme with:
 - Block Theme (FSE) architecture
 - Modern tooling and best practices
 
+### Without prompts
+
+Every prompt has a flag. `--yes` accepts the defaults for the rest and skips the WordPress linking step, which suits CI:
+
+```bash
+npx create-stratawp my-theme --yes --template advanced --css vanilla --author "Ada Lovelace"
+```
+
+Run `npx create-stratawp --help` for every option.
+
 ## What's Inside
 
 This package is a thin wrapper that installs and runs [@stratawp/cli](https://www.npmjs.com/package/@stratawp/cli).

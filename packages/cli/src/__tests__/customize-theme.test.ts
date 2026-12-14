@@ -5,7 +5,8 @@ import os from 'os'
 import { fileURLToPath } from 'url'
 import stylelint from 'stylelint'
 import stylelintConfig from '@stratawp/stylelint-config'
-import { customizeTheme, type ThemeConfig } from '../customize-theme.js'
+import { execFileSync } from 'child_process'
+import { composerPackageName, customizeTheme, type ThemeConfig } from '../customize-theme.js'
 import { SKIP_DIRS } from '../utils/theme-tokens.js'
 
 /**
@@ -344,5 +345,101 @@ describe('advanced template companion plugin slug', () => {
     } finally {
       await fs.remove(parent)
     }
+  })
+})
+
+/**
+ * A theme scaffolded from the published CLI must boot without Composer
+ * (P0: every scaffolded theme fatal-errored on activation). The template's
+ * composer.json must not point back into the monorepo, and functions.php must
+ * load the core that ships in vendor/stratawp/core.
+ */
+describe.each(['basic', 'advanced', 'store'] as const)(
+  'customizeTheme composer.json and autoloading (%s)',
+  (template) => {
+    let parent: string
+    let themePath: string
+
+    const config: ThemeConfig = {
+      name: 'Acme Studio Theme',
+      slug: 'acme-studio',
+      description: 'Composer test theme',
+      author: 'Ada Lovelace',
+      template,
+      cssFramework: 'vanilla',
+      typescript: true,
+      testing: false,
+    }
+
+    beforeAll(async () => {
+      parent = await fs.mkdtemp(path.join(os.tmpdir(), 'stratawp-composer-'))
+      themePath = path.join(parent, config.slug)
+      await fs.copy(path.join(__dirname, '..', '..', 'templates', `${template}-theme`), themePath, {
+        filter: (src) => !src.split(path.sep).some((part) => SKIP_DIRS.has(part)),
+      })
+      await customizeTheme(themePath, config)
+    })
+
+    afterAll(async () => {
+      await fs.remove(parent)
+    })
+
+    it('names the package after the slug and never points into the monorepo', async () => {
+      const raw = await fs.readFile(path.join(themePath, 'composer.json'), 'utf-8')
+      expect(raw.match(/"require"\s*:/g)).toHaveLength(1)
+      const composer = JSON.parse(raw)
+      expect(composer.name).toBe('acme-studio/acme-studio')
+      expect(composer.description).toBe('Composer test theme')
+      expect(composer.repositories).toBeUndefined()
+      expect(composer.require).not.toHaveProperty('stratawp/core')
+      expect(raw).not.toContain('packages/core')
+    })
+
+    it('ships no lock file that pins a monorepo path', async () => {
+      expect(await fs.pathExists(path.join(themePath, 'composer.lock'))).toBe(false)
+    })
+
+    it('loads core without Composer and registers the PSR-4 namespace composer.json declares', async () => {
+      const functionsPhp = await fs.readFile(path.join(themePath, 'functions.php'), 'utf-8')
+      expect(functionsPhp).toContain("require_once __DIR__ . '/vendor/stratawp/core/autoload.php';")
+      expect(functionsPhp).not.toMatch(/^require_once __DIR__ \. '\/vendor\/autoload\.php';$/m)
+      const composer = await fs.readJson(path.join(themePath, 'composer.json'))
+      for (const prefix of Object.keys(composer.autoload['psr-4'])) {
+        expect(functionsPhp).toContain(
+          `stratawp_autoload_psr4( '${prefix.replace(/\\/g, '\\\\')}', __DIR__ . '/inc/' );`
+        )
+      }
+    })
+  }
+)
+
+describe('composerPackageName', () => {
+  it.each([
+    ['acme-studio', 'acme-studio/acme-studio'],
+    ['My_Theme', 'my_theme/my_theme'],
+    ['--x--', 'x/x'],
+    ['日本', 'theme/theme'],
+  ])('%j -> %j', (slug, expected) => {
+    expect(composerPackageName(slug)).toBe(expected)
+  })
+})
+
+describe('core autoload.php', () => {
+  const corePath = path.join(__dirname, '..', '..', '..', 'core')
+  const hasPhp = (() => {
+    try {
+      execFileSync('php', ['-v'], { stdio: 'ignore' })
+      return true
+    } catch {
+      return false
+    }
+  })()
+
+  it.skipIf(!hasPhp)('loads StrataWP classes with no Composer autoloader', () => {
+    const script = [
+      `require ${JSON.stringify(path.join(corePath, 'autoload.php'))};`,
+      "echo class_exists('StrataWP\\\\Theme') && interface_exists('StrataWP\\\\ComponentInterface') && class_exists('StrataWP\\\\Components\\\\Setup') ? 'ok' : 'missing';",
+    ].join(' ')
+    expect(execFileSync('php', ['-r', script], { encoding: 'utf-8' })).toBe('ok')
   })
 })

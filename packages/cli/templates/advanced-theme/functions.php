@@ -17,8 +17,15 @@ if ( version_compare( PHP_VERSION, '8.1', '<' ) ) {
 	);
 }
 
-// Load Composer autoloader
-require_once __DIR__ . '/vendor/autoload.php';
+// StrataWP core ships inside the theme at vendor/stratawp/core. Its own
+// autoloader needs no Composer, so a freshly scaffolded theme boots as is.
+require_once __DIR__ . '/vendor/stratawp/core/autoload.php';
+stratawp_autoload_psr4( 'StrataBasic\\', __DIR__ . '/inc/' );
+
+// Composer's autoloader, once you run `composer install`, adds any packages you require.
+if ( is_readable( __DIR__ . '/vendor/autoload.php' ) ) {
+	require_once __DIR__ . '/vendor/autoload.php';
+}
 
 use StrataWP\Theme;
 use StrataWP\Components\Setup;

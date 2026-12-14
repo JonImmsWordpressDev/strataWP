@@ -24,7 +24,9 @@ composer require stratawp/core
 <?php
 // functions.php
 
-require_once __DIR__ . '/vendor/autoload.php';
+// Composer-free: themes from the StrataWP CLI ship core in vendor/stratawp/core.
+// With core installed through Composer, require vendor/autoload.php instead.
+require_once __DIR__ . '/vendor/stratawp/core/autoload.php';
 
 use StrataWP\Theme;
 

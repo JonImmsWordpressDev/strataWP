@@ -18,6 +18,19 @@ export interface ThemeConfig {
   testing: boolean
 }
 
+/**
+ * Composer package name for a scaffolded theme: `<slug>/<slug>`, reduced to
+ * the characters Composer accepts (lowercase letters, digits, `-`, `_`, `.`).
+ */
+export function composerPackageName(slug: string): string {
+  const part =
+    slug
+      .toLowerCase()
+      .replace(/[^a-z0-9_.-]+/g, '-')
+      .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '') || 'theme'
+  return `${part}/${part}`
+}
+
 export async function customizeTheme(themePath: string, config: ThemeConfig) {
   // Stamp the user's slug over the template's canonical token everywhere —
   // text domains, pattern slugs, block namespaces, PHP function prefixes.
@@ -104,6 +117,25 @@ export async function customizeTheme(themePath: string, config: ThemeConfig) {
     }
 
     await fs.writeJson(packageJsonPath, packageJson, { spaces: 2 })
+  }
+
+  // Update composer.json. The theme ships StrataWP core in
+  // vendor/stratawp/core and loads it without Composer, so composer.json only
+  // names the theme. A path repository or a stratawp/core requirement would
+  // point back into the StrataWP monorepo and break `composer install`.
+  const composerJsonPath = path.join(themePath, 'composer.json')
+  if (await fs.pathExists(composerJsonPath)) {
+    const composerJson = await fs.readJson(composerJsonPath)
+    composerJson.name = composerPackageName(config.slug)
+    composerJson.description = config.description
+    if (Array.isArray(composerJson.repositories)) {
+      composerJson.repositories = composerJson.repositories.filter(
+        (repo: { type?: string }) => repo?.type !== 'path'
+      )
+      if (composerJson.repositories.length === 0) delete composerJson.repositories
+    }
+    if (composerJson.require) delete composerJson.require['stratawp/core']
+    await fs.writeJson(composerJsonPath, composerJson, { spaces: 2 })
   }
 
   // Update README.md
