@@ -84,6 +84,29 @@ function listedCustomTemplate(themeJson: string | null, slug: string): boolean {
 }
 
 /**
+ * True when theme.json's `key` list already has an entry with every field of `entry`
+ * (extra fields, such as a template's `postTypes`, are allowed).
+ */
+function listsEntry(
+  themeJson: string,
+  key: 'templateParts' | 'customTemplates',
+  entry: Record<string, string>
+): boolean {
+  const list = parseThemeJson(themeJson)[key]
+  return (
+    Array.isArray(list) &&
+    list.some(
+      (e) =>
+        e !== null &&
+        typeof e === 'object' &&
+        Object.entries(entry).every(
+          ([field, value]) => (e as Record<string, unknown>)[field] === value
+        )
+    )
+  )
+}
+
+/**
  * Turns the user's decisions into the exact file writes, the updated manifest and a summary.
  * Pure: it reads nothing and writes nothing. Writes go font files first, then templates and
  * parts, then theme.json, then the manifest.
@@ -169,8 +192,11 @@ export function prepareBake(input: BakeInput): BakeOutput {
             if (themeJson === null) {
               entry.note = `theme.json not found: add ${JSON.stringify(entryJson)} to its templateParts`
             } else {
-              themeJson = registerTemplatePart(themeJson, entryJson)
-              entry.registered = 'templateParts'
+              // Already listed as it is: leave theme.json alone and report nothing.
+              if (!listsEntry(themeJson, 'templateParts', entryJson)) {
+                themeJson = registerTemplatePart(themeJson, entryJson)
+                entry.registered = 'templateParts'
+              }
             }
           } else if (
             !item.plugin &&
@@ -179,8 +205,10 @@ export function prepareBake(input: BakeInput): BakeOutput {
             if (themeJson === null) {
               entry.note = `theme.json not found: add ${JSON.stringify({ name: slug, title })} to its customTemplates`
             } else {
-              themeJson = registerCustomTemplate(themeJson, { name: slug, title })
-              entry.registered = 'customTemplates'
+              if (!listsEntry(themeJson, 'customTemplates', { name: slug, title })) {
+                themeJson = registerCustomTemplate(themeJson, { name: slug, title })
+                entry.registered = 'customTemplates'
+              }
             }
           }
         } catch (err) {
