@@ -6,6 +6,7 @@ import fs from 'fs-extra'
 import path from 'path'
 import os from 'os'
 import { config as loadEnv } from 'dotenv'
+import type { HostKeyChecking } from '@stratawp/sync'
 
 export interface DatabaseConfig {
   enabled: boolean
@@ -56,6 +57,8 @@ export interface EnvironmentConfig {
   localWpCli?: string
   wpCli?: string // For local environments: WP-CLI command line, split on whitespace
   wpPath?: string // Passed to WP-CLI as --path=
+  knownHostsPath?: string // SSH/SFTP: defaults to ~/.ssh/known_hosts
+  hostKeyChecking?: HostKeyChecking // SSH/SFTP: 'yes' (default) refuses unknown hosts; 'accept-new' records them on first connect
 }
 
 export interface DefaultsConfig {
