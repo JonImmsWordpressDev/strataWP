@@ -162,4 +162,132 @@ final class AssetsTest extends TestCase {
         $assets->initialize();
         $this->addToAssertionCount(1);
     }
+
+    private function stubThemePaths(): void {
+        Functions\when('get_template_directory_uri')->justReturn('https://example.test/t');
+        // '/srv/t/dist/...' does not exist, so entry_version() falls back to '1.0.0'.
+        Functions\when('get_template_directory')->justReturn('/srv/t');
+        Functions\when('wp_style_add_data')->justReturn(true);
+    }
+
+    public function test_main_entry_enqueued_as_script_module(): void {
+        $this->stubThemePaths();
+        $assets = new FakeManifestAssets();
+        $assets->fakeManifest = array(
+            'src/js/main.ts' => array('file' => 'js/main.ABC.js', 'isEntry' => true),
+        );
+
+        Functions\expect('wp_enqueue_script_module')->once()
+            ->with('stratawp-main', 'https://example.test/t/dist/js/main.ABC.js', array(), '1.0.0');
+        Functions\expect('wp_enqueue_script')->never();
+        Functions\expect('wp_register_script_module')->never();
+
+        $assets->enqueue_assets();
+        $this->addToAssertionCount(1);
+    }
+
+    public function test_main_entry_imports_registered_as_module_dependencies(): void {
+        $this->stubThemePaths();
+        $assets = new FakeManifestAssets();
+        $assets->fakeManifest = array(
+            '_vendor.V1.js'   => array(
+                'file'    => 'js/vendor.V1.js',
+                'imports' => array('_wordpress.W1.js'),
+                'css'     => array('css/vendor.VC.css'),
+            ),
+            '_wordpress.W1.js' => array('file' => 'js/wordpress.W1.js'),
+            '_shared.S1.js'    => array('file' => 'js/shared.S1.js', 'imports' => array('_wordpress.W1.js')),
+            'src/js/main.ts'   => array(
+                'file'           => 'js/main.ABC.js',
+                'isEntry'        => true,
+                'imports'        => array('_vendor.V1.js', '_shared.S1.js', '_missing.js'),
+                'dynamicImports' => array('src/js/lazy.ts'),
+                'css'            => array('css/main.DEF.css'),
+            ),
+            'src/js/lazy.ts'   => array('file' => 'js/lazy.L1.js', 'isDynamicEntry' => true),
+        );
+
+        $registered = array();
+        Functions\when('wp_register_script_module')->alias(
+            function (string $id, string $src, array $deps, $version) use (&$registered): void {
+                $registered[] = array($id, $src, $deps, $version);
+            }
+        );
+        Functions\expect('wp_enqueue_script_module')->once()->with(
+            'stratawp-main',
+            'https://example.test/t/dist/js/main.ABC.js',
+            array(
+                array('id' => 'stratawp-chunk-js/vendor.V1.js'),
+                array('id' => 'stratawp-chunk-js/shared.S1.js'),
+            ),
+            '1.0.0'
+        );
+        $styles = array();
+        Functions\when('wp_enqueue_style')->alias(
+            function (string $handle, string $src) use (&$styles): void {
+                $styles[$handle] = $src;
+            }
+        );
+
+        $assets->enqueue_assets();
+
+        // Depth first, each chunk once; the dynamic import is left to Vite's runtime loader.
+        $this->assertSame(
+            array(
+                array('stratawp-chunk-js/wordpress.W1.js', 'https://example.test/t/dist/js/wordpress.W1.js', array(), '1.0.0'),
+                array(
+                    'stratawp-chunk-js/vendor.V1.js',
+                    'https://example.test/t/dist/js/vendor.V1.js',
+                    array(array('id' => 'stratawp-chunk-js/wordpress.W1.js')),
+                    '1.0.0',
+                ),
+                array(
+                    'stratawp-chunk-js/shared.S1.js',
+                    'https://example.test/t/dist/js/shared.S1.js',
+                    array(array('id' => 'stratawp-chunk-js/wordpress.W1.js')),
+                    '1.0.0',
+                ),
+            ),
+            $registered
+        );
+        $this->assertSame(
+            array(
+                'stratawp-chunk-js/vendor.V1.js-0' => 'https://example.test/t/dist/css/vendor.VC.css',
+                'stratawp-main-0'                  => 'https://example.test/t/dist/css/main.DEF.css',
+            ),
+            $styles
+        );
+    }
+
+    public function test_main_entry_import_cycle_registers_each_chunk_once(): void {
+        $this->stubThemePaths();
+        $assets = new FakeManifestAssets();
+        $assets->fakeManifest = array(
+            '_a.js'          => array('file' => 'js/a.js', 'imports' => array('_b.js')),
+            '_b.js'          => array('file' => 'js/b.js', 'imports' => array('_a.js')),
+            'src/js/main.ts' => array('file' => 'js/main.ABC.js', 'imports' => array('_a.js')),
+        );
+
+        Functions\expect('wp_register_script_module')->twice();
+        Functions\expect('wp_enqueue_script_module')->once();
+
+        $assets->enqueue_assets();
+        $this->addToAssertionCount(1);
+    }
+
+    public function test_main_entry_classic_wordpress_dependencies_enqueued_as_scripts(): void {
+        $this->stubThemePaths();
+        $assets = new FakeManifestAssets();
+        $assets->fakeManifest = array(
+            'src/js/main.ts' => array('file' => 'js/main.ABC.js', 'dependencies' => array('wp-element', 'wp-i18n')),
+        );
+
+        Functions\expect('wp_enqueue_script')->once()->with('wp-element');
+        Functions\expect('wp_enqueue_script')->once()->with('wp-i18n');
+        Functions\expect('wp_enqueue_script_module')->once()
+            ->with('stratawp-main', 'https://example.test/t/dist/js/main.ABC.js', array(), '1.0.0');
+
+        $assets->enqueue_assets();
+        $this->addToAssertionCount(1);
+    }
 }

@@ -88,7 +88,7 @@ class Assets implements ComponentInterface {
 
 		// Enqueue main theme script
 		if ( isset( $manifest['src/js/main.ts'] ) ) {
-			$this->enqueue_from_manifest( 'stratawp-main', 'src/js/main.ts' );
+			$this->enqueue_module_from_manifest( 'stratawp-main', 'src/js/main.ts' );
 		}
 
 		// Enqueue main theme styles
@@ -161,6 +161,92 @@ class Assets implements ComponentInterface {
 		// so the compiled stylesheet actually loads (it is not a separate
 		// manifest key).
 		$this->enqueue_entry_css( $handle, $entry, $version );
+	}
+
+	/**
+	 * Enqueue a script entry from the manifest as a script module
+	 *
+	 * Vite builds entries as ES modules: once an entry imports a package or
+	 * uses import(), the built file has import statements and only runs as
+	 * type="module". Each chunk in the entry's `imports` is registered as a
+	 * module dependency, so WordPress prints modulepreload links for it.
+	 * Dynamic imports are loaded at runtime by Vite's own preload helper.
+	 *
+	 * @param string $id  Script module ID.
+	 * @param string $src Source path in manifest.
+	 */
+	protected function enqueue_module_from_manifest( string $id, string $src ): void {
+		$manifest = $this->get_manifest();
+
+		if ( ! isset( $manifest[ $src ] ) ) {
+			return;
+		}
+
+		$entry   = $manifest[ $src ];
+		$url     = get_template_directory_uri() . '/dist/' . $entry['file'];
+		$version = $this->entry_version( $entry );
+
+		// Classic WordPress handles (wp-element and so on) cannot be module
+		// dependencies. Enqueue them as scripts so their globals exist before
+		// the deferred module runs.
+		foreach ( $entry['dependencies'] ?? array() as $handle ) {
+			wp_enqueue_script( $handle );
+		}
+
+		$seen = array();
+		$deps = $this->register_module_imports( $entry, $seen );
+
+		wp_enqueue_script_module( $id, $url, $deps, $version );
+
+		$this->enqueue_entry_css( $id, $entry, $version );
+	}
+
+	/**
+	 * Register the chunks a manifest entry imports as script modules
+	 *
+	 * Chunks are registered depth first, so a chunk's own imports exist
+	 * before it. Each chunk is registered once, even when imported by
+	 * several chunks or in a cycle. Vite lists CSS imported by a shared
+	 * chunk (an npm package's stylesheet, say) on that chunk, not on the
+	 * entry, so it is enqueued here.
+	 *
+	 * @param array               $entry Manifest entry.
+	 * @param array<string, true> $seen  Manifest keys already registered (by reference).
+	 * @return array<int, array{id: string}> The entry's direct imports, as module dependencies.
+	 */
+	protected function register_module_imports( array $entry, array &$seen ): array {
+		$manifest = $this->get_manifest();
+		$ids      = array();
+
+		foreach ( $entry['imports'] ?? array() as $key ) {
+			if ( ! isset( $manifest[ $key ]['file'] ) ) {
+				continue;
+			}
+
+			$chunk = $manifest[ $key ];
+			$id    = 'stratawp-chunk-' . $chunk['file'];
+			$ids[] = array( 'id' => $id );
+
+			if ( isset( $seen[ $key ] ) ) {
+				continue;
+			}
+			$seen[ $key ] = true;
+
+			$chunk_deps = $this->register_module_imports( $chunk, $seen );
+
+			$version = $this->entry_version( $chunk );
+
+			wp_register_script_module(
+				$id,
+				get_template_directory_uri() . '/dist/' . $chunk['file'],
+				$chunk_deps,
+				$version
+			);
+
+			$this->enqueue_entry_css( $id, $chunk, $version );
+		}
+
+		return $ids;
 	}
 
 	/**

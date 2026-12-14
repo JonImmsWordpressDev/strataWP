@@ -134,7 +134,7 @@ function strata_advanced_maybe_dequeue_assets(): void {
 	if ( strata_advanced_is_vite_running() ) {
 		// Dequeue compiled assets since Vite will serve them
 		wp_dequeue_style( 'stratawp-styles' );
-		wp_dequeue_script( 'stratawp-main' );
+		wp_dequeue_script_module( 'stratawp-main' );
 	}
 }
 
