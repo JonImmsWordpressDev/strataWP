@@ -1,6 +1,7 @@
 import { Command } from 'commander'
 import { devCommand } from './commands/dev'
 import { buildCommand } from './commands/build'
+import { bundleCommand } from './commands/bundle'
 import { blockCommand } from './commands/block'
 import { componentCommand } from './commands/component'
 import { testCommand } from './commands/test'
@@ -57,6 +58,15 @@ export function createProgram(): Command {
     .description('Build theme for production')
     .option('--analyze', 'Analyze bundle size')
     .action(buildCommand)
+
+  // Production bundle (deployable theme folder, manifest, optional zip)
+  program
+    .command('bundle')
+    .description('Build and copy only the files WordPress needs into a deployable theme folder')
+    .option('-o, --out <dir>', 'Output directory', 'bundle')
+    .option('--zip', 'Also write <slug>.zip')
+    .option('--no-build', 'Skip the production build')
+    .action(bundleCommand)
 
   // Generate block
   program

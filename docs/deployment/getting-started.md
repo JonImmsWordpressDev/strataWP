@@ -132,6 +132,23 @@ Coming soon. Perfect for WP Engine, Flywheel, and other managed hosts with Git d
 
 You can customize what gets deployed using a `.deployignore` file (similar to `.gitignore`).
 
+### Bundling a Theme (`stratawp bundle`)
+
+To get a deployable copy of the theme without a server connection (a zip for a host's theme uploader, a GitHub release asset, or a folder to rsync yourself), run from the theme folder:
+
+```bash
+stratawp bundle                 # pnpm build, then copy to bundle/<slug>/
+stratawp bundle --zip           # also write bundle/<slug>.zip
+stratawp bundle --out release   # output somewhere else
+stratawp bundle --no-build      # reuse the dist/ you already built
+```
+
+The slug is the `Text Domain` in `style.css` (the folder name when there is none). The bundle holds only what WordPress needs: `style.css`, `theme.json`, root `*.php` files, `screenshot.*`, `readme.txt`, `inc/`, `templates/`, `parts/`, `patterns/`, `styles/`, `assets/`, `languages/`, `dist/` (with `dist/.vite/manifest.json`, without `*.map` files), and `vendor/stratawp/core` (its `src/` and the Composer-free `autoload.php`). It never includes `src/`, `node_modules/`, tests, build configs or dotfiles. Other Composer packages in `vendor/` are not bundled, and the command warns when it finds any.
+
+Next to the theme folder it writes `bundle-manifest.json`, listing every bundled file with its size and SHA-256, so you can check what shipped. Add `bundle/` to your `.gitignore`.
+
+Production builds no longer write source maps: `@stratawp/vite-plugin` leaves `build.sourcemap` at Vite's default (off). Set `build.sourcemap` in `vite.config.ts` if you want them.
+
 ## Environment Variables (Recommended)
 
 For security, store credentials in environment variables rather than config files:
