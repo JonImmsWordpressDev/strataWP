@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatPlanText } from '../format'
+import { countPlanStatuses, formatPlanComment, formatPlanText, planCommentMarker } from '../format'
 import type { BakePlan } from '../plan'
 
 const plan: BakePlan = {
@@ -184,5 +184,88 @@ describe('formatPlanText', () => {
     expect(plain).not.toContain('style variation')
     expect(plain).not.toContain('Fonts to copy')
     expect(plain).not.toContain('Unused installed fonts')
+  })
+})
+
+describe('formatPlanComment', () => {
+  it('starts with the marker and lists conflicts first, then items to bake', () => {
+    const text = formatPlanComment(plan)
+    expect(text.split('\n')[0]).toBe('<!-- stratawp-bake-plan:production:example-theme -->')
+    expect(text).toContain('### Site Editor drift: `production`')
+    expect(text).toContain('Theme `example-theme` on https://example.com (WordPress 6.7.1).')
+    expect(text).toContain(
+      '**2 item(s) differ from the theme:** 1 conflict, 1 needs bake. 1 in step.'
+    )
+    const conflictRow = '| `templates/archive.html` | **conflict** | both changed since last bake |'
+    const bakeRow =
+      '| `parts/sidebar.html` | needs bake | database changed since last bake, 1 site-specific reference(s) |'
+    expect(text).toContain(conflictRow)
+    expect(text).toContain(bakeRow)
+    expect(text.indexOf(conflictRow)).toBeLessThan(text.indexOf(bakeRow))
+    expect(text).not.toContain('templates/home.html')
+    expect(text).toContain('`stratawp bake production`')
+  })
+
+  it('says there is no drift when every item is in step', () => {
+    const inStep = plan.items.filter((i) => i.classification.status === 'in-step')
+    const text = formatPlanComment({ ...plan, items: inStep, driftCount: 0 })
+    expect(text).toContain('No drift: the Site Editor matches the theme files (1 in step).')
+    expect(text).not.toContain('| File |')
+    expect(text).not.toContain('stratawp bake production')
+  })
+
+  it('marks suggested items and lists notes, fonts and warnings', () => {
+    const [first, ...rest] = plan.items
+    const text = formatPlanComment({
+      ...plan,
+      items: [
+        {
+          ...first,
+          classification: { ...first.classification, basis: 'first-contact', suggested: true },
+        },
+        ...rest,
+      ],
+      notBaked: [{ kind: 'synced-pattern', title: 'Call to action' }],
+      openMenus: [{ id: 6, title: 'Main menu', inlinedInto: ['parts/header.html'] }],
+      openFlags: [
+        {
+          key: 'part:footer',
+          file: 'parts/footer.html',
+          kind: 'image',
+          line: 4,
+          detail: 'image 9',
+        },
+      ],
+      fonts: { needed: ['assets/fonts/inter-400.woff2'], unused: [] },
+      warnings: ['git is not available'],
+    })
+    expect(text).toContain('database changed since last bake (suggested), 1 site-specific')
+    expect(text).toContain('- Synced pattern "Call to action" is not baked.')
+    expect(text).toContain('- Menu 6 "Main menu" was edited since it was inlined.')
+    expect(text).toContain('- Open flag in `parts/footer.html` line 4: image image 9')
+    expect(text).toContain('- 1 font file(s) to copy into the theme.')
+    expect(text).toContain('- Warning: git is not available')
+  })
+
+  it('keeps site text from breaking the table', () => {
+    const text = formatPlanComment({
+      ...plan,
+      items: [
+        {
+          ...plan.items[0],
+          file: 'parts/a|b.html',
+          classification: { ...plan.items[0].classification, reason: 'line one\nline `two`' },
+          references: [],
+        },
+      ],
+    })
+    expect(text).toContain("| `parts/a\\|b.html` | needs bake | line one line 'two' |")
+  })
+
+  it('counts statuses and builds the marker', () => {
+    expect(countPlanStatuses(plan)).toEqual({ bake: 1, conflict: 1, 'in-step': 1 })
+    expect(planCommentMarker('staging', 'my-theme')).toBe(
+      '<!-- stratawp-bake-plan:staging:my-theme -->'
+    )
   })
 })
