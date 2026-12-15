@@ -9,6 +9,7 @@ import { partCommand } from './commands/part'
 import { themeReviewCommand } from './commands/theme-review'
 import { screenshotsCommand } from './commands/screenshots'
 import { criticalCommand } from './commands/critical'
+import { doctorCommand } from './commands/doctor'
 import { designSystemCommand } from './commands/design-system'
 import { startCommand as explorerStartCommand } from '@stratawp/explorer'
 import { setupCommand as deploySetupCommand } from './commands/deploy/setup'
@@ -115,6 +116,12 @@ export function createProgram(): Command {
     .option('--strict', 'Fail on warnings as well as errors')
     .option('--type <type>', 'Override the detected theme type: block | classic | hybrid')
     .action(themeReviewCommand)
+
+  program
+    .command('doctor')
+    .description('Check this theme directory and its tooling for setup problems')
+    .option('--json', 'Print the results as JSON')
+    .action((options: { json?: boolean }) => doctorCommand(options))
 
   program
     .command('screenshots')

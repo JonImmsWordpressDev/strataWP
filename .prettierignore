@@ -12,3 +12,4 @@ coverage
 docs/superpowers
 # Vendored JSON schemas — pinned upstream files; keep original tab-indented style
 packages/vite-plugin/schemas
+packages/cli/schemas

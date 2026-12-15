@@ -15,9 +15,11 @@ const handlers = vi.hoisted(() => ({
   bakeClear: vi.fn(),
   explorer: vi.fn(),
   rollback: vi.fn(),
+  doctor: vi.fn(),
 }))
 
 vi.mock('@stratawp/explorer', () => ({ startCommand: handlers.explorer }))
+vi.mock('../commands/doctor', () => ({ doctorCommand: handlers.doctor }))
 vi.mock('../commands/deploy/index', () => ({
   deployCommand: handlers.deploy,
   listCommand: vi.fn(),
@@ -193,6 +195,11 @@ describe('parsed option shape', () => {
     })
     expect(help).toContain('-H, --host <host>')
     expect(handlers.explorer).toHaveBeenCalledTimes(1)
+  })
+
+  it('doctor: passes only the options, so the real environment is used', async () => {
+    await run('doctor', '--json')
+    expect(handlers.doctor).toHaveBeenCalledWith({ json: true })
   })
 
   it('has no placeholder test command', () => {

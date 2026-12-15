@@ -47,6 +47,7 @@
   "files": [
     "dist",
     "templates",
+    "schemas",
     "!templates/**/node_modules",
     "!templates/**/dist",
     "!templates/**/.turbo"
@@ -65,6 +66,7 @@
     "@stratawp/sync": "workspace:^",
     "@stratawp/theme-review": "workspace:^",
     "adm-zip": "^0.6.1",
+    "ajv": "^8.17.1",
     "basic-ftp": "^6.2.6",
     "beasties": "^0.1.0",
     "chalk": "^5.3.0",
