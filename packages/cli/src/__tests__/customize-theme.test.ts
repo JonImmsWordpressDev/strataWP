@@ -49,8 +49,6 @@ describe('customizeTheme', () => {
     author: 'Test',
     template: 'basic',
     cssFramework: 'unocss',
-    typescript: true,
-    testing: false,
   }
 
   beforeAll(async () => {
@@ -152,8 +150,6 @@ describe.each(['basic', 'advanced', 'store'] as const)(
       author: 'Ada Lovelace',
       template,
       cssFramework: 'vanilla',
-      typescript: true,
-      testing: false,
     }
 
     beforeAll(async () => {
@@ -208,8 +204,6 @@ describe('customizeTheme without a readme.txt', () => {
           author: 'a',
           template: 'minimal',
           cssFramework: 'vanilla',
-          typescript: true,
-          testing: false,
         })
       ).resolves.toBeUndefined()
     } finally {
@@ -237,8 +231,6 @@ async function scaffold(template: (typeof TEMPLATES)[number], overrides: Partial
     author: 'Zoë Ünal-Smith',
     template,
     cssFramework: 'vanilla',
-    typescript: true,
-    testing: false,
     ...overrides,
   })
   return { parent, themePath }
@@ -367,8 +359,6 @@ describe.each(['basic', 'advanced', 'store'] as const)(
       author: 'Ada Lovelace',
       template,
       cssFramework: 'vanilla',
-      typescript: true,
-      testing: false,
     }
 
     beforeAll(async () => {

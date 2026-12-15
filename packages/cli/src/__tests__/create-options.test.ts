@@ -23,13 +23,11 @@ describe('parseCreateArgs', () => {
       '--author',
       'Ada',
       '--site-type',
-      'headless',
+      'standard',
       '--template',
-      'advanced',
+      'minimal',
       '--css',
       'vanilla',
-      '--no-typescript',
-      '--no-testing',
       '--skip-install',
     ])
     expect(options).toEqual({
@@ -41,11 +39,9 @@ describe('parseCreateArgs', () => {
         slug: 'acme',
         description: 'Desc',
         author: 'Ada',
-        siteType: 'headless',
-        template: 'advanced',
+        siteType: 'standard',
+        template: 'minimal',
         cssFramework: 'vanilla',
-        typescript: false,
-        testing: false,
       },
     })
   })
@@ -57,6 +53,10 @@ describe('parseCreateArgs', () => {
   it.each([
     [['--template', 'fancy'], /--template must be one of/],
     [['--css', 'bootstrap'], /--css must be one of/],
+    [['--css', 'panda'], /--css must be one of/],
+    [['--template', 'basic', '--css', 'tailwind'], /only to the minimal template/],
+    [['--no-typescript'], /Unknown option/],
+    [['--no-testing'], /Unknown option/],
     [['--site-type', 'spa'], /--site-type must be one of/],
     [['Bad Slug'], /URL-friendly/],
     [['one', 'two'], /at most one theme slug/],
@@ -75,6 +75,13 @@ describe('withDefaults', () => {
 
   it('derives the slug from a given name', () => {
     expect(withDefaults({ name: 'Studio Theme' }).slug).toBe('studio-theme')
+  })
+
+  it('refuses --css unless the template is minimal', () => {
+    expect(() => withDefaults({ cssFramework: 'tailwind' })).toThrow(/minimal template/)
+    expect(withDefaults({ template: 'minimal', cssFramework: 'tailwind' }).cssFramework).toBe(
+      'tailwind'
+    )
   })
 
   it('refuses a name that makes an invalid slug', () => {

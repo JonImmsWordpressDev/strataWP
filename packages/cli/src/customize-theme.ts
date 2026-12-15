@@ -13,9 +13,8 @@ export interface ThemeConfig {
   /** Standard theme, or the theme as a CMS for a decoupled frontend. Defaults to standard. */
   siteType?: SiteType
   template: 'basic' | 'advanced' | 'store' | 'minimal'
-  cssFramework: 'vanilla' | 'tailwind' | 'unocss' | 'panda'
-  typescript: boolean
-  testing: boolean
+  /** Only the minimal template uses this; the bundled templates ship their own styles. */
+  cssFramework: 'vanilla' | 'tailwind' | 'unocss'
 }
 
 /**

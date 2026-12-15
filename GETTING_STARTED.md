@@ -102,9 +102,7 @@ The fastest and easiest way to get started:
      - **Advanced Theme** - Advanced layouts and custom blocks; works with a companion plugin for portfolio, team, testimonial and case-study content
      - **Store Theme** - WooCommerce ready with product blocks
      - **Minimal** - Start from scratch
-   - **CSS framework** - Choose vanilla, Tailwind, UnoCSS, or Panda
-   - **TypeScript** - Enable/disable
-   - **Testing** - Optional setup
+   - **CSS framework** (Minimal template only) - Choose vanilla, Tailwind or UnoCSS
    - ✨ **WordPress linking** - Automatically detects your installations!
    - **Companion plugin** (Advanced template only) - After linking, you are asked whether to copy the `strata-advanced-content` plugin into the site
 
@@ -315,9 +313,6 @@ Let's create your first StrataWP theme from scratch!
    - **Description**: Your theme description
    - **Author**: Your name
    - **Template**: Choose **"Basic Theme"** (recommended for beginners)
-   - **CSS Framework**: Choose "vanilla" for now (you can try others later)
-   - **TypeScript**: Yes (recommended)
-   - **Testing**: No (for now)
    - **Link to WordPress**: Yes (it will show you detected sites to choose from)
 
    The CLI will copy the Basic Theme from bundled templates and customize it with your details!

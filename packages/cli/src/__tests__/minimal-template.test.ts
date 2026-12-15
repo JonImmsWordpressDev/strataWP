@@ -76,7 +76,6 @@ describe('minimal template package.json', () => {
     description: 'A theme',
     author: 'Someone',
     template: 'minimal',
-    typescript: true,
   }
 
   it('pins the vite plugin from templateDependencies, not ^0.2.0', () => {

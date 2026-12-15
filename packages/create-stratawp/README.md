@@ -20,7 +20,7 @@ This will guide you through creating a new WordPress theme with:
 Every prompt has a flag. `--yes` accepts the defaults for the rest and skips the WordPress linking step, which suits CI:
 
 ```bash
-npx create-stratawp my-theme --yes --template advanced --css vanilla --author "Ada Lovelace"
+npx create-stratawp my-theme --yes --template minimal --css vanilla --author "Ada Lovelace"
 ```
 
 Run `npx create-stratawp --help` for every option.

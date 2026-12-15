@@ -16,11 +16,9 @@ npx create-stratawp my-theme
    - **Advanced Theme** - Advanced layouts; pairs with the `strata-advanced-content` companion plugin (portfolio, team, testimonial, case-study content)
    - **Store Theme** - WooCommerce ready
    - **Minimal** - Start from scratch
-3. ✅ Choice of CSS frameworks (vanilla, Tailwind, UnoCSS, Panda)
-4. ✅ TypeScript configuration
-5. ✅ Optional testing
-6. ✨ **Automatically detects and links to WordPress!**
-7. 🔌 **Advanced only:** offers to copy the companion plugin into the linked site (then activate it under Plugins)
+3. ✅ Choice of CSS frameworks for the Minimal template (vanilla, Tailwind, UnoCSS)
+4. ✨ **Automatically detects and links to WordPress!**
+5. 🔌 **Advanced only:** offers to copy the companion plugin into the linked site (then activate it under Plugins)
 
 **What happens automatically:**
 
@@ -140,8 +138,8 @@ In the StrataWP repository itself, `pnpm test:smoke` (cross-browser smoke) and `
 
 ```bash
 stratawp explorer [options]
-  --port <port>              # Port (default: 3000)
-  --host <host>              # Host (default: localhost)
+  -p, --port <port>          # Port (default: 3000)
+  -H, --host <host>          # Host (default: localhost)
   --no-open                  # Don't open browser
 
 stratawp storybook           # Alias for explorer

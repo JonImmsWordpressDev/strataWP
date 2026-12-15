@@ -7,7 +7,6 @@ export interface MinimalPackageConfig {
   description: string
   author: string
   template: string
-  typescript?: boolean
 }
 
 export interface MinimalPackageVersions {
@@ -48,8 +47,8 @@ export function buildMinimalPackageJson(
       '@stratawp/vite-plugin': templateDependencies['@stratawp/vite-plugin'] ?? 'latest',
       '@vitejs/plugin-react': '^4.2.1',
       vite: '^5.0.10',
-      typescript: config.typescript ? '^5.3.3' : undefined,
-    } as Record<string, string | undefined>,
+      typescript: '^5.3.3',
+    } as Record<string, string>,
     stratawp: {
       createdWith: cliVersion,
       template: config.template,

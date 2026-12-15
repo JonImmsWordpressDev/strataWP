@@ -25,7 +25,6 @@ export async function devCommand(options: DevOptions) {
       chalk.green('  ➜') + '  Local:   ' + chalk.cyan(`http://${options.host}:${options.port}`)
     )
     console.log(chalk.green('  ➜') + '  Hot reload enabled')
-    console.log(chalk.green('  ➜') + '  TypeScript checking in background')
     console.log()
     console.log(chalk.dim('  Press Ctrl+C to stop'))
     console.log()

@@ -14,6 +14,7 @@ import { buildMinimalFunctionsPhp } from './minimal-functions.js'
 import { validateThemeSlug } from './utils/validation.js'
 import {
   CREATE_USAGE,
+  DEFAULTS,
   parseCreateArgs,
   withDefaults,
   type CreateOptions,
@@ -161,28 +162,16 @@ async function main() {
       initial: 0,
     },
     {
-      type: 'select',
+      type: (_prev: string, values: { template?: string }) =>
+        values.template === 'minimal' ? 'select' : null,
       name: 'cssFramework',
       message: 'CSS Framework:',
       choices: [
         { title: 'Vanilla CSS (Custom Properties)', value: 'vanilla' },
         { title: 'Tailwind CSS', value: 'tailwind' },
         { title: 'UnoCSS (Recommended)', value: 'unocss' },
-        { title: 'Panda CSS (Type-safe)', value: 'panda' },
       ],
       initial: 2,
-    },
-    {
-      type: 'confirm',
-      name: 'typescript',
-      message: 'Use TypeScript?',
-      initial: true,
-    },
-    {
-      type: 'confirm',
-      name: 'testing',
-      message: 'Include testing setup?',
-      initial: true,
     },
   ])
 
@@ -191,7 +180,10 @@ async function main() {
     process.exit(1)
   }
 
-  const config: ThemeConfig = response
+  const config: ThemeConfig = {
+    ...response,
+    cssFramework: response.cssFramework ?? DEFAULTS.cssFramework,
+  }
 
   await createTheme(config, options)
 }
@@ -521,7 +513,7 @@ export default defineConfig({
         config.cssFramework !== 'vanilla'
           ? `designSystem: {
         enabled: true,
-        framework: '${config.cssFramework === 'unocss' ? 'unocss' : config.cssFramework === 'tailwind' ? 'tailwind' : 'none'}',
+        framework: '${config.cssFramework}',
         wordpressPresets: true,
       },`
           : ''

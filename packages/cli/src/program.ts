@@ -4,7 +4,6 @@ import { buildCommand } from './commands/build'
 import { bundleCommand } from './commands/bundle'
 import { blockCommand } from './commands/block'
 import { componentCommand } from './commands/component'
-import { testCommand } from './commands/test'
 import { templateCommand } from './commands/template'
 import { partCommand } from './commands/part'
 import { themeReviewCommand } from './commands/theme-review'
@@ -49,7 +48,7 @@ export function createProgram(): Command {
     .command('dev')
     .description('Start development server with hot reload')
     .option('-p, --port <port>', 'Port number', '3000')
-    .option('-h, --host <host>', 'Host address', 'localhost')
+    .option('-H, --host <host>', 'Host address', 'localhost')
     .action(devCommand)
 
   // Production build
@@ -126,21 +125,12 @@ export function createProgram(): Command {
     .description('Set up a design system (tailwind|unocss)')
     .action(designSystemCommand)
 
-  // Testing
-  program
-    .command('test')
-    .description('Run tests')
-    .option('--unit', 'Run unit tests only')
-    .option('--e2e', 'Run E2E tests only')
-    .option('--watch', 'Watch mode')
-    .action(testCommand)
-
   // Component explorer
   program
     .command('explorer')
     .description('Launch interactive component explorer')
     .option('-p, --port <port>', 'Port number', '3000')
-    .option('-h, --host <host>', 'Host address', 'localhost')
+    .option('-H, --host <host>', 'Host address', 'localhost')
     .option('--no-open', 'Do not open browser automatically')
     .action((options: any) => {
       explorerStartCommand({
@@ -155,7 +145,7 @@ export function createProgram(): Command {
     .command('storybook')
     .description('Alias for explorer command')
     .option('-p, --port <port>', 'Port number', '3000')
-    .option('-h, --host <host>', 'Host address', 'localhost')
+    .option('-H, --host <host>', 'Host address', 'localhost')
     .option('--no-open', 'Do not open browser automatically')
     .action((options: any) => {
       explorerStartCommand({
