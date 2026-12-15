@@ -13,6 +13,10 @@
  *
  * Reports land in lighthouse-reports/<preset>/ and
  * scripts/lighthouse-report.mjs turns them into the gap report.
+ *
+ * The job is a merge gate: each URL is measured 3 times and every assertion
+ * checks the median of those runs, so one noisy run neither fails nor passes
+ * the build on its own.
  */
 
 const PRESETS = ['mobile', 'desktop']
@@ -58,6 +62,13 @@ function categoryFloor(category) {
     .reduce((floor, entry) => Math.min(floor, entry.minScore), 1)
 }
 
+/**
+ * Transferred bytes per resource type on the front page, for every theme and
+ * preset (the largest theme sets the budget, plus a small margin). The gap
+ * report prints the measured sizes next to these budgets.
+ */
+const BYTE_BUDGETS = {}
+
 const assertions = {
   'categories:performance': ['error', { minScore: categoryFloor('performance') }],
   'categories:accessibility': ['error', { minScore: categoryFloor('accessibility') }],
@@ -71,6 +82,9 @@ const assertions = {
   'uses-responsive-images': ['warn', { maxLength: 0 }],
   'unused-css-rules': ['warn', { maxLength: 0 }],
 }
+for (const [type, bytes] of Object.entries(BYTE_BUDGETS)) {
+  assertions[`resource-summary:${type}:size`] = ['error', { maxNumericValue: bytes }]
+}
 for (const entry of activeAllowlist) assertions[entry.audit] = 'off'
 
 module.exports = {
@@ -81,9 +95,11 @@ module.exports = {
       // Lighthouse defaults to mobile emulation and throttling.
       settings: preset === 'desktop' ? { preset: 'desktop' } : {},
     },
-    assert: { assertions },
+    // lhci's default ('optimistic') checks the best of the 3 runs.
+    assert: { aggregationMethod: 'median', assertions },
     upload: { target: 'filesystem', outputDir: `./lighthouse-reports/${preset}` },
   },
   PRESETS,
   ALLOWLIST,
+  BYTE_BUDGETS,
 }

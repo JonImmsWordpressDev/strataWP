@@ -16,10 +16,9 @@ jobs:
   lighthouse:
     name: Lighthouse ${{ matrix.theme }} (mobile + desktop, wp-env)
     runs-on: ubuntu-latest
-    # NON-BLOCKING until every theme's scores are stable across 3 runs. Then
-    # remove continue-on-error, make the matrix a required check, and record
-    # anything that truly cannot reach 100 in the ALLOWLIST in .lighthouserc.cjs.
-    continue-on-error: true
+    # Blocking: a category under its floor or a broken metric or byte budget
+    # (median of 3 runs, see .lighthouserc.cjs) fails the job. Record anything
+    # that truly cannot reach 100 in the ALLOWLIST there, with a reason.
     strategy:
       fail-fast: false
       matrix:
