@@ -20,6 +20,58 @@ export interface SSHDumpConfig {
   wpCliPath?: string // Optional custom WP-CLI path (defaults to 'wp')
 }
 
+/** Creates a mode-0600 file in the remote user's home and prints its path. */
+export const REMOTE_MKTEMP =
+  'umask 077 && f=$(mktemp "$HOME/.stratawp-db-export.XXXXXXXX") && chmod 600 "$f" && printf "%s" "$f"'
+
+const TABLE_NAME = /^[A-Za-z0-9_$]+$/
+
+/** Quote a value as one POSIX shell word. */
+export function shellQuote(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`)}'`
+}
+
+/**
+ * Trim and check table names before they reach a remote command. Only unquoted MySQL
+ * identifiers (letters, digits, `_` and `$`) are accepted, which covers WordPress tables.
+ */
+export function validateTableNames(names: string[] | undefined, label = 'tables'): string[] {
+  const list = (names ?? []).map((name) => name.trim()).filter((name) => name !== '')
+  const invalid = list.filter((name) => name.length > 64 || !TABLE_NAME.test(name))
+  if (invalid.length > 0) {
+    throw new Error(
+      `Invalid table name in ${label}: ${invalid.map((name) => JSON.stringify(name)).join(', ')}. ` +
+        'Use plain MySQL table names (letters, digits, _ and $).'
+    )
+  }
+  return list
+}
+
+function isSafeRemotePath(value: string): boolean {
+  return value.startsWith('/') && !/[\r\n\0]/.test(value)
+}
+
+/**
+ * The remote `wp db export` command. `wpCli` is the configured command (it may hold
+ * arguments, such as `php wp-cli.phar`), so it is not quoted; every value is.
+ */
+export function buildExportCommand(args: {
+  wpPath: string
+  wpCli: string
+  remoteFile: string
+  tables?: string[]
+  excludeTables?: string[]
+}): string {
+  let command = `cd -- ${shellQuote(args.wpPath)} && ${args.wpCli} db export ${shellQuote(args.remoteFile)} --add-drop-table`
+  if (args.tables && args.tables.length > 0) {
+    command += ` ${shellQuote(`--tables=${args.tables.join(',')}`)}`
+  }
+  if (args.excludeTables && args.excludeTables.length > 0) {
+    command += ` ${shellQuote(`--exclude_tables=${args.excludeTables.join(',')}`)}`
+  }
+  return command
+}
+
 export class SSHDatabaseDumper {
   private config: SSHDumpConfig
   private ssh: NodeSSH
@@ -95,27 +147,34 @@ export class SSHDatabaseDumper {
    * Export database on remote server and download it
    */
   async generateDumpSQL(options: DumpOptions = {}): Promise<string> {
-    const remoteTempFile = `/tmp/stratawp-db-export-${Date.now()}.sql`
+    const tables = validateTableNames(options.tables, 'tables')
+    const excludeTables = validateTableNames(options.excludeTables, 'excludeTables')
     const localTempFile = path.join(os.tmpdir(), `stratawp-db-${Date.now()}.sql`)
+    let remoteTempFile: string | undefined
 
     try {
       await this.connect()
 
-      // Build WP-CLI export command
-      const wpCli = this.getWpCliCommand()
-      let exportCmd = `cd "${this.config.wpPath}" && ${wpCli} db export "${remoteTempFile}" --add-drop-table`
-
-      // Add table filtering if specified
-      if (options.tables && options.tables.length > 0) {
-        exportCmd += ` --tables=${options.tables.join(',')}`
+      // The dump holds the whole database, so it goes in a private file in the
+      // user's home, never a predictable name in a shared /tmp.
+      const created = await this.ssh.execCommand(REMOTE_MKTEMP)
+      remoteTempFile = created.stdout.trim()
+      if (created.code !== 0 || !isSafeRemotePath(remoteTempFile)) {
+        remoteTempFile = undefined
+        throw new Error(
+          `Failed to create a private temp file on the server: ${created.stderr || created.stdout}`
+        )
       }
 
-      if (options.excludeTables && options.excludeTables.length > 0) {
-        exportCmd += ` --exclude_tables=${options.excludeTables.join(',')}`
-      }
-
-      // Execute export on remote server
-      const exportResult = await this.ssh.execCommand(exportCmd)
+      const exportResult = await this.ssh.execCommand(
+        buildExportCommand({
+          wpPath: this.config.wpPath,
+          wpCli: this.getWpCliCommand(),
+          remoteFile: remoteTempFile,
+          tables,
+          excludeTables,
+        })
+      )
 
       if (exportResult.code !== 0) {
         throw new Error(`Failed to export database: ${exportResult.stderr || exportResult.stdout}`)
@@ -124,17 +183,12 @@ export class SSHDatabaseDumper {
       // Download the dump file via SFTP
       await this.ssh.getFile(localTempFile, remoteTempFile)
 
-      // Clean up remote temp file
-      await this.ssh.execCommand(`rm -f "${remoteTempFile}"`)
-
-      // Read and return the SQL content
-      const sqlContent = await fs.readFile(localTempFile, 'utf8')
-
-      // Clean up local temp file
-      await fs.unlink(localTempFile)
-
-      return sqlContent
+      return await fs.readFile(localTempFile, 'utf8')
     } finally {
+      if (remoteTempFile && this.ssh.isConnected()) {
+        await this.ssh.execCommand(`rm -f -- ${shellQuote(remoteTempFile)}`).catch(() => undefined)
+      }
+      await fs.unlink(localTempFile).catch(() => undefined)
       this.disconnect()
     }
   }
@@ -166,7 +220,7 @@ export class SSHDatabaseDumper {
       // Test WP-CLI is available
       const wpCli = this.getWpCliCommand()
       const testResult = await this.ssh.execCommand(
-        `cd "${this.config.wpPath}" && ${wpCli} --version`
+        `cd -- ${shellQuote(this.config.wpPath)} && ${wpCli} --version`
       )
 
       this.disconnect()
