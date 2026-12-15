@@ -20,3 +20,12 @@ declare module '@wordpress/blocks' {
     isSelected: boolean
   }
 }
+
+/**
+ * Minimal ambient declaration for `@wordpress/interactivity`, the script module
+ * that `viewScriptModule` entries import. Only what the theme's view modules use.
+ */
+declare module '@wordpress/interactivity' {
+  export function store<T extends object>(namespace: string, definition?: T): T
+  export function getContext<T extends object>(namespace?: string): T
+}

@@ -17,12 +17,14 @@ import type { FeatureCardAttributes } from './feature-card/block-attributes'
 import type { HeroAttributes } from './hero/block-attributes'
 import type { PortfolioGridAttributes } from './portfolio-grid/block-attributes'
 import type { TeamMembersAttributes } from './team-members/block-attributes'
+import type { TogglePanelAttributes } from './toggle-panel/block-attributes'
 
 // Each generated interface must satisfy the shape `edit.tsx` consumes.
 type FeatureCardEditProps = BlockEditProps<FeatureCardAttributes>
 type HeroEditProps = BlockEditProps<HeroAttributes>
 type PortfolioGridEditProps = BlockEditProps<PortfolioGridAttributes>
 type TeamMembersEditProps = BlockEditProps<TeamMembersAttributes>
+type TogglePanelEditProps = BlockEditProps<TogglePanelAttributes>
 
 // Reading attributes proves the generated fields exist with their mapped types.
 function assertFeatureCard(props: FeatureCardEditProps): void {
@@ -80,10 +82,19 @@ function assertTeamMembers(props: TeamMembersEditProps): void {
   props.setAttributes({ showBio: true })
 }
 
+function assertTogglePanel(props: TogglePanelEditProps): void {
+  const buttonText: string = props.attributes.buttonText
+  const content: string = props.attributes.content
+  void buttonText
+  void content
+  props.setAttributes({ content: 'updated' })
+}
+
 // Reference the assertions so `noUnusedLocals` stays happy.
 export const __attributeTypeChecks = [
   assertFeatureCard,
   assertHero,
   assertPortfolioGrid,
   assertTeamMembers,
+  assertTogglePanel,
 ]
