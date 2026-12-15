@@ -264,6 +264,7 @@ Commands in `packages/cli/src/commands/`:
 - **update.ts**: Package updates (`stratawp update`, `stratawp update --check`)
 - **theme-review.ts**: Review a theme against the WordPress.org guidelines (`stratawp theme:review [dir] --json --strict --type`)
 - **screenshots.ts**: Capture viewport screenshots of a running site (`stratawp screenshots --routes --widths --out --base-url`)
+- **critical.ts**: Extract above-the-fold CSS from rendered pages into `dist/critical/critical.css` with beasties (`stratawp critical --url <url> [--url ...] --dist --out`), which the core `CriticalCss` component inlines
 
 Each command uses:
 

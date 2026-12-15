@@ -140,6 +140,17 @@ pnpm dev    # Start dev server with HMR
 pnpm build  # Build for production
 ```
 
+### Critical CSS
+
+The theme loads the core `CriticalCss` component. When `dist/critical/critical.css` exists, it inlines that file in `<head>` and loads the main stylesheet without blocking render; without the file, the stylesheet loads as usual. Generate the file after each build, against a site running this theme (local or staging):
+
+```bash
+pnpm build
+stratawp critical --url http://localhost:8888/ --url http://localhost:8888/blog/
+```
+
+`stratawp critical` fetches each page, keeps the rules of the built stylesheet that the page uses (with [beasties](https://github.com/danielroe/beasties), no browser needed), merges them in source order and writes the minified result to `dist/critical/critical.css`. Pass the pages people land on most; with no `--url` it uses `WP_BASE_URL`, then `http://localhost:8888/`. Rebuild the file whenever the CSS or the templates change, so it does not go stale.
+
 ### File Structure
 
 ```

@@ -7,8 +7,8 @@
  * swap only happens when critical CSS is present, so themes without a
  * generated critical file keep their render-blocking (FOUC-safe) stylesheet.
  *
- * Generate the critical file with the `extract-critical` tooling (beasties)
- * into the theme's dist/critical/critical.css.
+ * Generate the critical file after a build with `stratawp critical --url <url>`,
+ * which writes the theme's dist/critical/critical.css.
  *
  * @package StrataWP
  */

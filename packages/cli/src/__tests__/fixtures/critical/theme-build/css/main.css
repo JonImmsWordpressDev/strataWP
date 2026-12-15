@@ -1,0 +1,27 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}
+
+.site-header {
+  display: flex;
+  padding: 1rem;
+}
+
+.hero__title {
+  font-size: 3rem;
+}
+
+@media (min-width: 782px) {
+  .site-header {
+    padding: 2rem;
+  }
+}
+
+.wp-block-post-template {
+  display: grid;
+}
+
+.comments-area {
+  border-top: 1px solid #ccc;
+}
