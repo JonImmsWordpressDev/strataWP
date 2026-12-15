@@ -1,13 +1,15 @@
 # @stratawp/explorer
 
+> **Experimental.** Discovery, filtering, the source viewer and the live-updating component list work. The preview area is a placeholder: blocks, components and patterns are not rendered yet, and the attribute inputs do not drive a preview.
+
 Interactive component explorer and documentation browser for StrataWP themes. Similar to Storybook, but specifically designed for WordPress Block Themes with automatic component discovery and live preview.
 
 ## Features
 
 - **Auto-Discovery**: Automatically discovers all blocks, components, patterns, templates, and template parts
-- **Live Preview**: Interactive preview with viewport testing (Mobile, Tablet, Desktop)
-- **Hot Reload**: Automatically updates when you modify components
-- **Attribute Controls**: Real-time attribute testing and manipulation
+- **Preview area (placeholder)**: Viewport switcher (Mobile, Tablet, Desktop); rendering is not built yet
+- **Hot Reload**: The component list updates when you add, change or remove components
+- **Attribute inputs (placeholder)**: Editable attribute fields, not yet connected to a preview
 - **Source Code Viewer**: View component source code directly in the browser
 - **Component Filtering**: Search and filter by type, name, or tags
 - **Multiple Component Types**: Supports blocks, React components, patterns, templates, and parts
@@ -164,8 +166,8 @@ Add metadata in PHP comment block:
 ### Preview Area
 
 - **Viewport Controls**: Switch between Mobile, Tablet, Desktop, and Full width
-- **Live Preview**: Real-time component rendering
-- **Attribute Panel**: Edit block attributes in real-time
+- **Preview**: Placeholder; components are not rendered yet
+- **Attribute Panel**: Edit attribute values (not yet connected to a preview)
 - **Refresh Button**: Manually refresh preview
 - **Open in Tab**: Open preview in new browser tab
 

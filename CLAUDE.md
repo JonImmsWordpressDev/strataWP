@@ -386,7 +386,7 @@ Key features:
 
 - **PHP Serialized URL Replacement**: Correctly recalculates string lengths when replacing URLs
 - **Automatic Backups**: Creates backup before any database restore
-- **Pre-deploy Snapshots**: Deploy command creates snapshot before deployment
+- **Pre-deploy Snapshots**: Deploy command snapshots the local theme files before deployment (the database part is a placeholder, and there is no restore command)
 - **Compressed Storage**: Theme as tar.gz, database as gzip SQL
 
 ### Update System
@@ -629,7 +629,7 @@ stratawp rollback:mark-stable 1
 
 - **Production files**: Only `dist/`, PHP files, `theme.json`, `style.css`, `vendor/` are deployed
 - **Excluded files**: `node_modules/`, `src/`, `.git/`, development files
-- **Snapshot system**: Pre-deploy snapshots created automatically (theme files + database)
+- **Snapshot system**: Pre-deploy snapshots of the local theme files created automatically (the database part is a placeholder string, not a dump)
 - **Change detection**: Only modified files uploaded (incremental)
 - **Security**: SSH/rsync or SFTP preferred over FTP, supports environment variables for credentials
 - **SSH deployment**: Use key-based authentication for VPS/cloud servers, rsync enabled for faster transfers
@@ -637,7 +637,7 @@ stratawp rollback:mark-stable 1
 - **Post-deploy validation (SSH)**: File existence checks, WP-CLI health check, HTTP health check
 - **Backup auto-cleanup**: Configurable via `backup.keepLast` — old backups removed after successful deploy
 - **FSE template sync**: `stratawp sync:templates` syncs Site Editor templates via WP-CLI over SSH
-- **Rollback**: Use `rollback:list` to see snapshots, `rollback:diff` to compare
+- **Rollback**: Use `rollback:list` to see snapshots, `rollback:diff` to compare. There is no restore command yet; redeploy an earlier commit instead
 
 ## Working with the Core Package
 

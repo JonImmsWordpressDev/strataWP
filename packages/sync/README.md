@@ -12,7 +12,7 @@ pnpm add @stratawp/sync
 
 - **Database Dump/Restore**: Export and import MySQL databases with proper handling of WordPress data
 - **URL Replacement**: Intelligent URL replacement that correctly handles PHP serialized strings
-- **Snapshot Management**: Create, list, compare, and restore deployment snapshots
+- **Snapshot Management**: Create, list and compare deployment snapshots, and extract their files from code (`extractTheme`, `getDatabaseDump`)
 - **Diff Engine**: Compare snapshots to see what changed between deployments
 
 ## CLI Commands
@@ -424,9 +424,9 @@ Snapshots are stored in `.stratawp-snapshots/` by default:
 
 The sync package automatically integrates with `stratawp deploy`:
 
-- **Pre-deploy snapshots**: A snapshot is created before every deployment (unless `--no-backup` is used)
+- **Pre-deploy snapshots**: A snapshot of the local theme files being deployed is created before every deployment (unless `--no-backup` or `--dry-run` is used). The database part is a placeholder line, not a dump.
 - **Git information**: Current commit hash and branch are stored with each snapshot
-- **Rollback capability**: Use snapshots to restore previous deployments
+- **No restore command yet**: `rollback:list`, `rollback:diff` and `rollback:mark-stable` inspect snapshots. To go back, check out an earlier commit and deploy again, or extract a snapshot with `SnapshotManager.extractTheme`
 
 ## License
 

@@ -710,7 +710,7 @@ Visit your site and test all functionality.
 
 **Option A: StrataWP deploy (recommended)**
 
-The CLI uploads only what changed, takes a snapshot first so you can roll back, and on SSH hosts flushes caches and checks the site afterwards:
+The CLI uploads only what changed, keeps a local snapshot of the files it ships (`stratawp rollback:list` lists them; there is no restore command yet), and on SSH hosts keeps a copy of the previous theme folder on the server, flushes caches and checks the site afterwards:
 
 ```bash
 # From your theme directory
@@ -736,7 +736,9 @@ See the [Deployment Guide](./docs/deployment/getting-started.md) for SFTP, FTP a
    - Select your ZIP file
    - Click "Install Now"
 
-**Option C: Git Deployment**
+**Option C: Git checkout on the server (manual)**
+
+StrataWP has no Git deployer yet (`stratawp deploy:setup` lists Git, but it cannot be chosen). If your server has Node and pnpm, you can deploy by hand:
 
 ```bash
 # Push to your repository

@@ -6,28 +6,34 @@ A modern, type-safe scaffolding + dev server + deploy pipeline for WordPress blo
 
 **Not an admin UI. Not an AI SDK. Not a component registry.** The framework is **CLI + Vite plugin + PHP Components + Sync.**
 
-## v2.0 — Focus (this release)
-
-### Removed
+## Removed in v2.0 (Focus)
 
 - **`@stratawp/studio`** — Admin UIs duplicate what the Site Editor and your IDE already do well. A custom React admin app is a large maintenance commitment that doesn't fit the audience StrataWP serves (developers building production block themes).
 - **`@stratawp/registry`** — A custom component registry needs critical mass to be useful, and we don't have it. npm + private packages already solve the "share components between projects" problem without locking anyone into our ecosystem.
 - **`@stratawp/ai`** — Every editor now ships AI (MCP, Claude Code, Copilot, Cursor). A framework-embedded AI SDK is a shrinking-value commitment that adds maintenance burden without differentiating.
 
-### Under review for v2.1
+## Still under review
 
-These packages aren't being cut now, but warrant an honest look:
+- **`@stratawp/explorer`** is experimental. Discovery, filtering and the source viewer work, but the preview area is a placeholder. If it is not finished, recommending Storybook in its place removes a package we would otherwise have to keep building.
 
-- **`@stratawp/explorer`** — Storybook is widely understood and works fine for the niche audience that wants a component browser. If `explorer` isn't actively used or maintained, recommending Storybook in its place removes a package we'd otherwise have to keep building.
-- **`@stratawp/headless`** — The typed REST client carries ongoing cost as WordPress core changes shape. If headless WP isn't actively being built on, it's worth removing rather than letting it drift out of date.
+`@stratawp/headless` was under review for v2.1. It stayed: `create-stratawp` now scaffolds headless sites (the theme as CMS plus a Next.js frontend).
 
-Decision criterion for both: real usage signal (downloads, issues, recent commits) and active maintenance interest.
+## Shipped since v2.0
+
+The packages are at 2.5.0 (`@stratawp/cli`). See the package changelogs listed in [CHANGELOG.md](./CHANGELOG.md) for details.
+
+- **Type-safe `block.json` codegen.** The Vite plugin generates each block's attribute types from its `block.json` (`packages/vite-plugin/src/plugins/block-types.ts`).
+- **Bake.** `stratawp bake:plan`, `bake` and `bake:clear` move Site Editor templates, parts and Global Styles into theme files.
+- **Theme review.** `stratawp theme:review` and `pnpm review` check themes against an approximation of the WordPress.org guidelines.
+- **Headless sites** from `create-stratawp`, with the `@stratawp/headless` client.
+- **Quality gates.** A shared Stylelint preset, axe accessibility checks, cross-browser smoke tests, editor parity checks, screenshots and an opt-in visual compare.
+- **`@stratawp/mcp`.** Generators, the component catalog and read-only review, screenshot and bake plan tools over MCP.
 
 ## What we're investing in (ranked by leverage)
 
-1. **Git-based deployer.** The v1.0 CHANGELOG advertised "SFTP, FTP, SSH/rsync (coming soon), Git (coming soon)." SSH/rsync landed in v1.6; Git is the last unshipped promise. Finishing it gives push-to-deploy workflows that complete the deployment story started in v1.0.
-2. **`stratawp doctor`.** A diagnostic CLI command that finds broken symlinks (common in Local by Flywheel setups), invalid `theme.json` schemas, missing PHP Components the theme expects, deploy config mistakes, and PHP/Node version mismatches. Cheap to build, dramatically reduces support overhead.
-3. **Type-safe `block.json` codegen.** The Vite plugin generates TypeScript types from each block's `block.json` so attributes are typed in `edit.tsx` / `save.tsx`. Nothing else in the WP ecosystem does this well — it's the kind of feature that becomes a talking-point.
+1. **Git-based deployer.** The v1.0 CHANGELOG advertised "SFTP, FTP, SSH/rsync (coming soon), Git (coming soon)." SSH/rsync landed in v1.6; Git is the last unshipped promise (`deploy:setup` lists it, disabled). Finishing it gives push-to-deploy workflows that complete the deployment story started in v1.0.
+2. **Real rollback.** Deploys save a local snapshot of the theme files (the database part is a placeholder), and `rollback:list` / `rollback:diff` inspect them, but nothing restores one yet.
+3. **`stratawp doctor`.** A diagnostic CLI command that finds broken symlinks (common in Local by Flywheel setups), invalid `theme.json` schemas, missing PHP Components the theme expects, deploy config mistakes, and PHP/Node version mismatches. Cheap to build, dramatically reduces support overhead.
 4. **`stratawp adopt`.** A retrofit command for existing themes, not just greenfield. Removes the biggest current adoption barrier: developers with running themes who'd otherwise have to migrate from scratch.
 5. **New PHP Components.** Candidate list, picked one at a time based on demand: **Errors** (Sentry/Bugsnag), **Cookies/Consent** (pairs with `Analytics`), **Forms** (lightweight, no Gravity Forms dependency), **Cache** (object cache helpers with WP-CLI integration).
 6. **Performance budgets in `build`.** Fail the build if JS or CSS exceeds thresholds in `stratawp.config.ts`. One day of work, lifelong payoff for any team that ships to production.

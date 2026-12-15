@@ -21,13 +21,13 @@
 
 StrataWP is a next-generation WordPress theme framework that takes modern development practices to the next level. Built from the ground up with TypeScript, Vite, and cutting-edge tooling, it's designed to make WordPress **Block Theme (FSE)** development fast, type-safe, and enjoyable.
 
-Scaffold a full theme with one command, edit PHP/SCSS/TypeScript and see changes hot-reload instantly, generate blocks and templates from the CLI, then deploy to production with automatic snapshots and rollback.
+Scaffold a full theme with one command, edit PHP/SCSS/TypeScript and see changes hot-reload instantly, generate blocks and templates from the CLI, then deploy to production with change detection and a local snapshot of the files you ship.
 
 > **New here?** Jump to [Quick Start (5 minutes)](#quick-start-5-minutes) and copy-paste your way to a running theme.
 
 ## Why StrataWP?
 
-- **TypeScript-First** — full type safety across PHP and JavaScript.
+- **TypeScript-First** — blocks, editor and front-end code are written in TypeScript, and each block's attribute types are generated from its `block.json`.
 - **Vite-Powered** — fast HMR and sub-second rebuilds.
 - **Block Theme (FSE)** — Full Site Editing support out of the box.
 - **Block Auto-Registration** — automatically discovers and registers Gutenberg blocks.
@@ -39,10 +39,10 @@ Scaffold a full theme with one command, edit PHP/SCSS/TypeScript and see changes
 - **Quality Gates** — a shared Stylelint preset, axe accessibility checks, cross-browser smoke tests (Chromium, Firefox, WebKit), and Lighthouse budgets in CI.
 - **Theme Review** — `pnpm review` checks a theme against an approximation of the WordPress.org theme guidelines and detects block, classic, or hybrid themes.
 - **Screenshots & Visual Checks** — capture screenshots of a running theme from the CLI or an AI agent, plus an opt-in visual compare gate.
-- **Component Explorer** — an interactive, Storybook-style component browser.
+- **Component Explorer (experimental)** — browse a theme's blocks, components and patterns, with their source and metadata. Live previews are not built yet.
 - **Headless WordPress** — typed REST API client, React hooks, and Next.js integration.
 - **Production Deployment** — SFTP/FTP/SSH deployment with change detection.
-- **Environment Sync & Rollback** — database sync plus automatic pre-deploy snapshots.
+- **Environment Sync & Snapshots** — database pull and push with URL replacement, plus a local snapshot of the theme files before each deploy (no restore command yet).
 - **AI-Assisted Development** — a built-in agent protocol (`AGENTS.md` + `.ai/`), agent skills, one-command agent setup, and a docs MCP server.
 
 ## Prerequisites
@@ -215,7 +215,7 @@ stratawp deploy production --dry-run   # preview what would change
 stratawp deploy production          # ship it (a snapshot is taken first)
 ```
 
-If something goes wrong, `stratawp rollback:list` shows your snapshots. See the [Deployment guide](./docs/deployment/getting-started.md).
+`stratawp rollback:list` lists the local snapshots taken before each deploy and `stratawp rollback:diff` compares two of them. There is no restore command yet: to go back, check out an earlier commit and deploy again. See the [Deployment guide](./docs/deployment/getting-started.md).
 
 ### Bring Site Editor edits back into the theme (bake)
 
@@ -271,7 +271,7 @@ Each capability links to its in-repo guide and matching wiki page.
 | **Deploy to a server**         | `stratawp deploy:setup` · `stratawp deploy production`                          | [Deployment](https://github.com/JonImmsWordpressDev/strataWP/wiki/Deployment)                                                |
 | **Bake Site Editor edits**     | `stratawp bake:plan production` · `stratawp bake production`                    | [Deployment guide](./docs/deployment/getting-started.md#bake-site-editor-edits-into-the-theme)                               |
 | **Sync databases & templates** | `stratawp sync:db:pull production` · `stratawp sync:templates production --all` | [Environment Sync & Rollback](https://github.com/JonImmsWordpressDev/strataWP/wiki/Environment-Sync-and-Rollback)            |
-| **Roll back a deployment**     | `stratawp rollback:list` · `stratawp rollback:diff 1 2`                         | [Environment Sync & Rollback](https://github.com/JonImmsWordpressDev/strataWP/wiki/Environment-Sync-and-Rollback)            |
+| **Inspect deploy snapshots**   | `stratawp rollback:list` · `stratawp rollback:diff 1 2`                         | [Environment Sync & Rollback](https://github.com/JonImmsWordpressDev/strataWP/wiki/Environment-Sync-and-Rollback)            |
 | **Update the CLI & packages**  | `stratawp update`                                                               | [CLI Reference](https://github.com/JonImmsWordpressDev/strataWP/wiki/CLI-Reference)                                          |
 
 > **Tip:** The **[Cheat Sheet](./CHEAT_SHEET.md)** lists every command and flag in one place.
@@ -316,9 +316,9 @@ StrataWP/
 │   ├── create-stratawp/  # One-command scaffolding wrapper
 │   ├── core/             # PHP framework core (Components, hooks, template tags)
 │   ├── vite-plugin/      # Vite integration: HMR, block auto-discovery, manifest
-│   ├── explorer/         # Interactive component browser
+│   ├── explorer/         # Component browser (experimental)
 │   ├── headless/         # REST API client, React hooks, Next.js integration
-│   ├── sync/             # Environment sync, snapshots, rollback
+│   ├── sync/             # Environment sync and deploy snapshots
 │   ├── testing/          # Vitest and Playwright utilities, screenshots, visual compare
 │   ├── theme-review/     # Theme checker (WordPress.org guidelines, approximate)
 │   ├── stylelint-config/ # Shared Stylelint preset
@@ -381,7 +381,7 @@ Learn how to run and customize them on the [Example Themes](https://github.com/J
 | [Headless WordPress](https://github.com/JonImmsWordpressDev/strataWP/wiki/Headless-WordPress)                                | REST client, React hooks, Next.js             |
 | [Testing & Quality](https://github.com/JonImmsWordpressDev/strataWP/wiki/Testing-and-Quality)                                | Vitest, Playwright, custom matchers           |
 | [Deployment](https://github.com/JonImmsWordpressDev/strataWP/wiki/Deployment)                                                | SFTP/FTP/SSH deployment                       |
-| [Environment Sync & Rollback](https://github.com/JonImmsWordpressDev/strataWP/wiki/Environment-Sync-and-Rollback)            | DB sync, snapshots, rollback                  |
+| [Environment Sync & Rollback](https://github.com/JonImmsWordpressDev/strataWP/wiki/Environment-Sync-and-Rollback)            | DB sync, deploy snapshots                     |
 | [Architecture & Packages](https://github.com/JonImmsWordpressDev/strataWP/wiki/Architecture-and-Packages)                    | How the packages fit together                 |
 | [AI, Agent Skills & MCP](https://github.com/JonImmsWordpressDev/strataWP/wiki/AI-Agent-Skills-and-MCP)                       | Agent skills and the MCP server               |
 | [Contributing & Releases](https://github.com/JonImmsWordpressDev/strataWP/wiki/Contributing-and-Releases)                    | Contributing workflow and releases            |
@@ -574,12 +574,12 @@ Inspired by and built on:
 | [create-stratawp](https://www.npmjs.com/package/create-stratawp)                       | One-command scaffolder — what `npx create-stratawp` runs                 |
 | [@stratawp/cli](https://www.npmjs.com/package/@stratawp/cli)                           | CLI tool (provides the `stratawp` command and bundles `create-stratawp`) |
 | [@stratawp/vite-plugin](https://www.npmjs.com/package/@stratawp/vite-plugin)           | Vite plugin for WordPress                                                |
-| [@stratawp/sync](https://www.npmjs.com/package/@stratawp/sync)                         | Environment sync, snapshots, rollback                                    |
+| [@stratawp/sync](https://www.npmjs.com/package/@stratawp/sync)                         | Environment sync and deploy snapshots                                    |
 | [@stratawp/testing](https://www.npmjs.com/package/@stratawp/testing)                   | Testing utilities (Vitest, Playwright), screenshots, visual compare      |
 | [@stratawp/theme-review](https://www.npmjs.com/package/@stratawp/theme-review)         | Theme checker approximating the WordPress.org guidelines                 |
 | [@stratawp/stylelint-config](https://www.npmjs.com/package/@stratawp/stylelint-config) | Shared Stylelint preset                                                  |
 | [@stratawp/headless](https://www.npmjs.com/package/@stratawp/headless)                 | Headless WordPress (REST client, React hooks, Next.js)                   |
-| [@stratawp/explorer](https://www.npmjs.com/package/@stratawp/explorer)                 | Component explorer                                                       |
+| [@stratawp/explorer](https://www.npmjs.com/package/@stratawp/explorer)                 | Component explorer (experimental)                                        |
 
 The repository also includes `@stratawp/core` (the PHP framework) and `@stratawp/mcp` (an MCP server that exposes the scaffolding generators to AI agents). See [Architecture & Packages](https://github.com/JonImmsWordpressDev/strataWP/wiki/Architecture-and-Packages) for how everything fits together.
 
