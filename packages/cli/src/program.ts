@@ -8,6 +8,7 @@ import { templateCommand } from './commands/template'
 import { partCommand } from './commands/part'
 import { themeReviewCommand } from './commands/theme-review'
 import { screenshotsCommand } from './commands/screenshots'
+import { criticalCommand } from './commands/critical'
 import { designSystemCommand } from './commands/design-system'
 import { startCommand as explorerStartCommand } from '@stratawp/explorer'
 import { setupCommand as deploySetupCommand } from './commands/deploy/setup'
@@ -119,6 +120,20 @@ export function createProgram(): Command {
     .option('--out <dir>', 'Output directory (default .stratawp/screenshots)')
     .option('--base-url <url>', 'Site URL (default WP_BASE_URL, then http://localhost:8888)')
     .action((options) => screenshotsCommand(options))
+
+  program
+    .command('critical')
+    .description(
+      'Extract above-the-fold CSS from rendered pages into dist/critical/critical.css (run after build)'
+    )
+    .option(
+      '--url <url>',
+      'Page to extract from; repeat for more pages (default WP_BASE_URL, then http://localhost:8888/)',
+      (value: string, previous: string[] = []) => [...previous, value]
+    )
+    .option('--dist <dir>', 'Theme build directory (default dist)')
+    .option('--out <file>', 'Output file (default <dist>/critical/critical.css)')
+    .action((options) => criticalCommand(options))
 
   // Design system setup
   program

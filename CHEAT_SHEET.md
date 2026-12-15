@@ -107,6 +107,15 @@ pnpm review                  # Expected: 0 errors, 0 warnings per theme
 
 Exit codes: `0` pass, `1` errors (or warnings with `--strict`), `2` usage problem. Rules and config: [AI tooling](./docs/ai-tooling.md).
 
+### Critical CSS
+
+```bash
+stratawp critical [options]              # After pnpm build, against a running site
+  --url <url>                # Page to extract from; repeat for more (default WP_BASE_URL, then http://localhost:8888/)
+  --dist <dir>               # Theme build directory (default dist)
+  --out <file>               # Output (default dist/critical/critical.css, inlined by the CriticalCss component)
+```
+
 ### Screenshots
 
 ```bash
