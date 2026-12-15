@@ -4,20 +4,22 @@
  * Each `scaffold_*` tool is backed by a pure CLI generator core
  * (`@stratawp/cli/generators`). The core produces in-memory files; this layer
  * is the only place that touches the filesystem: it writes each file under the
- * caller-provided absolute `targetDir`.
+ * caller-provided absolute `targetDir`, which must sit inside the workspace root
+ * (`STRATAWP_MCP_ROOT`, or the server's working directory). Existing files are
+ * never overwritten unless the caller passes `force: true`.
  *
  * The review tools (`review_theme`, `detect_theme_type`) are read-only wrappers over
  * `@stratawp/theme-review`.
  *
- * The `bake_plan` tool reads a local site's Site Editor items through WP-CLI and reports drift against the theme files; it refuses non-local environments so an agent never opens an SSH session.
+ * The `bake_plan` tool reads a local site's Site Editor items through WP-CLI and reports drift against the theme files; it refuses non-local environments so an agent never opens an SSH session. It only runs a `wpCli` command of exactly `wp`, or one listed in `STRATAWP_MCP_ALLOWED_WP_CLI`, so a repository's config cannot pick the binary an agent executes.
  *
  * The `capture_screenshots` tool drives headless Chromium over the given site and returns images in memory; it writes no files.
  *
  * Tools never call process.exit and never write to stdout (the JSON-RPC
  * channel) — diagnostics, if any, go to stderr.
  */
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, join } from 'node:path'
+import { access, mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
   generateBlock,
@@ -64,34 +66,143 @@ const outputSchema = {
   messages: z.array(z.string()),
 } as const
 
+/** Thrown for a scaffold call the tool refuses; reported as an error result. */
+class ScaffoldRefused extends Error {}
+
+/**
+ * Resolves a path through symlinks, even when its tail does not exist yet:
+ * the deepest existing ancestor is resolved and the rest is appended.
+ */
+async function realpathLoose(path: string): Promise<string> {
+  const missing: string[] = []
+  let current = resolve(path)
+  for (;;) {
+    try {
+      return join(await realpath(current), ...missing.reverse())
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+      const parent = dirname(current)
+      if (parent === current) return resolve(path)
+      missing.push(basename(current))
+      current = parent
+    }
+  }
+}
+
+function isInside(root: string, path: string): boolean {
+  const rel = relative(root, path)
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+}
+
+/** The directory scaffold tools may write under: `STRATAWP_MCP_ROOT`, else the working directory. */
+export function workspaceRoot(): string {
+  const configured = process.env['STRATAWP_MCP_ROOT']?.trim()
+  return resolve(configured ? configured : process.cwd())
+}
+
+async function assertInsideWorkspace(targetDir: string): Promise<string> {
+  const root = await realpathLoose(workspaceRoot())
+  const target = await realpathLoose(targetDir)
+  if (!isInside(root, target)) {
+    throw new ScaffoldRefused(
+      `targetDir "${targetDir}" is outside the workspace root "${root}". Start the MCP server in the project directory, or set STRATAWP_MCP_ROOT to a directory that contains the theme.`
+    )
+  }
+  return target
+}
+
+async function exists(path: string): Promise<boolean> {
+  return access(path).then(
+    () => true,
+    () => false
+  )
+}
+
 /**
  * Writes each generated file under `targetDir` (mkdir -p, then writeFile) and
  * returns the standard tool result: machine-readable `structuredContent` plus a
  * text summary for clients that don't read structured output.
+ *
+ * Nothing is written when `targetDir` is outside the workspace root, or when a
+ * generated file already exists and `force` is not set. `edits` lists paths the
+ * generator rewrote from their current contents (theme.json for a part), which
+ * are expected to exist.
  */
-async function writeAndReport(targetDir: string, generated: GenerateResult) {
-  const written: string[] = []
+async function writeAndReport(
+  targetDir: string,
+  generated: GenerateResult,
+  options: { force?: boolean; edits?: string[] } = {}
+) {
+  try {
+    const root = await assertInsideWorkspace(targetDir)
+    const planned = generated.files.map((file) => {
+      const absolutePath = resolve(root, file.path)
+      if (!isInside(root, absolutePath)) {
+        throw new ScaffoldRefused(`Generated path "${file.path}" escapes targetDir`)
+      }
+      return { ...file, absolutePath }
+    })
 
-  for (const file of generated.files) {
-    const absolutePath = join(targetDir, file.path)
-    await mkdir(dirname(absolutePath), { recursive: true })
-    await writeFile(absolutePath, file.content, 'utf8')
-    written.push(file.path)
-  }
+    if (!options.force) {
+      const edits = new Set(options.edits ?? [])
+      const clashes: string[] = []
+      for (const file of planned) {
+        if (!edits.has(file.path) && (await exists(file.absolutePath))) clashes.push(file.path)
+      }
+      if (clashes.length > 0) {
+        throw new ScaffoldRefused(
+          [
+            `Refusing to overwrite ${clashes.length} existing file(s) in ${targetDir}; nothing was written. Pass force: true to overwrite:`,
+            ...clashes.map((p) => `  ${p}`),
+          ].join('\n')
+        )
+      }
+    }
 
-  const summary = [
-    `Wrote ${written.length} file(s) to ${targetDir}:`,
-    ...written.map((p) => `  ${p}`),
-    ...generated.messages,
-  ].join('\n')
+    const written: string[] = []
+    for (const file of planned) {
+      await mkdir(dirname(file.absolutePath), { recursive: true })
+      await writeFile(file.absolutePath, file.content, 'utf8')
+      written.push(file.path)
+    }
 
-  return {
-    structuredContent: { written, messages: generated.messages },
-    content: [{ type: 'text' as const, text: summary }],
+    const summary = [
+      `Wrote ${written.length} file(s) to ${targetDir}:`,
+      ...written.map((p) => `  ${p}`),
+      ...generated.messages,
+    ].join('\n')
+
+    return {
+      structuredContent: { written, messages: generated.messages },
+      content: [{ type: 'text' as const, text: summary }],
+    }
+  } catch (error) {
+    if (!(error instanceof ScaffoldRefused)) throw error
+    return { isError: true, content: [{ type: 'text' as const, text: error.message }] }
   }
 }
 
-const targetDir = z.string().describe('Absolute path to the theme directory to write files into')
+const targetDir = z
+  .string()
+  .describe(
+    'Absolute path to the theme directory to write files into. It must be inside the workspace root: STRATAWP_MCP_ROOT, or the MCP server working directory'
+  )
+const force = z
+  .boolean()
+  .optional()
+  .describe('Overwrite files that already exist; without it the call writes nothing if any exist')
+
+/**
+ * The WP-CLI commands bake_plan may run: `wp` (found on PATH) plus each
+ * comma-separated command in `STRATAWP_MCP_ALLOWED_WP_CLI`, whitespace-normalized.
+ */
+export function allowedWpCliCommands(): string[] {
+  const extra = (process.env['STRATAWP_MCP_ALLOWED_WP_CLI'] ?? '')
+    .split(',')
+    .map((command) => command.trim().split(/\s+/).filter(Boolean).join(' '))
+    .filter(Boolean)
+  return ['wp', ...extra]
+}
 
 export const MAX_SCREENSHOTS_PER_CALL = 6
 export const MAX_WIDTHS_PER_CALL = 2
@@ -114,6 +225,7 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
         'Generates a custom dynamic Gutenberg block (block.json, edit.tsx, render.php, style.css) under src/blocks/<slug> in the target theme. All StrataWP blocks are dynamic — they render on the front end via a server-side render.php callback; there is no static/save.js variant.',
       inputSchema: {
         targetDir,
+        force,
         name: z.string().describe('Human-readable block name, e.g. "Hero"'),
         namespace: z
           .string()
@@ -126,9 +238,9 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
       },
       outputSchema,
     },
-    async ({ targetDir, name, namespace, category, styleFramework }) => {
+    async ({ targetDir, force, name, namespace, category, styleFramework }) => {
       const generated = generateBlock({ name, namespace, category, styleFramework })
-      return writeAndReport(targetDir, generated)
+      return writeAndReport(targetDir, generated, { force })
     }
   )
 
@@ -140,6 +252,7 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
         'Generates a StrataWP PHP component class implementing ComponentInterface under inc/Components/<Name>.php.',
       inputSchema: {
         targetDir,
+        force,
         name: z.string().describe('PascalCase component name, e.g. "Analytics"'),
         type: z
           .enum(['service', 'feature', 'integration', 'custom'])
@@ -148,9 +261,9 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
       },
       outputSchema,
     },
-    async ({ targetDir, name, type, namespace }) => {
+    async ({ targetDir, force, name, type, namespace }) => {
       const generated = generateComponent({ name, type, namespace })
-      return writeAndReport(targetDir, generated)
+      return writeAndReport(targetDir, generated, { force })
     }
   )
 
@@ -161,6 +274,7 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
       description: 'Generates a Full Site Editing block template under templates/<slug>.html.',
       inputSchema: {
         targetDir,
+        force,
         name: z.string().describe('Template name, e.g. "About"'),
         type: z
           .enum(['page', 'single', 'archive', '404', 'home', 'search', 'custom'])
@@ -170,9 +284,9 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
       },
       outputSchema,
     },
-    async ({ targetDir, name, type, themeSlug, description }) => {
+    async ({ targetDir, force, name, type, themeSlug, description }) => {
       const generated = generateTemplate({ name, type, themeSlug, description })
-      return writeAndReport(targetDir, generated)
+      return writeAndReport(targetDir, generated, { force })
     }
   )
 
@@ -184,6 +298,7 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
         'Generates a block template part under parts/<slug>.html and registers it in the theme.json templateParts list (area header, footer or uncategorized, from the type).',
       inputSchema: {
         targetDir,
+        force,
         name: z.string().describe('Part name, e.g. "Sidebar"'),
         type: z
           .enum(['header', 'footer', 'sidebar', 'content', 'custom'])
@@ -191,7 +306,7 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
       },
       outputSchema,
     },
-    async ({ targetDir, name, type }) => {
+    async ({ targetDir, force, name, type }) => {
       const themeJson = await readFile(join(targetDir, 'theme.json'), 'utf8').catch(
         (error: NodeJS.ErrnoException) => {
           if (error.code === 'ENOENT') return undefined
@@ -199,7 +314,10 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
         }
       )
       const generated = generatePart({ name, type, themeJson })
-      return writeAndReport(targetDir, generated)
+      return writeAndReport(targetDir, generated, {
+        force,
+        edits: themeJson === undefined ? [] : ['theme.json'],
+      })
     }
   )
 
@@ -319,7 +437,7 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
     {
       title: "Plan a bake: compare a local site's Site Editor edits with the theme files",
       description:
-        'Read-only. Reads Site Editor templates, template parts and Global Styles from a LOCAL environment (type "local" in the theme\'s deploy config, read through WP-CLI) and reports how they differ from the theme files. It only reads local environments: for remote sites run `stratawp bake:plan <env>` yourself. It runs the `wpCli` command configured in that theme\'s `.stratawp-deploy.json` (a read-only `wp eval`) and writes nothing to the site or the theme.',
+        'Read-only. Reads Site Editor templates, template parts and Global Styles from a LOCAL environment (type "local" in the theme\'s deploy config, read through WP-CLI) and reports how they differ from the theme files. It only reads local environments: for remote sites run `stratawp bake:plan <env>` yourself. It runs the `wpCli` command configured in that theme\'s `.stratawp-deploy.json` (a read-only `wp eval`) only when that command is exactly `wp` (found on PATH) or is listed in the comma-separated STRATAWP_MCP_ALLOWED_WP_CLI environment variable of the MCP server; otherwise it returns an error. It writes nothing to the site or the theme.',
       inputSchema: {
         themeDir: z.string().describe('Absolute path to the theme directory'),
         environment: z.string().describe('Name of a deploy environment of type "local"'),
@@ -371,6 +489,18 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
               {
                 type: 'text' as const,
                 text: 'bake_plan only reads local environments; run `stratawp bake:plan <env>` yourself for remote sites',
+              },
+            ],
+          }
+        }
+        const command = env.wpCli.join(' ')
+        if (!allowedWpCliCommands().includes(command)) {
+          return {
+            isError: true,
+            content: [
+              {
+                type: 'text' as const,
+                text: `bake_plan will not run the WP-CLI command "${command}" from environment "${environment}": only "wp" on PATH is allowed by default. To allow it, add it to the STRATAWP_MCP_ALLOWED_WP_CLI environment variable of the MCP server (comma-separated, for example STRATAWP_MCP_ALLOWED_WP_CLI="${command}").`,
               },
             ],
           }

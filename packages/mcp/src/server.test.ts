@@ -53,8 +53,14 @@ async function connect(
 }
 
 let client: Client
+const ENV_KEYS = ['STRATAWP_MCP_ROOT', 'STRATAWP_MCP_ALLOWED_WP_CLI'] as const
+let savedEnv: Record<string, string | undefined> = {}
 
 beforeEach(async () => {
+  savedEnv = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]))
+  delete process.env['STRATAWP_MCP_ALLOWED_WP_CLI']
+  // Scaffold tests write into temp dirs, so the workspace root is the temp dir.
+  process.env['STRATAWP_MCP_ROOT'] = tmpdir()
   // Default server: tools only tests use process.cwd() for discovery (empty dir is fine).
   const connected = await connect()
   client = connected.client
@@ -62,6 +68,10 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await client.close()
+  for (const key of ENV_KEYS) {
+    if (savedEnv[key] === undefined) delete process.env[key]
+    else process.env[key] = savedEnv[key]
+  }
 })
 
 async function tempDir(): Promise<string> {
@@ -168,6 +178,90 @@ describe('@stratawp/mcp server tools', () => {
 
     const written = (result.structuredContent as { written: string[] }).written
     expect(written).toEqual(['parts/site-header.html'])
+  })
+
+  it('refuses to overwrite existing files and writes nothing, unless force is true', async () => {
+    const targetDir = await tempDir()
+    const args = { targetDir, name: 'hero', namespace: 'strata-basic' }
+    const first = await client.callTool({ name: 'scaffold_block', arguments: args })
+    expect(first.isError).toBeFalsy()
+
+    const renderPath = join(targetDir, 'src/blocks/hero/render.php')
+    await writeFile(renderPath, '<?php // edited', 'utf8')
+
+    const again = await client.callTool({ name: 'scaffold_block', arguments: args })
+    expect(again.isError).toBe(true)
+    const text = (again.content as Array<{ text: string }>)[0]?.text ?? ''
+    expect(text).toMatch(/Refusing to overwrite/)
+    expect(text).toContain('src/blocks/hero/render.php')
+    expect(text).toContain('force: true')
+    await expect(readFile(renderPath, 'utf8')).resolves.toBe('<?php // edited')
+
+    const forced = await client.callTool({
+      name: 'scaffold_block',
+      arguments: { ...args, force: true },
+    })
+    expect(forced.isError).toBeFalsy()
+    await expect(readFile(renderPath, 'utf8')).resolves.not.toBe('<?php // edited')
+  })
+
+  it('scaffold_part refuses an existing part but still edits an existing theme.json', async () => {
+    const targetDir = await tempDir()
+    await writeFile(join(targetDir, 'theme.json'), '{\n  "version": 3\n}\n', 'utf8')
+    await mkdir(join(targetDir, 'parts'))
+    await writeFile(join(targetDir, 'parts/sidebar.html'), 'mine', 'utf8')
+    const result = await client.callTool({
+      name: 'scaffold_part',
+      arguments: { targetDir, name: 'Sidebar', type: 'sidebar' },
+    })
+    expect(result.isError).toBe(true)
+    const text = (result.content as Array<{ text: string }>)[0]?.text ?? ''
+    expect(text).toContain('parts/sidebar.html')
+    expect(text).not.toContain('  theme.json')
+    await expect(readFile(join(targetDir, 'parts/sidebar.html'), 'utf8')).resolves.toBe('mine')
+    await expect(readFile(join(targetDir, 'theme.json'), 'utf8')).resolves.toBe(
+      '{\n  "version": 3\n}\n'
+    )
+  })
+
+  it('refuses a targetDir outside STRATAWP_MCP_ROOT', async () => {
+    process.env['STRATAWP_MCP_ROOT'] = await tempDir()
+    const targetDir = await tempDir()
+    const result = await client.callTool({
+      name: 'scaffold_template',
+      arguments: { targetDir, name: 'About', type: 'page', themeSlug: 'strata-basic' },
+    })
+    expect(result.isError).toBe(true)
+    const text = (result.content as Array<{ text: string }>)[0]?.text ?? ''
+    expect(text).toMatch(/outside the workspace root/)
+    await expect(readFile(join(targetDir, 'templates/about.html'), 'utf8')).rejects.toThrow()
+  })
+
+  it('refuses a targetDir that climbs out of the root with ..', async () => {
+    const root = await tempDir()
+    process.env['STRATAWP_MCP_ROOT'] = root
+    const result = await client.callTool({
+      name: 'scaffold_component',
+      arguments: {
+        targetDir: join(root, '..', 'elsewhere'),
+        name: 'Analytics',
+        namespace: 'StrataBasic',
+        type: 'feature',
+      },
+    })
+    expect(result.isError).toBe(true)
+    expect(JSON.stringify(result.content)).toMatch(/outside the workspace root/)
+  })
+
+  it('uses the working directory as the root when STRATAWP_MCP_ROOT is unset', async () => {
+    delete process.env['STRATAWP_MCP_ROOT']
+    const targetDir = await tempDir()
+    const result = await client.callTool({
+      name: 'scaffold_block',
+      arguments: { targetDir, name: 'hero', namespace: 'strata-basic' },
+    })
+    expect(result.isError).toBe(true)
+    expect(JSON.stringify(result.content)).toContain(process.cwd())
   })
 
   // The McpServer validates input against the tool's Zod inputSchema and, on
@@ -716,6 +810,43 @@ describe('@stratawp/mcp bake_plan tool', () => {
     expect(res.isError).toBeFalsy()
     const plan = res.structuredContent as { items: Array<{ key: string }> }
     expect(plan.items.map((i) => i.key)).toEqual(['template:home'])
+  })
+
+  describe('WP-CLI command allowlist', () => {
+    async function planWith(wpCli: string) {
+      const themeDir = await themeWith({ local: { type: 'local', wpCli } })
+      let called = 0
+      const { client } = await connect(undefined, {
+        readSite: async () => {
+          called++
+          return snapshot
+        },
+      })
+      const res = await client.callTool({
+        name: 'bake_plan',
+        arguments: { themeDir, environment: 'local' },
+      })
+      return { res, called }
+    }
+
+    it.each(['npx wp-env run cli wp', '/usr/local/bin/wp', './wp', 'wp --require=evil.php'])(
+      'refuses "%s" by default without reading the site',
+      async (wpCli) => {
+        const { res, called } = await planWith(wpCli)
+        expect(res.isError).toBe(true)
+        const text = (res.content as Array<{ text: string }>)[0]?.text ?? ''
+        expect(text).toContain('STRATAWP_MCP_ALLOWED_WP_CLI')
+        expect(text).toContain(wpCli)
+        expect(called).toBe(0)
+      }
+    )
+
+    it('runs a command listed in STRATAWP_MCP_ALLOWED_WP_CLI', async () => {
+      process.env['STRATAWP_MCP_ALLOWED_WP_CLI'] = '/opt/wp/bin/wp, npx  wp-env run cli wp'
+      const { res, called } = await planWith('npx wp-env run cli wp')
+      expect(res.isError).toBeFalsy()
+      expect(called).toBe(1)
+    })
   })
 
   describe('theme folder validation', () => {
