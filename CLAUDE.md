@@ -260,7 +260,7 @@ Commands in `packages/cli/src/commands/`:
 - **deploy/sync-templates.ts**: FSE template sync via WP-CLI over SSH (`stratawp sync:templates`)
 - **sync.ts**: Database sync between environments (`stratawp sync:db:pull`, `sync:db:push`)
 - **bake.ts**: Plan how Site Editor edits differ from theme files (`stratawp bake:plan`), bake templates and parts into theme files (`stratawp bake`), and clear the queued database copies (`stratawp bake:clear`)
-- **rollback.ts**: Snapshot management (`stratawp rollback:list`, `rollback:diff`, `rollback:mark-stable`)
+- **rollback.ts**: Restore an SSH environment's theme from a server backup (`stratawp rollback <env> [snapshot] [--force]`) and snapshot management (`stratawp rollback:list`, `rollback:diff`, `rollback:mark-stable`)
 - **update.ts**: Package updates (`stratawp update`, `stratawp update --check`)
 - **theme-review.ts**: Review a theme against the WordPress.org guidelines (`stratawp theme:review [dir] --json --strict --type`)
 - **screenshots.ts**: Capture viewport screenshots of a running site (`stratawp screenshots --routes --widths --out --base-url`)
@@ -386,7 +386,7 @@ Key features:
 
 - **PHP Serialized URL Replacement**: Correctly recalculates string lengths when replacing URLs
 - **Automatic Backups**: Creates backup before any database restore
-- **Pre-deploy Snapshots**: Deploy command snapshots the local theme files before deployment (the database part is a placeholder, and there is no restore command)
+- **Pre-deploy Snapshots**: Deploy command snapshots the local theme files before deployment (theme files only, no database; `stratawp rollback` restores the server-side SSH backup instead)
 - **Compressed Storage**: Theme as tar.gz, database as gzip SQL
 
 ### Update System
@@ -628,7 +628,7 @@ stratawp rollback:mark-stable 1
 
 - **Production files**: Only `dist/`, PHP files, `theme.json`, `style.css`, `vendor/` are deployed
 - **Excluded files**: `node_modules/`, `src/`, `.git/`, development files
-- **Snapshot system**: Pre-deploy snapshots of the local theme files created automatically (the database part is a placeholder string, not a dump)
+- **Snapshot system**: Pre-deploy snapshots of the local theme files created automatically (theme files only, not a database dump)
 - **Change detection**: Only modified files uploaded (incremental)
 - **Security**: SSH/rsync or SFTP preferred over FTP, supports environment variables for credentials
 - **SSH deployment**: Use key-based authentication for VPS/cloud servers, rsync enabled for faster transfers
@@ -636,7 +636,7 @@ stratawp rollback:mark-stable 1
 - **Post-deploy validation (SSH)**: File existence checks, WP-CLI health check, HTTP health check
 - **Backup auto-cleanup**: Configurable via `backup.keepLast` — old backups removed after successful deploy
 - **FSE template sync**: `stratawp sync:templates` syncs Site Editor templates via WP-CLI over SSH
-- **Rollback**: Use `rollback:list` to see snapshots, `rollback:diff` to compare. There is no restore command yet; redeploy an earlier commit instead
+- **Rollback**: `stratawp rollback <env> [snapshot]` restores the theme folder from a server backup on SSH environments (asks which backup and confirms; `--force` skips the confirm, `"protected": true` environments must type their name; the replaced theme is kept as `backup-<timestamp>-before-rollback`). The database is not rolled back: restore the `sync:db:push` backup by hand. FTP/SFTP: redeploy an earlier commit. `rollback:list` / `rollback:diff` inspect local snapshots
 
 ## Working with the Core Package
 

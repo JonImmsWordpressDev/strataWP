@@ -705,7 +705,7 @@ Visit your site and test all functionality.
 
 **Option A: StrataWP deploy (recommended)**
 
-The CLI uploads only what changed, keeps a local snapshot of the files it ships (`stratawp rollback:list` lists them; there is no restore command yet), and on SSH hosts keeps a copy of the previous theme folder on the server, flushes caches and checks the site afterwards:
+The CLI uploads only what changed, keeps a local snapshot of the files it ships (`stratawp rollback:list` lists them), and on SSH hosts keeps a copy of the previous theme folder on the server (`stratawp rollback production` restores it), flushes caches and checks the site afterwards:
 
 ```bash
 # From your theme directory

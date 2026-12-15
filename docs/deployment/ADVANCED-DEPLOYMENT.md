@@ -6,6 +6,7 @@ This guide covers advanced deployment scenarios including SSH with passphrase-pr
 
 - [SSH Deployment with Passphrase-Protected Keys](#ssh-deployment-with-passphrase-protected-keys)
 - [Post-Deploy Automation](#post-deploy-automation)
+- [Rollback](#rollback)
 - [WordPress FSE Template Sync](#wordpress-fse-template-sync)
 - [Plugin Deployment](#plugin-deployment)
 - [Complete Deployment Workflow](#complete-deployment-workflow)
@@ -149,6 +150,35 @@ After a successful SSH deployment, you'll see:
 
 ✓ Deployment successful!
 ```
+
+---
+
+## Rollback
+
+On SSH environments every deploy first copies the live theme folder into `.stratawp-backups/<slug>/backup-<timestamp>` on the server. `stratawp rollback` puts one of those copies back:
+
+```bash
+stratawp rollback production              # list the backups, pick one, confirm
+stratawp rollback production 1            # the newest backup (1 = newest, as listed)
+stratawp rollback production backup-2026-02-05T10-30-00
+stratawp rollback production 1 --force    # skip the confirmation
+```
+
+How it restores:
+
+1. The chosen backup is copied into a staging folder inside `.stratawp-backups/<slug>/`. If the copy fails, the live theme has not been touched.
+2. The live theme folder is renamed to `backup-<timestamp>-before-rollback`, and the staging folder is renamed into its place. If that last rename fails, the original folder is renamed back.
+3. The replaced theme stays as a backup, so `stratawp rollback production <that id>` undoes the rollback.
+
+Confirmation: rollback asks before it changes anything (default no), and `--force` skips that. An environment with `"protected": true` in `.stratawp-deploy.json` always asks you to type its name, even with `--force`, and cannot be rolled back without a terminal. Without a terminal, pass the backup and `--force`.
+
+What it does not do:
+
+- **The database is not rolled back.** Deploys do not touch the database. If you pushed one with `stratawp sync:db:push`, restore the backup it wrote before the push (`.stratawp-snapshots/backup-<environment>-<timestamp>.sql.gz`) by hand.
+- **Caches are not flushed.** Run `wp cache flush` (and purge any page cache) if the site still shows the old theme.
+- **FTP and SFTP environments have no server-side copy**, so rollback refuses them. Check out an earlier commit and deploy again instead.
+
+Only as many backups exist as `backup.keepLast` keeps (default 1: the copy taken before the latest deploy). Raise it to keep more rollback points. The local snapshots that `stratawp rollback:list` shows are a record of what was deployed; `rollback` does not use them.
 
 ---
 

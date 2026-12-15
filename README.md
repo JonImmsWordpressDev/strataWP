@@ -42,7 +42,7 @@ Scaffold a full theme with one command, edit PHP/SCSS/TypeScript and see changes
 - **Component Explorer (experimental)** — browse a theme's blocks, components and patterns, with their source and metadata. Live previews are not built yet.
 - **Headless WordPress** — typed REST API client, React hooks, and Next.js integration.
 - **Production Deployment** — SFTP/FTP/SSH deployment with change detection.
-- **Environment Sync & Snapshots** — database pull and push with URL replacement, plus a local snapshot of the theme files before each deploy (no restore command yet).
+- **Environment Sync & Snapshots** — database pull and push with URL replacement, a local snapshot of the theme files before each deploy, and `stratawp rollback` to restore the server's pre-deploy copy of the theme on SSH hosts.
 - **AI-Assisted Development** — a built-in agent protocol (`AGENTS.md` + `.ai/`), agent skills, one-command agent setup, and a docs MCP server.
 
 ## Prerequisites
@@ -214,7 +214,7 @@ stratawp deploy production --dry-run   # preview what would change
 stratawp deploy production          # ship it (a snapshot is taken first)
 ```
 
-`stratawp rollback:list` lists the local snapshots taken before each deploy and `stratawp rollback:diff` compares two of them. There is no restore command yet: to go back, check out an earlier commit and deploy again. See the [Deployment guide](./docs/deployment/getting-started.md).
+On SSH environments, `stratawp rollback production` restores the theme folder from the copy the server keeps before each deploy (it lists the backups and asks which one). The database is not rolled back. FTP and SFTP have no server-side copy: to go back there, check out an earlier commit and deploy again. `stratawp rollback:list` lists the local snapshots taken before each deploy and `stratawp rollback:diff` compares two of them. See the [Deployment guide](./docs/deployment/getting-started.md).
 
 ### Bring Site Editor edits back into the theme (bake)
 
@@ -301,6 +301,7 @@ stratawp bake:clear production
 # Sync and roll back
 stratawp sync:templates production --all
 stratawp sync:db:pull production
+stratawp rollback production
 stratawp rollback:list
 ```
 

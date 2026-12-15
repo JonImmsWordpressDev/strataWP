@@ -213,9 +213,12 @@ stratawp sync:db:pull production --dry-run  # Preview without changes
 
 ### Rollback & Snapshots
 
-`stratawp deploy` saves a local snapshot of the theme files it ships in `.stratawp-snapshots/` (the database part is a placeholder, not a dump). These commands inspect snapshots; there is no restore command yet.
+`stratawp deploy` saves a local snapshot of the theme files it ships in `.stratawp-snapshots/` (theme files only, no database). On SSH environments the server also keeps a copy of the previous theme folder, and `stratawp rollback` restores it.
 
 ```bash
+stratawp rollback production             # Pick a server backup and restore it (SSH only)
+stratawp rollback production 1           # Restore the newest backup
+stratawp rollback production 1 --force   # Without the confirmation (protected environments still ask)
 stratawp rollback:list                   # List all snapshots
 stratawp rollback:list --environment=production  # Filter by environment
 stratawp rollback:list --limit=20        # Show more snapshots

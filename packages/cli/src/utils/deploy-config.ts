@@ -59,6 +59,7 @@ export interface EnvironmentConfig {
   wpPath?: string // Passed to WP-CLI as --path=
   knownHostsPath?: string // SSH/SFTP: defaults to ~/.ssh/known_hosts
   hostKeyChecking?: HostKeyChecking // SSH/SFTP: 'yes' (default) refuses unknown hosts; 'accept-new' records them on first connect
+  protected?: boolean // rollback makes you type the environment name; --force cannot skip it
 }
 
 export interface DefaultsConfig {

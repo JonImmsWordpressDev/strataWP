@@ -32,7 +32,7 @@ The packages are at 2.5.0 (`@stratawp/cli`). See the package changelogs listed i
 ## What we're investing in (ranked by leverage)
 
 1. **Git-based deployer.** The v1.0 CHANGELOG advertised "SFTP, FTP, SSH/rsync (coming soon), Git (coming soon)." SSH/rsync landed in v1.6; Git is the last unshipped promise (`deploy:setup` lists it, disabled). Finishing it gives push-to-deploy workflows that complete the deployment story started in v1.0.
-2. **Real rollback.** Deploys save a local snapshot of the theme files (the database part is a placeholder), and `rollback:list` / `rollback:diff` inspect them, but nothing restores one yet.
+2. **Real rollback.** `stratawp rollback` restores the theme from the server's pre-deploy copy on SSH environments. Still open: FTP/SFTP rollback and database rollback (restore the `sync:db:push` backup by hand).
 3. **`stratawp doctor`.** A diagnostic CLI command that finds broken symlinks (common in Local by Flywheel setups), invalid `theme.json` schemas, missing PHP Components the theme expects, deploy config mistakes, and PHP/Node version mismatches. Cheap to build, dramatically reduces support overhead.
 4. **`stratawp adopt`.** A retrofit command for existing themes, not just greenfield. Removes the biggest current adoption barrier: developers with running themes who'd otherwise have to migrate from scratch.
 5. **New PHP Components.** Candidate list, picked one at a time based on demand: **Errors** (Sentry/Bugsnag), **Cookies/Consent** (pairs with `Analytics`), **Forms** (lightweight, no Gravity Forms dependency), **Cache** (object cache helpers with WP-CLI integration).

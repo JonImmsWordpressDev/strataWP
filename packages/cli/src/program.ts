@@ -18,6 +18,7 @@ import {
 } from './commands/deploy/index'
 import type { DeployOptions } from './commands/deploy/index'
 import {
+  rollbackCommand,
   rollbackListCommand,
   rollbackDiffCommand,
   rollbackMarkStableCommand,
@@ -187,6 +188,15 @@ export function createProgram(): Command {
     .action(deployTestCommand)
 
   // Rollback commands
+  program
+    .command('rollback <environment> [snapshot]')
+    .description('Restore the remote theme from a backup taken before an SSH deploy')
+    .option(
+      '--force',
+      'Roll back without the confirmation prompt (protected environments still ask)'
+    )
+    .action((environment, snapshot, options) => rollbackCommand(environment, snapshot, options))
+
   program
     .command('rollback:list')
     .alias('rollback:ls')
