@@ -110,6 +110,22 @@ new \StrataWP\Components\Headless( 'https://www.example.com', STRATAWP_HEADLESS_
 - `stratawp_headless_preview_ttl` (`$seconds`): token lifetime.
 - `stratawp_headless_webhook_payload` (`$payload, $post`): change the webhook body before it is signed.
 
+### Updates Component (opt-in)
+
+Offers new GitHub releases of the theme through WordPress's own theme update screen.
+
+```php
+new \StrataWP\Components\Updates( 'your-org/your-theme', 'your-theme.zip' );
+```
+
+With no repository it does nothing. Each release needs:
+
+- A semantic version tag (`v1.2.0` or `1.2.0`), compared with the parent theme's `Version` header.
+- The built theme zip as a release asset (the named asset, or else the first `.zip`).
+- Its SHA-256 checksum as a second asset named `<zip name>.sha256`, in `sha256sum` format (`sha256sum your-theme.zip > your-theme.zip.sha256`) or a bare hex digest.
+
+Before WordPress installs the update (`upgrader_pre_download`), the component downloads the zip and the checksum through the WordPress HTTP API and refuses the update with a `WP_Error` if they do not match, or if the release has no checksum asset. A release without a zip asset falls back to GitHub's source zipball, which has no checksum and is therefore refused. For a private repository, define `STRATAWP_GITHUB_TOKEN`; it is only sent to `api.github.com`, never to the storage host a download redirects to. Release data is cached for 6 hours in the `stratawp_github_release` transient.
+
 ### Performance Component
 
 Implements performance optimizations:

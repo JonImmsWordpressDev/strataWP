@@ -55,7 +55,10 @@ function strata_basic_init(): void {
 			new CriticalCss(),
 			new Fonts(),
 			new Icons(),
-			new Updates( 'JonImmsWordpressDev/strataWP', 'strata-basic.zip' ),
+			// GitHub release updates are off until you name your theme's own
+			// repository, e.g. new Updates( 'your-org/your-theme', 'your-theme.zip' ).
+			// Each release needs the zip and a <zip>.sha256 asset next to it.
+			new Updates(),
 		)
 	);
 

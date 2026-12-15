@@ -26,9 +26,10 @@ pnpm version-packages     # apply pending changesets to package.json versions
 
 ## Theme Releases (`.github/workflows/release-theme.yml`)
 
-Publishing a GitHub Release triggers: full build → production Composer install → `style.css` version stamp from the tag → `strata-basic.zip` packaged and attached to the release. That zip is what the `Updates` component serves for one-click dashboard updates, so:
+Publishing a GitHub Release triggers: full build → production Composer install → `style.css` version stamp from the tag → `strata-basic.zip` and its `strata-basic.zip.sha256` checksum attached to the release. That zip is what the `Updates` component serves for one-click dashboard updates, so:
 
 - Release tags must be semantic versions (`v1.2.3` or `1.2.3`).
+- The `Updates` component refuses an update whose zip does not match the `.sha256` asset, or that has none, so both files must be attached.
 - Breaking the zip layout breaks live-site updates — treat the packaging step as production code.
 
 ## Release Procedure (when the user asks)
