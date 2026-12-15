@@ -67,7 +67,12 @@ function categoryFloor(category) {
  * preset (the largest theme sets the budget, plus a small margin). The gap
  * report prints the measured sizes next to these budgets.
  */
-const BYTE_BUDGETS = {}
+const BYTE_BUDGETS = {
+  // Measured 2026-12-15: 34279 B on all three themes, mobile and desktop.
+  script: 38000,
+  // Measured 2026-12-15: 8884 B (basic), 9251 B (advanced), 9687 B (store).
+  stylesheet: 11000,
+}
 
 const assertions = {
   'categories:performance': ['error', { minScore: categoryFloor('performance') }],
