@@ -1,0 +1,280 @@
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import Ajv from 'ajv'
+import semver from 'semver'
+
+export type DoctorStatus = 'pass' | 'warn' | 'fail'
+
+export interface DoctorResult {
+  id: string
+  title: string
+  status: DoctorStatus
+  message: string
+}
+
+export interface CommandResult {
+  ok: boolean
+  stdout: string
+}
+
+export interface DoctorEnv {
+  /** The theme directory being checked. */
+  themeDir: string
+  homeDir: string
+  /** process.versions.node */
+  nodeVersion: string
+  platform: NodeJS.Platform
+  /** Runs a command without a shell; ok is false when it is missing or exits non-zero. */
+  run: (command: string, args: string[]) => Promise<CommandResult>
+}
+
+/** Used when the theme's package.json has no engines: the framework's own minimums. */
+export const DEFAULT_ENGINES = { node: '>=18.18', pnpm: '>=8.0.0' }
+
+const GLOBAL_DEPLOY_CONFIG = ['.stratawp', 'deploy-config.json']
+const PROJECT_DEPLOY_CONFIG = '.stratawp-deploy.json'
+const SECRET_KEYS = ['password', 'passphrase'] as const
+
+function readJson(file: string): { value?: unknown; error?: string } {
+  try {
+    return { value: JSON.parse(readFileSync(file, 'utf-8')) }
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+function result(id: string, title: string, status: DoctorStatus, message: string): DoctorResult {
+  return { id, title, status, message }
+}
+
+function themeEngines(themeDir: string): { node: string; pnpm: string; source: string } {
+  const file = join(themeDir, 'package.json')
+  if (existsSync(file)) {
+    const { value } = readJson(file)
+    const engines = (value as { engines?: Record<string, unknown> } | undefined)?.engines
+    if (engines && typeof engines === 'object') {
+      return {
+        node: typeof engines.node === 'string' ? engines.node : DEFAULT_ENGINES.node,
+        pnpm: typeof engines.pnpm === 'string' ? engines.pnpm : DEFAULT_ENGINES.pnpm,
+        source: 'package.json engines',
+      }
+    }
+  }
+  return { ...DEFAULT_ENGINES, source: 'StrataWP minimum' }
+}
+
+export async function checkNode(env: DoctorEnv): Promise<DoctorResult> {
+  const { node, source } = themeEngines(env.themeDir)
+  const title = 'Node.js version'
+  if (!semver.validRange(node)) {
+    return result('node', title, 'warn', `cannot read the range "${node}" (${source})`)
+  }
+  return semver.satisfies(env.nodeVersion, node)
+    ? result('node', title, 'pass', `${env.nodeVersion} satisfies ${node} (${source})`)
+    : result('node', title, 'fail', `${env.nodeVersion} does not satisfy ${node} (${source})`)
+}
+
+export async function checkPnpm(env: DoctorEnv): Promise<DoctorResult> {
+  const { pnpm, source } = themeEngines(env.themeDir)
+  const title = 'pnpm version'
+  const { ok, stdout } = await env.run('pnpm', ['--version'])
+  const version = stdout.trim()
+  if (!ok || !semver.valid(version)) {
+    return result('pnpm', title, 'fail', 'pnpm was not found on PATH')
+  }
+  if (!semver.validRange(pnpm)) {
+    return result('pnpm', title, 'warn', `cannot read the range "${pnpm}" (${source})`)
+  }
+  return semver.satisfies(version, pnpm)
+    ? result('pnpm', title, 'pass', `${version} satisfies ${pnpm} (${source})`)
+    : result('pnpm', title, 'fail', `${version} does not satisfy ${pnpm} (${source})`)
+}
+
+/** Reads a style.css header value, the way WordPress does (first match, trimmed). */
+export function readStyleHeader(css: string, name: string): string | undefined {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const match = css.match(new RegExp(`^[ \\t/*#@]*${escaped}:(.*)$`, 'im'))
+  const value = match?.[1].replace(/\s*(?:\*\/|\?>).*$/, '').trim()
+  return value ? value : undefined
+}
+
+export async function checkStyleHeaders(env: DoctorEnv): Promise<DoctorResult> {
+  const title = 'style.css headers'
+  const file = join(env.themeDir, 'style.css')
+  if (!existsSync(file)) {
+    return result(
+      'style-headers',
+      title,
+      'fail',
+      'style.css is missing: run doctor from a theme directory'
+    )
+  }
+  const css = readFileSync(file, 'utf-8')
+  const php = readStyleHeader(css, 'Requires PHP')
+  const wp = readStyleHeader(css, 'Requires at least')
+  const missing = [!php && 'Requires PHP', !wp && 'Requires at least'].filter(Boolean)
+  if (missing.length > 0) {
+    return result('style-headers', title, 'warn', `missing ${missing.join(' and ')}`)
+  }
+  return result('style-headers', title, 'pass', `Requires PHP ${php}, Requires at least ${wp}`)
+}
+
+export async function checkCore(env: DoctorEnv): Promise<DoctorResult> {
+  const title = 'StrataWP core'
+  const coreDir = join(env.themeDir, 'vendor', 'stratawp', 'core')
+  if (!existsSync(coreDir)) {
+    return result('core', title, 'fail', 'vendor/stratawp/core is missing')
+  }
+  if (!existsSync(join(coreDir, 'autoload.php'))) {
+    return result('core', title, 'fail', 'vendor/stratawp/core/autoload.php is missing')
+  }
+  return result('core', title, 'pass', 'vendor/stratawp/core/autoload.php found')
+}
+
+let themeSchemaValidator: ReturnType<Ajv['compile']> | undefined
+
+function themeSchema(): ReturnType<Ajv['compile']> {
+  if (!themeSchemaValidator) {
+    // schemas/ sits at the package root: one level above dist/index.js, two above src/doctor/.
+    const here = dirname(fileURLToPath(import.meta.url))
+    const file = ['..', '../..']
+      .map((up) => join(here, up, 'schemas', 'theme.schema.json'))
+      .find((candidate) => existsSync(candidate))
+    if (!file) throw new Error('the bundled theme.json schema is missing from @stratawp/cli')
+    const { $comment: _comment, ...schema } = JSON.parse(readFileSync(file, 'utf-8'))
+    themeSchemaValidator = new Ajv({ allErrors: true, strict: false }).compile(schema)
+  }
+  return themeSchemaValidator
+}
+
+export async function checkThemeJson(env: DoctorEnv): Promise<DoctorResult> {
+  const title = 'theme.json'
+  const file = join(env.themeDir, 'theme.json')
+  if (!existsSync(file)) {
+    return result('theme-json', title, 'fail', 'theme.json is missing')
+  }
+  const { value, error } = readJson(file)
+  if (error !== undefined) {
+    return result('theme-json', title, 'fail', `theme.json is not valid JSON: ${error}`)
+  }
+  const validate = themeSchema()
+  if (validate(value)) {
+    return result('theme-json', title, 'pass', 'valid against the bundled theme.json schema')
+  }
+  const errors = validate.errors ?? []
+  const shown = errors
+    .slice(0, 3)
+    .map((e) => `${e.instancePath || '/'} ${e.message ?? 'is invalid'}`)
+    .join('; ')
+  const more = errors.length > 3 ? ` (and ${errors.length - 3} more)` : ''
+  return result('theme-json', title, 'fail', `schema errors: ${shown}${more}`)
+}
+
+export async function checkBuild(env: DoctorEnv): Promise<DoctorResult> {
+  const title = 'Production build'
+  return existsSync(join(env.themeDir, 'dist', '.vite', 'manifest.json'))
+    ? result('build', title, 'pass', 'dist/.vite/manifest.json found')
+    : result('build', title, 'warn', 'dist/.vite/manifest.json is missing: run pnpm build')
+}
+
+export async function checkWpCli(env: DoctorEnv): Promise<DoctorResult> {
+  const title = 'WP-CLI'
+  const { ok } = await env.run('wp', ['--info'])
+  return ok
+    ? result('wp-cli', title, 'pass', 'wp --info ran')
+    : result('wp-cli', title, 'warn', 'wp was not found or failed: bake and sync need WP-CLI')
+}
+
+/** Environments whose password or passphrase is stored as text instead of a ${VAR} reference. */
+export function plaintextSecrets(config: unknown): string[] {
+  const environments = (config as { environments?: Record<string, unknown> } | null)?.environments
+  if (!environments || typeof environments !== 'object') return []
+  const found: string[] = []
+  for (const [name, env] of Object.entries(environments)) {
+    if (!env || typeof env !== 'object') continue
+    for (const key of SECRET_KEYS) {
+      const value = (env as Record<string, unknown>)[key]
+      if (typeof value === 'string' && value !== '' && !/^\$\{[^}]+\}$/.test(value)) {
+        found.push(`${name}.${key}`)
+      }
+    }
+  }
+  return found
+}
+
+export async function checkDeployConfig(env: DoctorEnv): Promise<DoctorResult> {
+  const title = 'Deploy config'
+  const files = [
+    { label: PROJECT_DEPLOY_CONFIG, path: join(env.themeDir, PROJECT_DEPLOY_CONFIG) },
+    {
+      label: '~/' + GLOBAL_DEPLOY_CONFIG.join('/'),
+      path: join(env.homeDir, ...GLOBAL_DEPLOY_CONFIG),
+    },
+  ].filter((f) => existsSync(f.path))
+  if (files.length === 0) {
+    return result(
+      'deploy-config',
+      title,
+      'pass',
+      'no deploy config (run stratawp deploy:setup to add one)'
+    )
+  }
+  const plaintext: string[] = []
+  for (const file of files) {
+    const { value, error } = readJson(file.path)
+    if (error !== undefined) {
+      return result('deploy-config', title, 'fail', `${file.label} cannot be read: ${error}`)
+    }
+    plaintext.push(...plaintextSecrets(value).map((key) => `${file.label}: ${key}`))
+  }
+  if (plaintext.length > 0) {
+    return result(
+      'deploy-config',
+      title,
+      'warn',
+      `plaintext secrets (use \${VAR} and .env): ${plaintext.join(', ')}`
+    )
+  }
+  return result('deploy-config', title, 'pass', `${files.map((f) => f.label).join(', ')} readable`)
+}
+
+export async function checkDeployConfigMode(env: DoctorEnv): Promise<DoctorResult> {
+  const title = 'Deploy config permissions'
+  const label = '~/' + GLOBAL_DEPLOY_CONFIG.join('/')
+  const file = join(env.homeDir, ...GLOBAL_DEPLOY_CONFIG)
+  if (!existsSync(file)) {
+    return result('deploy-config-mode', title, 'pass', `${label} does not exist`)
+  }
+  if (env.platform === 'win32') {
+    return result('deploy-config-mode', title, 'pass', 'file modes are not checked on Windows')
+  }
+  const mode = statSync(file).mode & 0o777
+  const octal = mode.toString(8).padStart(3, '0')
+  return mode === 0o600
+    ? result('deploy-config-mode', title, 'pass', `${label} is 600`)
+    : result(
+        'deploy-config-mode',
+        title,
+        'warn',
+        `${label} is ${octal}, expected 600: chmod 600 ${label}`
+      )
+}
+
+export const CHECKS = [
+  checkNode,
+  checkPnpm,
+  checkStyleHeaders,
+  checkCore,
+  checkThemeJson,
+  checkBuild,
+  checkWpCli,
+  checkDeployConfig,
+  checkDeployConfigMode,
+]
+
+export async function runDoctor(env: DoctorEnv): Promise<DoctorResult[]> {
+  const results: DoctorResult[] = []
+  for (const check of CHECKS) results.push(await check(env))
+  return results
+}

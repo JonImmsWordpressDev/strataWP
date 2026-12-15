@@ -117,6 +117,15 @@ stratawp critical [options]              # After pnpm build, against a running s
   --out <file>               # Output (default dist/critical/critical.css, inlined by the CriticalCss component)
 ```
 
+### Doctor
+
+```bash
+stratawp doctor                # Run from a theme directory
+  --json                     # Print the results as JSON
+```
+
+Checks Node and pnpm against the theme's `package.json` `engines` (StrataWP's minimums, Node `>=18.18` and pnpm `>=8.0.0`, when it has none), the `Requires PHP` and `Requires at least` headers in `style.css`, `vendor/stratawp/core/autoload.php`, `theme.json` against the bundled schema, a production build (`dist/.vite/manifest.json`), WP-CLI (`wp --info`), the deploy config (readable, no plaintext `password` or `passphrase`) and `~/.stratawp/deploy-config.json` mode `600`. Each check reports pass, warn or fail; the exit code is `1` when any check fails.
+
 ### Screenshots
 
 ```bash
