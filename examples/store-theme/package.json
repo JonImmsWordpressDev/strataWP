@@ -11,6 +11,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
+    "test:smoke": "playwright test --config playwright.smoke.config.ts",
     "lint:css": "stylelint \"src/**/*.{css,scss}\""
   },
   "dependencies": {
@@ -21,7 +22,9 @@
     "@wordpress/i18n": "^4.51.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.58.2",
     "@stratawp/stylelint-config": "workspace:*",
+    "@stratawp/testing": "workspace:*",
     "@stratawp/vite-plugin": "workspace:*",
     "@vitejs/plugin-react": "^4.2.1",
     "@wordpress/server-side-render": "^4.33.0",

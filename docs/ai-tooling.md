@@ -152,7 +152,7 @@ From then on, run the workflow with mode `compare` (or `pnpm test:visual` agains
 
 ### Smoke capture
 
-The `smoke.yml` job also runs one capture against wp-env (home and 404, desktop and mobile) and uploads the images as the `smoke-screenshots` artifact. It fails the job if capture breaks.
+The `smoke.yml` job also runs one capture against wp-env (home and 404, desktop and mobile) and uploads the images as one `smoke-screenshots-<theme>` artifact per example theme. It fails the job if capture breaks.
 
 ### Why compare is opt-in
 

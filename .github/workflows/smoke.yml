@@ -14,8 +14,12 @@ concurrency:
 
 jobs:
   smoke:
-    name: Smoke Chromium + Firefox + WebKit (wp-env)
+    name: Smoke Chromium + Firefox + WebKit (wp-env), ${{ matrix.theme }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        theme: [basic-theme, advanced-theme, store-theme]
     steps:
       - uses: actions/checkout@v4
 
@@ -43,8 +47,8 @@ jobs:
       - name: Build the testing package (smoke preset)
         run: pnpm --filter @stratawp/testing build
 
-      - name: Prepare example theme (copy core into vendor, build assets)
-        working-directory: examples/basic-theme
+      - name: Prepare the theme (copy core into vendor, build assets)
+        working-directory: examples/${{ matrix.theme }}
         env:
           # Copy the path-repo core into vendor/ so it resolves in the container.
           COMPOSER_MIRROR_PATH_REPOS: '1'
@@ -57,31 +61,31 @@ jobs:
 
       - name: Activate theme + enable pretty permalinks
         run: |
-          pnpm exec wp-env run cli wp theme activate basic-theme
+          pnpm exec wp-env run cli wp theme activate ${{ matrix.theme }}
           pnpm exec wp-env run cli wp rewrite structure '/%postname%/' --hard
           pnpm exec wp-env run cli wp rewrite flush --hard
 
       - name: Install Playwright browsers
-        working-directory: examples/basic-theme
+        working-directory: examples/${{ matrix.theme }}
         run: pnpm exec playwright install --with-deps chromium firefox webkit
 
       - name: Wait for WordPress to be ready
         run: node scripts/wait-for-http.mjs http://localhost:8888/ 120000
 
       - name: Run smoke tests on all three engines
-        working-directory: examples/basic-theme
+        working-directory: examples/${{ matrix.theme }}
         run: pnpm exec playwright test --config playwright.smoke.config.ts
 
       - name: Capture screenshots (home and 404, desktop and mobile)
-        working-directory: examples/basic-theme
+        working-directory: examples/${{ matrix.theme }}
         run: node ../../packages/testing/dist/screenshots-cli.js capture --out .stratawp/screenshots
 
       - name: Upload screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: smoke-screenshots
-          path: examples/basic-theme/.stratawp/screenshots
+          name: smoke-screenshots-${{ matrix.theme }}
+          path: examples/${{ matrix.theme }}/.stratawp/screenshots
           retention-days: 7
           if-no-files-found: ignore
 
@@ -89,6 +93,6 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-smoke-report
-          path: examples/basic-theme/playwright-report
+          name: playwright-smoke-report-${{ matrix.theme }}
+          path: examples/${{ matrix.theme }}/playwright-report
           retention-days: 7

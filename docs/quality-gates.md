@@ -147,14 +147,14 @@ Environment variables:
 
 CI runs Chromium, Firefox and WebKit. Local runs default to Chromium. A global setup fails fast with one clear error if the site is unreachable.
 
-Run the suite from the repo root with `pnpm test:smoke`, which targets `examples/basic-theme`. The axe accessibility gate (`pnpm test:e2e`) is unchanged and stays Chromium-only.
+Run the suite from the repo root with `pnpm test:smoke`, which targets `examples/basic-theme`; CI runs it for the basic, advanced and store themes, and each theme also has its own `pnpm test:smoke`. The axe accessibility gate (`pnpm test:e2e`) is unchanged and stays Chromium-only.
 
 Every template ships `playwright.smoke.config.ts` and a generic `e2e/smoke/layout.spec.ts`. Navigation and layout specs for `examples/basic-theme` are written from that theme's real markup. Template e2e specs are not run in CI.
 
 ## CI
 
-| Workflow          | Gate                                               | Blocking |
-| ----------------- | -------------------------------------------------- | -------- |
-| `ci.yml` (js job) | `pnpm lint:css`                                    | Yes      |
-| `smoke.yml`       | Chromium, Firefox and WebKit smoke tests on wp-env | Yes      |
-| `a11y.yml`        | axe-core, Chromium only (unchanged)                | Yes      |
+| Workflow          | Gate                                                                  | Blocking |
+| ----------------- | --------------------------------------------------------------------- | -------- |
+| `ci.yml` (js job) | `pnpm lint:css`                                                       | Yes      |
+| `smoke.yml`       | Chromium, Firefox and WebKit smoke tests on wp-env, per example theme | Yes      |
+| `a11y.yml`        | axe-core, Chromium only, per example theme                            | Yes      |

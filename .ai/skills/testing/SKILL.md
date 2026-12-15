@@ -20,7 +20,7 @@ cd packages/sync && pnpm test   # single package
 
 ## Accessibility E2E (Playwright + axe-core)
 
-CI (`a11y.yml`) runs axe-core against the built `examples/basic-theme` on wp-env and **fails on any WCAG 2.1 A/AA violation**.
+CI (`a11y.yml`) runs axe-core against each built example theme (basic, advanced and store) on wp-env and **fails on any WCAG 2.1 A/AA violation**.
 
 Run locally:
 
