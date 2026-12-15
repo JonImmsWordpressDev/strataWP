@@ -39,7 +39,7 @@ vi.mock('fs-extra', () => ({
 }))
 
 // Import after mocks
-import { SSHDeployer } from '../ssh.js'
+import { SSHDeployer, shellQuote } from '../ssh.js'
 
 describe('SSHDeployer', () => {
   let deployer: SSHDeployer
@@ -328,25 +328,60 @@ describe('SSHDeployer', () => {
   })
 
   describe('restoreBackup', () => {
-    it('should restore from backup', async () => {
+    const dir = '/var/www/html/wp-content/themes/.stratawp-backups/my-theme'
+
+    it('copies the backup to a staging folder, then swaps it in with renames', async () => {
       await deployer.connect()
-      mockExecCommand.mockResolvedValue({ code: 0, stdout: '', stderr: '' })
+      mockExecCommand.mockResolvedValue({
+        code: 0,
+        stdout: `kept=${dir}/backup-2026-12-15T05-00-00-before-rollback\n`,
+        stderr: '',
+      })
 
-      await deployer.restoreBackup('/var/www/html/backup-2024-01-01')
+      const result = await deployer.rollbackTo(`${dir}/backup-2024-01-01`)
 
-      expect(mockExecCommand).toHaveBeenCalledWith(expect.stringContaining('rm -rf'))
-      expect(mockExecCommand).toHaveBeenCalledWith(
-        expect.stringContaining('cp -r "/var/www/html/backup-2024-01-01"')
+      const command = mockExecCommand.mock.calls.at(-1)?.[0] as string
+      expect(command.startsWith("sh -c '")).toBe(true)
+      expect(command).toContain(`src='\\''${dir}/backup-2024-01-01'\\''`)
+      expect(command).toContain('cp -a "$src" "$stage"')
+      expect(command).toContain('mv "$target" "$keep"')
+      expect(command).toContain('mv "$stage" "$target"')
+      // The live theme is never deleted: it is moved aside and kept as a backup
+      expect(command).not.toContain('rm -rf "$target"')
+      expect(command.indexOf('cp -a')).toBeLessThan(command.indexOf('mv "$target"'))
+      expect(result.previousPath).toBe(`${dir}/backup-2026-12-15T05-00-00-before-rollback`)
+    })
+
+    it('reports a failed restore with the remote error', async () => {
+      await deployer.connect()
+      mockExecCommand.mockResolvedValue({
+        code: 4,
+        stdout: '',
+        stderr: 'Could not copy the backup; the theme was not changed',
+      })
+
+      await expect(deployer.restoreBackup(`${dir}/backup-2024-01-01`)).rejects.toThrow(
+        'the theme was not changed'
       )
     })
 
-    it('should throw error when backup does not exist', async () => {
+    it("refuses a path outside this theme's backup directory", async () => {
       await deployer.connect()
-      mockExecCommand.mockResolvedValue({ code: 1, stdout: '', stderr: '' })
+      mockExecCommand.mockClear()
 
-      await expect(deployer.restoreBackup('/nonexistent/backup')).rejects.toThrow(
-        'Backup not found'
+      await expect(deployer.restoreBackup('/var/www/html/backup-2024-01-01')).rejects.toThrow(
+        'not a backup of this theme'
       )
+      await expect(deployer.restoreBackup(`${dir}/../other/backup-1`)).rejects.toThrow(
+        'not a backup of this theme'
+      )
+      expect(mockExecCommand).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('shellQuote', () => {
+    it('single-quotes values and escapes embedded quotes', () => {
+      expect(shellQuote("/a b/it's")).toBe("'/a b/it'\\''s'")
     })
   })
 

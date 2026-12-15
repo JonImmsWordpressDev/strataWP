@@ -14,6 +14,7 @@ const handlers = vi.hoisted(() => ({
   bake: vi.fn(),
   bakeClear: vi.fn(),
   explorer: vi.fn(),
+  rollback: vi.fn(),
 }))
 
 vi.mock('@stratawp/explorer', () => ({ startCommand: handlers.explorer }))
@@ -35,6 +36,13 @@ vi.mock('../commands/bake', () => ({
   bakePlanCommand: handlers.bakePlan,
   bakeCommand: handlers.bake,
   bakeClearCommand: handlers.bakeClear,
+}))
+
+vi.mock('../commands/rollback', () => ({
+  rollbackCommand: handlers.rollback,
+  rollbackListCommand: vi.fn(),
+  rollbackDiffCommand: vi.fn(),
+  rollbackMarkStableCommand: vi.fn(),
 }))
 
 import { createProgram } from '../program'
@@ -108,6 +116,15 @@ describe('parsed option shape', () => {
       dryRun: true,
       force: true,
     })
+  })
+
+  it('rollback: environment, optional snapshot and --force', async () => {
+    await run('rollback', 'production', '2', '--force')
+    expect(handlers.rollback).toHaveBeenCalledWith('production', '2', { force: true })
+
+    handlers.rollback.mockReset()
+    await run('rollback', 'production')
+    expect(handlers.rollback).toHaveBeenCalledWith('production', undefined, {})
   })
 
   it('bake:plan: --only, --json and --theme', async () => {

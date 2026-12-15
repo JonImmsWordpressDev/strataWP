@@ -293,23 +293,12 @@ export async function deployCommand(
     try {
       const snapshotManager = new SnapshotManager()
 
-      // Try to get database dump if config exists
-      let databaseDump = ''
-      if (envConfig.database?.enabled) {
-        try {
-          // For now, we'll just note that database snapshotting would happen here
-          // Full implementation would use envConfig.database settings
-          databaseDump = `-- Database snapshot placeholder for ${environment}`
-        } catch (dbError) {
-          // Database dump is optional, continue without it
-          console.log(chalk.dim('\n  Note: Could not dump database, creating file-only snapshot'))
-        }
-      }
-
       const snapshot = await snapshotManager.createSnapshot({
         environment,
         themePath: themeDir,
-        databaseDump: databaseDump || `-- No database configured for ${environment}`,
+        // Deploy snapshots hold theme files only. Database backups are the
+        // .stratawp-snapshots/backup-*.sql.gz files that sync:db:push writes.
+        databaseDump: `-- No database in deploy snapshots (${environment})`,
         gitRef: await getGitRef(),
         gitBranch: await getGitBranch(),
       })

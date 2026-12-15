@@ -424,9 +424,9 @@ Snapshots are stored in `.stratawp-snapshots/` by default:
 
 The sync package automatically integrates with `stratawp deploy`:
 
-- **Pre-deploy snapshots**: A snapshot of the local theme files being deployed is created before every deployment (unless `--no-backup` or `--dry-run` is used). The database part is a placeholder line, not a dump.
+- **Pre-deploy snapshots**: A snapshot of the local theme files being deployed is created before every deployment (unless `--no-backup` or `--dry-run` is used). It holds theme files only, not a database dump.
 - **Git information**: Current commit hash and branch are stored with each snapshot
-- **No restore command yet**: `rollback:list`, `rollback:diff` and `rollback:mark-stable` inspect snapshots. To go back, check out an earlier commit and deploy again, or extract a snapshot with `SnapshotManager.extractTheme`
+- **Restoring**: `rollback:list`, `rollback:diff` and `rollback:mark-stable` inspect these local snapshots. To restore a deploy, use `stratawp rollback <environment>` on SSH environments (it restores the server's own pre-deploy copy); elsewhere check out an earlier commit and deploy again, or extract a snapshot with `SnapshotManager.extractTheme`
 
 ## License
 

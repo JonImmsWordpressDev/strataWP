@@ -38,6 +38,11 @@ export function rsyncSshCommand(
   return command
 }
 
+/** Quote a value for a POSIX shell: single quotes, with embedded ones closed and escaped. */
+export function shellQuote(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`)}'`
+}
+
 export class SSHDeployer extends BaseDeployer {
   private ssh: NodeSSH
   private rsyncAvailable: boolean = false
@@ -320,30 +325,53 @@ export class SSHDeployer extends BaseDeployer {
   }
 
   /**
-   * Restore from a backup
+   * Restore the theme directory from one of this theme's backups.
+   *
+   * The backup is copied into a staging folder next to the backups first, and
+   * only then swapped in with two renames, so a failed copy leaves the live
+   * theme untouched. The replaced theme is kept as a new
+   * `backup-<timestamp>-before-rollback`, so a rollback can itself be undone.
    */
   async restoreBackup(backupPath: string): Promise<void> {
-    try {
-      // Verify backup exists
-      const exists = await this.pathExists(backupPath)
-      if (!exists) {
-        throw new Error(`Backup not found: ${backupPath}`)
-      }
+    await this.rollbackTo(backupPath)
+  }
 
-      // Remove current deployment
-      await this.ssh.execCommand(`rm -rf "${this.config.remotePath}"`)
-
-      // Restore from backup
-      const result = await this.ssh.execCommand(`cp -r "${backupPath}" "${this.config.remotePath}"`)
-
-      if (result.code !== 0) {
-        throw new Error(result.stderr || 'Failed to restore backup')
-      }
-    } catch (error) {
-      throw new Error(
-        `Failed to restore backup: ${error instanceof Error ? error.message : 'Unknown error'}`
-      )
+  async rollbackTo(backupPath: string): Promise<{ previousPath: string | null }> {
+    const backupDir = this.backupDir()
+    const name = path.posix.basename(backupPath)
+    if (path.posix.dirname(backupPath) !== backupDir || !/^backup-[A-Za-z0-9._-]+$/.test(name)) {
+      throw new Error(`Failed to restore backup: not a backup of this theme: ${backupPath}`)
     }
+
+    const target = this.config.remotePath.replace(/\/+$/, '')
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5)
+    const stage = path.posix.join(backupDir, `.rollback-${timestamp}`)
+    const keep = path.posix.join(backupDir, `backup-${timestamp}-before-rollback`)
+
+    const script = [
+      `src=${shellQuote(backupPath)}; target=${shellQuote(target)}; stage=${shellQuote(stage)}; keep=${shellQuote(keep)}`,
+      'if [ ! -d "$src" ]; then echo "Backup not found: $src" >&2; exit 3; fi',
+      'rm -rf "$stage"',
+      'if ! cp -a "$src" "$stage"; then rm -rf "$stage"; echo "Could not copy the backup; the theme was not changed" >&2; exit 4; fi',
+      'kept=""',
+      'if [ -e "$target" ]; then',
+      '  if ! mv "$target" "$keep"; then rm -rf "$stage"; echo "Could not move the current theme aside; the theme was not changed" >&2; exit 5; fi',
+      '  touch "$keep"; kept="$keep"',
+      'fi',
+      'if ! mv "$stage" "$target"; then',
+      '  if [ -n "$kept" ]; then mv "$kept" "$target"; fi',
+      '  rm -rf "$stage"; echo "Could not move the restored theme into place; the current theme was put back" >&2; exit 6',
+      'fi',
+      'echo "kept=$kept"',
+    ].join('\n')
+
+    const result = await this.ssh.execCommand(`sh -c ${shellQuote(script)}`)
+    if (result.code !== 0) {
+      throw new Error(`Failed to restore backup: ${result.stderr.trim() || 'unknown error'}`)
+    }
+
+    const kept = /kept=(.*)/.exec(result.stdout)?.[1]?.trim()
+    return { previousPath: kept ? kept : null }
   }
 
   /**
