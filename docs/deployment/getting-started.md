@@ -584,6 +584,43 @@ Then use its name like any other environment:
 stratawp bake:plan local [--only templates,parts,styles] [--json] [--theme slug]
 ```
 
+### Show Site Editor drift on pull requests
+
+Edits made in a site's Site Editor can sit un-baked while the theme moves on. The reusable `bake-drift.yml` workflow runs `stratawp bake:plan <environment> --json` against an environment on every pull request and posts one comment (updated on later pushes) with each template, part and Global Styles item that differs: needs bake, needs clear, skipped or conflict, plus the in-step count. It is read-only, like `bake:plan`: it never writes to the site or the repository.
+
+In the theme repository, add `.github/workflows/bake-drift.yml`:
+
+```yaml
+name: Bake drift
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  drift:
+    uses: JonImmsWordpressDev/strataWP/.github/workflows/bake-drift.yml@main
+    with:
+      environment: production
+      theme: my-theme # the theme slug on the site; defaults to the folder name
+      # theme-dir: wp-content/themes/my-theme   # when the theme is not the repository root
+      # fail-on-conflict: true                  # fail the check when an item changed on both sides
+      # cli-version: latest
+    secrets:
+      ssh-private-key: ${{ secrets.STRATAWP_SSH_KEY }}
+      ssh-known-hosts: ${{ secrets.STRATAWP_KNOWN_HOSTS }}
+      dotenv: ${{ secrets.STRATAWP_DOTENV }}
+      # deploy-config: ${{ secrets.STRATAWP_DEPLOY_CONFIG }}
+```
+
+Credentials come from repository secrets:
+
+- `ssh-private-key` is written to a file whose path is in `STRATAWP_BAKE_SSH_KEY`, so point the environment at it with `"privateKey": "${STRATAWP_BAKE_SSH_KEY}"`. Use a key that can only run WP-CLI reads if you can.
+- `ssh-known-hosts` holds the server's `known_hosts` lines (`ssh-keyscan -p <port> <host>`). Host keys are checked, so without it the connection fails unless the environment sets `"hostKeyChecking": "accept-new"`.
+- `dotenv` is appended to the theme's `.env`, which fills the `${VAR}` values in the deploy config (host, username, passphrase and so on).
+- `deploy-config` is the whole `~/.stratawp/deploy-config.json`, for repositories that do not commit `.stratawp-deploy.json`.
+
+The job outputs `drift` and `conflicts` counts and also writes the comment to the run summary. Pull requests from forks get no secrets, so the job cannot reach the site there. The comment needs `@stratawp/cli` with `formatPlanComment` (exported from `@stratawp/cli/bake`), so pin `cli-version` to that release or later.
+
 ## Next Steps
 
 - [Advanced deployment](./ADVANCED-DEPLOYMENT.md): SSH keys, FSE template sync and plugin deployment

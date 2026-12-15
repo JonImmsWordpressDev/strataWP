@@ -1,0 +1,171 @@
+# Reusable workflow for theme repositories: reads how a site's Site Editor
+# templates, parts and Global Styles differ from the theme files
+# (`stratawp bake:plan --json`, read-only) and posts or updates one pull
+# request comment. See docs/deployment/getting-started.md ("Show Site Editor
+# drift on pull requests").
+name: Bake drift
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: Deploy environment to read (an ssh or local environment in the deploy config)
+        required: true
+        type: string
+      theme-dir:
+        description: Theme directory, relative to the repository root
+        required: false
+        type: string
+        default: '.'
+      theme:
+        description: Theme slug on the site (default the theme directory name)
+        required: false
+        type: string
+        default: ''
+      fail-on-conflict:
+        description: Fail the job when an item is a conflict (changed on both sides)
+        required: false
+        type: boolean
+        default: false
+      cli-version:
+        description: '@stratawp/cli version to install'
+        required: false
+        type: string
+        default: latest
+      node-version:
+        required: false
+        type: string
+        default: '20'
+    secrets:
+      deploy-config:
+        description: Contents of ~/.stratawp/deploy-config.json, when the repo has no .stratawp-deploy.json
+        required: false
+      dotenv:
+        description: Lines for the theme's .env, which fills ${VAR} values in the deploy config
+        required: false
+      ssh-private-key:
+        description: SSH private key, written to a file whose path is in STRATAWP_BAKE_SSH_KEY
+        required: false
+      ssh-known-hosts:
+        description: known_hosts lines for the server (host keys are checked)
+        required: false
+    outputs:
+      drift:
+        description: Number of items that differ from the theme
+        value: ${{ jobs.bake-drift.outputs.drift }}
+      conflicts:
+        description: Number of conflict items
+        value: ${{ jobs.bake-drift.outputs.conflicts }}
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  bake-drift:
+    name: Bake drift (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      drift: ${{ steps.format.outputs.drift }}
+      conflicts: ${{ steps.format.outputs.conflicts }}
+    env:
+      FORCE_COLOR: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The plan reads each theme file's commit date from git.
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Install the StrataWP CLI
+        env:
+          CLI_VERSION: ${{ inputs.cli-version }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/stratawp"
+          npm install --prefix "$RUNNER_TEMP/stratawp" --no-save --no-audit --no-fund "@stratawp/cli@$CLI_VERSION"
+
+      - name: Write credentials
+        env:
+          DEPLOY_CONFIG: ${{ secrets.deploy-config }}
+          DOTENV: ${{ secrets.dotenv }}
+          SSH_KEY: ${{ secrets.ssh-private-key }}
+          KNOWN_HOSTS: ${{ secrets.ssh-known-hosts }}
+          THEME_DIR: ${{ inputs.theme-dir }}
+        run: |
+          umask 077
+          mkdir -p "$HOME/.ssh" "$HOME/.stratawp"
+          if [ -n "$DEPLOY_CONFIG" ]; then printf '%s\n' "$DEPLOY_CONFIG" > "$HOME/.stratawp/deploy-config.json"; fi
+          if [ -n "$DOTENV" ]; then printf '%s\n' "$DOTENV" >> "$THEME_DIR/.env"; fi
+          if [ -n "$SSH_KEY" ]; then
+            printf '%s\n' "$SSH_KEY" > "$HOME/.ssh/stratawp_bake_key"
+            echo "STRATAWP_BAKE_SSH_KEY=$HOME/.ssh/stratawp_bake_key" >> "$GITHUB_ENV"
+          fi
+          if [ -n "$KNOWN_HOSTS" ]; then printf '%s\n' "$KNOWN_HOSTS" >> "$HOME/.ssh/known_hosts"; fi
+
+      - name: Read the plan (read-only)
+        working-directory: ${{ inputs.theme-dir }}
+        env:
+          BAKE_ENV: ${{ inputs.environment }}
+          THEME_SLUG: ${{ inputs.theme }}
+        run: |
+          set -o pipefail
+          args=(bake:plan "$BAKE_ENV" --json)
+          if [ -n "$THEME_SLUG" ]; then args+=(--theme "$THEME_SLUG"); fi
+          "$RUNNER_TEMP/stratawp/node_modules/.bin/stratawp" "${args[@]}" > "$RUNNER_TEMP/bake-plan.json"
+
+      - name: Format the comment
+        id: format
+        run: |
+          node --input-type=module -e '
+            import { readFileSync, writeFileSync, appendFileSync } from "node:fs"
+            import { pathToFileURL } from "node:url"
+            const tmp = process.env.RUNNER_TEMP
+            const bake = await import(pathToFileURL(`${tmp}/stratawp/node_modules/@stratawp/cli/dist/bake/index.js`).href)
+            if (typeof bake.formatPlanComment !== "function") {
+              console.error("This @stratawp/cli version has no formatPlanComment; use a newer cli-version.")
+              process.exit(1)
+            }
+            const plan = JSON.parse(readFileSync(`${tmp}/bake-plan.json`, "utf8"))
+            const body = bake.formatPlanComment(plan)
+            const counts = bake.countPlanStatuses(plan)
+            writeFileSync(`${tmp}/bake-comment.md`, body)
+            appendFileSync(process.env.GITHUB_STEP_SUMMARY, body)
+            appendFileSync(process.env.GITHUB_OUTPUT, `drift=${plan.driftCount}\nconflicts=${counts.conflict ?? 0}\nmarker=${bake.planCommentMarker(plan.environment, plan.theme)}\n`)
+          '
+
+      - name: Post or update the pull request comment
+        if: github.event_name == 'pull_request' || github.event_name == 'pull_request_target'
+        uses: actions/github-script@v7
+        env:
+          MARKER: ${{ steps.format.outputs.marker }}
+        with:
+          script: |
+            const fs = require('fs')
+            const body = fs.readFileSync(`${process.env.RUNNER_TEMP}/bake-comment.md`, 'utf8')
+            const issue_number = context.payload.pull_request.number
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              ...context.repo,
+              issue_number,
+              per_page: 100,
+            })
+            const mine = comments.find(
+              (c) => c.user?.type === 'Bot' && c.body?.startsWith(process.env.MARKER)
+            )
+            if (mine) {
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: mine.id, body })
+            } else {
+              await github.rest.issues.createComment({ ...context.repo, issue_number, body })
+            }
+
+      - name: Fail on conflicts
+        if: inputs.fail-on-conflict && steps.format.outputs.conflicts != '0'
+        env:
+          CONFLICTS: ${{ steps.format.outputs.conflicts }}
+        run: |
+          echo "::error::$CONFLICTS Site Editor item(s) changed on both the site and in the theme. Run stratawp bake to resolve them."
+          exit 1

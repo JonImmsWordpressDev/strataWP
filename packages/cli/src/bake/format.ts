@@ -100,3 +100,108 @@ function itemLines(item: PlanItem, fileWidth: number, reasonWidth: number): stri
   }
   return out
 }
+
+const COMMENT_STATUS: Record<string, string> = {
+  conflict: '**conflict**',
+  bake: 'needs bake',
+  clear: 'needs clear',
+  skipped: 'skipped',
+}
+
+const COMMENT_ORDER = ['conflict', 'bake', 'clear', 'skipped']
+
+/** The hidden first line that lets a workflow find and update its own comment. */
+export function planCommentMarker(environment: string, theme: string): string {
+  return `<!-- stratawp-bake-plan:${environment}:${theme} -->`
+}
+
+/** Text from the site in a table cell: no line breaks, pipes or backticks that end the cell or code span. */
+function cell(text: string): string {
+  return text
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/\|/g, '\\|')
+    .replace(/`/g, "'")
+}
+
+/** The number of plan items with each status, including in-step. */
+export function countPlanStatuses(plan: BakePlan): Record<string, number> {
+  const counts: Record<string, number> = {}
+  for (const item of plan.items) {
+    const s = item.classification.status
+    counts[s] = (counts[s] ?? 0) + 1
+  }
+  return counts
+}
+
+/**
+ * A pull request comment summarising a plan: one row per item that is not
+ * in step (conflicts first), then the notes a reviewer should see. Markdown,
+ * stable for snapshots.
+ */
+export function formatPlanComment(plan: BakePlan): string {
+  const counts = countPlanStatuses(plan)
+  const inStep = counts['in-step'] ?? 0
+  const lines: string[] = [
+    planCommentMarker(plan.environment, plan.theme),
+    `### Site Editor drift: \`${cell(plan.environment)}\``,
+    '',
+    `Theme \`${cell(plan.theme)}\` on ${cell(plan.site.homeUrl)} (WordPress ${cell(plan.site.wpVersion)}).`,
+    '',
+  ]
+
+  const shown = plan.items
+    .filter((i) => i.classification.status !== 'in-step')
+    .sort(
+      (a, b) =>
+        COMMENT_ORDER.indexOf(a.classification.status) -
+          COMMENT_ORDER.indexOf(b.classification.status) || a.file.localeCompare(b.file)
+    )
+
+  if (shown.length === 0) {
+    lines.push(`No drift: the Site Editor matches the theme files (${inStep} in step).`)
+  } else {
+    const parts = COMMENT_ORDER.filter((s) => counts[s]).map(
+      (s) => `${counts[s]} ${COMMENT_STATUS[s].replace(/\*/g, '')}`
+    )
+    lines.push(
+      `**${shown.length} item(s) differ from the theme:** ${parts.join(', ')}. ${inStep} in step.`,
+      '',
+      '| File | Status | Why |',
+      '| --- | --- | --- |'
+    )
+    for (const item of shown) {
+      const c = item.classification
+      let why = c.reason
+      if (c.suggested) why += ' (suggested)'
+      const flags = item.references.filter((r) => !r.fixable).length
+      if (flags > 0) why += `, ${flags} site-specific reference(s)`
+      lines.push(
+        `| \`${cell(item.file)}\` | ${COMMENT_STATUS[c.status] ?? c.status} | ${cell(why)} |`
+      )
+    }
+  }
+
+  const notes: string[] = []
+  for (const p of plan.notBaked) notes.push(`Synced pattern "${cell(p.title)}" is not baked.`)
+  for (const m of plan.openMenus) {
+    notes.push(`Menu ${m.id} "${cell(m.title)}" was edited since it was inlined.`)
+  }
+  for (const f of plan.openFlags) {
+    notes.push(`Open flag in \`${cell(f.file)}\` line ${f.line}: ${cell(f.kind)} ${cell(f.detail)}`)
+  }
+  if (plan.fonts.needed.length > 0) {
+    notes.push(`${plan.fonts.needed.length} font file(s) to copy into the theme.`)
+  }
+  for (const w of plan.warnings) notes.push(`Warning: ${cell(w)}`)
+  if (notes.length > 0) {
+    lines.push('', ...notes.map((n) => `- ${n}`))
+  }
+
+  if (shown.length > 0) {
+    lines.push(
+      '',
+      `Run \`stratawp bake:plan ${plan.environment}\` in the theme for details, then \`stratawp bake ${plan.environment}\` to bring the edits into the theme.`
+    )
+  }
+  return lines.join('\n') + '\n'
+}
