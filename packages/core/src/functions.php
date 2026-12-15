@@ -32,6 +32,7 @@ if ( ! function_exists( 'stratawp_asset_url' ) ) {
 			return '';
 		}
 
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reads the theme's local Vite manifest, not a URL.
 		$manifest = json_decode( file_get_contents( $manifest_path ), true );
 
 		if ( ! isset( $manifest[ $asset ] ) ) {

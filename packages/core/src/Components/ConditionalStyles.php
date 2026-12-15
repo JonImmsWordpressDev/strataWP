@@ -168,6 +168,7 @@ class ConditionalStyles implements ComponentInterface, TemplatingComponentInterf
 				esc_url( $href )
 			);
 			printf(
+				// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- the sheet is registered; this prints its non-blocking preload tag by design.
 				'<noscript><link rel="stylesheet" href="%s"></noscript>' . "\n",
 				esc_url( $href )
 			);

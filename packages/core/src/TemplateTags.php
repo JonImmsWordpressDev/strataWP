@@ -67,7 +67,7 @@ class TemplateTags {
 	public function __call( string $method, array $args ) {
 		if ( ! isset( $this->tags[ $method ] ) ) {
 			throw new BadMethodCallException(
-				sprintf( 'Template tag "%s" does not exist', $method )
+				sprintf( 'Template tag "%s" does not exist', esc_html( $method ) )
 			);
 		}
 

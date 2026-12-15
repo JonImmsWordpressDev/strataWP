@@ -613,7 +613,7 @@ class Fonts implements ComponentInterface {
 		?>
 		<div class="wrap">
 			<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
-			<p class="description"><?php _e( 'Configure typography settings for your theme.', 'stratawp' ); ?></p>
+			<p class="description"><?php esc_html_e( 'Configure typography settings for your theme.', 'stratawp' ); ?></p>
 
 			<form method="post" action="options.php">
 				<?php
@@ -622,42 +622,42 @@ class Fonts implements ComponentInterface {
 				?>
 
 				<!-- Font Loading Mode -->
-				<h2><?php _e( 'Font Loading', 'stratawp' ); ?></h2>
+				<h2><?php esc_html_e( 'Font Loading', 'stratawp' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr>
 						<th scope="row">
-							<?php _e( 'Font Loading Mode', 'stratawp' ); ?>
+							<?php esc_html_e( 'Font Loading Mode', 'stratawp' ); ?>
 						</th>
 						<td>
 							<fieldset>
 								<label>
 									<input type="radio" name="stratawp_font_loading_mode" value="<?php echo esc_attr( self::MODE_GOOGLE_API ); ?>" <?php checked( $font_loading_mode, self::MODE_GOOGLE_API ); ?>>
-									<strong><?php _e( 'Google Fonts API', 'stratawp' ); ?></strong>
+									<strong><?php esc_html_e( 'Google Fonts API', 'stratawp' ); ?></strong>
 									<span class="description" style="display: block; margin-left: 25px;">
-										<?php _e( 'Load fonts from Google Fonts API (easy setup, external requests)', 'stratawp' ); ?>
+										<?php esc_html_e( 'Load fonts from Google Fonts API (easy setup, external requests)', 'stratawp' ); ?>
 									</span>
 								</label>
 								<br><br>
 								<label>
 									<input type="radio" name="stratawp_font_loading_mode" value="<?php echo esc_attr( self::MODE_SELF_HOSTED ); ?>" <?php checked( $font_loading_mode, self::MODE_SELF_HOSTED ); ?>>
-									<strong><?php _e( 'Self-Hosted', 'stratawp' ); ?></strong>
+									<strong><?php esc_html_e( 'Self-Hosted', 'stratawp' ); ?></strong>
 									<span class="description" style="display: block; margin-left: 25px;">
-										<?php _e( 'Use fonts bundled with your theme (better performance, use with @fontsource)', 'stratawp' ); ?>
+										<?php esc_html_e( 'Use fonts bundled with your theme (better performance, use with @fontsource)', 'stratawp' ); ?>
 									</span>
 								</label>
 								<br><br>
 								<label>
 									<input type="radio" name="stratawp_font_loading_mode" value="<?php echo esc_attr( self::MODE_DISABLED ); ?>" <?php checked( $font_loading_mode, self::MODE_DISABLED ); ?>>
-									<strong><?php _e( 'Disabled', 'stratawp' ); ?></strong>
+									<strong><?php esc_html_e( 'Disabled', 'stratawp' ); ?></strong>
 									<span class="description" style="display: block; margin-left: 25px;">
-										<?php _e( 'No font loading or CSS variables (fully manual font management)', 'stratawp' ); ?>
+										<?php esc_html_e( 'No font loading or CSS variables (fully manual font management)', 'stratawp' ); ?>
 									</span>
 								</label>
 							</fieldset>
 							<?php if ( $font_loading_mode === self::MODE_SELF_HOSTED ) : ?>
 								<div class="notice notice-info inline" style="margin-top: 15px; padding: 10px;">
-									<p><strong><?php _e( 'Self-Hosted Mode Active', 'stratawp' ); ?></strong></p>
-									<p><?php _e( 'CSS variables will still be output. Install fonts via @fontsource in your theme:', 'stratawp' ); ?></p>
+									<p><strong><?php esc_html_e( 'Self-Hosted Mode Active', 'stratawp' ); ?></strong></p>
+									<p><?php esc_html_e( 'CSS variables will still be output. Install fonts via @fontsource in your theme:', 'stratawp' ); ?></p>
 									<code style="display: block; background: #f0f0f1; padding: 10px; margin-top: 5px;">
 										pnpm add @fontsource/[font-name]<br>
 										// Then import in your SCSS/JS
@@ -670,28 +670,28 @@ class Fonts implements ComponentInterface {
 
 				<!-- Font Selection (hidden in self-hosted/disabled modes) -->
 				<div id="font-selection-section" style="display: <?php echo $font_loading_mode === self::MODE_GOOGLE_API ? 'block' : 'none'; ?>;">
-					<h2><?php _e( 'Font Selection', 'stratawp' ); ?></h2>
+					<h2><?php esc_html_e( 'Font Selection', 'stratawp' ); ?></h2>
 					<table class="form-table" role="presentation">
 						<!-- Font Mode Selection -->
 						<tr>
 							<th scope="row">
-								<?php _e( 'Font Selection Mode', 'stratawp' ); ?>
+								<?php esc_html_e( 'Font Selection Mode', 'stratawp' ); ?>
 							</th>
 							<td>
 								<fieldset>
 									<label>
 										<input type="radio" name="stratawp_font_mode" value="pairing" <?php checked( $font_mode, 'pairing' ); ?>>
-										<strong><?php _e( 'Recommended Pairings', 'stratawp' ); ?></strong>
+										<strong><?php esc_html_e( 'Recommended Pairings', 'stratawp' ); ?></strong>
 										<span class="description" style="display: block; margin-left: 25px;">
-											<?php _e( 'Choose from expertly curated font combinations', 'stratawp' ); ?>
+											<?php esc_html_e( 'Choose from expertly curated font combinations', 'stratawp' ); ?>
 										</span>
 									</label>
 									<br><br>
 									<label>
 										<input type="radio" name="stratawp_font_mode" value="custom" <?php checked( $font_mode, 'custom' ); ?>>
-										<strong><?php _e( 'Custom Fonts', 'stratawp' ); ?></strong>
+										<strong><?php esc_html_e( 'Custom Fonts', 'stratawp' ); ?></strong>
 										<span class="description" style="display: block; margin-left: 25px;">
-											<?php _e( 'Select any Google Font with custom weights', 'stratawp' ); ?>
+											<?php esc_html_e( 'Select any Google Font with custom weights', 'stratawp' ); ?>
 										</span>
 									</label>
 								</fieldset>
@@ -702,11 +702,11 @@ class Fonts implements ComponentInterface {
 
 				<!-- Recommended Pairings Section -->
 				<div id="pairing-section" style="display: <?php echo $font_mode === 'pairing' ? 'block' : 'none'; ?>;">
-					<h2><?php _e( 'Recommended Font Pairings', 'stratawp' ); ?></h2>
+					<h2><?php esc_html_e( 'Recommended Font Pairings', 'stratawp' ); ?></h2>
 					<table class="form-table" role="presentation">
 						<tr>
 							<th scope="row">
-								<label for="stratawp_font_pairing"><?php _e( 'Font Pairing', 'stratawp' ); ?></label>
+								<label for="stratawp_font_pairing"><?php esc_html_e( 'Font Pairing', 'stratawp' ); ?></label>
 							</th>
 							<td>
 								<select name="stratawp_font_pairing" id="stratawp_font_pairing" class="regular-text">
@@ -717,12 +717,12 @@ class Fonts implements ComponentInterface {
 									<?php endforeach; ?>
 								</select>
 								<p class="description">
-									<?php _e( 'Select a pre-curated font combination', 'stratawp' ); ?>
+									<?php esc_html_e( 'Select a pre-curated font combination', 'stratawp' ); ?>
 								</p>
 
 								<?php if ( isset( $this->font_pairings[ $current_pairing ] ) ) : ?>
 									<div class="stratawp-font-preview">
-										<h3><?php _e( 'Preview', 'stratawp' ); ?></h3>
+										<h3><?php esc_html_e( 'Preview', 'stratawp' ); ?></h3>
 										<div class="font-preview-heading" style="font-family: <?php echo esc_attr( $this->font_pairings[ $current_pairing ]['heading']['family'] ); ?>;">
 											<?php echo esc_html( $this->font_pairings[ $current_pairing ]['heading']['family'] ); ?> (Headings)
 										</div>
@@ -738,12 +738,12 @@ class Fonts implements ComponentInterface {
 
 				<!-- Custom Fonts Section -->
 				<div id="custom-section" style="display: <?php echo $font_mode === 'custom' ? 'block' : 'none'; ?>;">
-					<h2><?php _e( 'Custom Font Selection', 'stratawp' ); ?></h2>
+					<h2><?php esc_html_e( 'Custom Font Selection', 'stratawp' ); ?></h2>
 					<table class="form-table" role="presentation">
 						<!-- Heading Font -->
 						<tr>
 							<th scope="row">
-								<label for="stratawp_custom_heading_font"><?php _e( 'Heading Font', 'stratawp' ); ?></label>
+								<label for="stratawp_custom_heading_font"><?php esc_html_e( 'Heading Font', 'stratawp' ); ?></label>
 							</th>
 							<td>
 								<select name="stratawp_custom_heading_font" id="stratawp_custom_heading_font" class="stratawp-font-select">
@@ -753,10 +753,10 @@ class Fonts implements ComponentInterface {
 										</option>
 									<?php endforeach; ?>
 								</select>
-								<p class="description"><?php _e( 'Font family for headings (h1-h6)', 'stratawp' ); ?> - <?php echo count( $available_fonts ); ?> fonts available</p>
+								<p class="description"><?php esc_html_e( 'Font family for headings (h1-h6)', 'stratawp' ); ?> - <?php echo count( $available_fonts ); ?> fonts available</p>
 
 								<fieldset style="margin-top: 10px;">
-									<legend><?php _e( 'Font Weights:', 'stratawp' ); ?></legend>
+									<legend><?php esc_html_e( 'Font Weights:', 'stratawp' ); ?></legend>
 									<!-- Hidden field to ensure array is sent even if no boxes checked -->
 									<input type="hidden" name="stratawp_custom_heading_weights[]" value="">
 									<?php foreach ( $available_weights as $weight => $label ) : ?>
@@ -766,7 +766,7 @@ class Fonts implements ComponentInterface {
 											<?php echo esc_html( $weight . ' - ' . $label ); ?>
 										</label>
 									<?php endforeach; ?>
-									<p class="description"><?php _e( 'Select which font weights to load (affects page performance)', 'stratawp' ); ?></p>
+									<p class="description"><?php esc_html_e( 'Select which font weights to load (affects page performance)', 'stratawp' ); ?></p>
 								</fieldset>
 							</td>
 						</tr>
@@ -774,7 +774,7 @@ class Fonts implements ComponentInterface {
 						<!-- Body Font -->
 						<tr>
 							<th scope="row">
-								<label for="stratawp_custom_body_font"><?php _e( 'Body Font', 'stratawp' ); ?></label>
+								<label for="stratawp_custom_body_font"><?php esc_html_e( 'Body Font', 'stratawp' ); ?></label>
 							</th>
 							<td>
 								<select name="stratawp_custom_body_font" id="stratawp_custom_body_font" class="stratawp-font-select">
@@ -784,10 +784,10 @@ class Fonts implements ComponentInterface {
 										</option>
 									<?php endforeach; ?>
 								</select>
-								<p class="description"><?php _e( 'Font family for body text and paragraphs', 'stratawp' ); ?> - <?php echo count( $available_fonts ); ?> fonts available</p>
+								<p class="description"><?php esc_html_e( 'Font family for body text and paragraphs', 'stratawp' ); ?> - <?php echo count( $available_fonts ); ?> fonts available</p>
 
 								<fieldset style="margin-top: 10px;">
-									<legend><?php _e( 'Font Weights:', 'stratawp' ); ?></legend>
+									<legend><?php esc_html_e( 'Font Weights:', 'stratawp' ); ?></legend>
 									<!-- Hidden field to ensure array is sent even if no boxes checked -->
 									<input type="hidden" name="stratawp_custom_body_weights[]" value="">
 									<?php foreach ( $available_weights as $weight => $label ) : ?>
@@ -797,14 +797,14 @@ class Fonts implements ComponentInterface {
 											<?php echo esc_html( $weight . ' - ' . $label ); ?>
 										</label>
 									<?php endforeach; ?>
-									<p class="description"><?php _e( 'Select which font weights to load (affects page performance)', 'stratawp' ); ?></p>
+									<p class="description"><?php esc_html_e( 'Select which font weights to load (affects page performance)', 'stratawp' ); ?></p>
 								</fieldset>
 							</td>
 						</tr>
 
 						<!-- Custom Font Preview -->
 						<tr>
-							<th scope="row"><?php _e( 'Preview', 'stratawp' ); ?></th>
+							<th scope="row"><?php esc_html_e( 'Preview', 'stratawp' ); ?></th>
 							<td>
 								<div class="stratawp-font-preview" id="custom-preview">
 									<div class="font-preview-heading" style="font-family: '<?php echo esc_attr( $custom_heading_font ); ?>';">
@@ -820,32 +820,32 @@ class Fonts implements ComponentInterface {
 				</div>
 
 				<!-- Common Settings -->
-				<h2><?php _e( 'Typography Settings', 'stratawp' ); ?></h2>
+				<h2><?php esc_html_e( 'Typography Settings', 'stratawp' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr>
 						<th scope="row">
-							<label for="stratawp_base_font_size"><?php _e( 'Base Font Size (px)', 'stratawp' ); ?></label>
+							<label for="stratawp_base_font_size"><?php esc_html_e( 'Base Font Size (px)', 'stratawp' ); ?></label>
 						</th>
 						<td>
 							<input type="number" name="stratawp_base_font_size" id="stratawp_base_font_size"
 									value="<?php echo esc_attr( $base_font_size ); ?>"
 									min="12" max="24" step="1" class="small-text">
 							<p class="description">
-								<?php _e( 'Base font size for body text (12-24px)', 'stratawp' ); ?>
+								<?php esc_html_e( 'Base font size for body text (12-24px)', 'stratawp' ); ?>
 							</p>
 						</td>
 					</tr>
 
 					<tr>
 						<th scope="row">
-							<label for="stratawp_line_height"><?php _e( 'Line Height', 'stratawp' ); ?></label>
+							<label for="stratawp_line_height"><?php esc_html_e( 'Line Height', 'stratawp' ); ?></label>
 						</th>
 						<td>
 							<input type="number" name="stratawp_line_height" id="stratawp_line_height"
 									value="<?php echo esc_attr( $line_height ); ?>"
 									min="1.2" max="2.0" step="0.1" class="small-text">
 							<p class="description">
-								<?php _e( 'Line height for body text (1.2-2.0)', 'stratawp' ); ?>
+								<?php esc_html_e( 'Line height for body text (1.2-2.0)', 'stratawp' ); ?>
 							</p>
 						</td>
 					</tr>
@@ -960,10 +960,12 @@ class Fonts implements ComponentInterface {
 						implode( '&family=', array_map( 'urlencode', $preview_fonts ) ) .
 						'&display=swap';
 
+			// phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- a ver query string would change the Google Fonts URL; the font list is already in it.
 			wp_enqueue_style( 'stratawp-google-fonts-preview', $fonts_url, array(), null );
 		}
 
 		// Register empty style for inline styles
+		// phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- source-less handle that only carries inline styles.
 		wp_register_style( 'stratawp-typography-admin', false );
 		wp_enqueue_style( 'stratawp-typography-admin' );
 
@@ -1018,7 +1020,7 @@ class Fonts implements ComponentInterface {
 			'select2',
 			'
             jQuery(document).ready(function($) {
-                var fontPairings = ' . json_encode( $this->font_pairings ) . ';
+                var fontPairings = ' . wp_json_encode( $this->font_pairings ) . ';
 
                 // Initialize Select2 on font dropdowns
                 $(".stratawp-font-select").select2({
@@ -1298,7 +1300,7 @@ class Fonts implements ComponentInterface {
 				'stratawp-google-fonts',
 				$fonts_url,
 				array(),
-				null
+				null // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- a ver query string would change the Google Fonts URL; the font list is already in it.
 			);
 		}
 	}
