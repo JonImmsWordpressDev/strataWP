@@ -7,6 +7,60 @@ import type { Plugin, ResolvedConfig } from 'vite'
 import type { DesignSystemOptions } from '../types'
 import path from 'path'
 import fs from 'fs'
+import { createRequire as moduleRequireFor } from 'module'
+import { pathToFileURL } from 'url'
+
+const POSTCSS_CONFIG_FILES = [
+  'postcss.config.js',
+  'postcss.config.cjs',
+  'postcss.config.mjs',
+  'postcss.config.ts',
+  'postcss.config.mts',
+  'postcss.config.cts',
+  '.postcssrc',
+  '.postcssrc.json',
+  '.postcssrc.js',
+  '.postcssrc.cjs',
+  '.postcssrc.mjs',
+]
+
+export function hasPostcssConfig(root: string): boolean {
+  return POSTCSS_CONFIG_FILES.some((file) => fs.existsSync(path.join(root, file)))
+}
+
+/**
+ * Imports a package installed in the theme (resolved from `root`, not from this
+ * plugin, so it works under pnpm's strict node_modules). Null when missing.
+ */
+async function importFromRoot(root: string, name: string): Promise<any | null> {
+  let resolved: string
+  try {
+    resolved = moduleRequireFor(path.join(root, 'package.json')).resolve(name)
+  } catch {
+    return null
+  }
+  const mod = await import(pathToFileURL(resolved).href)
+  return mod.default ?? mod
+}
+
+/**
+ * The PostCSS plugins for the theme's Tailwind: `@tailwindcss/postcss` for
+ * Tailwind 4, or `tailwindcss` (plus `autoprefixer` when installed) for
+ * Tailwind 3. Null when neither is installed.
+ */
+export async function loadTailwindPostcssPlugins(root: string): Promise<any[] | null> {
+  const tailwind4 = await importFromRoot(root, '@tailwindcss/postcss')
+  if (tailwind4) {
+    return [tailwind4]
+  }
+
+  const tailwind3 = await importFromRoot(root, 'tailwindcss')
+  if (!tailwind3) {
+    return null
+  }
+  const autoprefixer = await importFromRoot(root, 'autoprefixer')
+  return autoprefixer ? [tailwind3, autoprefixer] : [tailwind3]
+}
 
 export function strataWPDesignSystem(options: DesignSystemOptions = {}): Plugin {
   const { enabled = false, framework = 'none', wordpressPresets = true } = options
@@ -50,24 +104,16 @@ export function strataWPDesignSystem(options: DesignSystemOptions = {}): Plugin 
         )
       }
 
-      // Configure PostCSS for Tailwind — dynamic require for optional peer dependencies
-      if (framework === 'tailwind') {
-        try {
-          // eslint-disable-next-line @typescript-eslint/no-require-imports
-          const tailwindcss = require('tailwindcss')
-          // eslint-disable-next-line @typescript-eslint/no-require-imports
-          const autoprefixer = require('autoprefixer')
-
-          return {
-            css: {
-              postcss: {
-                plugins: [tailwindcss, autoprefixer],
-              },
-            },
-          }
-        } catch {
-          console.warn('⚠️  Tailwind CSS dependencies not found')
+      // A PostCSS config in the theme (design-system:setup writes one) is loaded
+      // by Vite itself; an inline css.postcss would make Vite ignore it.
+      if (framework === 'tailwind' && !hasPostcssConfig(root)) {
+        const plugins = await loadTailwindPostcssPlugins(root)
+        if (plugins) {
+          return { css: { postcss: { plugins } } }
         }
+        console.warn(
+          '⚠️  Tailwind CSS dependencies not found. Run: stratawp design-system:setup tailwind'
+        )
       }
 
       // UnoCSS is added as a separate plugin by the user

@@ -527,17 +527,12 @@ export default defineConfig({
           : ''
       }
       performance: {
-        criticalCSS: { enabled: true },
         lazyLoading: { enabled: true },
         preload: { enabled: true },
       },
       phpHmr: {
         enabled: true,
         watch: ['**/*.php', 'theme.json', 'templates/**/*'],
-      },
-      manifest: {
-        enabled: true,
-        wordpress: true,
       },
     }),
   ],

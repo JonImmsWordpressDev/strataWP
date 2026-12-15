@@ -67,18 +67,6 @@ export default defineConfig({
 }
 ```
 
-#### Manifest Options
-
-```typescript
-{
-  manifest: {
-    enabled: true,                          // Generate manifest
-    output: 'dist/.vite/manifest.json',    // Output path
-    wordpress: true,                        // WordPress metadata
-  }
-}
-```
-
 #### Design Token Options
 
 Off by default. When enabled, the build reads `theme.json` and writes `tokens.json` and `tokens.css` to the build output, so a decoupled (headless) frontend can use the theme's palette, gradients, font families, font sizes, spacing sizes and layout widths without copying them by hand.
@@ -144,12 +132,7 @@ When you modify PHP template files:
 
 ### Asset Manifest
 
-Generates a WordPress-compatible manifest that includes:
-
-- File paths and hashes
-- CSS dependencies
-- WordPress script dependencies (wp-element, wp-blocks, etc.)
-- Version strings
+The plugin turns on Vite's native manifest (`build.manifest`), written to `dist/.vite/manifest.json`. StrataWP core reads it to enqueue each entry's hashed script and its CSS. Block scripts and styles are enqueued from each compiled `block.json` and its `*.asset.php`, not from the manifest.
 
 ## Examples
 

@@ -15,10 +15,6 @@ export default defineConfig({
         enabled: true,
         watch: ['**/*.php', 'theme.json', 'templates/**/*', 'parts/**/*'],
       },
-      manifest: {
-        enabled: true,
-        wordpress: true,
-      },
     }),
   ],
 
