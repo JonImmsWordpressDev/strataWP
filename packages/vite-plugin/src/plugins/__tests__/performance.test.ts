@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { strataWPPerformance } from '../performance'
 
 describe('strataWPPerformance defaults', () => {
@@ -9,13 +9,14 @@ describe('strataWPPerformance defaults', () => {
     expect(names).not.toContain('stratawp:lazy-loading')
   })
 
-  it('does not enable critical-css by default', () => {
-    const names = strataWPPerformance().map((p) => p.name)
-    expect(names).not.toContain('stratawp:critical-css')
-  })
+  it('never adds the removed critical-css plugin, and warns when the option is set', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(strataWPPerformance().map((p) => p.name)).not.toContain('stratawp:critical-css')
+    expect(warn).not.toHaveBeenCalled()
 
-  it('adds critical-css only when explicitly enabled', () => {
     const names = strataWPPerformance({ criticalCSS: true }).map((p) => p.name)
-    expect(names).toContain('stratawp:critical-css')
+    expect(names).not.toContain('stratawp:critical-css')
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('criticalCSS'))
+    warn.mockRestore()
   })
 })

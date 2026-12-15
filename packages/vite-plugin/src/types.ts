@@ -8,7 +8,9 @@ export interface StrataWPPluginOptions {
   blocks?: BlockOptions
 
   /**
-   * Asset manifest generation options
+   * Ignored. The plugin always enables Vite's native manifest
+   * (`dist/.vite/manifest.json`), which is what core reads.
+   * @deprecated Remove it from your config; it will be dropped in a later release.
    */
   manifest?: ManifestOptions
 
@@ -128,6 +130,7 @@ export interface BlockOptions {
 
 /**
  * Manifest Options
+ * @deprecated Ignored; see `StrataWPPluginOptions.manifest`.
  */
 export interface ManifestOptions {
   /**
@@ -210,6 +213,7 @@ export interface BlockMetadata {
 
 /**
  * WordPress Asset Manifest Entry
+ * @deprecated Belonged to the removed custom manifest; core reads Vite's native manifest.
  */
 export interface ManifestEntry {
   file: string
@@ -223,6 +227,7 @@ export interface ManifestEntry {
 
 /**
  * WordPress Asset Manifest
+ * @deprecated Belonged to the removed custom manifest; core reads Vite's native manifest.
  */
 export interface WordPressManifest {
   [key: string]: ManifestEntry
@@ -267,8 +272,8 @@ export interface DesignSystemOptions {
  */
 export interface PerformanceOptions {
   /**
-   * Critical CSS extraction options
-   * @default true
+   * Ignored, with a build warning. The in-plugin extractor never worked and was removed.
+   * @deprecated Remove it from your config; it will be dropped in a later release.
    */
   criticalCSS?: boolean | CriticalCSSOptions
 
@@ -281,6 +286,7 @@ export interface PerformanceOptions {
 
 /**
  * Critical CSS Options
+ * @deprecated Ignored; see `PerformanceOptions.criticalCSS`.
  */
 export interface CriticalCSSOptions {
   /**

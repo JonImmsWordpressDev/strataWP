@@ -1,6 +1,5 @@
 import type { Plugin, ResolvedConfig } from 'vite'
 import { strataWPBlocks } from './plugins/blocks'
-import { strataWPManifest } from './plugins/manifest'
 import { strataWPPhpHmr } from './plugins/php-hmr'
 import { strataWPAssets } from './plugins/assets'
 import { strataWPDesignSystem } from './plugins/design-system'
@@ -14,7 +13,7 @@ import type { StrataWPPluginOptions } from './types'
  *
  * Provides WordPress-specific build optimizations and development features:
  * - Block auto-discovery and registration
- * - Asset manifest generation for WordPress
+ * - Vite's native manifest (dist/.vite/manifest.json), which core reads
  * - PHP file watching with HMR
  * - WordPress-compatible asset URLs
  */
@@ -23,10 +22,6 @@ export function strataWP(options: StrataWPPluginOptions = {}): Plugin[] {
     blocks = {
       dir: 'src/blocks',
       autoRegister: true,
-    },
-    manifest = {
-      enabled: true,
-      output: 'dist/.vite/manifest.json',
     },
     phpHmr = {
       enabled: true,
@@ -40,7 +35,6 @@ export function strataWP(options: StrataWPPluginOptions = {}): Plugin[] {
       framework: 'none',
     },
     performance = {
-      criticalCSS: false,
       images: true,
     },
     tokens = false,
@@ -49,7 +43,6 @@ export function strataWP(options: StrataWPPluginOptions = {}): Plugin[] {
   const plugins: Plugin[] = [
     strataWPCore(options),
     strataWPBlocks(blocks),
-    strataWPManifest(manifest),
     strataWPPhpHmr(phpHmr),
     strataWPAssets(assets),
   ]
@@ -153,7 +146,6 @@ function strataWPCore(_options: StrataWPPluginOptions): Plugin {
 export * from './types'
 export {
   strataWPBlocks,
-  strataWPManifest,
   strataWPPhpHmr,
   strataWPAssets,
   strataWPDesignSystem,
