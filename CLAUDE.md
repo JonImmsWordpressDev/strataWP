@@ -209,14 +209,15 @@ How it works:
 2. Compares release tag version against `style.css` Version header
 3. If newer, injects update data into WordPress transient
 4. WordPress shows standard "Update available" UI
-5. One-click update downloads the zip from the GitHub release
+5. One-click update downloads the zip and its `<zip>.sha256` asset through the WordPress HTTP API (`upgrader_pre_download`), and refuses the update with a `WP_Error` if the SHA-256 does not match or the checksum asset is missing
 
 Cache: Results cached for 6 hours via WordPress transients (`stratawp_github_release`).
 
 Requirements:
 
 - GitHub releases must use semantic version tags (e.g., `v1.0.0` or `1.0.0`)
-- A built theme `.zip` must be attached as a release asset
+- A built theme `.zip` must be attached as a release asset, with its checksum as `<zip name>.sha256` (`sha256sum` output or a bare digest)
+- Private repositories: define `STRATAWP_GITHUB_TOKEN` (sent to `api.github.com` only)
 - See the GitHub Actions release workflow section below for automating zip creation
 
 ### Vite Plugin Architecture
@@ -687,7 +688,7 @@ Automatically builds and packages the theme when a GitHub Release is published.
 3. Installs Composer dependencies (production only)
 4. Updates `style.css` version from release tag
 5. Packages production files into `strata-basic.zip`
-6. Attaches zip to the GitHub release
+6. Writes `strata-basic.zip.sha256` and attaches both files to the GitHub release
 
 This zip is what the Updates component downloads for one-click theme updates.
 

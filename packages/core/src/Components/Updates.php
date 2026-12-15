@@ -15,6 +15,9 @@
  * The component expects GitHub Releases to:
  *   1. Use semantic version tags (e.g., v1.0.0 or 1.0.0)
  *   2. Attach a built theme .zip as a release asset
+ *   3. Attach its SHA-256 checksum as `<zip name>.sha256` (the output of
+ *      `sha256sum <zip>`). An update whose zip does not match, or that has
+ *      no checksum asset, is refused before WordPress installs it.
  *
  * @package StrataWP
  */
@@ -84,7 +87,7 @@ class Updates implements ComponentInterface {
 		add_filter( 'pre_set_site_transient_update_themes', array( $this, 'check_for_update' ) );
 		add_filter( 'themes_api', array( $this, 'theme_info' ), 10, 3 );
 		add_action( 'admin_notices', array( $this, 'show_update_notice' ) );
-		add_filter( 'upgrader_pre_download', array( $this, 'authenticated_download' ), 10, 3 );
+		add_filter( 'upgrader_pre_download', array( $this, 'verified_download' ), 10, 3 );
 	}
 
 	/**
@@ -225,105 +228,185 @@ class Updates implements ComponentInterface {
 	}
 
 	/**
-	 * Make an authenticated GET request to the GitHub API
+	 * GET a GitHub URL through the WordPress HTTP API
 	 *
-	 * Uses PHP curl directly to avoid WordPress filters and hosting
-	 * security plugins that strip Authorization headers from
-	 * wp_remote_get requests.
+	 * Redirects are followed here rather than by the HTTP API, so the token
+	 * (STRATAWP_GITHUB_TOKEN, for private repositories) is only ever sent to
+	 * api.github.com and never to the storage host a release asset
+	 * redirects to.
+	 *
+	 * @param string      $url      URL to fetch.
+	 * @param string      $accept   Accept header.
+	 * @param string|null $filename Stream the body to this file instead of memory.
+	 * @return array|\WP_Error The HTTP API response for a 200, or an error.
+	 */
+	protected function github_get( string $url, string $accept, ?string $filename = null ) {
+		$token = defined( 'STRATAWP_GITHUB_TOKEN' ) ? (string) STRATAWP_GITHUB_TOKEN : '';
+
+		for ( $redirects = 0; $redirects <= 5; $redirects++ ) {
+			$headers = array(
+				'Accept'     => $accept,
+				'User-Agent' => 'StrataWP-Update-Checker',
+			);
+			if ( '' !== $token && 'api.github.com' === wp_parse_url( $url, PHP_URL_HOST ) ) {
+				$headers['Authorization'] = 'Bearer ' . $token;
+			}
+
+			$args = array(
+				'timeout'     => null === $filename ? 10 : 300,
+				'redirection' => 0,
+				'headers'     => $headers,
+			);
+			if ( null !== $filename ) {
+				$args['stream']   = true;
+				$args['filename'] = $filename;
+			}
+
+			$response = wp_safe_remote_get( $url, $args );
+			if ( is_wp_error( $response ) ) {
+				return $response;
+			}
+
+			$code = (int) wp_remote_retrieve_response_code( $response );
+			if ( in_array( $code, array( 301, 302, 303, 307, 308 ), true ) ) {
+				$location = (string) wp_remote_retrieve_header( $response, 'location' );
+				if ( '' === $location ) {
+					break;
+				}
+				$url = $location;
+				continue;
+			}
+
+			if ( 200 !== $code ) {
+				return new \WP_Error(
+					'stratawp_update_http',
+					sprintf( 'GitHub request failed (HTTP %d).', $code )
+				);
+			}
+
+			return $response;
+		}
+
+		return new \WP_Error( 'stratawp_update_http', 'GitHub request failed (too many redirects).' );
+	}
+
+	/**
+	 * Make a GET request to the GitHub API and decode the JSON
 	 *
 	 * @param string $url GitHub API URL.
 	 * @return array|null Decoded JSON response or null on failure.
 	 */
 	protected function github_api_get( string $url ): ?array {
-		$headers = array(
-			'Accept: application/vnd.github.v3+json',
-			'User-Agent: StrataWP-Update-Checker',
-		);
-
-		$token = defined( 'STRATAWP_GITHUB_TOKEN' ) ? STRATAWP_GITHUB_TOKEN : '';
-		if ( ! empty( $token ) ) {
-			$headers[] = 'Authorization: Bearer ' . $token;
-		}
-
-		$ch = curl_init( $url );
-		curl_setopt_array(
-			$ch,
-			array(
-				CURLOPT_RETURNTRANSFER => true,
-				CURLOPT_HTTPHEADER     => $headers,
-				CURLOPT_TIMEOUT        => 10,
-				CURLOPT_FOLLOWLOCATION => true,
-			)
-		);
-
-		$body = curl_exec( $ch );
-		$code = curl_getinfo( $ch, CURLINFO_HTTP_CODE );
-		curl_close( $ch );
-
-		if ( 200 !== $code || empty( $body ) ) {
+		$response = $this->github_get( $url, 'application/vnd.github.v3+json' );
+		if ( is_wp_error( $response ) ) {
 			return null;
 		}
 
-		return json_decode( $body, true );
+		$data = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+
+		return is_array( $data ) ? $data : null;
 	}
 
 	/**
-	 * Download the theme zip with authentication
+	 * Download this repository's release zip and verify its checksum
 	 *
-	 * Intercepts WordPress's download for our GitHub repo and uses
-	 * curl directly, since some hosts strip Authorization headers
-	 * from wp_remote_get requests.
+	 * Runs on `upgrader_pre_download`. For the release package this
+	 * component offered, it downloads the zip and the `<zip>.sha256` asset
+	 * published next to it, and hands WordPress the file only when the
+	 * SHA-256 matches. A mismatch or a missing checksum refuses the update
+	 * with a WP_Error, which WordPress shows on the update screen.
 	 *
-	 * @param bool|WP_Error $reply    Whether to short-circuit.
-	 * @param string        $package  The package URL.
-	 * @param \WP_Upgrader  $upgrader The upgrader instance.
+	 * @param bool|\WP_Error|string $reply    Whether to short-circuit the download.
+	 * @param string                $package  The package URL.
+	 * @param \WP_Upgrader|null     $upgrader The upgrader instance.
 	 * @return bool|string|\WP_Error
 	 */
-	public function authenticated_download( $reply, string $package, $upgrader ) {
-		if ( ! str_contains( $package, 'api.github.com/repos/' . $this->repository ) ) {
+	public function verified_download( $reply, string $package, $upgrader = null ) {
+		if ( false !== $reply || ! $this->is_own_package( $package ) ) {
 			return $reply;
 		}
 
-		$token = defined( 'STRATAWP_GITHUB_TOKEN' ) ? STRATAWP_GITHUB_TOKEN : '';
-		if ( empty( $token ) ) {
-			return $reply;
+		$release = $this->get_latest_release();
+		if ( is_array( $release ) && ! array_key_exists( 'checksum_url', $release ) ) {
+			// Cached before checksums were tracked: fetch the release again.
+			delete_transient( $this->cache_key );
+			$release = $this->get_latest_release();
 		}
 
-		$tmpfile = wp_tempnam( 'stratawp-update' );
-
-		$headers = array(
-			'Accept: application/octet-stream',
-			'User-Agent: StrataWP-Update-Checker',
-			'Authorization: Bearer ' . $token,
-		);
-
-		$ch = curl_init( $package );
-		$fp = fopen( $tmpfile, 'wb' );
-
-		curl_setopt_array(
-			$ch,
-			array(
-				CURLOPT_FILE           => $fp,
-				CURLOPT_HTTPHEADER     => $headers,
-				CURLOPT_TIMEOUT        => 300,
-				CURLOPT_FOLLOWLOCATION => true,
-			)
-		);
-
-		curl_exec( $ch );
-		$code = curl_getinfo( $ch, CURLINFO_HTTP_CODE );
-		curl_close( $ch );
-		fclose( $fp );
-
-		if ( 200 !== $code ) {
-			unlink( $tmpfile );
+		$checksum_url = is_array( $release ) ? (string) ( $release['checksum_url'] ?? '' ) : '';
+		if ( ! is_array( $release ) || $release['zip_url'] !== $package || '' === $checksum_url ) {
 			return new \WP_Error(
-				'download_failed',
-				sprintf( 'GitHub download failed (HTTP %d).', $code )
+				'stratawp_checksum_missing',
+				'Update refused: the release has no .sha256 checksum asset for its zip, so the download cannot be verified.'
+			);
+		}
+
+		$expected = $this->fetch_checksum( $checksum_url );
+		if ( null === $expected ) {
+			return new \WP_Error(
+				'stratawp_checksum_missing',
+				'Update refused: the release checksum could not be downloaded or read.'
+			);
+		}
+
+		$tmpfile  = wp_tempnam( 'stratawp-update' );
+		$response = $this->github_get( $package, 'application/octet-stream', $tmpfile );
+		if ( is_wp_error( $response ) ) {
+			wp_delete_file( $tmpfile );
+			return new \WP_Error( 'download_failed', $response->get_error_message() );
+		}
+
+		$actual = hash_file( 'sha256', $tmpfile );
+		if ( false === $actual || ! hash_equals( $expected, $actual ) ) {
+			wp_delete_file( $tmpfile );
+			return new \WP_Error(
+				'stratawp_checksum_mismatch',
+				'Update refused: the downloaded zip does not match the SHA-256 checksum published with the release.'
 			);
 		}
 
 		return $tmpfile;
+	}
+
+	/**
+	 * Whether a package URL is a release asset of this component's repository
+	 *
+	 * @param string $package Package URL.
+	 * @return bool
+	 */
+	protected function is_own_package( string $package ): bool {
+		return str_starts_with( $package, 'https://api.github.com/repos/' . $this->repository . '/' );
+	}
+
+	/**
+	 * Download a `.sha256` asset and return the lowercase hex digest it holds
+	 *
+	 * Accepts `sha256sum` output (`<hex>  <file>`) or a bare digest.
+	 *
+	 * @param string $url Checksum asset URL.
+	 * @return string|null
+	 */
+	protected function fetch_checksum( string $url ): ?string {
+		$response = $this->github_get( $url, 'application/octet-stream' );
+		if ( is_wp_error( $response ) ) {
+			return null;
+		}
+
+		return self::parse_checksum( (string) wp_remote_retrieve_body( $response ) );
+	}
+
+	/**
+	 * Read the SHA-256 digest from a checksum file's contents
+	 *
+	 * @param string $contents Checksum file contents.
+	 * @return string|null Lowercase hex digest, or null if there is none.
+	 */
+	public static function parse_checksum( string $contents ): ?string {
+		if ( ! preg_match( '/^\s*([a-fA-F0-9]{64})(?:\s|$)/', $contents, $matches ) ) {
+			return null;
+		}
+
+		return strtolower( $matches[1] );
 	}
 
 	/**
@@ -332,7 +415,7 @@ class Updates implements ComponentInterface {
 	 * Results are cached for 6 hours to avoid hitting the GitHub API
 	 * rate limit on every admin page load.
 	 *
-	 * @return array{version: string, html_url: string, zip_url: string, body: string}|null
+	 * @return array{version: string, html_url: string, zip_url: string, checksum_url: string, body: string}|null
 	 */
 	protected function get_latest_release(): ?array {
 		$cached = get_transient( $this->cache_key );
@@ -362,7 +445,8 @@ class Updates implements ComponentInterface {
 		$version = ltrim( $data['tag_name'], 'v' );
 
 		// Find the zip asset in release assets
-		$zip_url = $this->find_zip_asset( $data['assets'] ?? array() );
+		$assets  = $data['assets'] ?? array();
+		$zip_url = $this->find_zip_asset( $assets );
 
 		// Fall back to GitHub's auto-generated zipball
 		if ( ! $zip_url ) {
@@ -375,10 +459,11 @@ class Updates implements ComponentInterface {
 		}
 
 		$release = array(
-			'version'  => $version,
-			'html_url' => $data['html_url'] ?? '',
-			'zip_url'  => $zip_url,
-			'body'     => $data['body'] ?? '',
+			'version'      => $version,
+			'html_url'     => $data['html_url'] ?? '',
+			'zip_url'      => $zip_url,
+			'checksum_url' => $this->find_checksum_asset( $assets, $zip_url ),
+			'body'         => $data['body'] ?? '',
 		);
 
 		set_transient( $this->cache_key, $release, $this->cache_ttl );
@@ -417,5 +502,27 @@ class Updates implements ComponentInterface {
 		}
 
 		return null;
+	}
+
+	/**
+	 * Find the `<zip name>.sha256` asset published next to the release zip
+	 *
+	 * @param array  $assets  GitHub release assets.
+	 * @param string $zip_url URL of the zip asset that was picked.
+	 * @return string Checksum asset URL, or '' when there is none.
+	 */
+	protected function find_checksum_asset( array $assets, string $zip_url ): string {
+		foreach ( $assets as $asset ) {
+			if ( ( $asset['url'] ?? null ) === $zip_url && ! empty( $asset['name'] ) ) {
+				$checksum_name = $asset['name'] . '.sha256';
+				foreach ( $assets as $candidate ) {
+					if ( ( $candidate['name'] ?? '' ) === $checksum_name ) {
+						return (string) ( $candidate['url'] ?? '' );
+					}
+				}
+			}
+		}
+
+		return '';
 	}
 }

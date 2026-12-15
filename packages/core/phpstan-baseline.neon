@@ -25,7 +25,3 @@ parameters:
 			count: 1
 			path: src/Components/Updates.php
 
-		-
-			message: "#^Parameter \\$reply of method StrataWP\\\\Components\\\\Updates\\:\\:authenticated_download\\(\\) has invalid type StrataWP\\\\Components\\\\WP_Error\\.$#"
-			count: 1
-			path: src/Components/Updates.php

@@ -55,7 +55,15 @@ jobs:
           node ../../packages/cli/dist/index.js bundle --no-build --zip --out "${RUNNER_TEMP}/bundle"
           cp "${RUNNER_TEMP}/bundle/strata-basic.zip" "${GITHUB_WORKSPACE}/strata-basic.zip"
 
+      - name: Write zip checksum
+        # The Updates component refuses an update whose zip does not match
+        # <zip>.sha256, or that has no checksum asset.
+        working-directory: ${{ github.workspace }}
+        run: sha256sum strata-basic.zip > strata-basic.zip.sha256
+
       - name: Attach zip to release
         uses: softprops/action-gh-release@v2
         with:
-          files: strata-basic.zip
+          files: |
+            strata-basic.zip
+            strata-basic.zip.sha256
