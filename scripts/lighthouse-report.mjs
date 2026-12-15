@@ -2,8 +2,9 @@
 /**
  * Turn Lighthouse CI filesystem output into a markdown gap report.
  *
- * For every audit that keeps a category under 100 (or breaks a metric budget
- * in .lighthouserc.cjs) the report lists the audit id and score, the offending
+ * It starts with the category scores and the page weight (JS, CSS and total
+ * transfer size against the byte budgets). For every audit that keeps a
+ * category under 100 (or breaks a metric or byte budget in .lighthouserc.cjs) the report lists the audit id and score, the offending
  * elements or URLs with their measured values from the LHR `details`, the theme
  * file that most likely causes it, and the fix with where it belongs.
  *
@@ -377,19 +378,51 @@ export function failingAudits(lhr, allowlist = []) {
   )
 }
 
-/** Metric budgets (maxNumericValue) from the lhci assertions that the run breaks. */
+/** Transfer size in bytes per resource type (`script`, `stylesheet`, `total`, ...). */
+export function pageWeight(lhr) {
+  const weight = {}
+  for (const item of lhr.audits?.['resource-summary']?.details?.items ?? []) {
+    // lhci reads `size` when present, else `transferSize`.
+    const bytes = item.size ?? item.transferSize
+    if (item.resourceType && typeof bytes === 'number') weight[item.resourceType] = bytes
+  }
+  return weight
+}
+
+/** The measured value behind an assertion id, as lhci reads it. */
+function assertedValue(lhr, id) {
+  const resource = id.match(/^resource-summary:([a-z-]+):size$/)
+  if (resource) {
+    const bytes = pageWeight(lhr)[resource[1]]
+    return typeof bytes === 'number' ? { value: bytes, unit: 'bytes' } : null
+  }
+  const audit = lhr.audits?.[id]
+  if (typeof audit?.numericValue !== 'number') return null
+  return { value: audit.numericValue, unit: audit.numericUnit ?? '' }
+}
+
+/** Metric and byte budgets (maxNumericValue) from the lhci assertions that the run breaks. */
 export function budgetBreaches(lhr, assertions = {}) {
   const breaches = []
   for (const [id, assertion] of Object.entries(assertions)) {
     if (!Array.isArray(assertion)) continue
     const max = assertion[1]?.maxNumericValue
-    const audit = lhr.audits?.[id]
-    if (typeof max !== 'number' || typeof audit?.numericValue !== 'number') continue
-    if (audit.numericValue > max) {
-      breaches.push({ id, value: audit.numericValue, max, unit: audit.numericUnit ?? '' })
-    }
+    const measured = assertedValue(lhr, id)
+    if (typeof max !== 'number' || !measured) continue
+    if (measured.value > max) breaches.push({ id, value: measured.value, max, unit: measured.unit })
   }
   return breaches
+}
+
+function budgetFor(assertions, type) {
+  const assertion = assertions[`resource-summary:${type}:size`]
+  return Array.isArray(assertion) ? assertion[1]?.maxNumericValue : undefined
+}
+
+function weightCell(bytes, budget) {
+  if (typeof bytes !== 'number') return 'n/a'
+  const measured = `${formatBytes(bytes)} (${bytes} B)`
+  return typeof budget === 'number' ? `${measured} / budget ${budget} B` : measured
 }
 
 function score100(score) {
@@ -467,6 +500,20 @@ export function renderReport({
     const c = lhr.categories ?? {}
     out.push(
       `| ${preset} | ${score100(c.performance?.score)} | ${score100(c.accessibility?.score)} | ${score100(c['best-practices']?.score)} | ${score100(c.seo?.score)} |`
+    )
+  }
+  out.push('')
+
+  out.push(
+    'Page weight (transferred, representative run):',
+    '',
+    '| Preset | JS | CSS | Total |',
+    '| --- | --- | --- | --- |'
+  )
+  for (const { preset, lhr } of runs) {
+    const weight = pageWeight(lhr)
+    out.push(
+      `| ${preset} | ${weightCell(weight.script, budgetFor(assertions, 'script'))} | ${weightCell(weight.stylesheet, budgetFor(assertions, 'stylesheet'))} | ${weightCell(weight.total, budgetFor(assertions, 'total'))} |`
     )
   }
   out.push('')

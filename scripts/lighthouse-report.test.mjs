@@ -14,6 +14,7 @@ import {
   itemValue,
   loadRuns,
   loadThemeSources,
+  pageWeight,
   presetSlugs,
   renderReport,
   themeClasses,
@@ -69,6 +70,53 @@ test('budgetBreaches compares numeric values to maxNumericValue assertions', () 
   assert.deepEqual(breaches, [
     { id: 'largest-contentful-paint', value: 2600, max: 2000, unit: 'millisecond' },
   ])
+})
+
+const withWeight = (lhr, script, stylesheet, total) => {
+  lhr.audits['resource-summary'] = {
+    id: 'resource-summary',
+    details: {
+      type: 'table',
+      items: [
+        { resourceType: 'total', requestCount: 9, transferSize: total },
+        { resourceType: 'script', requestCount: 3, transferSize: script },
+        { resourceType: 'stylesheet', requestCount: 2, transferSize: stylesheet },
+      ],
+    },
+  }
+  return lhr
+}
+
+test('pageWeight reads transfer sizes per resource type', () => {
+  const lhr = withWeight(fixture('mobile'), 12000, 8000, 50000)
+  assert.deepEqual(pageWeight(lhr), { total: 50000, script: 12000, stylesheet: 8000 })
+  assert.deepEqual(pageWeight({ audits: {} }), {})
+})
+
+test('budgetBreaches reports byte budgets from resource-summary assertions', () => {
+  const lhr = withWeight(fixture('mobile'), 12000, 8000, 50000)
+  const breaches = budgetBreaches(lhr, {
+    'resource-summary:script:size': ['error', { maxNumericValue: 10000 }],
+    'resource-summary:stylesheet:size': ['error', { maxNumericValue: 9000 }],
+    'resource-summary:font:size': ['error', { maxNumericValue: 1 }],
+  })
+  assert.deepEqual(breaches, [
+    { id: 'resource-summary:script:size', value: 12000, max: 10000, unit: 'bytes' },
+  ])
+})
+
+test('renderReport shows page weight against the byte budgets', () => {
+  const lhr = withWeight(fixture('mobile'), 12000, 8000, 50000)
+  const report = renderReport({
+    theme: 't',
+    runs: [{ preset: 'mobile', lhr }],
+    assertions: { 'resource-summary:script:size': ['error', { maxNumericValue: 10000 }] },
+  })
+  assert.match(
+    report,
+    /\| mobile \| 12 KiB \(12000 B\) \/ budget 10000 B \| 8 KiB \(8000 B\) \| 49 KiB \(50000 B\) \|/
+  )
+  assert.match(report, /`resource-summary:script:size`: 12000 bytes \(budget 10000\)/)
 })
 
 test('itemValue takes the measured value from the axe explanation', () => {
@@ -218,9 +266,25 @@ test('.lighthouserc.cjs asserts 100 in every category and keeps the budgets', ()
   assert.equal(assertions['cumulative-layout-shift'][1].maxNumericValue, 0.1)
   assert.equal(assertions['total-blocking-time'][1].maxNumericValue, 200)
   assert.deepEqual(rc.PRESETS, ['mobile', 'desktop'])
+  // A merge gate: assertions check the median of the 3 runs, not the best one.
+  assert.equal(rc.ci.assert.aggregationMethod, 'median')
+  assert.equal(rc.ci.collect.numberOfRuns, 3)
+  for (const [type, bytes] of Object.entries(rc.BYTE_BUDGETS)) {
+    assert.deepEqual(assertions[`resource-summary:${type}:size`], [
+      'error',
+      { maxNumericValue: bytes },
+    ])
+  }
   for (const entry of rc.ALLOWLIST) {
     assert.ok(entry.audit && entry.category && entry.reason, 'allowlist entries need a reason')
     assert.ok(entry.minScore < 1)
     assert.equal(assertions[entry.audit], 'off')
   }
+})
+
+test('perf.yml is a blocking gate', () => {
+  const workflow = readFileSync(path.join(root, '.github/workflows/perf.yml'), 'utf8')
+  assert.doesNotMatch(workflow, /continue-on-error/)
+  assert.match(workflow, /STRATAWP_LH_PRESET: mobile\n\s+run: pnpm test:perf/)
+  assert.match(workflow, /STRATAWP_LH_PRESET: desktop\n\s+run: pnpm test:perf/)
 })
