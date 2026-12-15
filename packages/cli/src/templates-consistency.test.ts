@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import fs from 'fs-extra'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { SKIP_DIRS } from './utils/theme-tokens.js'
+import { SKIP_DIRS, phpNamespace } from './utils/theme-tokens.js'
 
 /**
  * Scaffold lint for the bundled theme templates (issue #31).
@@ -62,6 +62,26 @@ describe.each(Object.entries(TEMPLATES))('%s template', (templateName, ownToken)
     const styleCss = fs.readFileSync(path.join(templatePath, 'style.css'), 'utf-8')
     const match = styleCss.match(/^Text Domain:\s*(.+)$/m)
     expect(match?.[1].trim()).toBe(ownToken)
+  })
+
+  it("uses its own PHP namespace and no other template's", () => {
+    // The scaffolder stamps the user's namespace over the template's own one
+    // only; a namespace copied from another template would survive scaffolding.
+    const own = phpNamespace(ownToken)
+    const others = Object.values(TEMPLATES)
+      .map(phpNamespace)
+      .filter((ns) => ns !== own)
+    const offenders: string[] = []
+    for (const file of listTextFiles(templatePath)) {
+      const content = fs.readFileSync(file, 'utf-8')
+      for (const ns of others) {
+        if (content.includes(ns)) offenders.push(`${path.relative(templatePath, file)}: ${ns}`)
+      }
+    }
+    expect(offenders).toEqual([])
+
+    const functionsPhp = fs.readFileSync(path.join(templatePath, 'functions.php'), 'utf-8')
+    expect(functionsPhp).toContain(`stratawp_autoload_psr4( '${own}\\\\'`)
   })
 
   it('references only pattern slugs it registers (wp:pattern refs resolve)', () => {

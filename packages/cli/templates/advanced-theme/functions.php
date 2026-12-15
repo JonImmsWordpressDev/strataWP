@@ -20,7 +20,7 @@ if ( version_compare( PHP_VERSION, '8.1', '<' ) ) {
 // StrataWP core ships inside the theme at vendor/stratawp/core. Its own
 // autoloader needs no Composer, so a freshly scaffolded theme boots as is.
 require_once __DIR__ . '/vendor/stratawp/core/autoload.php';
-stratawp_autoload_psr4( 'StrataBasic\\', __DIR__ . '/inc/' );
+stratawp_autoload_psr4( 'StrataAdvanced\\', __DIR__ . '/inc/' );
 
 // Composer's autoloader, once you run `composer install`, adds any packages you require.
 if ( is_readable( __DIR__ . '/vendor/autoload.php' ) ) {
@@ -34,8 +34,8 @@ use StrataWP\Components\Blocks;
 use StrataWP\Components\BlockStyles;
 use StrataWP\Components\Performance;
 use StrataWP\Components\Fonts;
-use StrataBasic\Components\AdvancedLayouts;
-use StrataBasic\Components\MetaBoxes;
+use StrataAdvanced\Components\AdvancedLayouts;
+use StrataAdvanced\Components\MetaBoxes;
 
 /**
  * Initialize the theme

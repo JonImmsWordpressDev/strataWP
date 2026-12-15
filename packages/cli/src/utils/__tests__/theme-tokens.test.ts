@@ -2,7 +2,12 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import fs from 'fs-extra'
 import path from 'path'
 import os from 'os'
-import { TEMPLATE_TOKENS, phpIdentifier, replaceThemeTokens } from '../theme-tokens.js'
+import {
+  TEMPLATE_TOKENS,
+  phpIdentifier,
+  phpNamespace,
+  replaceThemeTokens,
+} from '../theme-tokens.js'
 
 describe('TEMPLATE_TOKENS', () => {
   it('maps every copyable template to its canonical slug token', () => {
@@ -28,6 +33,20 @@ describe('phpIdentifier', () => {
   })
 })
 
+describe('phpNamespace', () => {
+  it('turns the template tokens into their namespaces', () => {
+    expect(phpNamespace('strata-basic')).toBe('StrataBasic')
+    expect(phpNamespace('strata-advanced')).toBe('StrataAdvanced')
+    expect(phpNamespace('strata-store')).toBe('StrataStore')
+  })
+
+  it('drops characters invalid in a namespace and guards a leading digit', () => {
+    expect(phpNamespace('my.theme2')).toBe('MyTheme2')
+    expect(phpNamespace('2025-studio')).toBe('_2025Studio')
+    expect(phpNamespace('---')).toBe('Theme')
+  })
+})
+
 describe('replaceThemeTokens', () => {
   let themePath: string
 
@@ -40,7 +59,9 @@ describe('replaceThemeTokens', () => {
     )
     await fs.writeFile(
       path.join(themePath, 'functions.php'),
-      '<?php\nfunction strata_basic_setup() {\n' +
+      "<?php\nstratawp_autoload_psr4( 'StrataBasic\\\\', __DIR__ . '/inc/' );\n" +
+        'use StrataBasic\\Components\\Layouts;\n' +
+        'function strata_basic_setup() {\n' +
         "    esc_html__( 'PHP Version Error', 'strata-basic' );\n}\n"
     )
     await fs.outputFile(
@@ -79,6 +100,8 @@ describe('replaceThemeTokens', () => {
     const functionsPhp = await fs.readFile(path.join(themePath, 'functions.php'), 'utf-8')
     expect(functionsPhp).toContain("esc_html__( 'PHP Version Error', 'my-theme' )")
     expect(functionsPhp).toContain('function my_theme_setup()')
+    expect(functionsPhp).toContain("stratawp_autoload_psr4( 'MyTheme\\\\', __DIR__ . '/inc/' )")
+    expect(functionsPhp).toContain('use MyTheme\\Components\\Layouts;')
 
     const pattern = await fs.readFile(path.join(themePath, 'patterns/hero.php'), 'utf-8')
     expect(pattern).toContain('* Slug: my-theme/hero')
@@ -105,6 +128,7 @@ describe('replaceThemeTokens', () => {
           const content = await fs.readFile(fullPath, 'utf-8')
           expect(content, fullPath).not.toContain('strata-basic')
           expect(content, fullPath).not.toContain('strata_basic')
+          expect(content, fullPath).not.toContain('StrataBasic')
         }
       }
     }
