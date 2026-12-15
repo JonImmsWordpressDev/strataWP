@@ -13,9 +13,10 @@ const handlers = vi.hoisted(() => ({
   bakePlan: vi.fn(),
   bake: vi.fn(),
   bakeClear: vi.fn(),
+  explorer: vi.fn(),
 }))
 
-vi.mock('@stratawp/explorer', () => ({ startCommand: vi.fn() }))
+vi.mock('@stratawp/explorer', () => ({ startCommand: handlers.explorer }))
 vi.mock('../commands/deploy/index', () => ({
   deployCommand: handlers.deploy,
   listCommand: vi.fn(),
@@ -159,5 +160,25 @@ describe('parsed option shape', () => {
       theme: 'my-theme',
     })
     expect(handlers.bakeClear.mock.calls[0]).toHaveLength(2)
+  })
+
+  it.each(['explorer', 'storybook'])('%s: -H sets the host, -h shows help', async (name) => {
+    await run(name, '-H', '0.0.0.0', '-p', '4000', '--no-open')
+    expect(handlers.explorer).toHaveBeenCalledWith({ port: 4000, host: '0.0.0.0', open: false })
+
+    const program = createProgram().exitOverride()
+    let help = ''
+    for (const command of program.commands) {
+      command.exitOverride().configureOutput({ writeOut: (text) => (help += text) })
+    }
+    await expect(program.parseAsync([name, '-h'], { from: 'user' })).rejects.toMatchObject({
+      code: 'commander.helpDisplayed',
+    })
+    expect(help).toContain('-H, --host <host>')
+    expect(handlers.explorer).toHaveBeenCalledTimes(1)
+  })
+
+  it('has no placeholder test command', () => {
+    expect(createProgram().commands.map((c) => c.name())).not.toContain('test')
   })
 })

@@ -47,7 +47,7 @@ stratawp explorer [options]
 
 Options:
   -p, --port <port>    Port number (default: 3000)
-  -h, --host <host>    Host address (default: localhost)
+  -H, --host <host>    Host address (default: localhost)
   --no-open            Don't open browser automatically
 ```
 

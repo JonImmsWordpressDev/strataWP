@@ -12,7 +12,7 @@ import { HEADLESS_TEMPLATES } from './utils/headless.js'
 import { validateThemeSlug } from './utils/validation.js'
 
 export const TEMPLATES = ['basic', 'advanced', 'store', 'minimal'] as const
-export const CSS_FRAMEWORKS = ['vanilla', 'tailwind', 'unocss', 'panda'] as const
+export const CSS_FRAMEWORKS = ['vanilla', 'tailwind', 'unocss'] as const
 export const SITE_TYPES = ['standard', 'headless'] as const
 
 export const DEFAULTS = {
@@ -22,8 +22,6 @@ export const DEFAULTS = {
   siteType: 'standard',
   template: 'basic',
   cssFramework: 'unocss',
-  typescript: true,
-  testing: true,
 } as const
 
 export const CREATE_USAGE = `Usage: create-stratawp [slug] [options]
@@ -36,9 +34,7 @@ Options:
       --author <name>       Author name
       --site-type <type>    ${SITE_TYPES.join(' | ')} (default: ${DEFAULTS.siteType})
       --template <name>     ${TEMPLATES.join(' | ')} (default: ${DEFAULTS.template})
-      --css <framework>     ${CSS_FRAMEWORKS.join(' | ')} (default: ${DEFAULTS.cssFramework})
-      --no-typescript       Skip TypeScript
-      --no-testing          Skip the testing setup
+      --css <framework>     ${CSS_FRAMEWORKS.join(' | ')}, minimal template only (default: ${DEFAULTS.cssFramework})
       --skip-install        Do not run pnpm install
   -h, --help                Show this help
 `
@@ -79,10 +75,6 @@ export function parseCreateArgs(argv: string[]): CreateOptions {
       'site-type': { type: 'string' },
       template: { type: 'string' },
       css: { type: 'string' },
-      typescript: { type: 'boolean' },
-      'no-typescript': { type: 'boolean' },
-      testing: { type: 'boolean' },
-      'no-testing': { type: 'boolean' },
       'skip-install': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -112,10 +104,6 @@ export function parseCreateArgs(argv: string[]): CreateOptions {
     answers.template = oneOf('template', values.template, TEMPLATES)
   }
   if (values.css !== undefined) answers.cssFramework = oneOf('css', values.css, CSS_FRAMEWORKS)
-  if (values['no-typescript']) answers.typescript = false
-  else if (values.typescript !== undefined) answers.typescript = values.typescript
-  if (values['no-testing']) answers.testing = false
-  else if (values.testing !== undefined) answers.testing = values.testing
 
   if (
     answers.siteType === 'headless' &&
@@ -124,6 +112,11 @@ export function parseCreateArgs(argv: string[]): CreateOptions {
   ) {
     throw new Error(
       `A headless site needs one of these templates: ${HEADLESS_TEMPLATES.join(', ')} (got "${answers.template}")`
+    )
+  }
+  if (answers.cssFramework && answers.template && answers.template !== 'minimal') {
+    throw new Error(
+      `--css applies only to the minimal template; the ${answers.template} template ships its own styles`
     )
   }
 
@@ -145,15 +138,17 @@ export function withDefaults(answers: Partial<ThemeConfig>): ThemeConfig {
       `${validation.error || 'Invalid theme slug'} (derived "${slug}" from the name; pass --slug)`
     )
   }
+  const template = answers.template ?? DEFAULTS.template
+  if (answers.cssFramework && template !== 'minimal') {
+    throw new Error(`--css applies only to the minimal template (pass --template minimal)`)
+  }
   return {
     name,
     slug,
     description: answers.description ?? DEFAULTS.description,
     author: answers.author ?? DEFAULTS.author,
     siteType: answers.siteType ?? DEFAULTS.siteType,
-    template: answers.template ?? DEFAULTS.template,
+    template,
     cssFramework: answers.cssFramework ?? DEFAULTS.cssFramework,
-    typescript: answers.typescript ?? DEFAULTS.typescript,
-    testing: answers.testing ?? DEFAULTS.testing,
   }
 }
