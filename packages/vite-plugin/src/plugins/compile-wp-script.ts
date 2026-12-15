@@ -3,7 +3,13 @@ import type { Rollup } from 'vite'
 import { createHash } from 'crypto'
 import { mkdir, writeFile } from 'fs/promises'
 import { dirname, resolve } from 'path'
-import { renderAssetPhp, wpGlobalFor, wpHandleFor } from './wp-scripts'
+import {
+  renderAssetPhp,
+  renderModuleAssetPhp,
+  wpGlobalFor,
+  wpHandleFor,
+  wpModuleIdFor,
+} from './wp-scripts'
 
 export interface CompileWpScriptOptions {
   /** Project root the entry resolves against. */
@@ -12,6 +18,12 @@ export interface CompileWpScriptOptions {
   entry: string
   /** Output `.js` path; the `.asset.php` file is written next to it. */
   outFile: string
+  /**
+   * Compile a script module (block.json `viewScriptModule`) instead of a
+   * classic script: an ES module that keeps `@wordpress/*` imports as module
+   * imports, with their module ids as dependencies.
+   */
+  module?: boolean
 }
 
 /**
@@ -22,6 +34,11 @@ export interface CompileWpScriptOptions {
  * written to a sibling `.asset.php` file with a content-hash version, so
  * WordPress enqueues the dependencies and busts caches. CSS imported by the
  * entry is ignored here; block styles ship through block.json instead.
+ *
+ * With `module: true` the output is an ES module instead. `@wordpress/*`
+ * packages stay external as module imports (`@wordpress/interactivity`, ...)
+ * and the asset file lists their module ids, dynamic imports marked
+ * `'import' => 'dynamic'`, the way `wp-scripts` writes them.
  */
 export async function compileWpScript(
   opts: CompileWpScriptOptions
@@ -42,13 +59,17 @@ export async function compileWpScript(
       write: false,
       emptyOutDir: false,
       copyPublicDir: false,
-      lib: { entry, formats: ['iife'], name: '__stratawpBlock' },
-      rollupOptions: {
-        external: (id) => wpGlobalFor(id) !== null,
-        output: {
-          globals: (id) => wpGlobalFor(id)!,
-        },
-      },
+      lib: opts.module
+        ? { entry, formats: ['es'], fileName: 'module' }
+        : { entry, formats: ['iife'], name: '__stratawpBlock' },
+      rollupOptions: opts.module
+        ? { external: (id) => wpModuleIdFor(id) !== null }
+        : {
+            external: (id) => wpGlobalFor(id) !== null,
+            output: {
+              globals: (id) => wpGlobalFor(id)!,
+            },
+          },
     },
   })
 
@@ -61,18 +82,24 @@ export async function compileWpScript(
     throw new Error(`No script was produced for ${opts.entry}`)
   }
 
-  const dependencies = [
-    ...new Set(chunk.imports.map(wpHandleFor).filter((h): h is string => h !== null)),
-  ].sort()
   const version = createHash('sha256').update(chunk.code).digest('hex').slice(0, 20)
+  const pick = (ids: string[], map: (id: string) => string | null): string[] =>
+    [...new Set(ids.map(map).filter((h): h is string => h !== null))].sort()
+
+  let dependencies: string[]
+  let assetPhp: string
+  if (opts.module) {
+    dependencies = pick(chunk.imports, wpModuleIdFor)
+    const dynamic = pick(chunk.dynamicImports, wpModuleIdFor)
+    assetPhp = renderModuleAssetPhp(dependencies, dynamic, version)
+  } else {
+    dependencies = pick(chunk.imports, wpHandleFor)
+    assetPhp = renderAssetPhp(dependencies, version)
+  }
 
   await mkdir(dirname(opts.outFile), { recursive: true })
   await writeFile(opts.outFile, chunk.code, 'utf-8')
-  await writeFile(
-    opts.outFile.replace(/\.js$/, '.asset.php'),
-    renderAssetPhp(dependencies, version),
-    'utf-8'
-  )
+  await writeFile(opts.outFile.replace(/\.js$/, '.asset.php'), assetPhp, 'utf-8')
 
   return { dependencies, version }
 }

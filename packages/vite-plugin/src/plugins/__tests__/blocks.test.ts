@@ -188,6 +188,37 @@ describe('strataWPBlocks dist build', () => {
     expect(await readFile(join(out, 'style.css'), 'utf-8')).toBe('.hero { color: red; }\n')
   })
 
+  it('compiles a file: viewScriptModule into an ES module with a module asset file', async () => {
+    await writeFile(
+      join(heroDir, 'block.json'),
+      JSON.stringify({
+        name: 'test/hero',
+        title: 'Hero',
+        attributes: {},
+        editorScript: 'file:./index.tsx',
+        viewScriptModule: 'file:./view.ts',
+        render: 'file:./render.php',
+      })
+    )
+    await writeFile(
+      join(heroDir, 'view.ts'),
+      "import { store } from '@wordpress/interactivity'\nstore('test/hero', { state: { n: 1 } })\n"
+    )
+    await runBuild()
+
+    const out = join(rootDir, 'dist/blocks/hero')
+    const blockJson = JSON.parse(await readFile(join(out, 'block.json'), 'utf-8'))
+    expect(blockJson.viewScriptModule).toBe('file:./view.js')
+    expect(blockJson.editorScript).toBe('file:./index.js')
+
+    const js = await readFile(join(out, 'view.js'), 'utf-8')
+    expect(js).toMatch(/^import\s.*["']@wordpress\/interactivity["']/m)
+    expect(await readFile(join(out, 'view.asset.php'), 'utf-8')).toMatch(
+      /^<\?php return array\( 'dependencies' => array\( '@wordpress\/interactivity' \), 'version' => '[a-f0-9]{20}' \);\n$/
+    )
+    expect(await readFile(join(out, 'index.js'), 'utf-8')).not.toMatch(/^\s*import\s/m)
+  })
+
   it('compiles the editor script into dist/editor when the entry exists', async () => {
     await mkdir(join(rootDir, 'src/js'), { recursive: true })
     await writeFile(

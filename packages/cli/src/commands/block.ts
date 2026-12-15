@@ -7,6 +7,7 @@ import { generateBlock } from '../generators/block'
 interface BlockOptions {
   category: string
   styleFramework?: 'none' | 'tailwind' | 'unocss'
+  interactive?: boolean
 }
 
 export async function blockCommand(name: string, options: BlockOptions) {
@@ -34,6 +35,7 @@ export async function blockCommand(name: string, options: BlockOptions) {
       namespace,
       category: options.category,
       styleFramework: options.styleFramework ?? 'none',
+      interactive: options.interactive === true,
     })
 
     // Write files

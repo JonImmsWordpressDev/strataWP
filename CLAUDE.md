@@ -448,7 +448,7 @@ Themes follow WordPress Block Theme conventions:
    - Compiled to `dist/blocks/[block-name]/` (`index.js`, `index.asset.php`, `block.json`, `render.php`), so registration reads from `dist`
    - Blocks stay dynamic: `render.php` renders on the server and `save` returns `null`
    - Block scripts and styles are enqueued from the compiled `block.json` and its `*.asset.php` files, not from the theme manifest
-   - `viewScriptModule` with a `file:` source is not supported yet (the build fails); use `viewScript` for front-end code
+   - `viewScriptModule` with a `file:` source (for example `view.ts`) builds as an ES module: `@wordpress/*` imports such as `@wordpress/interactivity` stay external module imports, and `view.asset.php` lists their module ids. Use it for Interactivity API stores (`stratawp block:new <name> --interactive` scaffolds one); `viewScript` still builds a classic script
    - `src/js/editor.ts` is compiled separately and loaded only in the block editor, never on the front end
 
 3. **Output**:

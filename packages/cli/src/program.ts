@@ -75,6 +75,10 @@ export function createProgram(): Command {
     .description('Create a new Gutenberg block (dynamic, server-rendered via render.php)')
     .option('--category <category>', 'Block category', 'common')
     .option('--styleFramework <framework>', 'Style framework (none|tailwind|unocss)', 'none')
+    .option(
+      '--interactive',
+      'Add a view.ts script module with an Interactivity API store (viewScriptModule)'
+    )
     .action(blockCommand)
 
   // Generate component

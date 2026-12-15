@@ -204,7 +204,7 @@ stratawp block:new faq-accordion
 }
 ```
 
-> **StrataWP build note:** the StrataWP Vite plugin does not compile `viewScriptModule` sources yet. A `file:` source there fails `pnpm build` with a "not supported yet" error, because block scripts are compiled as classic scripts, not script modules. Use `viewScript` for front-end code in StrataWP block themes until module support lands.
+> **StrataWP build note:** the StrataWP Vite plugin compiles a `file:` source in `viewScriptModule` (`.js` or `.ts`) as an ES module. `@wordpress/*` imports such as `@wordpress/interactivity` stay external module imports, and `view.asset.php` lists them as module dependencies. `stratawp block:new <name> --interactive` scaffolds a store like this one.
 
 #### 3. Server-Side Render with Initial State (wp-interactivity-api)
 

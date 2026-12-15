@@ -226,7 +226,7 @@ async function writeBlockRegistration(
 
 /**
  * Compile each block into `dist/blocks/<name>/` (rewritten block.json, compiled
- * scripts with `.asset.php` files, and copies of render/style files), and the
+ * scripts and script modules with `.asset.php` files, and copies of render/style files), and the
  * theme's editor script into `dist/editor/editor.js` when the entry exists.
  */
 export async function buildBlocks(
@@ -284,6 +284,15 @@ async function buildBlock(root: string, block: BlockMetadata & { _dir: string })
       root,
       entry: join(srcDir, script.src),
       outFile: join(outDir, script.out),
+    })
+  }
+
+  for (const module of plan.modules) {
+    await compileWpScript({
+      root,
+      entry: join(srcDir, module.src),
+      outFile: join(outDir, module.out),
+      module: true,
     })
   }
 

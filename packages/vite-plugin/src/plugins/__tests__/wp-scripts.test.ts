@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { wpGlobalFor, wpHandleFor, renderAssetPhp, planBlockJson } from '../wp-scripts'
+import {
+  wpGlobalFor,
+  wpHandleFor,
+  wpModuleIdFor,
+  renderAssetPhp,
+  renderModuleAssetPhp,
+  planBlockJson,
+} from '../wp-scripts'
 
 describe('wpGlobalFor', () => {
   it('maps @wordpress packages to camelCased wp globals', () => {
@@ -36,6 +43,43 @@ describe('renderAssetPhp', () => {
   })
 })
 
+describe('wpModuleIdFor', () => {
+  it('keeps @wordpress script modules as their own module id', () => {
+    expect(wpModuleIdFor('@wordpress/interactivity')).toBe('@wordpress/interactivity')
+    expect(wpModuleIdFor('@wordpress/interactivity-router')).toBe('@wordpress/interactivity-router')
+  })
+  it('returns null for bundled packages, React and ordinary npm modules', () => {
+    expect(wpModuleIdFor('@wordpress/icons')).toBeNull()
+    expect(wpModuleIdFor('react')).toBeNull()
+    expect(wpModuleIdFor('clsx')).toBeNull()
+  })
+})
+
+describe('renderModuleAssetPhp', () => {
+  it('lists static ids sorted, then dynamic ids as dynamic imports', () => {
+    expect(
+      renderModuleAssetPhp(
+        ['@wordpress/interactivity', '@wordpress/a11y', '@wordpress/interactivity'],
+        ['@wordpress/interactivity-router'],
+        'abc123'
+      )
+    ).toBe(
+      "<?php return array( 'dependencies' => array( '@wordpress/a11y', '@wordpress/interactivity', " +
+        "array( 'id' => '@wordpress/interactivity-router', 'import' => 'dynamic' ) ), 'version' => 'abc123' );\n"
+    )
+  })
+  it('lists an id imported both ways once, as static', () => {
+    expect(renderModuleAssetPhp(['@wordpress/a11y'], ['@wordpress/a11y'], 'v')).toBe(
+      "<?php return array( 'dependencies' => array( '@wordpress/a11y' ), 'version' => 'v' );\n"
+    )
+  })
+  it('writes an empty array with no dependencies', () => {
+    expect(renderModuleAssetPhp([], [], 'v')).toBe(
+      "<?php return array( 'dependencies' => array(), 'version' => 'v' );\n"
+    )
+  })
+})
+
 describe('planBlockJson', () => {
   it('rewrites file: script sources to compiled .js and lists them', () => {
     const plan = planBlockJson({
@@ -64,21 +108,47 @@ describe('planBlockJson', () => {
     expect(plan.blockJson.editorScript).toBe('my-handle')
     expect(plan.scripts).toEqual([{ src: 'front.js', out: 'front.js' }])
   })
-  it('rejects a file: viewScriptModule instead of compiling it as a classic script', () => {
-    expect(() => planBlockJson({ name: 'a/b', viewScriptModule: 'file:./view.ts' })).toThrow(
-      /a\/b.*viewScriptModule.*not supported yet.*viewScript/s
-    )
+  it('plans a file: viewScriptModule as a script module and rewrites it', () => {
+    const plan = planBlockJson({
+      name: 'a/b',
+      editorScript: 'file:./index.tsx',
+      viewScriptModule: 'file:./view.ts',
+    })
+    expect(plan.blockJson.viewScriptModule).toBe('file:./view.js')
+    expect(plan.modules).toEqual([{ src: 'view.ts', out: 'view.js' }])
+    expect(plan.scripts).toEqual([{ src: 'index.tsx', out: 'index.js' }])
+  })
+  it('rewrites only the file: entries of a viewScriptModule array', () => {
+    const plan = planBlockJson({
+      name: 'a/b',
+      viewScriptModule: ['@my/module', 'file:./view.ts'],
+    })
+    expect(plan.blockJson.viewScriptModule).toEqual(['@my/module', 'file:./view.js'])
+    expect(plan.modules).toEqual([{ src: 'view.ts', out: 'view.js' }])
+  })
+  it('rejects one source used as both a classic script and a script module', () => {
     expect(() =>
       planBlockJson({
         name: 'a/b',
-        viewScriptModule: ['@wordpress/interactivity', 'file:./view.ts'],
+        viewScript: 'file:./view.ts',
+        viewScriptModule: 'file:./view.ts',
       })
-    ).toThrow(/viewScriptModule/)
+    ).toThrow(/a\/b.*view\.ts.*both as a classic script and as a script module/s)
+  })
+  it('rejects two sources that compile to the same file', () => {
+    expect(() =>
+      planBlockJson({
+        name: 'a/b',
+        viewScript: 'file:./view.js',
+        viewScriptModule: 'file:./view.ts',
+      })
+    ).toThrow(/"view\.js" and "view\.ts" both compile to "view\.js"/)
   })
   it('leaves a viewScriptModule module id untouched and compiles nothing for it', () => {
     const plan = planBlockJson({ name: 'a/b', viewScriptModule: '@my/module' })
     expect(plan.blockJson.viewScriptModule).toBe('@my/module')
     expect(plan.scripts).toEqual([])
+    expect(plan.modules).toEqual([])
     expect(plan.copies).toEqual([])
   })
 })

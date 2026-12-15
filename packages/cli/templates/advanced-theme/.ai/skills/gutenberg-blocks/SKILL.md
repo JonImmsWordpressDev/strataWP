@@ -21,7 +21,7 @@ Rules:
 - **apiVersion 3** for all new blocks; namespace = theme slug.
 - **Blocks are dynamic:** front-end output lives in `render.php` (`"render"` in `block.json`) and `save` returns `null`. Block scripts and styles are enqueued from the compiled `block.json` and its `*.asset.php` files; `src/js/editor.ts` loads only in the block editor.
 - **Changing a shipped block's attributes requires a `deprecated` entry** — otherwise existing content shows block-recovery errors.
-- Front-end scripts use `viewScript` (`"file:./view.ts"`). A `file:` source in `viewScriptModule` is not supported yet and fails the build.
+- Interactivity API stores go in `viewScriptModule` (`"file:./view.ts"`, with `"supports": { "interactivity": true }`), which builds as an ES module importing `@wordpress/interactivity`; `stratawp block:new <name> --interactive` scaffolds one. Other front-end scripts can use `viewScript` (a classic script).
 
 Verify: `pnpm build`, then insert the block in the editor — no console errors, no "attempt block recovery" prompts.
 

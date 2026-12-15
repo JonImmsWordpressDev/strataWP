@@ -67,6 +67,7 @@ stratawp block:new <name> [options]
   --type <type>              # static|dynamic (default: dynamic)
   --category <category>      # Block category (default: common)
   --styleFramework <fw>      # none|tailwind|unocss
+  --interactive              # Add a view.ts Interactivity API store (viewScriptModule)
 
 # PHP Components
 stratawp component:new <name> [options]

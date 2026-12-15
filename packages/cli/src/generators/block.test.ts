@@ -139,4 +139,66 @@ describe('generateBlock', () => {
     )
     expect(render).not.toMatch(/attributes; \?>\s+class=/)
   })
+
+  describe('interactive', () => {
+    const generate = (interactive?: boolean) =>
+      generateBlock({
+        name: 'Faq Toggle',
+        namespace: 'my-theme',
+        category: 'common',
+        styleFramework: 'none',
+        interactive,
+      })
+    const file = (result: ReturnType<typeof generate>, suffix: string) =>
+      result.files.find((f) => f.path.endsWith(suffix))
+
+    it('adds no view module by default', () => {
+      const result = generate()
+      expect(file(result, 'view.ts')).toBeUndefined()
+      const blockJson = JSON.parse(file(result, 'block.json')!.content)
+      expect(blockJson.viewScriptModule).toBeUndefined()
+      expect(blockJson.supports.interactivity).toBeUndefined()
+      expect(file(result, 'render.php')!.content).not.toContain('data-wp-')
+    })
+
+    it('declares the view module and interactivity support in block.json', () => {
+      const blockJson = JSON.parse(file(generate(true), 'block.json')!.content)
+      expect(blockJson.viewScriptModule).toBe('file:./view.ts')
+      expect(blockJson.supports.interactivity).toBe(true)
+      expect(blockJson.render).toBe('file:./render.php')
+      expect(blockJson.editorScript).toBe('file:./index.tsx')
+    })
+
+    it('emits a view.ts store under the block name', () => {
+      const result = generate(true)
+      const view = file(result, 'src/blocks/faq-toggle/view.ts')!
+      expect(view.content).toContain("from '@wordpress/interactivity'")
+      expect(view.content).toContain("store('my-theme/faq-toggle'")
+      expect(view.content).toContain('actions: {')
+      expect(view.content).toContain('toggle()')
+      expect(result.messages).toContain('  src/blocks/faq-toggle/view.ts')
+    })
+
+    it('render.php wires the store with directives and an accessible toggle', () => {
+      const render = file(generate(true), 'render.php')!.content
+      expect(render).toContain("'data-wp-interactive' => 'my-theme/faq-toggle'")
+      expect(render).toContain("wp_interactivity_data_wp_context( array( 'isOpen' => false ) )")
+      expect(render).toContain('data-wp-on--click="actions.toggle"')
+      expect(render).toContain('data-wp-bind--aria-expanded="context.isOpen"')
+      expect(render).toContain('data-wp-bind--hidden="!context.isOpen"')
+      expect(render).toContain('aria-controls="<?php echo esc_attr( $panel_id ); ?>"')
+      expect(render).toContain('get_block_wrapper_attributes(')
+    })
+
+    it('keeps the framework wrapper classes', () => {
+      const render = generateBlock({
+        name: 'Faq Toggle',
+        namespace: 'my-theme',
+        category: 'common',
+        styleFramework: 'tailwind',
+        interactive: true,
+      }).files.find((f) => f.path.endsWith('render.php'))!.content
+      expect(render).toContain("'class' => 'p-4 bg-gray-100 rounded-lg'")
+    })
+  })
 })
