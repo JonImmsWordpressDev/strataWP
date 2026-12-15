@@ -298,6 +298,7 @@ class Assets implements ComponentInterface {
 			return null;
 		}
 
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reads the theme's local Vite manifest, not a URL.
 		$manifest_content = file_get_contents( $manifest_path );
 		$this->manifest   = json_decode( $manifest_content, true );
 

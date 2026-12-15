@@ -266,7 +266,7 @@ class Icons implements ComponentInterface, TemplatingComponentInterface {
 	 * @return string CSS string with size utility rules.
 	 */
 	protected function get_size_utilities_css(): string {
-		return <<<CSS
+		return <<<'CSS'
 .strata-icon--sm { font-size: 0.875rem; }
 .strata-icon--md { font-size: 1.25rem; }
 .strata-icon--lg { font-size: 1.75rem; }

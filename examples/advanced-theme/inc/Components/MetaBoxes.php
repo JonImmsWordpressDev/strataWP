@@ -278,7 +278,7 @@ class MetaBoxes implements ComponentInterface {
 	 * @param int $post_id Post ID.
 	 */
 	private function save_portfolio_meta( $post_id ): void {
-		if ( ! isset( $_POST['portfolio_meta_box_nonce'] ) || ! wp_verify_nonce( $_POST['portfolio_meta_box_nonce'], 'portfolio_meta_box' ) ) {
+		if ( ! isset( $_POST['portfolio_meta_box_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['portfolio_meta_box_nonce'] ) ), 'portfolio_meta_box' ) ) {
 			return;
 		}
 
@@ -286,7 +286,7 @@ class MetaBoxes implements ComponentInterface {
 
 		foreach ( $fields as $field ) {
 			if ( isset( $_POST[ $field ] ) ) {
-				update_post_meta( $post_id, '_' . $field, sanitize_text_field( $_POST[ $field ] ) );
+				update_post_meta( $post_id, '_' . $field, sanitize_text_field( wp_unslash( $_POST[ $field ] ) ) );
 			}
 		}
 	}
@@ -297,7 +297,7 @@ class MetaBoxes implements ComponentInterface {
 	 * @param int $post_id Post ID.
 	 */
 	private function save_team_meta( $post_id ): void {
-		if ( ! isset( $_POST['team_meta_box_nonce'] ) || ! wp_verify_nonce( $_POST['team_meta_box_nonce'], 'team_meta_box' ) ) {
+		if ( ! isset( $_POST['team_meta_box_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['team_meta_box_nonce'] ) ), 'team_meta_box' ) ) {
 			return;
 		}
 
@@ -305,7 +305,7 @@ class MetaBoxes implements ComponentInterface {
 
 		foreach ( $fields as $field ) {
 			if ( isset( $_POST[ $field ] ) ) {
-				update_post_meta( $post_id, '_' . $field, sanitize_text_field( $_POST[ $field ] ) );
+				update_post_meta( $post_id, '_' . $field, sanitize_text_field( wp_unslash( $_POST[ $field ] ) ) );
 			}
 		}
 	}
@@ -316,7 +316,7 @@ class MetaBoxes implements ComponentInterface {
 	 * @param int $post_id Post ID.
 	 */
 	private function save_testimonial_meta( $post_id ): void {
-		if ( ! isset( $_POST['testimonial_meta_box_nonce'] ) || ! wp_verify_nonce( $_POST['testimonial_meta_box_nonce'], 'testimonial_meta_box' ) ) {
+		if ( ! isset( $_POST['testimonial_meta_box_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['testimonial_meta_box_nonce'] ) ), 'testimonial_meta_box' ) ) {
 			return;
 		}
 
@@ -324,7 +324,7 @@ class MetaBoxes implements ComponentInterface {
 
 		foreach ( $fields as $field ) {
 			if ( isset( $_POST[ $field ] ) ) {
-				update_post_meta( $post_id, '_' . $field, sanitize_text_field( $_POST[ $field ] ) );
+				update_post_meta( $post_id, '_' . $field, sanitize_text_field( wp_unslash( $_POST[ $field ] ) ) );
 			}
 		}
 	}
@@ -335,7 +335,7 @@ class MetaBoxes implements ComponentInterface {
 	 * @param int $post_id Post ID.
 	 */
 	private function save_case_study_meta( $post_id ): void {
-		if ( ! isset( $_POST['case_study_meta_box_nonce'] ) || ! wp_verify_nonce( $_POST['case_study_meta_box_nonce'], 'case_study_meta_box' ) ) {
+		if ( ! isset( $_POST['case_study_meta_box_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['case_study_meta_box_nonce'] ) ), 'case_study_meta_box' ) ) {
 			return;
 		}
 
@@ -344,13 +344,13 @@ class MetaBoxes implements ComponentInterface {
 
 		foreach ( $text_fields as $field ) {
 			if ( isset( $_POST[ $field ] ) ) {
-				update_post_meta( $post_id, '_' . $field, sanitize_text_field( $_POST[ $field ] ) );
+				update_post_meta( $post_id, '_' . $field, sanitize_text_field( wp_unslash( $_POST[ $field ] ) ) );
 			}
 		}
 
 		foreach ( $textarea_fields as $field ) {
 			if ( isset( $_POST[ $field ] ) ) {
-				update_post_meta( $post_id, '_' . $field, sanitize_textarea_field( $_POST[ $field ] ) );
+				update_post_meta( $post_id, '_' . $field, sanitize_textarea_field( wp_unslash( $_POST[ $field ] ) ) );
 			}
 		}
 	}

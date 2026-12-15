@@ -61,7 +61,7 @@ class Theme {
 				throw new InvalidArgumentException(
 					sprintf(
 						'Component must implement ComponentInterface, %s given',
-						get_class( $component )
+						esc_html( get_class( $component ) )
 					)
 				);
 			}
@@ -130,7 +130,7 @@ class Theme {
 	public function component( string $slug ): ComponentInterface {
 		if ( ! isset( $this->components[ $slug ] ) ) {
 			throw new InvalidArgumentException(
-				sprintf( 'Component "%s" not found', $slug )
+				sprintf( 'Component "%s" not found', esc_html( $slug ) )
 			);
 		}
 

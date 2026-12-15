@@ -11,7 +11,7 @@
   <config name="testVersion" value="8.1-"/>
   <config name="minimum_wp_version" value="6.5"/>
 
-  <rule ref="WordPress-Core"/>
+  <rule ref="WordPress-Extra"/>
   <rule ref="WordPress-Docs"/>
   <rule ref="PHPCompatibilityWP"/>
 
