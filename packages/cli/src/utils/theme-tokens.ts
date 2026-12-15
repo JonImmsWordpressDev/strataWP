@@ -3,9 +3,9 @@
  *
  * Each bundled template uses one canonical slug token — hyphenated for the
  * text domain and pattern/block namespaces ('strata-basic'), underscored for
- * PHP function prefixes ('strata_basic'). When a theme is scaffolded, both
- * variants must be replaced with the user's slug everywhere, not just in
- * style.css: WordPress only loads translations for the domain declared in
+ * PHP function prefixes ('strata_basic'), PascalCase for the PHP namespace
+ * ('StrataBasic'). When a theme is scaffolded, every variant must be replaced
+ * with the user's slug everywhere, not just in style.css: WordPress only loads translations for the domain declared in
  * style.css, so any call site left on the template token is untranslatable.
  */
 import fs from 'fs-extra'
@@ -39,9 +39,9 @@ const TEXT_EXTENSIONS = new Set([
 
 /**
  * Names that start with a template token but are not the theme's own slug and
- * must survive scaffolding unchanged (the companion plugin's folder name).
+ * must survive scaffolding unchanged (the companion plugin's folder and package names).
  */
-const PROTECTED_NAMES = ['strata-advanced-content']
+const PROTECTED_NAMES = ['strata-advanced-content', 'StrataAdvancedContent']
 
 /**
  * Derive a PHP-identifier-safe prefix from a theme slug. PHP identifiers cannot
@@ -53,8 +53,23 @@ export function phpIdentifier(slug: string): string {
 }
 
 /**
+ * Derive a PHP namespace segment from a slug: 'my-cool-theme' -> 'MyCoolTheme'.
+ * A leading digit gets an underscore in front, as in phpIdentifier().
+ */
+export function phpNamespace(slug: string): string {
+  const name = slug
+    .split(/[^a-zA-Z0-9]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join('')
+  if (!name) return 'Theme'
+  return /^[0-9]/.test(name) ? `_${name}` : name
+}
+
+/**
  * Replace every occurrence of the template's slug token (and its underscore
- * variant) with the user's slug across all text files in the theme.
+ * and PascalCase variants) with the user's slug across all text files in the
+ * theme.
  */
 export async function replaceThemeTokens(
   themePath: string,
@@ -64,6 +79,7 @@ export async function replaceThemeTokens(
   const replacements: Array<[string, string]> = [
     [templateToken, slug],
     [templateToken.replace(/-/g, '_'), phpIdentifier(slug)],
+    [phpNamespace(templateToken), phpNamespace(slug)],
   ]
 
   for (const filePath of await listTextFiles(themePath)) {
