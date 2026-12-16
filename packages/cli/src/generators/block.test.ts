@@ -201,4 +201,130 @@ describe('generateBlock', () => {
       expect(render).toContain("'class' => 'p-4 bg-gray-100 rounded-lg'")
     })
   })
+
+  describe('options', () => {
+    const generate = (extra: Partial<Parameters<typeof generateBlock>[0]> = {}) =>
+      generateBlock({
+        name: 'Promo Card',
+        namespace: 'my-theme',
+        category: 'common',
+        styleFramework: 'none',
+        ...extra,
+      })
+    const paths = (result: ReturnType<typeof generate>) =>
+      result.files.map((f) => f.path.replace('src/blocks/promo-card/', ''))
+    const content = (result: ReturnType<typeof generate>, name: string) =>
+      result.files.find((f) => f.path === `src/blocks/promo-card/${name}`)?.content
+    const blockJson = (result: ReturnType<typeof generate>) =>
+      JSON.parse(content(result, 'block.json')!)
+
+    it('keeps the TypeScript dynamic block as the default', () => {
+      expect(paths(generate())).toEqual([
+        'block.json',
+        'index.tsx',
+        'edit.tsx',
+        'render.php',
+        'style.css',
+      ])
+    })
+
+    it('--js writes plain JavaScript files and points block.json at index.js', () => {
+      const result = generate({ js: true })
+      expect(paths(result)).toEqual([
+        'block.json',
+        'index.js',
+        'edit.jsx',
+        'render.php',
+        'style.css',
+      ])
+      expect(blockJson(result).editorScript).toBe('file:./index.js')
+      for (const file of result.files) {
+        expect(file.content).not.toMatch(/: (string|boolean)\b|interface |<[A-Z]\w*>\(/)
+      }
+      expect(content(result, 'index.js')).toContain("import Edit from './edit'")
+    })
+
+    it('--static writes save.tsx and no render.php, and registers save', () => {
+      const result = generate({ static: true })
+      expect(paths(result)).toEqual([
+        'block.json',
+        'index.tsx',
+        'edit.tsx',
+        'save.tsx',
+        'style.css',
+      ])
+      const json = blockJson(result)
+      expect(json.render).toBeUndefined()
+      expect(json.editorScript).toBe('file:./index.tsx')
+      const index = content(result, 'index.tsx')!
+      expect(index).toContain("import save from './save'")
+      expect(index).not.toContain('save: () => null')
+      const save = content(result, 'save.tsx')!
+      expect(save).toContain('useBlockProps.save(')
+      expect(save).toContain('<h3>Promo Card</h3>')
+    })
+
+    it('--static keeps the framework classes in saved markup', () => {
+      const save = content(generate({ static: true, styleFramework: 'tailwind' }), 'save.tsx')!
+      expect(save).toContain("useBlockProps.save({ className: 'p-4 bg-gray-100 rounded-lg' })")
+      expect(save).toContain('className="text-2xl font-bold mb-2"')
+    })
+
+    it('--static --js writes save.jsx', () => {
+      const result = generate({ static: true, js: true })
+      expect(paths(result)).toEqual(['block.json', 'index.js', 'edit.jsx', 'save.jsx', 'style.css'])
+    })
+
+    it('--view-script adds a classic view.ts as viewScript, not a module', () => {
+      const result = generate({ viewScript: true })
+      expect(paths(result)).toContain('view.ts')
+      const json = blockJson(result)
+      expect(json.viewScript).toBe('file:./view.ts')
+      expect(json.viewScriptModule).toBeUndefined()
+      expect(json.supports.interactivity).toBeUndefined()
+      expect(json.render).toBe('file:./render.php')
+      const view = content(result, 'view.ts')!
+      expect(view).not.toMatch(/^import /m)
+      expect(view).toContain("querySelectorAll<HTMLElement>('.wp-block-my-theme-promo-card')")
+      expect(result.messages).toContain('  src/blocks/promo-card/view.ts')
+    })
+
+    it('--view-script --js writes view.js', () => {
+      const result = generate({ viewScript: true, js: true })
+      expect(blockJson(result).viewScript).toBe('file:./view.js')
+      expect(content(result, 'view.js')).toContain(
+        "querySelectorAll('.wp-block-my-theme-promo-card')"
+      )
+    })
+
+    it('--view-script works with --static', () => {
+      const result = generate({ viewScript: true, static: true })
+      expect(paths(result)).toEqual([
+        'block.json',
+        'index.tsx',
+        'edit.tsx',
+        'save.tsx',
+        'style.css',
+        'view.ts',
+      ])
+    })
+
+    it('--interactive --js writes an untyped view.js module', () => {
+      const result = generate({ interactive: true, js: true })
+      expect(blockJson(result).viewScriptModule).toBe('file:./view.js')
+      const view = content(result, 'view.js')!
+      expect(view).toContain('getContext()')
+      expect(view).not.toContain('interface')
+    })
+
+    it('rejects --interactive with --static or --view-script', () => {
+      expect(() => generate({ interactive: true, static: true })).toThrow(/cannot be static/)
+      expect(() => generate({ interactive: true, viewScript: true })).toThrow(/Pick one/)
+    })
+
+    it('lists every written file in messages', () => {
+      const result = generate({ static: true, viewScript: true, js: true })
+      expect(result.messages.slice(1)).toEqual(result.files.map((f) => `  ${f.path}`))
+    })
+  })
 })

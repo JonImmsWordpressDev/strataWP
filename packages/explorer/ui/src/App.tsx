@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
 import { ComponentList } from './components/ComponentList'
-import { ComponentPreview } from './components/ComponentPreview'
 import { ComponentDetails } from './components/ComponentDetails'
 import { useComponents } from './hooks/useComponents'
 import type { ComponentInfo } from '../../src/types'
@@ -88,14 +87,11 @@ function App() {
 
         <main className="main-content">
           {selectedComponent ? (
-            <>
-              <ComponentPreview component={selectedComponent} />
-              <ComponentDetails component={selectedComponent} />
-            </>
+            <ComponentDetails component={selectedComponent} />
           ) : (
             <div className="empty-state">
               <h2>No component selected</h2>
-              <p>Select a component from the sidebar to preview it.</p>
+              <p>Select a component from the sidebar to see its details.</p>
             </div>
           )}
         </main>

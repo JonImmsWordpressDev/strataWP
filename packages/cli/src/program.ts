@@ -74,13 +74,18 @@ export function createProgram(): Command {
   // Generate block
   program
     .command('block:new <name>')
-    .description('Create a new Gutenberg block (dynamic, server-rendered via render.php)')
+    .description(
+      'Create a new Gutenberg block (dynamic and server-rendered via render.php by default)'
+    )
     .option('--category <category>', 'Block category', 'common')
     .option('--styleFramework <framework>', 'Style framework (none|tailwind|unocss)', 'none')
     .option(
       '--interactive',
       'Add a view.ts script module with an Interactivity API store (viewScriptModule)'
     )
+    .option('--js', 'Write plain JavaScript (index.js, edit.jsx) instead of TypeScript')
+    .option('--static', 'Static block: save.tsx writes the markup into the post, no render.php')
+    .option('--view-script', 'Add a view.ts classic front-end script (viewScript)')
     .action(blockCommand)
 
   // Generate component
@@ -170,16 +175,7 @@ export function createProgram(): Command {
   // Component explorer
   program
     .command('explorer')
-    .description('Launch interactive component explorer')
-    .option('-p, --port <port>', 'Port number', '3000')
-    .option('-H, --host <host>', 'Host address', 'localhost')
-    .option('--no-open', 'Do not open browser automatically')
-    .action((options: any) => startExplorer(options))
-
-  // Storybook alias
-  program
-    .command('storybook')
-    .description('Alias for explorer command')
+    .description("Browse the theme's blocks, patterns, templates and parts")
     .option('-p, --port <port>', 'Port number', '3000')
     .option('-H, --host <host>', 'Host address', 'localhost')
     .option('--no-open', 'Do not open browser automatically')
