@@ -55,6 +55,8 @@ export interface CheckPendingClearsInput {
 export const SKIP_NOT_ON_SITE = 'not on the site'
 export const SKIP_EDITED = 'edited on the site since the bake'
 export const SKIP_NO_FILE = 'no theme file'
+export const SKIP_FILE_CHANGED =
+  'the theme file changed since the bake; run stratawp bake again before clearing'
 export const SKIP_OTHER_THEME = 'other theme'
 export const SKIP_UNKNOWN_KEY = 'not a key bake can clear'
 export const skipMenuRefresh = (id: number): string =>
@@ -165,8 +167,23 @@ export async function checkPendingClears(input: CheckPendingClearsInput): Promis
       skip(skipMenuStale(stale.id))
       continue
     }
-    if (!(await fs.pathExists(path.join(themeDir, target.file)))) {
+    const filePath = path.join(themeDir, target.file)
+    if (!(await fs.pathExists(filePath))) {
       skip(SKIP_NO_FILE)
+      continue
+    }
+    // A template or part file changed since the bake may no longer hold what the database copy
+    // holds (a revert, a merge that took the other side), so clearing could lose the site's edit.
+    // Hashed the way bake recorded it. A manifest without a file hash for the key is not checked.
+    // Global Styles are checked below against what theme.json holds instead: a theme.json edit
+    // that keeps the record's values (a new palette colour) puts nothing at risk.
+    const recorded = manifest.environments[environment]?.items?.[key]?.fileHash
+    if (
+      target.kind !== 'styles' &&
+      typeof recorded === 'string' &&
+      sha256(normalise(await fs.readFile(filePath, 'utf8'))) !== recorded
+    ) {
+      skip(SKIP_FILE_CHANGED)
       continue
     }
     if (

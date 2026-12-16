@@ -209,6 +209,16 @@ jobs:
           pnpm exec wp-env run cli wp eval-file wp-content/stratawp-bake/dump-posts.php > posts-dry.raw
           node e2e/bake/assert-clear.mjs unchanged baked=posts-baked.raw edited=posts-edited.raw before=posts-edited.raw after=posts-dry.raw log=clear-dry.log manifestBefore=manifest-baked.json manifestAfter=examples/basic-theme/.stratawp-bake.json
 
+      - name: Edit a baked file, then check the clear skips it
+        run: |
+          set -euo pipefail
+          cp examples/basic-theme/parts/sidebar.html sidebar.saved
+          printf '\n<!-- wp:paragraph --><p>Edited after the bake.</p><!-- /wp:paragraph -->\n' >> examples/basic-theme/parts/sidebar.html
+          (cd examples/basic-theme && node ../../packages/cli/dist/index.js bake:clear ci --dry-run 2>&1) | tee clear-file.log
+          cp sidebar.saved examples/basic-theme/parts/sidebar.html
+          pnpm exec wp-env run cli wp eval-file wp-content/stratawp-bake/dump-posts.php > posts-file.raw
+          node e2e/bake/assert-clear.mjs file-changed before=posts-edited.raw after=posts-file.raw log=clear-file.log manifestBefore=manifest-baked.json manifestAfter=examples/basic-theme/.stratawp-bake.json
+
       - name: Exercise the clear's own checks with stale candidates
         working-directory: examples/basic-theme
         run: node ../../e2e/bake/clear-guards.mjs ci basic-theme
