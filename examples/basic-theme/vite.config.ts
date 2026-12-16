@@ -16,7 +16,9 @@ export default defineConfig({
         enabled: true,
         watch: ['**/*.php', 'theme.json', 'templates/**/*', 'parts/**/*'],
       },
-      tokens: true,
+      // tokens/*.json (W3C DTCG) generate theme.json's palette, font sizes, font
+      // families and spacing sizes; the build also writes dist/tokens.json and tokens.css.
+      tokens: { source: true },
     }),
   ],
 

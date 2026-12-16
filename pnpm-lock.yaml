@@ -586,6 +586,9 @@ importers:
         specifier: ^5.0.10
         version: 5.4.21(@types/node@20.19.25)(sass@1.94.2)
     devDependencies:
+      '@stratawp/cli':
+        specifier: workspace:*
+        version: link:../cli
       '@types/node':
         specifier: ^20.10.5
         version: 20.19.25

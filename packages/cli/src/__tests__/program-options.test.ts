@@ -16,10 +16,12 @@ const handlers = vi.hoisted(() => ({
   explorer: vi.fn(),
   rollback: vi.fn(),
   doctor: vi.fn(),
+  tokens: vi.fn(),
 }))
 
 vi.mock('@stratawp/explorer', () => ({ startCommand: handlers.explorer }))
 vi.mock('../commands/doctor', () => ({ doctorCommand: handlers.doctor }))
+vi.mock('../commands/tokens', () => ({ tokensCommand: handlers.tokens }))
 vi.mock('../commands/deploy/index', () => ({
   deployCommand: handlers.deploy,
   listCommand: vi.fn(),
@@ -200,6 +202,24 @@ describe('parsed option shape', () => {
   it('doctor: passes only the options, so the real environment is used', async () => {
     await run('doctor', '--json')
     expect(handlers.doctor).toHaveBeenCalledWith({ json: true })
+  })
+
+  it('tokens: --theme-json, --check and --strict; css is left to the handler by default', async () => {
+    await run('tokens', '--theme-json', 'a/theme.json', '--check', '--strict')
+    expect(handlers.tokens).toHaveBeenCalledWith({
+      themeJson: 'a/theme.json',
+      check: true,
+      strict: true,
+    })
+    expect(handlers.tokens.mock.calls[0]).toHaveLength(1)
+  })
+
+  it('tokens: --css <file> and --no-css', async () => {
+    await run('tokens', '--css', 'out.css', '--tokens', 'design')
+    expect(handlers.tokens.mock.calls[0][0]).toEqual({ css: 'out.css', tokens: 'design' })
+    handlers.tokens.mockReset()
+    await run('tokens', '--no-css')
+    expect(handlers.tokens.mock.calls[0][0]).toEqual({ css: false })
   })
 
   it('has no placeholder test command', () => {

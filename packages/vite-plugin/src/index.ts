@@ -5,6 +5,7 @@ import { strataWPAssets } from './plugins/assets'
 import { strataWPDesignSystem } from './plugins/design-system'
 import { strataWPPerformance } from './plugins/performance'
 import { strataWPTokens } from './plugins/tokens'
+import { strataWPTokenSource } from './plugins/tokens-source'
 import { checkForUpdatesAsync } from './utils/update-checker'
 import type { StrataWPPluginOptions } from './types'
 
@@ -54,6 +55,15 @@ export function strataWP(options: StrataWPPluginOptions = {}): Plugin[] {
 
   // Add performance plugins
   plugins.push(...strataWPPerformance(performance))
+
+  if (typeof tokens === 'object' && tokens.source) {
+    plugins.push(
+      strataWPTokenSource({
+        dir: typeof tokens.source === 'string' ? tokens.source : 'tokens',
+        themeJson: tokens.themeJson ?? 'theme.json',
+      })
+    )
+  }
 
   if (tokens) {
     plugins.push(strataWPTokens(tokens))
@@ -151,6 +161,7 @@ export {
   strataWPDesignSystem,
   strataWPPerformance,
   strataWPTokens,
+  strataWPTokenSource,
 }
 export { themeJsonToTokens, tokensToCss } from './plugins/tokens'
 export type { DesignTokens } from './plugins/tokens'
