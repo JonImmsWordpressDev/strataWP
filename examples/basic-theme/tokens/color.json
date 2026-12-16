@@ -1,0 +1,38 @@
+{
+  "color": {
+    "$type": "color",
+    "$extensions": {
+      "org.wordpress": {
+        "contrastPairs": [
+          ["contrast", "base"],
+          ["base", "contrast"],
+          ["primary", "base"],
+          ["base", "primary"],
+          ["secondary", "base"],
+          ["base", "secondary"],
+          ["contrast", "neutral"]
+        ]
+      }
+    },
+    "base": {
+      "$value": "#ffffff",
+      "$description": "Base"
+    },
+    "contrast": {
+      "$value": "#000000",
+      "$description": "Contrast"
+    },
+    "primary": {
+      "$value": "#0000ff",
+      "$description": "Primary"
+    },
+    "secondary": {
+      "$value": "#000099",
+      "$description": "Secondary"
+    },
+    "neutral": {
+      "$value": "#eeeeee",
+      "$description": "Neutral"
+    }
+  }
+}

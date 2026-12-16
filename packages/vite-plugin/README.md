@@ -96,6 +96,20 @@ Off by default. When enabled, the build reads `theme.json` and writes `tokens.js
 
 Only the theme's own presets are included, not WordPress's defaults. Font sizes use their `size` value; a fluid size's `min` / `max` are listed in `tokens.json` but WordPress's computed `clamp()` is not reproduced.
 
+##### Generating theme.json from design tokens
+
+`tokens.source` goes the other way: W3C Design Tokens (DTCG) files in `tokens/` generate theme.json's palette, font sizes, font families and spacing sizes before each build and dev start, and again in dev when a token file changes. Only those four preset lists are rewritten; every other theme.json key keeps its exact bytes. Contrast pairs below WCAG AA and slugs that WordPress would drop (they match a core default while that section's defaults are on) are printed as warnings, and a broken token file fails the build.
+
+```typescript
+{
+  tokens: { source: true },                 // read tokens/, then write dist/tokens.json + tokens.css
+  // or
+  tokens: { source: 'design-tokens', enabled: false },  // generate theme.json only
+}
+```
+
+The token format, the `$extensions["org.wordpress"]` data (fluid sizes, `clamp()` sizes, font faces, contrast pairs) and the matching `stratawp tokens` command are documented in [docs/design-tokens.md](../../docs/design-tokens.md). The basic example theme uses it.
+
 #### Block Attribute Types for a Headless Frontend
 
 Off by default. `blocks.exportTypes` writes one `block-attributes.d.ts` to the build output with every block's attribute interface (the same types as each block's `block-attributes.ts`) and a `BlockAttributesMap` keyed by block name. Pair it with the core `Headless` component, which exposes parsed blocks over REST, and `createBlockGuard()` from `@stratawp/headless`.

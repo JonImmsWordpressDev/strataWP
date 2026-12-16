@@ -240,7 +240,11 @@ The `@stratawp/vite-plugin` provides WordPress-specific features:
    - Maps Vite assets to WordPress `wp_enqueue_*` calls
    - Includes dependency and version information
 
-4. **Performance optimization**:
+4. **Design tokens** (`tokens` option, off by default):
+   - `tokens: true` writes the theme.json presets to `dist/tokens.json` and `dist/tokens.css` for a headless frontend
+   - `tokens: { source: true }` first generates theme.json's palette, font sizes, font families and spacing sizes from W3C DTCG files in `tokens/` (at build and dev start, and on change in dev), with WCAG AA contrast and core-slug warnings; a broken token file fails the build. The generator comes from `@stratawp/cli/tokens`, bundled at build time (a devDependency), so themes do not install the CLI
+
+5. **Performance optimization**:
    - Build-time image optimization (sharp): raster compression + sibling AVIF/WebP + SVGO
    - Vendor/WordPress chunk splitting (manualChunks)
    - Resource hints are filter-driven:
@@ -266,6 +270,7 @@ Commands in `packages/cli/src/commands/`:
 - **theme-review.ts**: Review a theme against the WordPress.org guidelines (`stratawp theme:review [dir] --json --strict --type`)
 - **screenshots.ts**: Capture viewport screenshots of a running site (`stratawp screenshots --routes --widths --out --base-url`)
 - **critical.ts**: Extract above-the-fold CSS from rendered pages into `dist/critical/critical.css` with beasties (`stratawp critical --url <url> [--url ...] --dist --out`), which the core `CriticalCss` component inlines
+- **tokens.ts**: Generate theme.json's palette, font sizes, font families and spacing sizes, plus `--wp--preset--*` CSS custom properties (`dist/tokens.css`), from W3C DTCG files in `tokens/` (`stratawp tokens [--check] [--strict] [--css <file> | --no-css] [--tokens <dir>]`). Only those four lists are rewritten, in place (`setValueAtPath` in `utils/theme-json-edit.ts`); WordPress-only data (fluid sizes, `clamp()` sizes, `fontFace`, contrast pairs) sits in `$extensions["org.wordpress"]`. Warns on contrast pairs below WCAG AA and on slugs WordPress drops as core defaults. The generator is exported from `@stratawp/cli/tokens` and bundled into the Vite plugin (`tokens: { source: true }`); see `docs/design-tokens.md`. The basic example's `tokens/` reproduces its theme.json byte for byte (a test enforces it)
 
 Each command uses:
 

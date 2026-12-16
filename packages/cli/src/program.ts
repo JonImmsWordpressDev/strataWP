@@ -9,6 +9,7 @@ import { partCommand } from './commands/part'
 import { themeReviewCommand } from './commands/theme-review'
 import { screenshotsCommand } from './commands/screenshots'
 import { criticalCommand } from './commands/critical'
+import { tokensCommand } from './commands/tokens'
 import { doctorCommand } from './commands/doctor'
 import { startExplorer } from './commands/explorer'
 import { designSystemCommand } from './commands/design-system'
@@ -145,6 +146,20 @@ export function createProgram(): Command {
     .option('--dist <dir>', 'Theme build directory (default dist)')
     .option('--out <file>', 'Output file (default <dist>/critical/critical.css)')
     .action((options) => criticalCommand(options))
+
+  // Design tokens (W3C DTCG) -> theme.json presets and CSS custom properties
+  program
+    .command('tokens')
+    .description(
+      'Generate theme.json presets and CSS custom properties from tokens/*.json (W3C DTCG), with contrast checks'
+    )
+    .option('--tokens <dir>', 'Token folder (default tokens)')
+    .option('--theme-json <file>', 'theme.json to update (default theme.json)')
+    .option('--css <file>', 'CSS custom properties file (default dist/tokens.css)')
+    .option('--no-css', 'Do not write the CSS file')
+    .option('--check', 'Write nothing; exit 1 when theme.json is out of date with the tokens')
+    .option('--strict', 'Exit 1 on warnings (contrast, WordPress default slugs) as well')
+    .action((options) => tokensCommand(options))
 
   // Design system setup
   program

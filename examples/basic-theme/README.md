@@ -156,6 +156,7 @@ stratawp critical --url http://localhost:8888/ --url http://localhost:8888/blog/
 ```
 basic-theme/
 ├── theme.json              # Design system v3
+├── tokens/                 # Design tokens (DTCG): palette, type and spacing presets
 ├── style.css               # Theme metadata
 ├── functions.php           # Theme setup + Vite integration
 ├── templates/              # Block templates (9 HTML files)
@@ -205,15 +206,17 @@ basic-theme/
 3. Select font weights (100-900) for performance
 4. See live preview and save
 
-### Colors
+### Colors, Font Sizes, Font Families and Spacing
 
-Edit `theme.json` to customize the color palette:
+These presets come from the design token files in `tokens/` (W3C DTCG, so Tokens Studio can open them), not from hand edits to `theme.json`. Edit the tokens, and `pnpm dev` / `pnpm build` regenerate those lists in `theme.json` (or run `stratawp tokens`); every other part of `theme.json` stays as you wrote it. The palette:
 
 - Base (background)
 - Contrast (text)
 - Primary (brand color)
 - Secondary (accent)
 - Neutral (borders, backgrounds)
+
+`tokens/color.json` also lists the foreground/background pairs the theme uses, and generation warns when one falls below WCAG AA contrast. See [docs/design-tokens.md](../../docs/design-tokens.md).
 
 ### Patterns
 

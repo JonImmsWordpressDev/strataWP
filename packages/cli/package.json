@@ -42,6 +42,10 @@
       "types": "./dist/bake/index.d.ts",
       "import": "./dist/bake/index.js"
     },
+    "./tokens": {
+      "types": "./dist/tokens/index.d.ts",
+      "import": "./dist/tokens/index.js"
+    },
     "./dist/create.js": "./dist/create.js"
   },
   "files": [

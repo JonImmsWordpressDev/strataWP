@@ -111,6 +111,99 @@ export function setTopLevelValue(themeJson: string, key: string, value: unknown)
   )
 }
 
+interface ObjectMember {
+  key: string
+  keyStart: number
+  valueStart: number
+  valueEnd: number
+}
+
+function skipSpace(text: string, i: number): number {
+  while (i < text.length && /\s/.test(text[i])) i++
+  return i
+}
+
+/** The direct members of the object whose `{` is at `open`, and the index of its `}`. */
+function objectMembers(text: string, open: number): { members: ObjectMember[]; close: number } {
+  const members: ObjectMember[] = []
+  let i = skipSpace(text, open + 1)
+  while (i < text.length && text[i] !== '}') {
+    const keyStart = i
+    const keyEnd = skipString(text, i)
+    const key = JSON.parse(text.slice(keyStart, keyEnd)) as string
+    i = skipSpace(text, keyEnd) + 1 // past ':'
+    const valueStart = skipSpace(text, i)
+    const valueEnd = skipValue(text, valueStart)
+    members.push({ key, keyStart, valueStart, valueEnd })
+    i = skipSpace(text, valueEnd)
+    if (text[i] === ',') i = skipSpace(text, i + 1)
+  }
+  return { members, close: i }
+}
+
+/** The whitespace that starts the line holding `pos`. */
+function lineIndent(text: string, pos: number): string {
+  const lineStart = text.lastIndexOf('\n', pos - 1) + 1
+  let end = lineStart
+  while (end < pos && (text[end] === ' ' || text[end] === '\t')) end++
+  return text.slice(lineStart, end)
+}
+
+/**
+ * Set the value at a nested key path, such as `['settings', 'color', 'palette']`. Only that
+ * value's text is rewritten, in the file's indentation; every other byte is kept. Missing
+ * objects on the path are created as the last key of their parent. A non-object value in
+ * the middle of the path is replaced by an object.
+ *
+ * @throws Error when theme.json is not a JSON object, or the path is empty.
+ */
+export function setValueAtPath(themeJson: string, keys: string[], value: unknown): string {
+  parseThemeJson(themeJson)
+  if (keys.length === 0) throw new Error('setValueAtPath needs at least one key')
+  const eol = themeJson.includes('\r\n') ? '\r\n' : '\n'
+  const unit = themeJson.match(/\n([ \t]+)\S/)?.[1] ?? '  '
+  const serialize = (data: unknown, prefix: string) =>
+    JSON.stringify(data, null, unit).split('\n').join(`${eol}${prefix}`)
+  const nest = (rest: string[]): unknown =>
+    rest.reduceRight<unknown>((inner, key) => ({ [key]: inner }), value)
+
+  let open = skipSpace(themeJson, 0)
+  for (let k = 0; k < keys.length; k++) {
+    const { members, close } = objectMembers(themeJson, open)
+    // JSON.parse keeps the last of duplicate keys, so edit that one.
+    const member = [...members].reverse().find((m) => m.key === keys[k])
+    const rest = keys.slice(k + 1)
+
+    if (member && (rest.length === 0 || themeJson[member.valueStart] !== '{')) {
+      const text = serialize(
+        rest.length === 0 ? value : nest(rest),
+        lineIndent(themeJson, member.keyStart)
+      )
+      return themeJson.slice(0, member.valueStart) + text + themeJson.slice(member.valueEnd)
+    }
+    if (member) {
+      open = member.valueStart
+      continue
+    }
+
+    const memberIndent =
+      members.length > 0
+        ? lineIndent(themeJson, members[0].keyStart)
+        : lineIndent(themeJson, open) + unit
+    const line = `${memberIndent}${JSON.stringify(keys[k])}: ${serialize(nest(rest), memberIndent)}`
+    if (members.length > 0) {
+      const at = members[members.length - 1].valueEnd
+      return themeJson.slice(0, at) + `,${eol}${line}` + themeJson.slice(at)
+    }
+    return (
+      themeJson.slice(0, open + 1) +
+      `${eol}${line}${eol}${lineIndent(themeJson, open)}` +
+      themeJson.slice(close)
+    )
+  }
+  return themeJson
+}
+
 export interface CustomTemplateEntry {
   name: string
   title: string
