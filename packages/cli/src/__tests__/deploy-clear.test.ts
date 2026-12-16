@@ -298,3 +298,52 @@ describe('deploy and the baked database copies', () => {
     expect(process.exitCode).toBeUndefined()
   })
 })
+
+describe('deploy exit code', () => {
+  it('is 0 after a clean deploy', async () => {
+    await deployCommand('production', { ...base, force: true }, { clearBaked, interactive: false })
+    expect(out()).toContain('Deployment successful!')
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('is 1 when the deployer reports failure', async () => {
+    m.deploy.mockResolvedValue({ success: false, errorMessage: 'upload failed', duration: 1 })
+    await deployCommand('production', { ...base, force: true }, { clearBaked })
+    expect(out()).toContain('upload failed')
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('is 1 when the deploy throws', async () => {
+    m.deploy.mockRejectedValue(new Error('connection reset'))
+    await deployCommand('production', { ...base, force: true }, { clearBaked })
+    expect(out()).toContain('connection reset')
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('is 1 when validation fails, and does not say the deploy succeeded', async () => {
+    m.deploy.mockResolvedValue({
+      success: true,
+      filesUploaded: 1,
+      duration: 1000,
+      validation: { success: false, checks: [{ name: 'HTTP', passed: false }] },
+    })
+    await deployCommand('production', { ...base, force: true }, { clearBaked })
+    expect(out()).toContain('Deployment failed validation')
+    expect(out()).not.toContain('Deployment successful!')
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('is 1 when the environment does not exist', async () => {
+    m.envConfig.current = undefined as unknown as Record<string, unknown>
+    await deployCommand('production', { ...base, force: true }, { clearBaked })
+    expect(m.deploy).not.toHaveBeenCalled()
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('is 1 for a local environment', async () => {
+    m.envConfig.current = { type: 'local' }
+    await deployCommand('production', { ...base, force: true }, { clearBaked })
+    expect(m.deploy).not.toHaveBeenCalled()
+    expect(process.exitCode).toBe(1)
+  })
+})
