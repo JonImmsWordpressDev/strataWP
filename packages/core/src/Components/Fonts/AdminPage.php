@@ -225,22 +225,6 @@ class AdminPage {
 			return;
 		}
 
-		// Enqueue Select2 for searchable dropdowns
-		wp_enqueue_style(
-			'select2',
-			'https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css',
-			array(),
-			'4.1.0'
-		);
-
-		wp_enqueue_script(
-			'select2',
-			'https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js',
-			array( 'jquery' ),
-			'4.1.0',
-			true
-		);
-
 		// Load fonts from pairings for preview
 		$preview_fonts = array();
 		foreach ( $this->font_pairings as $pairing ) {
@@ -281,9 +265,9 @@ class AdminPage {
 		wp_enqueue_style( 'stratawp-typography-admin' );
 		wp_add_inline_style( 'stratawp-typography-admin', require __DIR__ . '/views/admin-page.css.php' );
 
-		// Section toggles, Select2 and the font previews.
+		// Section toggles, the font list filters and the font previews.
 		// phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- source-less handle that only carries inline scripts.
-		wp_register_script( 'stratawp-typography-admin', false, array( 'jquery', 'select2' ), null, true );
+		wp_register_script( 'stratawp-typography-admin', false, array( 'jquery' ), null, true );
 		wp_enqueue_script( 'stratawp-typography-admin' );
 		wp_add_inline_script(
 			'stratawp-typography-admin',

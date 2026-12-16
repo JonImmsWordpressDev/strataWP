@@ -62,11 +62,29 @@ return <<<'JS'
 	jQuery(document).ready(function($) {
 		var fontPairings = settings.pairings;
 
-		// Initialize Select2 on font dropdowns
-		$(".stratawp-font-select").select2({
-			placeholder: "Select a font",
-			allowClear: false,
-			width: "100%"
+		// Filter each long font list by name. The selected font always stays
+		// in the list, so filtering never changes the saved value.
+		$(".stratawp-font-filter").each(function() {
+			var input = this;
+			var select = document.getElementById(input.getAttribute("aria-controls"));
+			if (!select) {
+				return;
+			}
+			var options = Array.prototype.slice.call(select.options);
+			input.hidden = false;
+			input.addEventListener("input", function() {
+				var term = input.value.trim().toLowerCase();
+				var current = select.value;
+				var matches = document.createDocumentFragment();
+				options.forEach(function(option) {
+					if (!term || option.value === current || option.text.toLowerCase().indexOf(term) !== -1) {
+						matches.appendChild(option);
+					}
+				});
+				select.textContent = "";
+				select.appendChild(matches);
+				select.value = current;
+			});
 		});
 
 		// Pairing preview
