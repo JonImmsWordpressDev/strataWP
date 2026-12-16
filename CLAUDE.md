@@ -538,6 +538,9 @@ stratawp part:new sidebar --type=sidebar
 # Run unit tests
 pnpm test
 
+# Core integration tests (WordPress PHPUnit suite in wp-env; WP 6.7 and latest in CI)
+(cd packages/core/tests/Integration && composer install) && pnpm exec wp-env start && pnpm test:core:integration
+
 # Run accessibility e2e (axe-core + Playwright, WCAG 2.1 A/AA)
 # Requires a running wp-env: pnpm exec wp-env start && pnpm exec wp-env run cli wp theme activate basic-theme
 pnpm test:e2e

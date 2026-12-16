@@ -200,6 +200,19 @@ Each component:
 - Can provide template tags
 ```
 
+## Testing
+
+- **Unit tests** (`tests/Unit`, Brain Monkey stubs, no WordPress): `composer install && composer test`.
+- **Integration tests** (`tests/Integration`, the WordPress PHPUnit suite in wp-env): they boot `Theme`, register `Assets` from a Vite manifest and `Blocks` from `dist/blocks`, render `ImageSizes` `<picture>` output and run `Updates` through the HTTP API with a `pre_http_request` stub, against a fixture theme the bootstrap writes under `wp-content`. The WordPress suite needs PHPUnit 9, so they have their own Composer project. From the monorepo root:
+
+  ```bash
+  (cd packages/core/tests/Integration && composer install)
+  pnpm exec wp-env start
+  pnpm test:core:integration
+  ```
+
+  CI runs them on WordPress 6.7 and latest (`core-integration.yml`).
+
 ## Requirements
 
 - PHP 8.1+
