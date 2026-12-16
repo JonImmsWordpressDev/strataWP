@@ -30,7 +30,7 @@ export interface DoctorEnv {
 }
 
 /** Used when the theme's package.json has no engines: the framework's own minimums. */
-export const DEFAULT_ENGINES = { node: '>=18.18', pnpm: '>=8.0.0' }
+export const DEFAULT_ENGINES = { node: '>=22.12', pnpm: '>=8.0.0' }
 
 const GLOBAL_DEPLOY_CONFIG = ['.stratawp', 'deploy-config.json']
 const PROJECT_DEPLOY_CONFIG = '.stratawp-deploy.json'
