@@ -59,8 +59,8 @@ class TemplateTags {
 	/**
 	 * Magic method to call template tags
 	 *
-	 * @param string $method Method name.
-	 * @param array  $args   Arguments.
+	 * @param string       $method Method name.
+	 * @param array<mixed> $args   Arguments.
 	 * @return mixed
 	 * @throws BadMethodCallException If method doesn't exist.
 	 */

@@ -148,8 +148,8 @@ class Headless implements ComponentInterface {
 	/**
 	 * REST get_callback for the `blocks` field.
 	 *
-	 * @param array $post Prepared post data (has `id`).
-	 * @return array
+	 * @param array<string, mixed> $post Prepared post data (has `id`).
+	 * @return list<array<string, mixed>>
 	 */
 	public function get_blocks_field( $post ): array {
 		$post_id = isset( $post['id'] ) ? (int) $post['id'] : 0;
@@ -157,8 +157,8 @@ class Headless implements ComponentInterface {
 			return array();
 		}
 
-		$content = (string) get_post_field( 'post_content', $post_id );
-		if ( '' === $content ) {
+		$content = get_post_field( 'post_content', $post_id );
+		if ( ! is_string( $content ) || '' === $content ) {
 			return array();
 		}
 
@@ -171,8 +171,8 @@ class Headless implements ComponentInterface {
 	 * Whitespace between blocks (null-named blocks with no content) is dropped;
 	 * classic content becomes `core/freeform`, as in the editor.
 	 *
-	 * @param array $blocks Parsed blocks.
-	 * @return array
+	 * @param array<array<string, mixed>> $blocks Parsed blocks.
+	 * @return list<array<string, mixed>>
 	 */
 	public function format_blocks( array $blocks ): array {
 		$output = array();
@@ -214,9 +214,9 @@ class Headless implements ComponentInterface {
 	 * Fill in attribute defaults from the registered block type, the same
 	 * values the block's render callback would see.
 	 *
-	 * @param string $name       Block name.
-	 * @param array  $attributes Attributes from the block comment.
-	 * @return array
+	 * @param string               $name       Block name.
+	 * @param array<string, mixed> $attributes Attributes from the block comment.
+	 * @return array<string, mixed>
 	 */
 	public function with_defaults( string $name, array $attributes ): array {
 		$type = \WP_Block_Type_Registry::get_instance()->get_registered( $name );
@@ -313,7 +313,7 @@ class Headless implements ComponentInterface {
 	 *
 	 * @param string   $event Event name.
 	 * @param \WP_Post $post  The post.
-	 * @return array
+	 * @return array<string, mixed>
 	 */
 	public function webhook_payload( string $event, \WP_Post $post ): array {
 		$payload = array(
@@ -339,7 +339,7 @@ class Headless implements ComponentInterface {
 	 *
 	 * Non-blocking, so a slow or offline frontend never holds up saving.
 	 *
-	 * @param array $payload Webhook body.
+	 * @param array<string, mixed> $payload Webhook body.
 	 */
 	public function send_webhook( array $payload ): void {
 		$body = (string) wp_json_encode( $payload );
@@ -371,7 +371,7 @@ class Headless implements ComponentInterface {
 	/**
 	 * Sign a preview token: base64url(JSON payload) . '.' . base64url(HMAC-SHA256).
 	 *
-	 * @param array $payload Token claims.
+	 * @param array<string, mixed> $payload Token claims.
 	 * @return string
 	 */
 	public function sign_token( array $payload ): string {
@@ -386,7 +386,7 @@ class Headless implements ComponentInterface {
 	 *
 	 * @param string   $token Token from sign_token().
 	 * @param int|null $now   Current time, for tests.
-	 * @return array|null
+	 * @return array<string, mixed>|null
 	 */
 	public function verify_token( string $token, ?int $now = null ): ?array {
 		$parts = explode( '.', $token );
@@ -433,7 +433,7 @@ class Headless implements ComponentInterface {
 	 * @return string
 	 */
 	public static function public_slug( \WP_Post $post ): string {
-		$slug = preg_replace( '/__trashed(-\d+)?$/', '', (string) $post->post_name );
+		$slug = preg_replace( '/__trashed(-\d+)?$/', '', (string) $post->post_name ) ?? '';
 
 		return '' !== $slug ? $slug : sanitize_title( (string) $post->post_title );
 	}
