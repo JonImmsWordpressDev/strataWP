@@ -26,7 +26,9 @@ final class ImageSizesTest extends TestCase {
     public function test_initialize_registers_sizes_filters(): void {
         Filters\expectAdded('wp_calculate_image_sizes')->once();
         Filters\expectAdded('wp_get_attachment_image_attributes')->once();
+        Filters\expectAdded('render_block')->once()->with(\Mockery::type('array'), 10, 2);
         (new ImageSizes())->initialize();
+        $this->assertTrue(function_exists('strata_picture'));
         $this->addToAssertionCount(1);
     }
 
@@ -138,5 +140,115 @@ final class ImageSizesTest extends TestCase {
         $this->assertStringNotContainsString('evil.test', $html);
         $this->assertStringNotContainsString('Bad Name', $html);
         $this->assertStringContainsString('data-x="a&quot;b"', $html);
+    }
+
+    public function test_picture_markup_reads_the_built_file_and_its_size(): void {
+        $this->make_theme(['dist/images/hero.jpg', 'dist/images/hero.avif', 'dist/images/hero.webp']);
+        Functions\expect('wp_getimagesize')->once()->andReturn([1200, 800]);
+
+        $html = (new ImageSizes())->picture_markup('images/hero.jpg', ['alt' => 'A hero', 'sizes' => '100vw']);
+
+        $this->assertSame(
+            '<picture><source type="image/avif" srcset="https://example.test/dist/images/hero.avif">'
+            . '<source type="image/webp" srcset="https://example.test/dist/images/hero.webp">'
+            . '<img src="https://example.test/dist/images/hero.jpg" alt="A hero" sizes="100vw" width="1200" height="800"></picture>',
+            $html
+        );
+    }
+
+    public function test_picture_markup_without_siblings_falls_back_to_the_original(): void {
+        $this->make_theme(['dist/images/logo.png']);
+        Functions\when('wp_getimagesize')->justReturn(false);
+
+        $this->assertSame(
+            '<img src="https://example.test/dist/images/logo.png" alt="">',
+            (new ImageSizes())->picture_markup('images/logo.png')
+        );
+    }
+
+    public function test_picture_markup_keeps_a_given_size(): void {
+        $this->make_theme(['dist/images/hero.jpg']);
+        Functions\expect('wp_getimagesize')->never();
+
+        $this->assertSame(
+            '<img src="https://example.test/dist/images/hero.jpg" alt="x" width="60">',
+            (new ImageSizes())->picture_markup('images/hero.jpg', ['alt' => 'x', 'width' => 60])
+        );
+    }
+
+    public function test_picture_markup_is_empty_when_the_build_is_missing(): void {
+        $this->make_theme(['src/images/hero.jpg']);
+        $this->assertSame('', (new ImageSizes())->picture_markup('images/hero.jpg', ['alt' => 'x']));
+    }
+
+    public function test_strata_picture_prints_and_strata_get_picture_returns(): void {
+        $this->make_theme(['dist/images/hero.jpg', 'dist/images/hero.webp']);
+        Functions\when('wp_getimagesize')->justReturn(false);
+        require_once dirname(__DIR__, 2) . '/src/picture.php';
+
+        $expected = '<picture><source type="image/webp" srcset="https://example.test/dist/images/hero.webp">'
+            . '<img src="https://example.test/dist/images/hero.jpg" alt="Hero"></picture>';
+        $this->assertSame($expected, strata_get_picture('images/hero.jpg', ['alt' => 'Hero']));
+
+        ob_start();
+        strata_picture('images/hero.jpg', ['alt' => 'Hero']);
+        $this->assertSame($expected, ob_get_clean());
+    }
+
+    public function test_image_block_with_a_theme_image_gets_picture_sources(): void {
+        $this->make_block_theme(['dist/images/sample.jpg', 'dist/images/sample.avif', 'dist/images/sample.webp']);
+        $html = '<figure class="wp-block-image size-full"><img src="https://example.test/wp-content/themes/strata/dist/images/sample.jpg" alt="Sample" width="60" height="60"/></figure>';
+
+        $this->assertSame(
+            '<figure class="wp-block-image size-full"><picture>'
+            . '<source type="image/avif" srcset="https://example.test/wp-content/themes/strata/dist/images/sample.avif">'
+            . '<source type="image/webp" srcset="https://example.test/wp-content/themes/strata/dist/images/sample.webp">'
+            . '<img src="https://example.test/wp-content/themes/strata/dist/images/sample.jpg" alt="Sample" width="60" height="60"/>'
+            . '</picture></figure>',
+            (new ImageSizes())->filter_image_block($html, ['blockName' => 'core/image'])
+        );
+    }
+
+    public function test_image_block_matches_the_parent_theme_and_either_scheme(): void {
+        $this->make_block_theme(['dist/images/sample.png', 'dist/images/sample.webp'], 'https://example.test/wp-content/themes/child');
+        $html = '<figure class="wp-block-image"><img src="http://example.test/wp-content/themes/strata/dist/images/sample.png?ver=2" alt=""/></figure>';
+
+        $result = (new ImageSizes())->filter_image_block($html, ['blockName' => 'core/image']);
+
+        $this->assertStringContainsString('<picture><source type="image/webp" srcset="https://example.test/wp-content/themes/strata/dist/images/sample.webp">', $result);
+        $this->assertStringContainsString('sample.png?ver=2" alt=""/></picture></figure>', $result);
+    }
+
+    public function test_image_block_is_left_alone_when_nothing_applies(): void {
+        $this->make_block_theme(['dist/images/sample.jpg', 'dist/images/sample.avif', 'assets/images/old.jpg', 'assets/images/old.avif']);
+        $component = new ImageSizes();
+
+        $theme_image = '<figure class="wp-block-image"><img src="https://example.test/wp-content/themes/strata/dist/images/sample.jpg" alt=""/></figure>';
+        $cases       = [
+            'another block'      => [$theme_image, 'core/cover'],
+            'outside dist'       => ['<figure class="wp-block-image"><img src="https://example.test/wp-content/themes/strata/assets/images/old.jpg" alt=""/></figure>', 'core/image'],
+            'media library'      => ['<figure class="wp-block-image"><img src="https://example.test/wp-content/uploads/2026/12/sample.jpg" alt=""/></figure>', 'core/image'],
+            'no siblings'        => ['<figure class="wp-block-image"><img src="https://example.test/wp-content/themes/strata/dist/images/none.jpg" alt=""/></figure>', 'core/image'],
+            'traversal'          => ['<figure class="wp-block-image"><img src="https://example.test/wp-content/themes/strata/dist/images/../../dist/images/sample.jpg" alt=""/></figure>', 'core/image'],
+            'already a picture'  => ['<figure class="wp-block-image"><picture><img src="https://example.test/wp-content/themes/strata/dist/images/sample.jpg" alt=""/></picture></figure>', 'core/image'],
+            'no image'           => ['<figure class="wp-block-image"></figure>', 'core/image'],
+        ];
+
+        foreach ($cases as $name => [$html, $block_name]) {
+            $this->assertSame($html, $component->filter_image_block($html, ['blockName' => $block_name]), $name);
+        }
+    }
+
+    /**
+     * A theme for the block filter: files under the theme directory, served
+     * from https://example.test/wp-content/themes/strata (the parent theme).
+     */
+    private function make_block_theme(array $files, string $stylesheet_uri = 'https://example.test/wp-content/themes/strata'): void {
+        $this->make_theme($files);
+        $base = 'https://example.test/wp-content/themes/strata';
+        Functions\when('get_theme_file_uri')->alias(static fn(string $p): string => $base . '/' . $p);
+        Functions\when('get_stylesheet_directory_uri')->justReturn($stylesheet_uri);
+        Functions\when('get_template_directory_uri')->justReturn($base);
+        Functions\when('untrailingslashit')->alias(static fn(string $v): string => rtrim($v, '/\\'));
     }
 }

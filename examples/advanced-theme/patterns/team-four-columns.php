@@ -12,7 +12,7 @@
 		<!-- wp:column -->
 		<div class="wp-block-column">
 			<!-- wp:image {"align":"center","width":200,"height":200,"sizeSlug":"full","linkDestination":"none"} -->
-			<figure class="wp-block-image aligncenter size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/assets/images/sample_800x800.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-advanced' ); ?>" width="200" height="200"/></figure>
+			<figure class="wp-block-image aligncenter size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/dist/images/sample_800x800.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-advanced' ); ?>" width="200" height="200"/></figure>
 			<!-- /wp:image -->
 			<!-- wp:heading {"textAlign":"center","level":3,"anchor":"member-name-1","fontSize":"medium"} -->
 			<h3 class="wp-block-heading has-text-align-center has-medium-font-size" id="member-name-1"><?php echo esc_html__( 'Member Name', 'strata-advanced' ); ?></h3>
@@ -32,7 +32,7 @@
 		<!-- wp:column -->
 		<div class="wp-block-column">
 			<!-- wp:image {"align":"center","width":200,"height":200,"sizeSlug":"full","linkDestination":"none"} -->
-			<figure class="wp-block-image aligncenter size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/assets/images/sample_800x800.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-advanced' ); ?>" width="200" height="200"/></figure>
+			<figure class="wp-block-image aligncenter size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/dist/images/sample_800x800.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-advanced' ); ?>" width="200" height="200"/></figure>
 			<!-- /wp:image -->
 			<!-- wp:heading {"textAlign":"center","level":3,"anchor":"member-name-1","fontSize":"medium"} -->
 			<h3 class="wp-block-heading has-text-align-center has-medium-font-size" id="member-name-1"><?php echo esc_html__( 'Member Name', 'strata-advanced' ); ?></h3>
@@ -52,7 +52,7 @@
 		<!-- wp:column -->
 		<div class="wp-block-column">
 			<!-- wp:image {"align":"center","width":200,"height":200,"sizeSlug":"full","linkDestination":"none"} -->
-			<figure class="wp-block-image aligncenter size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/assets/images/sample_800x800.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-advanced' ); ?>" width="200" height="200"/></figure>
+			<figure class="wp-block-image aligncenter size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/dist/images/sample_800x800.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-advanced' ); ?>" width="200" height="200"/></figure>
 			<!-- /wp:image -->
 			<!-- wp:heading {"textAlign":"center","level":3,"anchor":"member-name-1","fontSize":"medium"} -->
 			<h3 class="wp-block-heading has-text-align-center has-medium-font-size" id="member-name-1"><?php echo esc_html__( 'Member Name', 'strata-advanced' ); ?></h3>
@@ -72,7 +72,7 @@
 		<!-- wp:column -->
 		<div class="wp-block-column">
 			<!-- wp:image {"align":"center","width":200,"height":200,"sizeSlug":"full","linkDestination":"none"} -->
-			<figure class="wp-block-image aligncenter size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/assets/images/sample_800x800.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-advanced' ); ?>" width="200" height="200"/></figure>
+			<figure class="wp-block-image aligncenter size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/dist/images/sample_800x800.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-advanced' ); ?>" width="200" height="200"/></figure>
 			<!-- /wp:image -->
 			<!-- wp:heading {"textAlign":"center","level":3,"anchor":"member-name-1","fontSize":"medium"} -->
 			<h3 class="wp-block-heading has-text-align-center has-medium-font-size" id="member-name-1"><?php echo esc_html__( 'Member Name', 'strata-advanced' ); ?></h3>
