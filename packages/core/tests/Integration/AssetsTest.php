@@ -29,8 +29,9 @@ final class AssetsTest extends IntegrationTestCase {
         $this->assertTrue(wp_style_is($chunk_style, 'enqueued'));
         $this->assertSame($dist . 'assets/vendor-d4e5f6.css', wp_styles()->registered[$chunk_style]->src);
 
-        // Classic WordPress handles the entry depends on load as scripts.
-        $this->assertTrue(wp_script_is('wp-i18n', 'enqueued'));
+        // Vite never writes a `dependencies` key, so a module entry ignores one
+        // instead of enqueueing it as classic scripts (see FixtureTheme).
+        $this->assertFalse(wp_script_is('wp-i18n', 'enqueued'));
     }
 
     public function test_hooks_enqueue_assets_on_wp_enqueue_scripts(): void {
