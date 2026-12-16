@@ -516,6 +516,23 @@ class LoaderProbe implements \\StrataWP\\ComponentInterface {
         expect(await bootLoader({ composer: true, coreAutoloader: true })).toBe('ok')
       }
     )
+
+    it("pins the vendored core's minor when the theme ships one", async () => {
+      const vendored = await fs.mkdtemp(path.join(os.tmpdir(), 'stratawp-vendored-'))
+      try {
+        const theme = path.join(vendored, config.slug)
+        await fs.copy(themePath, theme)
+        await fs.outputFile(
+          path.join(theme, 'vendor/stratawp/core/src/Theme.php'),
+          "<?php\nclass Theme {\n\tpublic const VERSION = '3.4.2';\n}\n"
+        )
+        await customizeTheme(theme, config)
+        const composer = await fs.readJson(path.join(theme, 'composer.json'))
+        expect(composer.require[CORE_PACKAGE]).toBe('~3.4.0')
+      } finally {
+        await fs.remove(vendored)
+      }
+    })
   }
 )
 

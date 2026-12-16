@@ -10,8 +10,30 @@
 /** Composer package name of StrataWP core. */
 export const CORE_PACKAGE = 'stratawp/core'
 
-/** Version constraint scaffolded themes require: the core line this CLI vendors (core and the CLI share a version). */
+/**
+ * Fallback constraint for a theme with no vendored core to read a version
+ * from. Scaffolds normally get coreConstraintFor() of the vendored Theme::VERSION.
+ */
 export const CORE_CONSTRAINT = '^3.0'
+
+/** Where a scaffolded theme keeps its vendored core's Theme class. */
+export const VENDORED_THEME_PHP = 'vendor/stratawp/core/src/Theme.php'
+
+/** Theme::VERSION from the source of core's Theme.php, or null when it has none. */
+export function parseCoreVersion(themePhp: string): string | null {
+  const match = themePhp.match(/const\s+VERSION\s*=\s*'(\d+\.\d+\.\d+[^']*)'/)
+  return match ? match[1] : null
+}
+
+/**
+ * The constraint that keeps `composer install` on the vendored core's minor
+ * line: `~X.Y.0` for core X.Y.Z, so Composer never pulls a newer minor than
+ * the copy the theme shipped with. Null for a version it cannot read.
+ */
+export function coreConstraintFor(version: string): string | null {
+  const match = version.match(/^(\d+)\.(\d+)\.\d+/)
+  return match ? `~${match[1]}.${match[2]}.0` : null
+}
 
 /** Read-only mirror of packages/core that release-core.yml publishes to. */
 export const CORE_MIRROR_URL = 'https://github.com/JonImmsWordpressDev/stratawp-core'
@@ -46,9 +68,10 @@ export interface ComposerJson {
  */
 export function requireCore(
   composerJson: ComposerJson,
-  options: { onPackagist?: boolean } = {}
+  options: { onPackagist?: boolean; constraint?: string } = {}
 ): ComposerJson {
   const onPackagist = options.onPackagist ?? CORE_ON_PACKAGIST
+  const constraint = options.constraint ?? CORE_CONSTRAINT
   const result: ComposerJson = { ...composerJson }
 
   // Keep require's key order and put core right after php.
@@ -56,9 +79,9 @@ export function requireCore(
   for (const [name, range] of Object.entries(composerJson.require ?? {})) {
     if (name === CORE_PACKAGE) continue
     require[name] = range
-    if (name === 'php') require[CORE_PACKAGE] = CORE_CONSTRAINT
+    if (name === 'php') require[CORE_PACKAGE] = constraint
   }
-  if (!(CORE_PACKAGE in require)) require[CORE_PACKAGE] = CORE_CONSTRAINT
+  if (!(CORE_PACKAGE in require)) require[CORE_PACKAGE] = constraint
   result.require = require
 
   const repositories = (

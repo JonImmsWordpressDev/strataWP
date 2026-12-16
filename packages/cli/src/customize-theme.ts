@@ -4,7 +4,12 @@ import { fileURLToPath } from 'url'
 import { dirname } from 'path'
 import { TEMPLATE_TOKENS, replaceThemeTokens } from './utils/theme-tokens.js'
 import type { SiteType } from './utils/headless.js'
-import { requireCore } from './utils/core-package.js'
+import {
+  coreConstraintFor,
+  parseCoreVersion,
+  requireCore,
+  VENDORED_THEME_PHP,
+} from './utils/core-package.js'
 
 export interface ThemeConfig {
   name: string
@@ -125,10 +130,19 @@ export async function customizeTheme(themePath: string, config: ThemeConfig) {
   // `composer update stratawp/core` replace that copy with a release. Path
   // repositories point back into the StrataWP monorepo, so they are dropped;
   // requireCore adds the mirror's vcs repository while Packagist does not
-  // serve the package.
+  // serve the package. The constraint follows the vendored core's minor
+  // (`~X.Y.0`), so `composer install` never swaps in a newer minor than the
+  // copy the theme shipped with.
   const composerJsonPath = path.join(themePath, 'composer.json')
   if (await fs.pathExists(composerJsonPath)) {
-    const composerJson = requireCore(await fs.readJson(composerJsonPath))
+    const vendoredThemePhp = path.join(themePath, VENDORED_THEME_PHP)
+    const vendoredVersion = (await fs.pathExists(vendoredThemePhp))
+      ? parseCoreVersion(await fs.readFile(vendoredThemePhp, 'utf-8'))
+      : null
+    const constraint = vendoredVersion ? coreConstraintFor(vendoredVersion) : null
+    const composerJson = requireCore(await fs.readJson(composerJsonPath), {
+      constraint: constraint ?? undefined,
+    })
     composerJson.name = composerPackageName(config.slug)
     composerJson.description = config.description
     await fs.writeJson(composerJsonPath, composerJson, { spaces: 2 })
