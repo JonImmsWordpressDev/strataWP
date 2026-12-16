@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import path from 'node:path'
 import os from 'node:os'
 import { mkdtemp, mkdir, rm, stat, writeFile, readdir } from 'node:fs/promises'
-import sharp from 'sharp'
+import sharp, { type SharpOptions } from 'sharp'
 import { strataWPImages } from '../images'
 
 describe('strataWPImages', () => {
@@ -78,7 +78,7 @@ describe('strataWPImages', () => {
     const whole = await sharp({
       create: { width: 256, height: 256, channels: 3, background: { r: 10, g: 120, b: 200 } },
       noise: { type: 'gaussian', mean: 128, sigma: 60 },
-    } as sharp.SharpOptions)
+    } as SharpOptions)
       .png()
       .toBuffer()
     await writeFile(

@@ -49,7 +49,7 @@ jobs:
 
       - name: Build the CLI and the theme
         run: |
-          pnpm --filter @stratawp/vite-plugin build
+          pnpm --filter '@stratawp/vite-plugin...' build
           pnpm --filter "@stratawp/cli^..." build
           pnpm --filter @stratawp/cli build
 
