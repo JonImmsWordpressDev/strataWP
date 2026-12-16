@@ -2,12 +2,19 @@
  * Pure block generator core.
  * No process.exit, console.*, ora, fs, or process.cwd() calls.
  *
- * Every StrataWP block is dynamic: it renders on the front end via a
- * server-side `render.php` callback (declared as `render` in block.json). The
- * framework ships no static (save.js / save.tsx) blocks, so the generator
- * always emits a render.php; index.tsx registers the editor `edit` component
- * with `save: () => null`, so no saved markup exists. With `interactive`, it
- * also emits a `view.ts` script module with an Interactivity API store.
+ * By default the block is dynamic: it renders on the front end via a
+ * server-side `render.php` callback (declared as `render` in block.json), and
+ * index.tsx registers the editor `edit` component with `save: () => null`, so
+ * no saved markup exists. Options:
+ *
+ * - `static`: a `save.tsx` component writes the markup into the post instead,
+ *   and there is no render.php.
+ * - `js`: plain JavaScript (`index.js`, `edit.jsx`, `save.jsx`, `view.js`)
+ *   instead of TypeScript.
+ * - `interactive`: a `view.ts` script module (`viewScriptModule`) with an
+ *   Interactivity API store, and directives in render.php.
+ * - `viewScript`: a `view.ts` classic script (`viewScript`), built as an IIFE
+ *   with a `view.asset.php`.
  */
 import type { GeneratedFile, GenerateResult } from './types'
 
@@ -21,6 +28,22 @@ export interface GenerateBlockOptions {
    * with a minimal Interactivity API store, and directives in render.php.
    */
   interactive?: boolean
+  /** Write plain JavaScript (`.js`, and `.jsx` for components) instead of TypeScript. */
+  js?: boolean
+  /** A static block: `save` writes the markup, no render.php. Not with `interactive`. */
+  static?: boolean
+  /** Add a classic front-end script (`view.ts`, block.json `viewScript`). Not with `interactive`. */
+  viewScript?: boolean
+}
+
+interface BlockShape {
+  interactive: boolean
+  isStatic: boolean
+  viewScript: boolean
+  /** `ts` or `js`, for files without JSX. */
+  scriptExt: string
+  /** `tsx` or `jsx`, for components. */
+  componentExt: string
 }
 
 // ---------------------------------------------------------------------------
@@ -32,8 +55,10 @@ function buildBlockConfig(
   slug: string,
   namespace: string,
   category: string,
-  interactive: boolean
+  shape: BlockShape
 ): string {
+  const { interactive, isStatic, viewScript, scriptExt } = shape
+  const index = scriptExt === 'ts' ? 'index.tsx' : 'index.js'
   const config: Record<string, unknown> = {
     $schema: 'https://schemas.wp.org/trunk/block.json',
     apiVersion: 3,
@@ -48,15 +73,28 @@ function buildBlockConfig(
       ...(interactive ? { interactivity: true } : {}),
     },
     attributes: {},
-    editorScript: 'file:./index.tsx',
-    ...(interactive ? { viewScriptModule: 'file:./view.ts' } : {}),
-    render: 'file:./render.php',
+    editorScript: `file:./${index}`,
+    ...(interactive ? { viewScriptModule: `file:./view.${scriptExt}` } : {}),
+    ...(viewScript ? { viewScript: `file:./view.${scriptExt}` } : {}),
+    ...(isStatic ? {} : { render: 'file:./render.php' }),
     style: 'file:./style.css',
   }
   return JSON.stringify(config, null, 2)
 }
 
-function buildBlockIndex(): string {
+function buildBlockIndex(isStatic: boolean): string {
+  if (isStatic) {
+    return `import { registerBlockType } from '@wordpress/blocks'
+import metadata from './block.json'
+import Edit from './edit'
+import save from './save'
+
+registerBlockType(metadata.name, {
+  edit: Edit,
+  save, // Static block: the saved markup is stored in the post
+})
+`
+  }
   return `import { registerBlockType } from '@wordpress/blocks'
 import metadata from './block.json'
 import Edit from './edit'
@@ -65,6 +103,26 @@ registerBlockType(metadata.name, {
   edit: Edit,
   save: () => null, // Dynamic block, rendered by render.php
 })
+`
+}
+
+function buildBlockSave(name: string, framework: string): string {
+  const useFramework = framework === 'tailwind' || framework === 'unocss'
+  const headingClasses = useFramework ? ' className="text-2xl font-bold mb-2"' : ''
+
+  return `import { useBlockProps } from '@wordpress/block-editor'
+
+// Changing this markup invalidates blocks already saved in posts: add a
+// \`deprecated\` entry in index when you change it.
+export default function save() {
+  const blockProps = useBlockProps.save(${useFramework ? "{ className: 'p-4 bg-gray-100 rounded-lg' }" : ''})
+
+  return (
+    <div {...blockProps}>
+      <h3${headingClasses}>${name}</h3>
+    </div>
+  )
+}
 `
 }
 
@@ -160,7 +218,20 @@ $block_wrapper_attributes = get_block_wrapper_attributes( array( ${wrapperClass}
 `
 }
 
-function buildBlockView(slug: string, namespace: string): string {
+function buildBlockView(slug: string, namespace: string, js: boolean): string {
+  if (js) {
+    return `import { store, getContext } from '@wordpress/interactivity'
+
+store('${namespace}/${slug}', {
+  actions: {
+    toggle() {
+      const context = getContext()
+      context.isOpen = !context.isOpen
+    },
+  },
+})
+`
+  }
   return `import { store, getContext } from '@wordpress/interactivity'
 
 interface Context {
@@ -175,6 +246,25 @@ store('${namespace}/${slug}', {
     },
   },
 })
+`
+}
+
+function buildClassicView(slug: string, namespace: string, js: boolean): string {
+  const selector = `.wp-block-${namespace}-${slug}`
+  const query = js ? 'querySelectorAll' : 'querySelectorAll<HTMLElement>'
+  return `// Classic front-end script (block.json viewScript): WordPress loads it only on
+// pages that show this block. Use viewScriptModule for Interactivity API stores.
+function init() {
+  document.${query}('${selector}').forEach((block) => {
+    block.classList.add('is-ready')
+  })
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init)
+} else {
+  init()
+}
 `
 }
 
@@ -214,47 +304,76 @@ function buildBlockStyles(slug: string, namespace: string, framework: string): s
 export function generateBlock(options: GenerateBlockOptions): GenerateResult {
   const { name, namespace, category, styleFramework } = options
   const interactive = options.interactive === true
+  const isStatic = options.static === true
+  const viewScript = options.viewScript === true
+  const js = options.js === true
 
+  if (interactive && isStatic) {
+    throw new Error(
+      'An interactive block needs render.php for its directives, so it cannot be static. Drop --static or --interactive.'
+    )
+  }
+  if (interactive && viewScript) {
+    throw new Error(
+      '--interactive adds a view script module and --view-script a classic view script. Pick one.'
+    )
+  }
+
+  const shape: BlockShape = {
+    interactive,
+    isStatic,
+    viewScript,
+    scriptExt: js ? 'js' : 'ts',
+    componentExt: js ? 'jsx' : 'tsx',
+  }
   const slug = name.toLowerCase().replace(/\s+/g, '-')
   const dir = `src/blocks/${slug}`
 
   const files: GeneratedFile[] = [
     {
       path: `${dir}/block.json`,
-      content: buildBlockConfig(name, slug, namespace, category, interactive),
+      content: buildBlockConfig(name, slug, namespace, category, shape),
     },
     {
-      path: `${dir}/index.tsx`,
-      content: buildBlockIndex(),
+      path: `${dir}/${js ? 'index.js' : 'index.tsx'}`,
+      content: buildBlockIndex(isStatic),
     },
     {
-      path: `${dir}/edit.tsx`,
+      path: `${dir}/edit.${shape.componentExt}`,
       content: buildBlockEdit(name, styleFramework),
     },
-    {
+  ]
+  if (isStatic) {
+    files.push({
+      path: `${dir}/save.${shape.componentExt}`,
+      content: buildBlockSave(name, styleFramework),
+    })
+  } else {
+    files.push({
       path: `${dir}/render.php`,
       content: interactive
         ? buildInteractiveRender(name, slug, namespace, styleFramework)
         : buildBlockRender(name, namespace, styleFramework),
-    },
-    {
-      path: `${dir}/style.css`,
-      content: buildBlockStyles(slug, namespace, styleFramework),
-    },
-  ]
+    })
+  }
+  files.push({
+    path: `${dir}/style.css`,
+    content: buildBlockStyles(slug, namespace, styleFramework),
+  })
   if (interactive) {
-    files.push({ path: `${dir}/view.ts`, content: buildBlockView(slug, namespace) })
+    files.push({
+      path: `${dir}/view.${shape.scriptExt}`,
+      content: buildBlockView(slug, namespace, js),
+    })
+  }
+  if (viewScript) {
+    files.push({
+      path: `${dir}/view.${shape.scriptExt}`,
+      content: buildClassicView(slug, namespace, js),
+    })
   }
 
-  const messages = [
-    `Block "${name}" created!`,
-    `  ${dir}/block.json`,
-    `  ${dir}/index.tsx`,
-    `  ${dir}/edit.tsx`,
-    `  ${dir}/render.php`,
-    `  ${dir}/style.css`,
-    ...(interactive ? [`  ${dir}/view.ts`] : []),
-  ]
+  const messages = [`Block "${name}" created!`, ...files.map((file) => `  ${file.path}`)]
 
   return { files, messages }
 }

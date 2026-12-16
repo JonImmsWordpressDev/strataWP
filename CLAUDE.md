@@ -259,7 +259,7 @@ The `@stratawp/vite-plugin` provides WordPress-specific features:
 
 Commands in `packages/cli/src/commands/`:
 
-- **block.ts**: Generate Gutenberg blocks (`stratawp block:new`)
+- **block.ts**: Generate Gutenberg blocks (`stratawp block:new <name> [--js] [--static] [--interactive | --view-script]`). The default is a dynamic TypeScript block; `--js` writes `index.js`/`edit.jsx` (and `save.jsx`, `view.js`), `--static` writes `save.tsx` and no `render.php`, `--view-script` adds a classic `viewScript` (`view.ts`). `--interactive` cannot be combined with `--static` or `--view-script`. `scripts/scaffold-smoke.sh` builds every variant in a scaffolded theme and checks WordPress registers it
 - **component.ts**: Generate PHP components (`stratawp component:new`)
 - **template.ts**: Generate FSE templates (`stratawp template:new`)
 - **part.ts**: Generate block template parts (`stratawp part:new <name> --type=header|footer|sidebar|content|custom`): writes `parts/<slug>.html` in native blocks and registers it in `theme.json` `templateParts` (area `header` or `footer` for those types, `uncategorized` otherwise)
@@ -454,7 +454,7 @@ Themes follow WordPress Block Theme conventions:
      - `edit.tsx`: Edit component (the editor UI)
      - `render.php`: Front-end output, rendered on the server
    - Compiled to `dist/blocks/[block-name]/` (`index.js`, `index.asset.php`, `block.json`, `render.php`), so registration reads from `dist`
-   - Blocks stay dynamic: `render.php` renders on the server and `save` returns `null`
+   - Blocks are dynamic by default: `render.php` renders on the server and `save` returns `null` (a `--static` block has a `save` component instead)
    - Block scripts and styles are enqueued from the compiled `block.json` and its `*.asset.php` files, not from the theme manifest
    - `viewScriptModule` with a `file:` source (for example `view.ts`) builds as an ES module: `@wordpress/*` imports such as `@wordpress/interactivity` stay external module imports, and `view.asset.php` lists their module ids. Use it for Interactivity API stores (`stratawp block:new <name> --interactive` scaffolds one); `viewScript` still builds a classic script
    - `src/js/editor.ts` is compiled separately and loaded only in the block editor, never on the front end

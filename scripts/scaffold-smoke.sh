@@ -16,6 +16,18 @@ work="${1:-$(mktemp -d "${TMPDIR:-/tmp}/stratawp-scaffold.XXXXXX")}"
 templates=(basic advanced store minimal)
 wp_env="$repo_root/node_modules/.bin/wp-env"
 port="${WP_ENV_PORT:-8888}"
+# One block per `stratawp block:new` variant, added to scaffold-basic before its
+# build, so the build and the boot below cover every variant: "<slug> <flags>".
+block_variants=(
+  "variant-ts"
+  "variant-js --js"
+  "variant-static --static"
+  "variant-static-js --static --js"
+  "variant-view --view-script"
+  "variant-view-js --view-script --js"
+  "variant-interactive --interactive"
+  "variant-interactive-js --interactive --js"
+)
 
 mkdir -p "$work/pack" "$work/sites"
 # Pack every workspace package, not just the CLI. On a release PR the CLI and
@@ -83,6 +95,13 @@ for t in "${templates[@]}"; do
       (cd "$slug" && composer show stratawp/core)
     fi
   fi
+  if [ "$t" = basic ]; then
+    for variant in "${block_variants[@]}"; do
+      read -r block_slug flags <<< "$variant"
+      # shellcheck disable=SC2086 # flags is a list of options
+      (cd "$slug" && node "$repo_root/packages/cli/dist/index.js" block:new "$block_slug" $flags)
+    done
+  fi
   (cd "$slug" && pnpm build)
   echo "::endgroup::"
 done
@@ -133,6 +152,17 @@ for slug in "${themes[@]}"; do
     loaded="$(printf '%s\n' "$output" | grep -oE 'STRATAWP_CORE=(yes|no)' | head -1)"
     if [ "$loaded" != STRATAWP_CORE=yes ]; then
       echo "::error::$slug: StrataWP\\Theme is not loaded"
+      printf '%s\n' "$output"
+      failed=1
+    fi
+  fi
+  if [ "$slug" = scaffold-basic ]; then
+    names=""
+    for variant in "${block_variants[@]}"; do names+="'scaffold-basic/${variant%% *}',"; done
+    output="$("$wp_env" run cli wp eval "\$missing = array_filter( array( $names ), function ( \$name ) { return ! WP_Block_Type_Registry::get_instance()->is_registered( \$name ); } ); echo PHP_EOL . 'STRATAWP_BLOCKS_MISSING=' . implode( ',', \$missing ) . PHP_EOL;" 2>&1)"
+    missing="$(printf '%s\n' "$output" | grep -oE 'STRATAWP_BLOCKS_MISSING=.*' | head -1)"
+    if [ "$missing" != STRATAWP_BLOCKS_MISSING= ]; then
+      echo "::error::$slug: block:new variants not registered: ${missing#STRATAWP_BLOCKS_MISSING=}"
       printf '%s\n' "$output"
       failed=1
     fi

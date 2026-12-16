@@ -8,6 +8,9 @@ interface BlockOptions {
   category: string
   styleFramework?: 'none' | 'tailwind' | 'unocss'
   interactive?: boolean
+  js?: boolean
+  static?: boolean
+  viewScript?: boolean
 }
 
 export async function blockCommand(name: string, options: BlockOptions) {
@@ -36,6 +39,9 @@ export async function blockCommand(name: string, options: BlockOptions) {
       category: options.category,
       styleFramework: options.styleFramework ?? 'none',
       interactive: options.interactive === true,
+      js: options.js === true,
+      static: options.static === true,
+      viewScript: options.viewScript === true,
     })
 
     // Write files
@@ -57,7 +63,7 @@ export async function blockCommand(name: string, options: BlockOptions) {
     console.log()
   } catch (error) {
     spinner.fail('Failed to create block')
-    console.error(error)
+    console.error(error instanceof Error ? error.message : error)
     process.exit(1)
   }
 }
