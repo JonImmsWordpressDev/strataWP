@@ -53,6 +53,50 @@ export interface DeployOptions {
   validate?: boolean
 }
 
+/** Default number of backups a deploy keeps (`backup.keepLast`). */
+export const DEFAULT_KEEP_BACKUPS = 3
+
+function trimSlashes(remotePath: string): string {
+  return remotePath.length > 1 ? remotePath.replace(/\/+$/, '') : remotePath
+}
+
+/** The pre-`backupPath` backup directory, next to the theme inside the web root. */
+export function legacyBackupDir(remotePath: string): string {
+  const theme = trimSlashes(remotePath)
+  return path.posix.join(path.posix.dirname(theme), '.stratawp-backups', path.posix.basename(theme))
+}
+
+/**
+ * The remote directory for an environment's backups.
+ *
+ * - `backupPath` set: that directory. A leading `~` or `~/` is the remote
+ *   user's home; with no known home it becomes relative to the login directory.
+ * - Not set, home known: `<home>/.stratawp-backups/<slug>`, outside the web root.
+ * - Not set, home unknown (FTP/SFTP, or `$HOME` could not be read): the old
+ *   location next to the theme, so nothing breaks.
+ */
+export function resolveBackupDir(
+  remotePath: string,
+  backupPath: string | undefined,
+  home: string | null
+): string {
+  const configured = backupPath?.trim()
+  if (configured) {
+    let dir = configured
+    if (dir === '~' || dir.startsWith('~/')) {
+      const rest = dir.slice(2)
+      dir = home ? path.posix.join(home, rest) : rest || '.'
+    } else if (home && !dir.startsWith('/')) {
+      dir = path.posix.join(home, dir)
+    }
+    return trimSlashes(path.posix.normalize(dir))
+  }
+  if (home) {
+    return path.posix.join(home, '.stratawp-backups', path.posix.basename(trimSlashes(remotePath)))
+  }
+  return legacyBackupDir(remotePath)
+}
+
 /**
  * Abstract base class for all deployers
  */
@@ -117,18 +161,20 @@ export abstract class BaseDeployer {
   abstract deleteFiles(remotePaths: string[]): Promise<void>
 
   /**
-   * Remote directory that holds this deployment's backups:
-   * `<parent>/.stratawp-backups/<slug>`. WordPress skips dot directories when
-   * it scans for themes and plugins, so backups are never listed as installed,
-   * and the slug keeps each theme's backups (and their cleanup) separate.
+   * Remote directory that holds this deployment's backups. See
+   * `resolveBackupDir`: `home` is the remote user's home directory when the
+   * deployer knows it (SSH), otherwise null.
    */
-  protected backupDir(): string {
-    const remotePath = this.config.remotePath.replace(/\/+$/, '')
-    return path.posix.join(
-      path.posix.dirname(remotePath),
-      '.stratawp-backups',
-      path.posix.basename(remotePath)
-    )
+  protected backupDir(home: string | null = null): string {
+    return resolveBackupDir(this.config.remotePath, this.config.backupPath, home)
+  }
+
+  /**
+   * Where backups went before `backupPath` existed:
+   * `<parent>/.stratawp-backups/<slug>`, inside the web root.
+   */
+  protected legacyBackupDir(): string {
+    return legacyBackupDir(this.config.remotePath)
   }
 
   /**

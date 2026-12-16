@@ -3,7 +3,7 @@
  * Handles deployment to VPS/cloud servers with SSH access
  */
 
-import { BaseDeployer } from './base'
+import { BaseDeployer, DEFAULT_KEEP_BACKUPS } from './base'
 import type { DeployOptions, PostDeployResult, ValidationCheck } from './base'
 import type { FileRecord } from '../utils/file-filter'
 import { NodeSSH, type Config as SSHConfig } from 'node-ssh'
@@ -60,6 +60,7 @@ export const REMOTE_MKTEMP = 'mktemp "$HOME/.stratawp-tmp.XXXXXXXXXX"'
 export class SSHDeployer extends BaseDeployer {
   private ssh: NodeSSH
   private rsyncAvailable: boolean = false
+  private home: string | null | undefined
 
   constructor(config: any) {
     super(config)
@@ -148,6 +149,7 @@ export class SSHDeployer extends BaseDeployer {
         this.ssh.dispose()
       }
       this.isConnected = false
+      this.home = undefined
     } catch (error) {
       // Ignore disconnect errors
     }
@@ -312,7 +314,7 @@ export class SSHDeployer extends BaseDeployer {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5)
     const backupName = `backup-${timestamp}`
     const parentDir = path.posix.dirname(this.config.remotePath)
-    const backupDir = this.backupDir()
+    const backupDir = await this.currentBackupDir()
     const backupPath = path.posix.join(backupDir, backupName)
 
     try {
@@ -339,44 +341,86 @@ export class SSHDeployer extends BaseDeployer {
   }
 
   /**
-   * Restore the theme directory from one of this theme's backups.
+   * The remote user's home directory, read once per connection. Null when it
+   * cannot be read, and backups then stay in the old location.
+   */
+  private async remoteHome(): Promise<string | null> {
+    if (this.home !== undefined) return this.home
+    try {
+      const result = await this.ssh.execCommand('printf %s "$HOME"')
+      const home = result.code === 0 ? result.stdout.trim() : ''
+      this.home = home.startsWith('/') ? home.replace(/\/+$/, '') || '/' : null
+    } catch {
+      this.home = null
+    }
+    return this.home
+  }
+
+  /** Where new backups go: `backupPath`, or `~/.stratawp-backups/<slug>`. */
+  async currentBackupDir(): Promise<string> {
+    return this.backupDir(await this.remoteHome())
+  }
+
+  /** Where new backups go, and the old location inside the web root still read for rollback. */
+  async backupLocations(): Promise<{ current: string; legacy: string }> {
+    return { current: await this.currentBackupDir(), legacy: this.legacyBackupDir() }
+  }
+
+  /** Every directory backups are read from: the current one, then the old one inside the web root. */
+  private async backupDirs(): Promise<string[]> {
+    const current = await this.currentBackupDir()
+    const legacy = this.legacyBackupDir()
+    return legacy === current ? [current] : [current, legacy]
+  }
+
+  /**
+   * Restore the theme directory from one of this theme's backups, in the
+   * backup directory or in the old location inside the web root.
    *
-   * The backup is copied into a staging folder next to the backups first, and
-   * only then swapped in with two renames, so a failed copy leaves the live
-   * theme untouched. The replaced theme is kept as a new
-   * `backup-<timestamp>-before-rollback`, so a rollback can itself be undone.
+   * The backup is copied into a staging folder next to the theme first (the
+   * backup directory may be on another filesystem), and only then swapped in
+   * with renames in the theme's own parent directory, so a failed copy leaves
+   * the live theme untouched. The replaced theme is then moved into the backup
+   * directory as `backup-<timestamp>-before-rollback`, so a rollback can itself
+   * be undone.
    */
   async restoreBackup(backupPath: string): Promise<void> {
     await this.rollbackTo(backupPath)
   }
 
   async rollbackTo(backupPath: string): Promise<{ previousPath: string | null }> {
-    const backupDir = this.backupDir()
+    const dirs = await this.backupDirs()
+    const backupDir = dirs[0]
     const name = path.posix.basename(backupPath)
-    if (path.posix.dirname(backupPath) !== backupDir || !/^backup-[A-Za-z0-9._-]+$/.test(name)) {
+    if (!dirs.includes(path.posix.dirname(backupPath)) || !/^backup-[A-Za-z0-9._-]+$/.test(name)) {
       throw new Error(`Failed to restore backup: not a backup of this theme: ${backupPath}`)
     }
 
     const target = this.config.remotePath.replace(/\/+$/, '')
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5)
-    const stage = path.posix.join(backupDir, `.rollback-${timestamp}`)
+    const parent = path.posix.dirname(target)
+    const stage = path.posix.join(parent, `.stratawp-rollback-${timestamp}`)
+    const aside = path.posix.join(parent, `.stratawp-rollback-${timestamp}-previous`)
     const keep = path.posix.join(backupDir, `backup-${timestamp}-before-rollback`)
 
     const script = [
-      `src=${shellQuote(backupPath)}; target=${shellQuote(target)}; stage=${shellQuote(stage)}; keep=${shellQuote(keep)}`,
+      `src=${shellQuote(backupPath)}; target=${shellQuote(target)}; stage=${shellQuote(stage)}; aside=${shellQuote(aside)}; dir=${shellQuote(backupDir)}; keep=${shellQuote(keep)}`,
       'if [ ! -d "$src" ]; then echo "Backup not found: $src" >&2; exit 3; fi',
       'rm -rf "$stage"',
       'if ! cp -a "$src" "$stage"; then rm -rf "$stage"; echo "Could not copy the backup; the theme was not changed" >&2; exit 4; fi',
-      'kept=""',
+      'moved=""',
       'if [ -e "$target" ]; then',
-      '  if ! mv "$target" "$keep"; then rm -rf "$stage"; echo "Could not move the current theme aside; the theme was not changed" >&2; exit 5; fi',
-      '  touch "$keep"; kept="$keep"',
+      '  if ! mv "$target" "$aside"; then rm -rf "$stage"; echo "Could not move the current theme aside; the theme was not changed" >&2; exit 5; fi',
+      '  touch "$aside"; moved=1',
       'fi',
       'if ! mv "$stage" "$target"; then',
-      '  if [ -n "$kept" ]; then mv "$kept" "$target"; fi',
+      '  if [ -n "$moved" ]; then mv "$aside" "$target"; fi',
       '  rm -rf "$stage"; echo "Could not move the restored theme into place; the current theme was put back" >&2; exit 6',
       'fi',
-      'echo "kept=$kept"',
+      'if [ -z "$moved" ]; then echo "kept="; exit 0; fi',
+      'if mkdir -p "$dir" && mv "$aside" "$keep"; then echo "kept=$keep"; else',
+      '  echo "Could not move the replaced theme into $dir; it is still at $aside" >&2; echo "kept=$aside"',
+      'fi',
     ].join('\n')
 
     const result = await this.ssh.execCommand(`sh -c ${shellQuote(script)}`)
@@ -392,7 +436,18 @@ export class SSHDeployer extends BaseDeployer {
    * List backups
    */
   async listBackups(): Promise<Array<{ id: string; path: string; created: number }>> {
-    const backupDir = this.backupDir()
+    const backups: Array<{ id: string; path: string; created: number }> = []
+
+    for (const backupDir of await this.backupDirs()) {
+      backups.push(...(await this.listBackupsIn(backupDir)))
+    }
+
+    return backups.sort((a, b) => b.created - a.created)
+  }
+
+  private async listBackupsIn(
+    backupDir: string
+  ): Promise<Array<{ id: string; path: string; created: number }>> {
     const backups: Array<{ id: string; path: string; created: number }> = []
 
     try {
@@ -432,14 +487,14 @@ export class SSHDeployer extends BaseDeployer {
       // Return empty array if we can't list backups
     }
 
-    return backups.sort((a, b) => b.created - a.created)
+    return backups
   }
 
   /**
    * Cleanup old backups, keeping the most recent N
    * Returns the number of backups removed
    */
-  async cleanupOldBackups(keepLast: number = 1): Promise<number> {
+  async cleanupOldBackups(keepLast: number = DEFAULT_KEEP_BACKUPS): Promise<number> {
     const backups = await this.listBackups()
     const toDelete = backups.slice(keepLast)
 
@@ -586,7 +641,7 @@ exit $status`
     }
 
     // 3. Cleanup old backups
-    const keepLast = options.keepBackups ?? this.config.backup?.keepLast ?? 1
+    const keepLast = options.keepBackups ?? this.config.backup?.keepLast ?? DEFAULT_KEEP_BACKUPS
     if (keepLast > 0) {
       result.backupsCleanedUp = await this.cleanupOldBackups(keepLast)
     }

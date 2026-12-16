@@ -117,6 +117,44 @@ describe('stratawp rollback', () => {
     expect(m.dispose).toHaveBeenCalled()
   })
 
+  it('says once when backups are still in the old location inside the web root', async () => {
+    const home = '/home/deploy/.stratawp-backups/my-theme'
+    m.execCommand.mockImplementation(async (command: string) => {
+      if (command === 'printf %s "$HOME"') return { code: 0, stdout: '/home/deploy', stderr: '' }
+      if (command.startsWith(`find '${home}'`)) {
+        return { code: 0, stdout: `1704240000 ${home}/backup-2024-01-03\n`, stderr: '' }
+      }
+      if (command.startsWith('find ')) return { code: 0, stdout: listing, stderr: '' }
+      return { code: 0, stdout: 'kept=\n', stderr: '' }
+    })
+
+    await run(env(), '3', { force: true })
+
+    const note = output()
+    expect(note.split('old location').length - 1).toBe(1)
+    expect(note).toContain(`2 backup(s) are in the old location ${dir}`)
+    expect(note).toContain(`New backups go to ${home}`)
+    expect(restoreCommands()[0]).toContain(`${dir}/backup-2024-01-01`)
+  })
+
+  it('prints no old-location note when every backup is in the new location', async () => {
+    m.execCommand.mockImplementation(async (command: string) => {
+      if (command === 'printf %s "$HOME"') return { code: 0, stdout: '/home/deploy', stderr: '' }
+      if (command.startsWith("find '/home/deploy/")) {
+        return {
+          code: 0,
+          stdout: '1704240000 /home/deploy/.stratawp-backups/my-theme/backup-2024-01-03\n',
+          stderr: '',
+        }
+      }
+      return { code: 0, stdout: 'kept=\n', stderr: '' }
+    })
+
+    await run(env(), '1', { force: true })
+
+    expect(output()).not.toContain('old location')
+  })
+
   it('restores a backup given by its position, after confirming', async () => {
     await run(env(), '1')
 

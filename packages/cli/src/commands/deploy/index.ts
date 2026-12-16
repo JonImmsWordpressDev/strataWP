@@ -14,7 +14,12 @@ import { ManifestManager } from '../../utils/manifest'
 import { computeBuildHash } from '../../utils/build-hash'
 import { FTPDeployer } from '../../deployers/ftp'
 import { SSHDeployer } from '../../deployers/ssh'
-import type { BaseDeployer, PostDeployResult, ValidationCheck } from '../../deployers/base'
+import {
+  DEFAULT_KEEP_BACKUPS,
+  type BaseDeployer,
+  type PostDeployResult,
+  type ValidationCheck,
+} from '../../deployers/base'
 import { SnapshotManager } from '@stratawp/sync'
 import { readManifest } from '../../bake/manifest'
 import { ClearManifestError, clearBaked } from '../bake'
@@ -428,7 +433,7 @@ export async function deployCommand(
     const filesToDeploy = [...changes.added, ...changes.modified]
     const result = await deployer.deploy(filesToDeploy, {
       createBackup,
-      keepBackups: envConfig.backup?.keepLast ?? 1,
+      keepBackups: envConfig.backup?.keepLast ?? DEFAULT_KEEP_BACKUPS,
       deleteOrphaned: envConfig.deleteRemoved ?? false,
       orphanedFiles: changes.deleted,
       postDeploy: envConfig.postDeploy,

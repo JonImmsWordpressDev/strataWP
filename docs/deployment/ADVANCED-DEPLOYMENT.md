@@ -38,7 +38,7 @@ Add SSH configuration to `~/.stratawp/deploy-config.json`:
       "buildBefore": true,
       "backup": {
         "enabled": true,
-        "keepLast": 1
+        "keepLast": 3
       },
       "postDeploy": {
         "clearCache": true,
@@ -100,7 +100,9 @@ SSH deployments now include automatic post-deploy actions that run while still c
 4. **Custom WP-CLI Commands** — Runs any commands specified in `postDeploy.wpCliCommands`
 5. **Validation** — Checks critical files exist, WP-CLI health check, HTTP health check
 
-Backups are stored in `.stratawp-backups/<slug>/` next to the deployed theme (for example `wp-content/themes/.stratawp-backups/my-theme/backup-<timestamp>`). WordPress skips dot directories when it looks for themes, so a backup is never listed as an installed theme, and cleanup only removes the deploying theme's own backups.
+Backups are stored outside the web root, in `~/.stratawp-backups/<slug>/` in the SSH user's home directory (for example `/home/deploy/.stratawp-backups/my-theme/backup-<timestamp>`), so old theme PHP files can never be requested over HTTP. Set `backupPath` on the environment to use another directory (an absolute path, or one starting with `~/` for the SSH home); keep it outside the web root. Each environment's backups (and their cleanup) stay in that directory.
+
+Before this, backups went to `.stratawp-backups/<slug>/` next to the deployed theme (`wp-content/themes/.stratawp-backups/my-theme/`). `stratawp rollback` still lists and restores backups from that old location and says so, and deploy cleanup counts them with the new ones, so they are removed as newer backups replace them. If the home directory cannot be read over SSH, deploys keep using the old location.
 
 ### Configuration
 
@@ -114,8 +116,9 @@ Backups are stored in `.stratawp-backups/<slug>/` next to the deployed theme (fo
   },
   "backup": {
     "enabled": true,
-    "keepLast": 1
-  }
+    "keepLast": 3
+  },
+  "backupPath": "~/.stratawp-backups/my-theme"
 }
 ```
 
@@ -123,7 +126,8 @@ Backups are stored in `.stratawp-backups/<slug>/` next to the deployed theme (fo
 - **resetOpcache**: Invalidate PHP OPcache (default: true)
 - **wpCliCommands**: Additional WP-CLI commands to run after deployment
 - **wpRootPath**: WordPress root path (auto-detected from `remotePath` if not set)
-- **backup.keepLast**: Number of backups to retain (default: 1, 0 = keep all)
+- **backup.keepLast**: Number of backups to retain (default: 3, 0 = keep all)
+- **backupPath**: Server directory for this environment's backups (default: `~/.stratawp-backups/<slug>`, outside the web root)
 
 ### Deployment Output
 
@@ -134,7 +138,7 @@ After a successful SSH deployment, you'll see:
 
 ✓ Deployment Summary:
   Deployed: 42 files (1.2 MB)
-  Backup: /path/to/wp-content/themes/.stratawp-backups/my-theme/backup-2026-02-05T10-30-00
+  Backup: /home/deploy/.stratawp-backups/my-theme/backup-2026-02-05T10-30-00
   Duration: 8.2s
 
 🔧 Post-Deploy Actions:
@@ -166,7 +170,7 @@ A failed clear of the baked database copies does not change the exit code: the d
 
 ## Rollback
 
-On SSH environments every deploy first copies the live theme folder into `.stratawp-backups/<slug>/backup-<timestamp>` on the server. `stratawp rollback` puts one of those copies back:
+On SSH environments every deploy first copies the live theme folder into `~/.stratawp-backups/<slug>/backup-<timestamp>` on the server (or the environment's `backupPath`). Backups still in the old location inside the web root (`wp-content/themes/.stratawp-backups/<slug>/`) are listed too, with a note. `stratawp rollback` puts one of those copies back:
 
 ```bash
 stratawp rollback production              # list the backups, pick one, confirm
@@ -177,9 +181,9 @@ stratawp rollback production 1 --force    # skip the confirmation
 
 How it restores:
 
-1. The chosen backup is copied into a staging folder inside `.stratawp-backups/<slug>/`. If the copy fails, the live theme has not been touched.
-2. The live theme folder is renamed to `backup-<timestamp>-before-rollback`, and the staging folder is renamed into its place. If that last rename fails, the original folder is renamed back.
-3. The replaced theme stays as a backup, so `stratawp rollback production <that id>` undoes the rollback.
+1. The chosen backup is copied into a staging folder next to the theme (`.stratawp-rollback-<timestamp>`), because the backup directory can be on another filesystem. If the copy fails, the live theme has not been touched.
+2. The live theme folder is renamed aside, and the staging folder is renamed into its place. If that rename fails, the original folder is renamed back.
+3. The replaced theme is moved into the backup directory as `backup-<timestamp>-before-rollback`, so `stratawp rollback production <that id>` undoes the rollback. If that move fails, rollback prints where the replaced theme was left.
 
 Confirmation: rollback asks before it changes anything (default no), and `--force` skips that. An environment with `"protected": true` in `.stratawp-deploy.json` always asks you to type its name, even with `--force`, and cannot be rolled back without a terminal. Without a terminal, pass the backup and `--force`.
 
@@ -189,7 +193,7 @@ What it does not do:
 - **Caches are not flushed.** Run `wp cache flush` (and purge any page cache) if the site still shows the old theme.
 - **FTP and SFTP environments have no server-side copy**, so rollback refuses them. Check out an earlier commit and deploy again instead.
 
-Only as many backups exist as `backup.keepLast` keeps (default 1: the copy taken before the latest deploy). Raise it to keep more rollback points. The local snapshots that `stratawp rollback:list` shows are a record of what was deployed; `rollback` does not use them.
+Only as many backups exist as `backup.keepLast` keeps (default 3: the copies taken before the last three deploys). Raise it to keep more rollback points. The local snapshots that `stratawp rollback:list` shows are a record of what was deployed; `rollback` does not use them.
 
 ---
 

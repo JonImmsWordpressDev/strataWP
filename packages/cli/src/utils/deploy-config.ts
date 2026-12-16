@@ -52,6 +52,7 @@ export interface EnvironmentConfig {
   database?: DatabaseConfig
   postDeploy?: PostDeployConfig
   backup?: BackupConfig
+  backupPath?: string // Remote directory for deploy backups; SSH defaults to ~/.stratawp-backups/<slug>
   rsync?: RsyncConfig
   deleteRemoved?: boolean
   localWpCli?: string

@@ -52,7 +52,7 @@ export async function rollbackCommand(
     )
     console.log(
       chalk.dim(
-        '  Only SSH deploys copy the remote theme into .stratawp-backups/ before uploading.\n' +
+        '  Only SSH deploys copy the remote theme into a backup before uploading.\n' +
           '  To go back on this environment, check out an earlier commit and deploy again.\n'
       )
     )
@@ -67,7 +67,18 @@ export async function rollbackCommand(
     await deployer.connect()
     spinner.text = 'Listing backups...'
     const backups = await deployer.listBackups()
+    const { current, legacy } = await deployer.backupLocations()
     spinner.stop()
+
+    const old = backups.filter((b) => path.posix.dirname(b.path) === legacy)
+    if (legacy !== current && old.length > 0) {
+      console.log(
+        chalk.dim(
+          `\n  ${old.length} backup(s) are in the old location ${legacy}, inside the web root.\n` +
+            `  New backups go to ${current}; deploys remove the old ones as backups rotate.`
+        )
+      )
+    }
 
     if (backups.length === 0) {
       console.log(chalk.yellow(`\nNo backups of ${envConfig.remotePath} on ${environment}.`))

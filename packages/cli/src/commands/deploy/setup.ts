@@ -5,6 +5,7 @@
 
 import prompts from 'prompts'
 import chalk from 'chalk'
+import path from 'path'
 import ora from 'ora'
 import { DeployConfigManager } from '../../utils/deploy-config'
 import { FTPDeployer } from '../../deployers/ftp'
@@ -277,6 +278,20 @@ export async function setupCommand() {
     return
   }
 
+  // Backups (SSH only: FTP/SFTP deploys do not copy the theme)
+  let backupPath: string | undefined
+  if (deploymentType === 'ssh') {
+    const defaultBackupPath = `~/.stratawp-backups/${path.posix.basename(remotePath.replace(/\/+$/, ''))}`
+    const answer = await prompts({
+      type: 'text',
+      name: 'backupPath',
+      message: 'Backup directory on the server (keep it outside the web root; ~ is your SSH home):',
+      initial: defaultBackupPath,
+    })
+    const chosen = typeof answer.backupPath === 'string' ? answer.backupPath.trim() : ''
+    if (chosen && chosen !== defaultBackupPath) backupPath = chosen
+  }
+
   // Build settings
   const { buildBefore } = await prompts({
     type: 'confirm',
@@ -330,6 +345,7 @@ export async function setupCommand() {
     buildBefore,
     database: databaseConfig,
     ...(secure === undefined ? {} : { secure }),
+    ...(backupPath ? { backupPath } : {}),
   }
 
   // Add SSH-specific config
