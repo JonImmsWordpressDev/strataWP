@@ -16,8 +16,8 @@ import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { ComponentDiscovery } from '@stratawp/explorer'
-import type { ComponentInfo } from '@stratawp/explorer'
+import { ComponentDiscovery } from '@stratawp/explorer/discovery'
+import type { ComponentInfo } from '@stratawp/explorer/discovery'
 
 /** URI for the full component catalog resource. */
 export const CATALOG_URI = 'stratawp://components'

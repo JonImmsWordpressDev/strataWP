@@ -21,7 +21,7 @@ Before you start, make sure you have:
 
 ### Required
 
-- **Node.js** 18.18 or higher
+- **Node.js** 22.12 or higher
 - **pnpm** (recommended) or npm
 - **PHP** 8.1 or higher
 - **WordPress** 6.7 or higher (what StrataWP is developed against)
@@ -782,7 +782,11 @@ Bake asks about each item: keep the Site Editor version, or keep your file. See 
 
 Browse all your components visually:
 
+The explorer is an optional add-on. Install it in your theme first:
+
 ```bash
+pnpm add -D @stratawp/explorer
+
 # Launch component browser
 stratawp explorer
 

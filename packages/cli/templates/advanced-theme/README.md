@@ -223,7 +223,7 @@ This theme currently reports **0 errors and 0 warnings** in the StrataWP theme r
 
 - PHP 8.1+
 - WordPress 6.7+
-- Node.js 18+
+- Node.js 22.12+
 - Composer
 - pnpm (recommended) or npm
 

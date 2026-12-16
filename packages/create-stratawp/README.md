@@ -33,7 +33,7 @@ For more information, visit the [StrataWP repository](https://github.com/JonImms
 
 ## Requirements
 
-- Node.js 18+
+- Node.js 22.12+
 - WordPress 6.7+
 - PHP 8.1+
 

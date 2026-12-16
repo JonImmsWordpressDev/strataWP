@@ -155,6 +155,8 @@ In the StrataWP repository itself, `pnpm test:smoke` (cross-browser smoke) and `
 
 ### Explorer
 
+Optional add-on: `pnpm add -D @stratawp/explorer` first.
+
 ```bash
 stratawp explorer [options]
   -p, --port <port>          # Port (default: 3000)
