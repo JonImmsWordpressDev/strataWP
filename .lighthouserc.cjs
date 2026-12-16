@@ -64,13 +64,15 @@ function categoryFloor(category) {
 }
 
 /**
- * Transferred bytes per resource type on the front page, for every theme and
- * preset (the largest theme sets the budget, plus a small margin). The gap
+ * Transferred bytes per resource type on every measured page, for every theme
+ * and preset (the largest page sets the budget, plus a small margin). The gap
  * report prints the measured sizes next to these budgets.
  */
 const BYTE_BUDGETS = {
-  // Measured 2026-12-15: 34279 B on all three themes, mobile and desktop.
-  script: 38000,
+  // Measured 2026-12-15: 34279 B on the front page of all three themes, mobile
+  // and desktop. 2026-12-16: 38392 B on the single post of all three themes,
+  // which also loads core's comment-reply script.
+  script: 42000,
   // Measured 2026-12-15: 8884 B (basic), 9251 B (advanced), 9687 B (store).
   stylesheet: 11000,
 }
