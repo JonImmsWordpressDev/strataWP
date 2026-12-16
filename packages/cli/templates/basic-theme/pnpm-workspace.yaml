@@ -1,0 +1,12 @@
+# pnpm settings for this theme (it is not a monorepo).
+packages:
+  - '.'
+# Dependencies allowed to run their install scripts.
+allowBuilds:
+  '@parcel/watcher': true
+  esbuild: true
+  sharp: true
+onlyBuiltDependencies:
+  - '@parcel/watcher'
+  - esbuild
+  - sharp

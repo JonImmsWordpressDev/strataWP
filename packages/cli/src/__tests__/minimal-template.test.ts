@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 // create.ts runs its CLI on import, so the builder lives in its own module
 // (create.ts re-exports it).
 import { buildMinimalFunctionsPhp } from '../minimal-functions'
@@ -11,6 +12,7 @@ import {
   buildMinimalMainCss,
   buildMinimalHeaderPart,
   buildMinimalFooterPart,
+  buildPnpmWorkspaceYaml,
 } from '../minimal-files'
 import { buildMinimalPackageJson } from '../minimal-package-json'
 import { getCliVersion, getTemplateDependencies } from '../version'
@@ -103,4 +105,25 @@ describe('minimal template package.json', () => {
     const pkg = buildMinimalPackageJson(config, { cliVersion: '2.4.2', templateDependencies: {} })
     expect(pkg.devDependencies['@stratawp/vite-plugin']).toBe('latest')
   })
+})
+
+describe('pnpm-workspace.yaml for scaffolded themes', () => {
+  const templatesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../templates')
+
+  it('approves the build scripts pnpm 10+ would otherwise skip or fail on', () => {
+    const yaml = buildPnpmWorkspaceYaml()
+    expect(yaml).toContain("packages:\n  - '.'\n")
+    for (const dep of ["'@parcel/watcher'", 'esbuild', 'sharp']) {
+      expect(yaml).toContain(`  ${dep}: true\n`)
+      expect(yaml).toContain(`  - ${dep}\n`)
+    }
+  })
+
+  it.each(['basic-theme', 'advanced-theme', 'store-theme'])(
+    'the %s template ships the same file as the minimal template',
+    (dir) => {
+      const file = path.join(templatesDir, dir, 'pnpm-workspace.yaml')
+      expect(fs.readFileSync(file, 'utf8')).toBe(buildPnpmWorkspaceYaml())
+    }
+  )
 })

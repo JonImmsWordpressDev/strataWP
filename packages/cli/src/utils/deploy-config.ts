@@ -304,6 +304,7 @@ STRATAWP_DEPLOY_STAGING_URL=https://staging.example.com
         'vite.config.ts',
         'package.json',
         'pnpm-lock.yaml',
+        'pnpm-workspace.yaml',
         '.DS_Store',
         '.idea/',
         '.vscode/',
