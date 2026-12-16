@@ -99,6 +99,9 @@ class Updates implements ComponentInterface {
 	 *
 	 * @param object $transient Theme update transient.
 	 * @return object
+	 *
+	 * @phpstan-param \stdClass $transient
+	 * @phpstan-return \stdClass
 	 */
 	public function check_for_update( object $transient ): object {
 		if ( empty( $transient->checked ) ) {
@@ -130,10 +133,10 @@ class Updates implements ComponentInterface {
 	/**
 	 * Provide theme info for the WordPress update details modal
 	 *
-	 * @param false|object|array $result Result from themes_api.
-	 * @param string             $action API action.
-	 * @param object             $args   API arguments.
-	 * @return false|object
+	 * @param false|object|array<string, mixed> $result Result from themes_api.
+	 * @param string                            $action API action.
+	 * @param object                            $args   API arguments.
+	 * @return false|object|array<string, mixed>
 	 */
 	public function theme_info( $result, string $action, object $args ) {
 		if ( 'theme_information' !== $action ) {
@@ -238,7 +241,7 @@ class Updates implements ComponentInterface {
 	 * @param string      $url      URL to fetch.
 	 * @param string      $accept   Accept header.
 	 * @param string|null $filename Stream the body to this file instead of memory.
-	 * @return array|\WP_Error The HTTP API response for a 200, or an error.
+	 * @return array<string, mixed>|\WP_Error The HTTP API response for a 200, or an error.
 	 */
 	protected function github_get( string $url, string $accept, ?string $filename = null ) {
 		$token = defined( 'STRATAWP_GITHUB_TOKEN' ) ? (string) STRATAWP_GITHUB_TOKEN : '';
@@ -269,8 +272,9 @@ class Updates implements ComponentInterface {
 
 			$code = (int) wp_remote_retrieve_response_code( $response );
 			if ( in_array( $code, array( 301, 302, 303, 307, 308 ), true ) ) {
-				$location = (string) wp_remote_retrieve_header( $response, 'location' );
-				if ( '' === $location ) {
+				$location = wp_remote_retrieve_header( $response, 'location' );
+				// Several Location headers come back as an array: no single target to follow.
+				if ( ! is_string( $location ) || '' === $location ) {
 					break;
 				}
 				$url = $location;
@@ -294,7 +298,7 @@ class Updates implements ComponentInterface {
 	 * Make a GET request to the GitHub API and decode the JSON
 	 *
 	 * @param string $url GitHub API URL.
-	 * @return array|null Decoded JSON response or null on failure.
+	 * @return array<mixed>|null Decoded JSON response or null on failure.
 	 */
 	protected function github_api_get( string $url ): ?array {
 		$response = $this->github_get( $url, 'application/vnd.github.v3+json' );
@@ -477,7 +481,7 @@ class Updates implements ComponentInterface {
 	 * Looks for a .zip file matching the configured asset name,
 	 * or falls back to any .zip asset.
 	 *
-	 * @param array $assets GitHub release assets.
+	 * @param array<array<string, mixed>> $assets GitHub release assets.
 	 * @return string|null Download URL or null.
 	 */
 	protected function find_zip_asset( array $assets ): ?string {
@@ -507,8 +511,8 @@ class Updates implements ComponentInterface {
 	/**
 	 * Find the `<zip name>.sha256` asset published next to the release zip
 	 *
-	 * @param array  $assets  GitHub release assets.
-	 * @param string $zip_url URL of the zip asset that was picked.
+	 * @param array<array<string, mixed>> $assets  GitHub release assets.
+	 * @param string                      $zip_url URL of the zip asset that was picked.
 	 * @return string Checksum asset URL, or '' when there is none.
 	 */
 	protected function find_checksum_asset( array $assets, string $zip_url ): string {
