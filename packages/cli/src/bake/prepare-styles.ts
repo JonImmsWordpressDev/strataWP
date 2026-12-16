@@ -16,7 +16,10 @@ import { scanStyleReferences } from './references'
 import type { Reference } from './references'
 import { isPlainObject, stylesDbHash, stylesFileHash, userStyles } from './styles'
 import type { UserStyles } from './styles'
+import { bakeIntoTokens, EMPTY_TOKENS_REPORT } from './tokens'
+import type { TokensBakeReport } from './tokens'
 import type { FileWrite } from './write'
+import type { TokenFile } from '../tokens'
 import { parseThemeJson } from '../utils/theme-json-edit'
 
 export type StylesResolution = 'bake' | 'clear' | 'skip'
@@ -39,6 +42,8 @@ export interface StylesFontsInput {
   /** Font files already in the theme, by relPath. */
   existingFonts: Map<string, Buffer>
   now: string
+  /** The theme's design token files (tokens/*.json); empty or missing when it has none. */
+  tokenFiles?: TokenFile[]
 }
 
 export interface StylesFontsResult {
@@ -55,6 +60,8 @@ export interface StylesFontsResult {
   /** URLs a styles bake wrote into theme.json: flagged, and kept as open flags until fixed. */
   flags: Reference[]
   refused: { key: string; reason: string } | null
+  /** Preset changes written back to the token files that own them. */
+  tokens: TokensBakeReport
 }
 
 const LOCAL_PREFIX = 'file:./'
@@ -220,6 +227,15 @@ export function prepareStylesAndFonts(input: StylesFontsInput): StylesFontsResul
     }
   }
 
+  // Preset lists the design tokens own: the change goes to the token files, and theme.json is
+  // regenerated from them, so the next `stratawp tokens` keeps it.
+  let tokens = EMPTY_TOKENS_REPORT
+  if (input.themeJson !== null && themeJson !== null && input.tokenFiles?.length) {
+    const out = bakeIntoTokens(input.themeJson, themeJson, input.tokenFiles)
+    themeJson = out.themeJson
+    tokens = out.report
+  }
+
   // The manifest, hashed against the final theme.json.
   const fileHash = themeJson === null ? null : stylesFileHash(parse(themeJson))
   if (handled !== null && user) {
@@ -259,5 +275,6 @@ export function prepareStylesAndFonts(input: StylesFontsInput): StylesFontsResul
     handled,
     flags,
     refused,
+    tokens,
   }
 }
