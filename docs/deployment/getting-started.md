@@ -16,7 +16,7 @@ pnpm stratawp deploy:setup
 The wizard will guide you through:
 
 - Choosing an environment name (production, staging, etc.)
-- Selecting deployment type (FTP, SFTP, SSH, or Git)
+- Selecting deployment type (FTP, SFTP or SSH; Git is not available yet)
 - Entering connection details (host, port, username, password)
 - Configuring build and database migration settings
 

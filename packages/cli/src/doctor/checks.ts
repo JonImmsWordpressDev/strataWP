@@ -29,8 +29,11 @@ export interface DoctorEnv {
   run: (command: string, args: string[]) => Promise<CommandResult>
 }
 
-/** Used when the theme's package.json has no engines: the framework's own minimums. */
-export const DEFAULT_ENGINES = { node: '>=22.12', pnpm: '>=8.0.0' }
+/**
+ * Used when the theme's package.json has no engines: the framework's own minimums.
+ * A test keeps these equal to the monorepo root package.json `engines`.
+ */
+export const DEFAULT_ENGINES = { node: '>=22.12', pnpm: '>=12' }
 
 const GLOBAL_DEPLOY_CONFIG = ['.stratawp', 'deploy-config.json']
 const PROJECT_DEPLOY_CONFIG = '.stratawp-deploy.json'

@@ -63,8 +63,7 @@ pnpm ai:check         # Build, then review (the gate AI agents run)
 
 ```bash
 # Blocks
-stratawp block:new <name> [options]
-  --type <type>              # static|dynamic (default: dynamic)
+stratawp block:new <name> [options]   # Always dynamic: render.php renders it, save returns null
   --category <category>      # Block category (default: common)
   --styleFramework <fw>      # none|tailwind|unocss
   --interactive              # Add a view.ts Interactivity API store (viewScriptModule)
@@ -124,7 +123,7 @@ stratawp doctor                # Run from a theme directory
   --json                     # Print the results as JSON
 ```
 
-Checks Node and pnpm against the theme's `package.json` `engines` (StrataWP's minimums, Node `>=22.12` and pnpm `>=8.0.0`, when it has none), the `Requires PHP` and `Requires at least` headers in `style.css`, `vendor/stratawp/core/autoload.php`, `theme.json` against the bundled schema, a production build (`dist/.vite/manifest.json`), WP-CLI (`wp --info`), the deploy config (readable, no plaintext `password` or `passphrase`) and `~/.stratawp/deploy-config.json` mode `600`. Each check reports pass, warn or fail; the exit code is `1` when any check fails.
+Checks Node and pnpm against the theme's `package.json` `engines` (StrataWP's minimums, Node `>=22.12` and pnpm `>=12`, the root `engines`, when it has none), the `Requires PHP` and `Requires at least` headers in `style.css`, `vendor/stratawp/core/autoload.php`, `theme.json` against the bundled schema, a production build (`dist/.vite/manifest.json`), WP-CLI (`wp --info`), the deploy config (readable, no plaintext `password` or `passphrase`) and `~/.stratawp/deploy-config.json` mode `600`. Each check reports pass, warn or fail; the exit code is `1` when any check fails.
 
 ### Screenshots
 
@@ -271,9 +270,11 @@ my-theme/
 │   ├── blocks/            # Gutenberg blocks
 │   │   └── block-name/
 │   │       ├── block.json
-│   │       ├── index.tsx
-│   │       ├── save.tsx
-│   │       └── style.scss
+│   │       ├── index.tsx      # registerBlockType, save: () => null
+│   │       ├── edit.tsx       # Editor UI
+│   │       ├── render.php     # Front-end output
+│   │       ├── style.css
+│   │       └── view.ts        # With --interactive: Interactivity API store
 │   ├── scss/              # Styles
 │   │   ├── _variables.scss
 │   │   ├── _custom.scss
@@ -324,11 +325,12 @@ my-theme/
     }
   },
   "editorScript": "file:./index.tsx",
-  "style": "file:./style.scss"
+  "render": "file:./render.php",
+  "style": "file:./style.css"
 }
 ```
 
-### Edit Component (index.tsx)
+### Edit Component (edit.tsx)
 
 ```tsx
 import { useBlockProps, RichText } from '@wordpress/block-editor'
@@ -349,20 +351,28 @@ export default function Edit({ attributes, setAttributes }) {
 }
 ```
 
-### Save Component (save.tsx)
+### Registration (index.tsx)
 
 ```tsx
-import { useBlockProps, RichText } from '@wordpress/block-editor'
+import { registerBlockType } from '@wordpress/blocks'
+import metadata from './block.json'
+import Edit from './edit'
 
-export default function Save({ attributes }) {
-  const blockProps = useBlockProps.save()
+registerBlockType(metadata.name, {
+  edit: Edit,
+  save: () => null, // Dynamic block, rendered by render.php
+})
+```
 
-  return (
-    <div {...blockProps}>
-      <RichText.Content tagName="p" value={attributes.content} />
-    </div>
-  )
-}
+### Front-End Output (render.php)
+
+```php
+<?php
+$block_wrapper_attributes = get_block_wrapper_attributes();
+?>
+<div <?php echo $block_wrapper_attributes; ?>>
+  <p><?php echo esc_html( $attributes['content'] ?? '' ); ?></p>
+</div>
 ```
 
 ## PHP Components
