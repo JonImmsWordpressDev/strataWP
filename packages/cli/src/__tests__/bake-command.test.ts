@@ -793,15 +793,13 @@ describe('bakeClearCommand', () => {
   it('keeps a failed item queued, reports it, and exits 1', async () => {
     capture()
     const cwd = clearTheme()
-    const someFail = vi.fn(
-      async (): Promise<ClearResult> => ({
-        cleared: [{ key: 'template:single', postId: 41, action: 'trashed' }],
-        failed: [
-          { key: 'part:footer', reason: 'edited on the site since the check' },
-          { key: 'styles', reason: 'other theme' },
-        ],
-      })
-    )
+    const someFail = vi.fn(async (): Promise<ClearResult> => ({
+      cleared: [{ key: 'template:single', postId: 41, action: 'trashed' }],
+      failed: [
+        { key: 'part:footer', reason: 'edited on the site since the check' },
+        { key: 'styles', reason: 'other theme' },
+      ],
+    }))
     await bakeClearCommand('local', { yes: true }, deps(cwd, { runClear: someFail }))
     expect(process.exitCode).toBe(1)
     expect(out()).toContain('failed part:footer: edited on the site since the check')

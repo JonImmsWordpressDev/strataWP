@@ -51,6 +51,7 @@ describe('shouldBundle', () => {
     'dist/css/main.abc123.css.map',
     'package.json',
     'pnpm-lock.yaml',
+    'pnpm-workspace.yaml',
     'composer.json',
     'composer.lock',
     'vite.config.ts',

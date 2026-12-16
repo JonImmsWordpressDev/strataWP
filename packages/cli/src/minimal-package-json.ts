@@ -45,8 +45,8 @@ export function buildMinimalPackageJson(
       // into dist/blocks.
       '@stratawp/cli': `^${cliVersion}`,
       '@stratawp/vite-plugin': templateDependencies['@stratawp/vite-plugin'] ?? 'latest',
-      '@vitejs/plugin-react': '^4.2.1',
-      vite: '^5.0.10',
+      '@vitejs/plugin-react': '^4.7.0',
+      vite: '^7.3.0',
       typescript: '^5.3.3',
     } as Record<string, string>,
     stratawp: {
