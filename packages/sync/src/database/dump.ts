@@ -1,6 +1,7 @@
 // packages/sync/src/database/dump.ts
 import mysql from 'mysql2/promise'
 import type { DatabaseConfig, DumpOptions } from '../types.js'
+import { connectionOptions } from './connection.js'
 
 export class DatabaseDumper {
   private config: DatabaseConfig
@@ -11,11 +12,7 @@ export class DatabaseDumper {
 
   private async getConnection() {
     return mysql.createConnection({
-      host: this.config.host,
-      port: this.config.port || 3306,
-      user: this.config.user,
-      password: this.config.password,
-      database: this.config.database,
+      ...connectionOptions(this.config),
       // Return DATE/DATETIME/TIMESTAMP as the stored text, not JS Dates
       dateStrings: true,
     })

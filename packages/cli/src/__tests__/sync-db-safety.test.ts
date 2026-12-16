@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   restoreFromSQL: vi.fn(),
   generateDumpSQL: vi.fn(),
   restorerConfigs: [] as unknown[],
+  sshRestorerConfigs: [] as unknown[],
 }))
 
 vi.mock('ora', () => ({
@@ -30,6 +31,13 @@ vi.mock('@stratawp/sync', () => ({
     generateDumpSQL = m.generateDumpSQL
   },
   SSHDatabaseDumper: class {},
+  SSHDatabaseRestorer: class {
+    constructor(config: unknown) {
+      m.sshRestorerConfigs.push(config)
+    }
+    createBackup = m.createBackup
+    restoreFromSQL = m.restoreFromSQL
+  },
   UrlReplacer: class {
     static detectUrls = () => []
   },
@@ -42,7 +50,12 @@ vi.mock('@stratawp/sync', () => ({
   },
 }))
 
-import { resolveSyncEnv, syncDbPullCommand, syncDbPushCommand } from '../commands/sync'
+import {
+  directPushTls,
+  resolveSyncEnv,
+  syncDbPullCommand,
+  syncDbPushCommand,
+} from '../commands/sync'
 
 const db = (database: string) => ({ host: 'db.example.com', user: 'u', password: 'p', database })
 
@@ -76,6 +89,7 @@ describe('sync:db safety', () => {
     vi.clearAllMocks()
     m.calls.length = 0
     m.restorerConfigs.length = 0
+    m.sshRestorerConfigs.length = 0
     process.exitCode = undefined
     vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -189,6 +203,90 @@ describe('sync:db safety', () => {
     })
   })
 
+  describe('push transport', () => {
+    it('requires verified TLS for a direct push to a remote host', async () => {
+      await syncDbPushCommand('staging', { force: true })
+
+      expect(m.restorerConfigs).toEqual([
+        expect.objectContaining({ host: 'db.example.com', ssl: { rejectUnauthorized: true } }),
+      ])
+      expect(output()).not.toMatch(/unencrypted/)
+    })
+
+    it('warns loudly on every push when a remote environment sets "ssl": false', async () => {
+      useConfig({
+        plain: {
+          name: 'plain',
+          url: 'https://plain.example.com',
+          database: { ...db('plain_wp'), ssl: false },
+        },
+      })
+
+      await syncDbPushCommand('plain', { force: true })
+
+      expect(m.restorerConfigs).toEqual([expect.objectContaining({ ssl: false })])
+      expect(output()).toMatch(/"ssl": false: .*unencrypted/)
+      expect(m.calls).toEqual(['dump', 'backup', 'restore'])
+    })
+
+    it('pushes over SSH with WP-CLI when the environment has ssh, never connecting to MySQL', async () => {
+      process.env.STRATAWP_SSH_PASSPHRASE = 'from-env'
+      useConfig({
+        remote: {
+          name: 'remote',
+          url: 'https://remote.example.com',
+          ssh: { host: 'ssh.example.com', user: 'deploy', key: '~/.ssh/id_ed25519' },
+          wpPath: '/var/www/html',
+          database: db('remote_wp'),
+        },
+      })
+
+      try {
+        await syncDbPushCommand('remote', { force: true })
+      } finally {
+        delete process.env.STRATAWP_SSH_PASSPHRASE
+      }
+
+      expect(m.restorerConfigs).toEqual([])
+      expect(m.sshRestorerConfigs).toEqual([
+        {
+          ssh: expect.objectContaining({
+            host: 'ssh.example.com',
+            username: 'deploy',
+            privateKey: '~/.ssh/id_ed25519',
+            passphrase: 'from-env',
+          }),
+          wpPath: '/var/www/html',
+          wpCliPath: undefined,
+        },
+      ])
+      expect(m.calls).toEqual(['dump', 'backup', 'restore'])
+      expect(m.createBackup).toHaveBeenCalledWith('remote')
+      expect(m.restoreFromSQL).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ atomic: true })
+      )
+      expect(process.exitCode).toBeUndefined()
+    })
+
+    it('refuses an SSH push without wpPath before touching anything', async () => {
+      useConfig({
+        remote: {
+          name: 'remote',
+          url: 'https://remote.example.com',
+          ssh: { host: 'ssh.example.com', user: 'deploy' },
+          database: db('remote_wp'),
+        },
+      })
+
+      await syncDbPushCommand('remote', { force: true })
+
+      expect(m.calls).toEqual([])
+      expect(process.exitCode).toBe(1)
+      expect(output()).toContain('wpPath')
+    })
+  })
+
   describe('pull', () => {
     it('restores the local database atomically', async () => {
       await syncDbPullCommand('staging', {})
@@ -267,5 +365,40 @@ describe('resolveSyncEnv', () => {
       ssh: { passphrase: '${SSH_PASS}' },
     })
     expect(missing).toEqual(['SSH_PASS'])
+  })
+})
+
+describe('directPushTls', () => {
+  const remote = { host: 'db.example.com', user: 'u', password: 'p', database: 'wp' }
+
+  it('requires verified TLS for a remote host by default', () => {
+    expect(directPushTls(remote)).toEqual({
+      ssl: { rejectUnauthorized: true },
+      plaintext: false,
+    })
+  })
+
+  it('lets localhost, loopback addresses and sockets stay plaintext without a warning', () => {
+    for (const host of ['localhost', '127.0.0.1', '::1', 'LocalHost ']) {
+      expect(directPushTls({ ...remote, host })).toEqual({ ssl: false, plaintext: false })
+    }
+    expect(directPushTls({ ...remote, socketPath: '/tmp/mysql.sock' })).toEqual({
+      ssl: false,
+      plaintext: false,
+    })
+  })
+
+  it('treats "ssl": false on a remote host as an explicit, reported opt-out', () => {
+    expect(directPushTls({ ...remote, ssl: false })).toEqual({ ssl: false, plaintext: true })
+  })
+
+  it('keeps configured TLS options, verifying unless told not to', () => {
+    expect(directPushTls({ ...remote, ssl: { ca: '/etc/ca.pem' } })).toEqual({
+      ssl: { ca: '/etc/ca.pem', rejectUnauthorized: true },
+      plaintext: false,
+    })
+    expect(
+      directPushTls({ ...remote, host: 'localhost', ssl: { rejectUnauthorized: false } })
+    ).toEqual({ ssl: { rejectUnauthorized: false }, plaintext: false })
   })
 })

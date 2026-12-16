@@ -12,7 +12,7 @@ import * as fs from 'fs/promises'
 import * as path from 'path'
 import * as os from 'os'
 import type { SSHConfig, DumpOptions } from '../types.js'
-import { createHostVerifier } from '../ssh/known-hosts.js'
+import { connectSsh } from '../ssh/connect.js'
 
 export interface SSHDumpConfig {
   ssh: SSHConfig
@@ -47,7 +47,8 @@ export function validateTableNames(names: string[] | undefined, label = 'tables'
   return list
 }
 
-function isSafeRemotePath(value: string): boolean {
+/** A remote temp path is usable only when absolute and free of line breaks and NULs. */
+export function isSafeRemotePath(value: string): boolean {
   return value.startsWith('/') && !/[\r\n\0]/.test(value)
 }
 
@@ -85,46 +86,7 @@ export class SSHDatabaseDumper {
    * Connect to the SSH server
    */
   private async connect(): Promise<void> {
-    const sshConfig: any = {
-      host: this.config.ssh.host,
-      port: this.config.ssh.port || 22,
-      username: this.config.ssh.username,
-    }
-
-    if (this.config.ssh.password) {
-      sshConfig.password = this.config.ssh.password
-    } else if (this.config.ssh.privateKey) {
-      const keyPath = this.config.ssh.privateKey.replace('~', os.homedir())
-      sshConfig.privateKeyPath = keyPath
-
-      if (this.config.ssh.passphrase) {
-        sshConfig.passphrase = this.config.ssh.passphrase
-      }
-    } else {
-      // Default to ~/.ssh/id_rsa
-      const defaultKeyPath = path.join(os.homedir(), '.ssh', 'id_rsa')
-      try {
-        await fs.access(defaultKeyPath)
-        sshConfig.privateKeyPath = defaultKeyPath
-      } catch {
-        // No default key found, connection may fail
-      }
-    }
-
-    const { hostVerifier, takeError } = createHostVerifier({
-      host: this.config.ssh.host,
-      port: this.config.ssh.port || 22,
-      knownHostsPath: this.config.ssh.knownHostsPath,
-      hostKeyChecking: this.config.ssh.hostKeyChecking,
-    })
-    sshConfig.hostVerifier = hostVerifier
-
-    try {
-      await this.ssh.connect(sshConfig)
-    } catch (error) {
-      // ssh2 only says "Host denied"; throw the reason and fingerprint instead.
-      throw takeError() ?? error
-    }
+    await connectSsh(this.ssh, this.config.ssh)
   }
 
   /**
