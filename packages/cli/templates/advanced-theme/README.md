@@ -1,6 +1,6 @@
 # StrataWP Advanced Theme
 
-An advanced Block Theme (FSE) showcasing the StrataWP framework with modern development tools and advanced features. Perfect for complex sites, agencies, and production use.
+An advanced Block Theme (FSE) built on the StrataWP design system, showcasing the StrataWP framework with modern development tools and advanced features. Perfect for complex sites, agencies, and production use.
 
 ## Content types come from a companion plugin
 
@@ -10,8 +10,9 @@ The portfolio, team, testimonial and case-study content types are registered by 
 
 ## Features
 
-### Design System Integration
+### StrataWP Design System
 
+- Built on the theme's design system
 - 50 professional patterns (headers, footers, heroes, CTAs, testimonials, pricing tables)
 - Light and dark mode variants
 - Responsive design system with fluid typography
@@ -59,7 +60,7 @@ The portfolio, team, testimonial and case-study content types are registered by 
 
 ### Patterns (50)
 
-Included block patterns:
+The bundled patterns:
 
 - **Headers**: default, notification bar (+ dark variants)
 - **Footers**: default, mega, stacked, three-columns (+ dark variants)
@@ -239,6 +240,7 @@ This theme currently reports **0 errors and 0 warnings** in the StrataWP theme r
 
 ## Credits
 
+- **Design System**: StrataWP
 - **Framework**: StrataWP by Jon Imms
 - **Inspired by**: a prior-art WordPress starter theme (GPL), Next.js, Vite
 

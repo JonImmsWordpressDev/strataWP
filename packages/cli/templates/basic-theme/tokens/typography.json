@@ -1,0 +1,84 @@
+{
+  "fontFamily": {
+    "$type": "fontFamily",
+    "outfit": {
+      "$value": ["Outfit", "sans-serif"],
+      "$description": "Outfit",
+      "$extensions": {
+        "org.wordpress": {
+          "fontFace": [
+            {
+              "fontDisplay": "optional",
+              "fontFamily": "Outfit",
+              "fontStyle": "normal",
+              "fontWeight": "100 900",
+              "src": ["file:./assets/fonts/outfit.woff2"]
+            }
+          ]
+        }
+      }
+    },
+    "system-font": {
+      "$value": [
+        "-apple-system",
+        "BlinkMacSystemFont",
+        "Segoe UI",
+        "Roboto",
+        "Oxygen-Sans",
+        "Ubuntu",
+        "Cantarell",
+        "Helvetica Neue",
+        "sans-serif"
+      ],
+      "$description": "System Font"
+    }
+  },
+  "fontSize": {
+    "$type": "dimension",
+    "x-small": {
+      "$value": "16px",
+      "$description": "xSmall",
+      "$extensions": { "org.wordpress": { "fluid": false } }
+    },
+    "small": {
+      "$value": "18px",
+      "$description": "Small",
+      "$extensions": { "org.wordpress": { "fluid": false } }
+    },
+    "medium": {
+      "$value": "20px",
+      "$description": "Medium",
+      "$extensions": { "org.wordpress": { "fluid": { "min": "18px", "max": "20px" } } }
+    },
+    "large": {
+      "$value": "24px",
+      "$description": "Large",
+      "$extensions": { "org.wordpress": { "fluid": { "min": "20px", "max": "24px" } } }
+    },
+    "x-large": {
+      "$value": "30px",
+      "$description": "xLarge",
+      "$extensions": { "org.wordpress": { "fluid": { "min": "24px", "max": "30px" } } }
+    },
+    "max-36": {
+      "$value": "36px",
+      "$description": "36px",
+      "$extensions": { "org.wordpress": { "fluid": { "min": "30px", "max": "36px" } } }
+    },
+    "max-48": {
+      "$value": "48px",
+      "$description": "48px",
+      "$extensions": { "org.wordpress": { "fluid": { "min": "36px", "max": "48px" } } }
+    },
+    "max-60": {
+      "$value": "60px",
+      "$description": "60px",
+      "$extensions": { "org.wordpress": { "fluid": { "min": "42px", "max": "60px" } } }
+    },
+    "max-72": {
+      "$value": "72px",
+      "$description": "72px",
+      "$extensions": { "org.wordpress": { "fluid": { "min": "48px", "max": "72px" } } }
+    }
+  }
+}

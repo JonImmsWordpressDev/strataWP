@@ -220,10 +220,10 @@ type Chrome = {
   border?: { side: 'top' | 'bottom' }
 }
 
-/** The chrome each part's group carries. The basic example keeps its own look. */
-function chromeFor(label: string): Record<'header' | 'footer', Chrome> {
+/** The chrome each part's group carries. The basic theme keeps its own look. */
+function chromeFor(theme: string): Record<'header' | 'footer', Chrome> {
   const footerPadding = { top: '3rem', right: '2rem', bottom: '3rem', left: '2rem' }
-  if (label === 'examples/basic-theme') {
+  if (theme === 'basic-theme') {
     return {
       header: {
         backgroundColor: 'base',
@@ -276,10 +276,10 @@ function blockAttrs(markup: string, block: string): BlockAttrs[] {
 describe.each(THEME_DIRS)('$label chrome and block CSS', ({ label, theme, dir }) => {
   const ns = `strata-${theme.replace(/-theme$/, '')}`
   const coreCssDir = path.join(dir, 'assets', 'css', 'blocks', 'core')
-  const isBasicExample = label === 'examples/basic-theme'
+  const isBasic = theme === 'basic-theme'
 
   it(`${label} header and footer parts carry their chrome on a group block`, () => {
-    const chrome = chromeFor(label)
+    const chrome = chromeFor(theme)
     for (const part of ['header', 'footer'] as const) {
       const markup = read(path.join(dir, 'parts', `${part}.html`))
       const [attrs] = blockAttrs(markup, 'group')
@@ -366,7 +366,7 @@ describe.each(THEME_DIRS)('$label chrome and block CSS', ({ label, theme, dir })
   })
 
   it(`${label} core block CSS is plain CSS with palette colours`, () => {
-    const expected = isBasicExample
+    const expected = isBasic
       ? ['template-part', 'navigation']
       : ['template-part', 'navigation', 'button', 'social-links']
     for (const name of expected) {
@@ -386,7 +386,7 @@ describe.each(THEME_DIRS)('$label chrome and block CSS', ({ label, theme, dir })
     }
   })
 
-  it.skipIf(isBasicExample)(`${label} sticky header keeps its backdrop blur`, () => {
+  it.skipIf(isBasic)(`${label} sticky header keeps its backdrop blur`, () => {
     expect(read(path.join(coreCssDir, 'template-part.css'))).toContain(
       'backdrop-filter: blur(10px)'
     )
@@ -422,7 +422,7 @@ describe.each(THEME_DIRS)('$label chrome and block CSS', ({ label, theme, dir })
     expect(rule?.body).toMatch(/(^|[;\s])border:\s*none\s*;/)
   })
 
-  it.skipIf(isBasicExample)(
+  it.skipIf(isBasic)(
     `${label} social icon hover colour outranks core's currentColor anchor rule`,
     () => {
       // Core sets `color: currentColor` on the anchor at 0,5,0, so a colour on
@@ -442,7 +442,7 @@ describe.each(THEME_DIRS)('$label chrome and block CSS', ({ label, theme, dir })
   )
 })
 
-describe.each(THEME_DIRS.filter(({ label }) => label !== 'examples/basic-theme'))(
+describe.each(THEME_DIRS.filter(({ theme }) => theme !== 'basic-theme'))(
   '$label font variables',
   ({ label, dir }) => {
     // Ruling 6: the `--font-*` tokens alias the Fonts component's presets, so
