@@ -14,7 +14,7 @@ Agent: Document the specific setup of this repository as you discover it (worksp
 -->
 
 - **Repository Type:** Turborepo + pnpm workspace monorepo (packages under `packages/*`, themes under `examples/*`).
-- **Package Manager:** pnpm ONLY (`packageManager: pnpm@8.x`). Never `npm` or `yarn` for installs or workspace scripts.
+- **Package Manager:** pnpm ONLY (`packageManager: pnpm@12.x`). Never `npm` or `yarn` for installs or workspace scripts.
 - **PHP Core Distribution:** `packages/core` is NOT on Packagist. Themes get it vendored — CLI templates bundle a snapshot at `packages/cli/templates/*/vendor/stratawp/core/`, auto-refreshed by `packages/cli/scripts/sync-template-vendor.mjs` on `prepack`. Never hand-edit the snapshot.
 - **npm Publishing:** Trusted publishing via OIDC (`.github/workflows/publish-npm.yml`). No `NPM_TOKEN` secret exists. New packages need a trusted-publisher entry on npmjs.com before their first CI publish.
 - **Accessibility Gate:** CI runs axe-core (Playwright) against the built `examples/basic-theme` on wp-env and fails on any WCAG 2.1 A/AA violation.
