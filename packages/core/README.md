@@ -154,6 +154,26 @@ With no repository it does nothing. Each release needs:
 
 Before WordPress installs the update (`upgrader_pre_download`), the component downloads the zip and the checksum through the WordPress HTTP API and refuses the update with a `WP_Error` if they do not match, or if the release has no checksum asset. A release without a zip asset falls back to GitHub's source zipball, which has no checksum and is therefore refused. For a private repository, define `STRATAWP_GITHUB_TOKEN`; it is only sent to `api.github.com`, never to the storage host a download redirects to. Release data is cached for 6 hours in the `stratawp_github_release` transient.
 
+### ImageSizes Component
+
+In the default list. Tunes the `sizes` attribute of content images and post thumbnails, and serves the AVIF and WebP copies that the Vite plugin's image step writes next to each `src/images` file in `dist/images` (`hero.jpg` gets `hero.avif` and `hero.webp`).
+
+**`strata_picture()` template tag.** Prints a built theme image, with a path relative to `dist/`:
+
+```php
+<?php strata_picture( 'images/hero.jpg', array( 'alt' => __( 'Our team', 'my-theme' ), 'sizes' => '100vw' ) ); ?>
+```
+
+It prints `<picture>` with an `image/avif` and an `image/webp` `<source>` for each sibling that exists, then the original as the `<img>`. With no siblings it prints the `<img>` alone, and with no built file it prints nothing. `alt` is the alternative text, and every other argument (`sizes`, `class`, `loading`, `decoding` and so on) becomes an `<img>` attribute. When neither `width` nor `height` is given, both are read from the file. `strata_get_picture()` returns the markup instead of printing it. The functions are defined when the component initializes.
+
+**Image blocks.** On output (`render_block`), a `core/image` block whose `<img>` points at the theme's (or parent theme's) `dist/images/` is wrapped in `<picture>` with the same sources, when at least one sibling exists. The saved block markup is not changed, so the editor never flags the block as invalid. To use it in a pattern, keep the image in `src/images` and point the block at the build:
+
+```php
+<figure class="wp-block-image"><img src="<?php echo esc_url( get_theme_file_uri( 'dist/images/hero.jpg' ) ); ?>" alt=""/></figure>
+```
+
+Images elsewhere (the media library, `assets/`, other sites) are left alone.
+
 ### Performance Component
 
 Implements performance optimizations:

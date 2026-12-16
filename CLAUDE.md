@@ -106,7 +106,7 @@ StrataWP uses a component-based architecture inspired by a prior-art WordPress s
    - **Performance**: Resource hints (filter-driven), async/defer scripts, WP bloat removal
    - **Accessibility**: Skip link focus fix, aria-current on nav items, screen-reader styles
    - **ConditionalStyles**: Non-render-blocking conditional CSS via preload/onload swap
-   - **ImageSizes**: Responsive image `sizes` tuning for better LCP/CLS
+   - **ImageSizes**: Responsive image `sizes` tuning for better LCP/CLS, plus the `strata_picture()` template tag and `<picture>` output for `core/image` blocks pointing at the theme's `dist/images/`, which serve the AVIF/WebP siblings the Vite image step builds from `src/images`
    - **Updates**: GitHub-based theme update notifications in WordPress dashboard
 
 4. **Theme initialization** (in `functions.php`):

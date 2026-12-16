@@ -10,7 +10,10 @@ namespace StrataWP\Components;
 use StrataWP\ComponentInterface;
 
 /**
- * Responsive image `sizes` tuning for better LCP/CLS.
+ * Responsive image `sizes` tuning for better LCP/CLS, and the AVIF/WebP
+ * siblings the build writes next to theme images in `dist/images`: the
+ * `strata_picture()` template tag, and `<picture>` output for `core/image`
+ * blocks that show a theme image.
  */
 class ImageSizes implements ComponentInterface {
 
@@ -27,6 +30,9 @@ class ImageSizes implements ComponentInterface {
 	public function initialize(): void {
 		add_filter( 'wp_calculate_image_sizes', array( $this, 'filter_content_image_sizes_attr' ), 10, 2 );
 		add_filter( 'wp_get_attachment_image_attributes', array( $this, 'filter_post_thumbnail_sizes_attr' ) );
+		add_filter( 'render_block', array( $this, 'filter_image_block' ), 10, 2 );
+
+		require_once dirname( __DIR__ ) . '/picture.php';
 	}
 
 	/**
@@ -123,6 +129,105 @@ class ImageSizes implements ComponentInterface {
 		);
 
 		return '' === $sources ? $image : '<picture>' . $sources . $image . '</picture>';
+	}
+
+	/**
+	 * Render a built theme image (under `dist/`) for the `strata_picture()`
+	 * template tag.
+	 *
+	 * @param string               $path Path relative to the theme's `dist/` directory, e.g. `images/hero.jpg`.
+	 * @param array<string, mixed> $args `alt`, plus any `<img>` attributes such as `sizes`, `class` or
+	 *                                   `loading`. `width` and `height` are read from the file when
+	 *                                   neither is given.
+	 * @return string Markup, or an empty string when the path is unsafe or the built file is missing.
+	 */
+	public function picture_markup( string $path, array $args = array() ): string {
+		$relative_path = 'dist/' . ltrim( $path, '/' );
+		$alt           = isset( $args['alt'] ) && is_scalar( $args['alt'] ) ? (string) $args['alt'] : '';
+		unset( $args['alt'] );
+
+		if ( ! isset( $args['width'] ) && ! isset( $args['height'] ) && $this->is_safe_path( $relative_path ) ) {
+			$file = get_theme_file_path( $relative_path );
+			$size = file_exists( $file ) ? wp_getimagesize( $file ) : false;
+
+			if ( is_array( $size ) && $size[0] > 0 && $size[1] > 0 ) {
+				$args['width']  = $size[0];
+				$args['height'] = $size[1];
+			}
+		}
+
+		$attributes = array();
+		foreach ( $args as $name => $value ) {
+			if ( is_scalar( $value ) && ! is_bool( $value ) ) {
+				$attributes[ (string) $name ] = (string) $value;
+			}
+		}
+
+		return $this->render_picture( $relative_path, $alt, $attributes );
+	}
+
+	/**
+	 * Wrap a `core/image` block's theme image in `<picture>` with its
+	 * AVIF/WebP siblings.
+	 *
+	 * Only images whose `src` is in the theme's (or parent theme's)
+	 * `dist/images/` and that have a sibling on disk are changed, on output
+	 * only: the saved block markup stays as it is, so the editor never sees
+	 * a difference.
+	 *
+	 * @param string               $block_content Rendered block markup.
+	 * @param array<string, mixed> $block         Parsed block.
+	 * @return string
+	 */
+	public function filter_image_block( string $block_content, array $block ): string {
+		if ( 'core/image' !== ( $block['blockName'] ?? null ) || false !== stripos( $block_content, '<picture' ) ) {
+			return $block_content;
+		}
+
+		if ( 1 !== preg_match( '/<img\b[^>]*>/i', $block_content, $image, PREG_OFFSET_CAPTURE )
+			|| 1 !== preg_match( '/\ssrc\s*=\s*(["\'])(.*?)\1/is', $image[0][0], $src )
+		) {
+			return $block_content;
+		}
+
+		$relative_path = $this->theme_image_path( html_entity_decode( $src[2], ENT_QUOTES ) );
+		$sources       = null === $relative_path ? array() : $this->get_picture_sources( $relative_path );
+
+		if ( empty( $sources ) ) {
+			return $block_content;
+		}
+
+		$picture = '<picture>';
+		foreach ( $sources as $source ) {
+			$picture .= sprintf( '<source type="%s" srcset="%s">', esc_attr( $source['type'] ), esc_url( $source['srcset'] ) );
+		}
+		$picture .= $image[0][0] . '</picture>';
+
+		return substr_replace( $block_content, $picture, $image[0][1], strlen( $image[0][0] ) );
+	}
+
+	/**
+	 * The theme-relative path of an image URL in the theme's `dist/images/`.
+	 *
+	 * @param string $url Image URL.
+	 * @return string|null Path such as `dist/images/hero.jpg`, or null for any other URL.
+	 */
+	private function theme_image_path( string $url ): ?string {
+		$url = (string) preg_replace( '/[?#].*$/s', '', $url );
+		$url = (string) preg_replace( '#^https?:#i', '', $url );
+
+		$bases = array_unique( array( get_stylesheet_directory_uri(), get_template_directory_uri() ) );
+		foreach ( $bases as $base ) {
+			$prefix = (string) preg_replace( '#^https?:#i', '', untrailingslashit( $base ) ) . '/dist/images/';
+
+			if ( 0 === strpos( $url, $prefix ) && strlen( $url ) > strlen( $prefix ) ) {
+				$relative_path = 'dist/images/' . rawurldecode( substr( $url, strlen( $prefix ) ) );
+
+				return $this->is_safe_path( $relative_path ) ? $relative_path : null;
+			}
+		}
+
+		return null;
 	}
 
 	/**

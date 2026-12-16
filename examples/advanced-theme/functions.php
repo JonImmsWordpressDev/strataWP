@@ -39,6 +39,7 @@ use StrataWP\Components\Blocks;
 use StrataWP\Components\BlockStyles;
 use StrataWP\Components\Performance;
 use StrataWP\Components\Fonts;
+use StrataWP\Components\ImageSizes;
 use StrataAdvanced\Components\AdvancedLayouts;
 use StrataAdvanced\Components\MetaBoxes;
 
@@ -55,6 +56,8 @@ function strata_advanced_init(): void {
 			new BlockStyles(),
 			new Performance(),
 			new Fonts(),
+			// Serves the AVIF/WebP builds of the pattern images (src/images).
+			new ImageSizes(),
 			new AdvancedLayouts(),
 			new MetaBoxes(),
 		)
