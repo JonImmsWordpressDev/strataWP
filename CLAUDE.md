@@ -642,12 +642,14 @@ stratawp rollback:mark-stable 1
 
 ## Working with the Core Package
 
-The PHP core (`packages/core/`) is NOT on Packagist — themes get it vendored:
+The PHP core (`packages/core/`) is the Composer package `stratawp/core`. `.github/workflows/release-core.yml` publishes it on every `v*` tag to the read-only mirror `github.com/JonImmsWordpressDev/stratawp-core`. It is not on Packagist yet (registering the mirror needs Jon's account), so Composer finds it through a `vcs` repository entry for the mirror.
 
-- **CLI templates** bundle a snapshot at `templates/*/vendor/stratawp/core/`, refreshed automatically by `packages/cli/scripts/sync-template-vendor.mjs` on `prepack`, so every published CLI tarball carries current core. Inside the monorepo, templates resolve core via a Composer path repository (`../../packages/core`).
-- **Derived production themes** (outside this repo) vendor core at `vendor/stratawp/core/src/` and update by copying `packages/core/src/` over it.
+- **Scaffolded themes** require it: `customizeTheme` writes `"stratawp/core": "^2.5"` into `composer.json` plus the mirror's `vcs` repository (`packages/cli/src/utils/core-package.ts`; set `CORE_ON_PACKAGIST` to `true` once Packagist serves the package, and the entry is no longer added). `composer install` and `composer update stratawp/core` replace the vendored copy with a release.
+- **The vendored copy stays as the fallback.** CLI templates bundle a snapshot at `templates/*/vendor/stratawp/core/`, refreshed by `packages/cli/scripts/sync-template-vendor.mjs` on `prepack`, so a scaffolded theme boots before (or without) Composer through the Composer-free `packages/core/autoload.php`. `functions.php` loads `vendor/autoload.php` when it exists, then `vendor/stratawp/core/autoload.php` when that exists. Mirror releases up to v2.5.0 have no `autoload.php`, so a theme on one of those loads core only through Composer's autoloader. Inside the monorepo, the examples resolve core through a Composer path repository (`../../packages/core`).
+- **`stratawp bundle`** vendors core for production: it copies `vendor/stratawp/core` (`src/` and the root files, never `vendor/autoload.php`), writes the Composer-free autoloader when the installed core has none (the CLI carries a copy, `CORE_AUTOLOADER_PHP`, which a test keeps byte-identical to `packages/core/autoload.php`), and runs `composer install` first when `composer.json` requires `stratawp/core` but `vendor/` has no core.
+- **Parent and child themes** both register the plain `StrataWP\` PSR-4 prefix, so whichever autoloader is asked first serves a class (usually the child's, which loads first; Composer prepends its loader). Keep both on the same core release. Core is not namespace-prefixed (no php-scoper).
 
-After modifying core, no separate release step is needed for the npm side — the next `@stratawp/cli` publish picks it up via `prepack`. Derived themes must copy the new files manually.
+After modifying core, the next `@stratawp/cli` publish carries it in the vendored copy (via `prepack`), and the next `v*` tag publishes it to the mirror, where `composer update stratawp/core` picks it up.
 
 ## Releases & Publishing
 

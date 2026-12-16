@@ -209,6 +209,16 @@ Edit `theme.json` to customize the color palette:
 - Change pattern slug to use different header/footer styles
 - Insert patterns anywhere through the WordPress editor
 
+## StrataWP core
+
+The theme ships StrataWP core in `vendor/stratawp/core`, so it boots without Composer. `composer.json` also requires the `stratawp/core` package (from the read-only [stratawp-core](https://github.com/JonImmsWordpressDev/stratawp-core) mirror), so `composer install` replaces that copy with a core release, and this updates it:
+
+```bash
+composer update stratawp/core
+```
+
+`stratawp bundle` puts core into the production bundle either way. A child theme of this theme should use the same core release: both register the same `StrataWP\` classes, and PHP loads each class only once.
+
 ## Quality
 
 This theme currently reports **0 errors and 0 warnings** in the StrataWP theme review (`pnpm review`), and that is expected to stay true. It ships a 1200x900 `screenshot.png` (the size WordPress.org expects) and a `readme.txt` whose short description matches `style.css`. The review approximates the WordPress.org theme guidelines; it is not a certification.

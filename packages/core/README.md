@@ -12,9 +12,32 @@ PHP framework for StrataWP WordPress themes.
 
 ## Installation
 
+Every `v*` tag of the StrataWP repo publishes this package, unchanged, to the read-only mirror [JonImmsWordpressDev/stratawp-core](https://github.com/JonImmsWordpressDev/stratawp-core). Composer installs it from there.
+
+### Themes from the StrataWP CLI
+
+`npx create-stratawp` themes already require `stratawp/core` in `composer.json`, and also ship a copy of core in `vendor/stratawp/core`, so they boot before you run Composer. `composer install` swaps that copy for the release `composer.json` asks for; update it with:
+
 ```bash
-composer require stratawp/core
+composer update stratawp/core
 ```
+
+Themes without Composer keep working on the copy in `vendor/stratawp/core` and its Composer-free `autoload.php`. To update one, copy a newer `src/` and `autoload.php` over it (from the mirror, or from a newly scaffolded theme). `stratawp bundle` always puts core, with that autoloader, into the production bundle, and runs `composer install` first when `composer.json` requires `stratawp/core` but `vendor/` has no core yet (a fresh clone).
+
+### Other themes
+
+`stratawp/core` is not on Packagist yet, so add the mirror as a repository before requiring it:
+
+```bash
+composer config repositories.stratawp-core vcs https://github.com/JonImmsWordpressDev/stratawp-core
+composer require stratawp/core:^2.5
+```
+
+Then load Composer's autoloader from `functions.php` (`require_once __DIR__ . '/vendor/autoload.php';`). Releases up to v2.5.0 have no `autoload.php`, so a theme on one of those loads core only through Composer's autoloader.
+
+### Parent and child themes
+
+Core's classes live in the plain `StrataWP\` namespace, and PHP loads each class only once. When a parent and a child theme both carry core, both register an autoloader for the same `StrataWP\` prefix, and whichever is asked first serves the class. WordPress loads the child's `functions.php` before the parent's, so the child's copy usually wins; Composer prepends its autoloader, so a parent on Composer can serve the classes the child had not loaded yet, and the two themes can run on a mix of two core versions. Keep both themes on the same core release (the same `stratawp/core` constraint, or the same vendored copy): a theme that needs a newer core than the other carries can fail with missing classes or methods. Core is not namespace-prefixed per theme.
 
 ## Usage
 
@@ -24,9 +47,14 @@ composer require stratawp/core
 <?php
 // functions.php
 
-// Composer-free: themes from the StrataWP CLI ship core in vendor/stratawp/core.
-// With core installed through Composer, require vendor/autoload.php instead.
-require_once __DIR__ . '/vendor/stratawp/core/autoload.php';
+// With core installed through Composer.
+if ( is_readable( __DIR__ . '/vendor/autoload.php' ) ) {
+    require_once __DIR__ . '/vendor/autoload.php';
+}
+// Composer-free: the copy of core in vendor/stratawp/core.
+if ( is_readable( __DIR__ . '/vendor/stratawp/core/autoload.php' ) ) {
+    require_once __DIR__ . '/vendor/stratawp/core/autoload.php';
+}
 
 use StrataWP\Theme;
 
