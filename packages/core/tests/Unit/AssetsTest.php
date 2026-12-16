@@ -20,7 +20,11 @@ final class FakeManifestAssets extends Assets {
 }
 
 final class AssetsTest extends TestCase {
-    protected function setUp(): void { parent::setUp(); Monkey\setUp(); }
+    protected function setUp(): void {
+        parent::setUp();
+        Monkey\setUp();
+        Functions\when('wp_get_environment_type')->justReturn('production');
+    }
     protected function tearDown(): void { Monkey\tearDown(); parent::tearDown(); }
 
     public function test_editor_canvas_styles_registered_from_js_entry_css_array(): void {
@@ -289,5 +293,83 @@ final class AssetsTest extends TestCase {
 
         $assets->enqueue_assets();
         $this->addToAssertionCount(1);
+    }
+
+    /**
+     * A theme directory whose dist/hot holds $hot (no file when null).
+     */
+    private function themeWithHotFile(?string $hot): string {
+        $dir = sys_get_temp_dir() . '/stratawp-hot-' . uniqid();
+        mkdir($dir . '/dist', 0777, true);
+        if (null !== $hot) {
+            file_put_contents($dir . '/dist/hot', $hot);
+        }
+        Functions\when('get_template_directory')->justReturn($dir);
+        Functions\when('get_template_directory_uri')->justReturn('https://example.test/t');
+        Functions\when('wp_style_add_data')->justReturn(true);
+        return $dir;
+    }
+
+    private function builtMainManifest(): FakeManifestAssets {
+        $assets = new FakeManifestAssets();
+        $assets->fakeManifest = array(
+            'src/js/main.ts'   => array('file' => 'js/main.ABC.js', 'css' => array('css/main.DEF.css')),
+            'src/css/main.css' => array('file' => 'css/styles.GHI.css'),
+        );
+        return $assets;
+    }
+
+    public function test_dev_server_from_hot_file_replaces_built_entries_in_local(): void {
+        $this->themeWithHotFile("http://localhost:3000/\n");
+        Functions\when('wp_get_environment_type')->justReturn('local');
+        $assets = $this->builtMainManifest();
+
+        Functions\expect('wp_enqueue_script_module')->once()
+            ->with('stratawp-vite-client', 'http://localhost:3000/@vite/client', array(), null);
+        Functions\expect('wp_enqueue_script_module')->once()
+            ->with('stratawp-main', 'http://localhost:3000/src/js/main.ts', array(array('id' => 'stratawp-vite-client')), null);
+        // No built entry script, entry CSS (stratawp-main-0) or CSS entry (stratawp-styles).
+        Functions\expect('wp_enqueue_style')->never();
+        Functions\expect('wp_enqueue_script')->never();
+        Functions\expect('wp_register_script_module')->never();
+
+        $assets->enqueue_assets();
+        $this->assertSame('http://localhost:3000', $assets->dev_server_url());
+    }
+
+    public function test_hot_file_ignored_outside_local_environment(): void {
+        $this->themeWithHotFile('http://localhost:3000');
+        Functions\when('wp_get_environment_type')->justReturn('production');
+        $assets = $this->builtMainManifest();
+
+        Functions\expect('wp_enqueue_script_module')->once()
+            ->with('stratawp-main', \Mockery::pattern('#/dist/js/main\.ABC\.js$#'), array(), '1.0.0');
+        Functions\expect('wp_enqueue_style')->twice();
+        Functions\when('wp_enqueue_script')->justReturn(null);
+        Functions\when('wp_script_add_data')->justReturn(true);
+
+        $assets->enqueue_assets();
+        $this->assertNull($assets->dev_server_url());
+    }
+
+    public function test_no_hot_file_means_built_assets_in_local(): void {
+        $this->themeWithHotFile(null);
+        Functions\when('wp_get_environment_type')->justReturn('local');
+
+        $this->assertNull($this->builtMainManifest()->dev_server_url());
+    }
+
+    public function test_hot_file_without_an_http_url_is_ignored(): void {
+        $this->themeWithHotFile("javascript:alert(1)\n");
+        Functions\when('wp_get_environment_type')->justReturn('local');
+
+        $this->assertNull($this->builtMainManifest()->dev_server_url());
+    }
+
+    public function test_hot_file_keeps_a_docker_host_url(): void {
+        $this->themeWithHotFile('https://theme.test:5173');
+        Functions\when('wp_get_environment_type')->justReturn('local');
+
+        $this->assertSame('https://theme.test:5173', $this->builtMainManifest()->dev_server_url());
     }
 }

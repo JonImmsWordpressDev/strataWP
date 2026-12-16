@@ -476,7 +476,7 @@ Themes follow WordPress Block Theme conventions:
 ### WordPress Integration
 
 - **Vite dev server**: Runs on `localhost:3000` by default
-- **HMR connection**: WordPress automatically connects when `SCRIPT_DEBUG` is true or dev server is running
+- **HMR connection**: while `pnpm dev` runs, the Vite plugin writes the dev-server URL to `dist/hot` (deleted when it stops). Core `Assets` reads it when `WP_ENVIRONMENT_TYPE` is `local` and loads the Vite client and `src/js/main.ts` from the dev server instead of the built entries; no HTTP request is made. The `devServer.url` plugin option sets the URL for Docker setups, and `vite.config.ts` binds the server to `localhost`
 - **Manifest loading**: `functions.php` loads assets from manifest in production
 - **CORS**: Vite server configured with CORS headers for WordPress
 

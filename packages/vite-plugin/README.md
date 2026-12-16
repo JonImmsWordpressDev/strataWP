@@ -67,6 +67,19 @@ export default defineConfig({
 }
 ```
 
+#### Dev Server Options
+
+```typescript
+{
+  devServer: {
+    url: 'http://localhost:3000',          // URL the browser loads dev assets from
+    hotFile: 'dist/hot',                   // Path from the Vite root (core reads dist/hot)
+  }
+}
+```
+
+Both are optional. `url` defaults to Vite's `server.origin`, then `localhost` and the port the server listens on. Set it when the browser reaches Vite at a different address than Vite reports, for example under Docker.
+
 #### Design Token Options
 
 Off by default. When enabled, the build reads `theme.json` and writes `tokens.json` and `tokens.css` to the build output, so a decoupled (headless) frontend can use the theme's palette, gradients, font families, font sizes, spacing sizes and layout widths without copying them by hand.
@@ -129,6 +142,12 @@ When you modify PHP template files:
 2. Sends reload signal to browser
 3. Page refreshes automatically
 4. Preserves development state where possible
+
+### Dev Server Detection
+
+While `vite` serves, the plugin writes the dev-server URL to `dist/hot` and deletes it when the server stops. StrataWP core's `Assets` component reads that file, only when `WP_ENVIRONMENT_TYPE` is `local`, and then loads the Vite client and `src/js/main.ts` from the dev server instead of the built entries and their CSS. WordPress makes no HTTP request to find the dev server, so pages do not wait when it is not running, and it works when PHP runs in a container that cannot reach the host's `localhost`.
+
+The scaffolded `vite.config.ts` binds the dev server to `localhost`. To reach it from another device or a container, set `server.host: '0.0.0.0'` or run `pnpm dev --host`.
 
 ### Asset Manifest
 
