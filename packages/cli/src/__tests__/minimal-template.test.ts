@@ -113,10 +113,13 @@ describe('pnpm-workspace.yaml for scaffolded themes', () => {
   it('approves the build scripts pnpm 10+ would otherwise skip or fail on', () => {
     const yaml = buildPnpmWorkspaceYaml()
     expect(yaml).toContain("packages:\n  - '.'\n")
-    for (const dep of ["'@parcel/watcher'", 'esbuild', 'sharp']) {
+    for (const dep of ["'@parcel/watcher'", 'better-sqlite3', 'esbuild', 'sharp']) {
       expect(yaml).toContain(`  ${dep}: true\n`)
       expect(yaml).toContain(`  - ${dep}\n`)
     }
+    // Denied, not just left out: pnpm 11+ fails on any build it has no answer for.
+    expect(yaml).toContain('  cpu-features: false\n')
+    expect(yaml).toContain('  ssh2: false\n')
   })
 
   it.each(['basic-theme', 'advanced-theme', 'store-theme'])(

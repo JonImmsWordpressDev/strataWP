@@ -126,21 +126,27 @@ export function buildMinimalPageTemplate(): string {
 /**
  * pnpm-workspace.yaml for every scaffolded theme. pnpm 10 and later skip
  * dependency build scripts that are not approved, and pnpm 11 and later fail
- * the install over them, so the theme approves the ones its toolchain needs:
- * `allowBuilds` for pnpm 11+, `onlyBuiltDependencies` for pnpm 10. pnpm 9 and
+ * the install over them, so the theme approves the ones its toolchain and
+ * `@stratawp/cli` need and denies the optional ones: `allowBuilds` for
+ * pnpm 11+, `onlyBuiltDependencies` for pnpm 10. pnpm 9 and
  * 10 need `packages` in the file. The bundled templates ship the same file.
  */
 export function buildPnpmWorkspaceYaml(): string {
   return `# pnpm settings for this theme (it is not a monorepo).
 packages:
   - '.'
-# Dependencies allowed to run their install scripts.
+# Install scripts pnpm may run. better-sqlite3 comes with @stratawp/cli;
+# ssh2 and cpu-features are optional native add-ons ssh2 does without.
 allowBuilds:
   '@parcel/watcher': true
+  better-sqlite3: true
+  cpu-features: false
   esbuild: true
   sharp: true
+  ssh2: false
 onlyBuiltDependencies:
   - '@parcel/watcher'
+  - better-sqlite3
   - esbuild
   - sharp
 `

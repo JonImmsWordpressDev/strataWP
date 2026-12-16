@@ -1,12 +1,17 @@
 # pnpm settings for this theme (it is not a monorepo).
 packages:
   - '.'
-# Dependencies allowed to run their install scripts.
+# Install scripts pnpm may run. better-sqlite3 comes with @stratawp/cli;
+# ssh2 and cpu-features are optional native add-ons ssh2 does without.
 allowBuilds:
   '@parcel/watcher': true
+  better-sqlite3: true
+  cpu-features: false
   esbuild: true
   sharp: true
+  ssh2: false
 onlyBuiltDependencies:
   - '@parcel/watcher'
+  - better-sqlite3
   - esbuild
   - sharp
