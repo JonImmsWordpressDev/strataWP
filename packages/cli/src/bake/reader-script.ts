@@ -1,6 +1,7 @@
 /**
  * The PHP that `wp eval` runs on a site. It only reads: get_posts, get_block_template,
- * the post terms and a few site facts. Nothing is created, updated or deleted.
+ * the post terms, the posts that use synced patterns (a content search) and a few site facts.
+ * Nothing is created, updated or deleted.
  *
  * `__THEME__` (a JSON string literal, after the slug check), `__START__` and `__END__` (PHP
  * expressions that build the markers from two string parts, so the literal never appears in the
@@ -204,6 +205,59 @@ foreach ( get_posts(
 	);
 }
 
+// Every post that uses a synced pattern through a core/block ref, nested blocks included, by
+// pattern ID. Trashed posts, auto-drafts and revisions do not count. A clear of the pattern
+// waits until its only uses are this theme's templates and parts that clear with it.
+// The posts whose content holds a block comment of core/block, by ID, of every type but revisions
+// and every status but trash, auto-draft and inherit. A content search, then parse_blocks decides.
+$block_users = static function () {
+	$found = array();
+	foreach ( array( 'wp:block', 'wp:core/block' ) as $needle ) {
+		foreach ( get_posts(
+			array(
+				'post_type'        => array_values( array_diff( get_post_types(), array( 'revision' ) ) ),
+				'post_status'      => array_values( array_diff( get_post_stati(), array( 'trash', 'auto-draft', 'inherit' ) ) ),
+				's'                => $needle,
+				'sentence'         => true,
+				'search_columns'   => array( 'post_content' ),
+				'numberposts'      => -1,
+				'orderby'          => 'ID',
+				'order'            => 'ASC',
+				'suppress_filters' => true,
+			)
+		) as $post ) {
+			$found[ (int) $post->ID ] = $post;
+		}
+	}
+	ksort( $found );
+	return array_values( $found );
+};
+$collect_refs = static function ( $blocks, &$refs ) use ( &$collect_refs ) {
+	foreach ( $blocks as $block ) {
+		$attrs = isset( $block['attrs'] ) && is_array( $block['attrs'] ) ? $block['attrs'] : array();
+		if ( 'core/block' === ( $block['blockName'] ?? '' ) && isset( $attrs['ref'] ) && is_numeric( $attrs['ref'] ) ) {
+			$refs[ (int) $attrs['ref'] ] = true;
+		}
+		if ( ! empty( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) {
+			$collect_refs( $block['innerBlocks'], $refs );
+		}
+	}
+};
+$pattern_uses = array();
+foreach ( $block_users() as $row ) {
+	$refs = array();
+	$collect_refs( parse_blocks( (string) $row->post_content ), $refs );
+	$own  = in_array( $row->post_type, array( 'wp_template', 'wp_template_part' ), true ) && $has_theme( $row, $stratawp_theme );
+	foreach ( array_keys( $refs ) as $ref ) {
+		$pattern_uses[ $ref ][] = array(
+			'id'       => (int) $row->ID,
+			'type'     => (string) $row->post_type,
+			'slug'     => (string) $row->post_name,
+			'ownTheme' => $own,
+		);
+	}
+}
+
 $synced = array();
 foreach ( get_posts(
 	array(
@@ -218,9 +272,19 @@ foreach ( get_posts(
 	if ( 'unsynced' === get_post_meta( $post->ID, 'wp_pattern_sync_status', true ) ) {
 		continue;
 	}
+	$uses = array();
+	foreach ( $pattern_uses[ (int) $post->ID ] ?? array() as $use ) {
+		if ( (int) $post->ID !== $use['id'] ) {
+			$uses[] = $use;
+		}
+	}
 	$synced[] = array(
-		'id'    => (int) $post->ID,
-		'title' => $post->post_title,
+		'id'          => (int) $post->ID,
+		'slug'        => $post->post_name,
+		'title'       => $post->post_title,
+		'content'     => $post->post_content,
+		'modifiedGmt' => $iso( $post->post_modified_gmt ),
+		'usedBy'      => $uses,
 	);
 }
 

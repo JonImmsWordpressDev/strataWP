@@ -35,6 +35,7 @@ const plan = (...items: PlanItem[]): BakePlan => ({
   site: {} as BakePlan['site'],
   items,
   notBaked: [],
+  patterns: [],
   otherThemes: [],
   openMenus: [],
   openFlags: [],

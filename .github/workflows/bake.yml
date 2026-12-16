@@ -243,6 +243,16 @@ jobs:
           cp examples/basic-theme/.stratawp-bake.json manifest-clear1.json
           node e2e/bake/assert-clear.mjs clear1 edited=posts-edited.raw after=posts-clear1.raw log=clear1.log trash=trash1.txt manifestBefore=manifest-baked.json manifestAfter=manifest-clear1.json
 
+      - name: Render the baked landing template with its synced pattern cleared
+        run: |
+          set -euo pipefail
+          # The wp_block is in the trash now: the landing file's wp:pattern block must still render
+          # the pattern's text, from the theme's patterns/ file.
+          text=$(node -e 'console.log(require("./e2e/bake/seed-content.json").pattern.content.replace(/<[^>]+>/g, ""))')
+          pnpm exec wp-env run cli wp eval 'echo do_blocks( (string) file_get_contents( get_theme_file_path( "templates/landing.html" ) ) );' > landing-render.html
+          cat landing-render.html
+          grep -F -- "$text" landing-render.html
+
       - name: Restore a trashed template with the printed command
         run: |
           set -euo pipefail

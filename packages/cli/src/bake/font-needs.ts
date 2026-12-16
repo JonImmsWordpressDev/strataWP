@@ -103,7 +103,7 @@ export async function existingThemeFontSources(
   return found
 }
 
-/** The database content of a template or part, keyed by its theme file, or null when unknown. */
+/** The database content of a template, part or pattern, keyed by its theme file, or null when unknown. */
 function bakedContent(item: PlanItem, snapshot: SiteSnapshot): [string, string] | null {
   if (item.kind === 'styles') return null
   let relPath: string
@@ -111,6 +111,10 @@ function bakedContent(item: PlanItem, snapshot: SiteSnapshot): [string, string] 
     relPath = themeFilePath(item.kind, item.slug ?? '')
   } catch {
     return null
+  }
+  if (item.kind === 'pattern') {
+    const pattern = snapshot.syncedPatterns.find((p) => p.slug === item.slug)
+    return pattern ? [relPath, pattern.content] : null
   }
   const type = item.kind === 'template' ? 'wp_template' : 'wp_template_part'
   const site = snapshot.templates.find((t) => t.slug === item.slug && t.type === type)

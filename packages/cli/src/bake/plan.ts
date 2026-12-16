@@ -15,13 +15,14 @@ import { scanReferences, scanStyleReferences } from './references'
 import type { Reference } from './references'
 import type { SiteItem, SiteSnapshot } from './reader'
 import { isPlainObject, stylesDbHash, stylesFileHash, stylesInStep, userStyles } from './styles'
-import type { Classification, ItemKind } from './types'
+import type { Classification, FileKind, ItemKind } from './types'
+import { hasPhpTag, patternNamespace, readPatternFile, themePatternSlugs } from './patterns'
 
 export interface PlanItem {
   key: string
   kind: ItemKind
   slug: string | null
-  file: string // 'templates/x.html' | 'parts/x.html' | 'theme.json'
+  file: string // 'templates/x.html' | 'parts/x.html' | 'patterns/x.php' | 'theme.json'
   classification: Classification
   dbModifiedGmt: string
   fileCommittedAt: string | null
@@ -37,7 +38,13 @@ export interface BakePlan {
   theme: string
   site: SiteSnapshot['site']
   items: PlanItem[]
-  notBaked: Array<{ kind: 'synced-pattern'; title: string }>
+  /** Synced patterns bake will not write, with the reason. */
+  notBaked: Array<{ kind: 'synced-pattern'; title: string; reason: string }>
+  /**
+   * Every synced pattern bake can write, whatever `only` selected: its wp_block ID, plan key and
+   * namespaced pattern slug, and its status. Baked `wp:block` refs to it become `wp:pattern`.
+   */
+  patterns: Array<{ id: number; key: string; slug: string; status: Classification['status'] }>
   otherThemes: SiteSnapshot['otherThemes']
   openMenus: Array<{ id: number; title: string; inlinedInto: string[] }> // manifest menus whose hash changed
   /** References still site-specific in a baked file whose manifest entry has open flags; `line` is the file's. */
@@ -50,8 +57,8 @@ export interface BakePlan {
   styleVariation: string | null
 }
 
-/** The plural spellings match the `--only=templates,parts,styles` flag. */
-export type OnlyKind = ItemKind | 'templates' | 'parts'
+/** The plural spellings match the `--only=templates,parts,patterns,styles` flag. */
+export type OnlyKind = ItemKind | 'templates' | 'parts' | 'patterns'
 
 export interface BuildPlanInput {
   environment: string
@@ -66,7 +73,14 @@ export interface BuildPlanInput {
 
 function wanted(only: OnlyKind[] | undefined, kind: ItemKind): boolean {
   if (!only || only.length === 0) return true
-  const plural = kind === 'template' ? 'templates' : kind === 'part' ? 'parts' : 'styles'
+  const plural =
+    kind === 'template'
+      ? 'templates'
+      : kind === 'part'
+        ? 'parts'
+        : kind === 'pattern'
+          ? 'patterns'
+          : 'styles'
   return only.includes(kind) || only.includes(plural as OnlyKind)
 }
 
@@ -98,7 +112,7 @@ export function carriesMenuRef(item: PlanItem, id: number): boolean {
 }
 
 /** The theme file for a key's slug, or null when the slug is not a plain one (manifest keys are untrusted). */
-function safeThemeFile(kind: 'template' | 'part', slug: string): string | null {
+function safeThemeFile(kind: FileKind, slug: string): string | null {
   try {
     return themeFilePath(kind, slug)
   } catch {
@@ -181,6 +195,65 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
     )
   }
 
+  // Synced patterns. Every one bake can write is classified, so baked refs to it can be rewritten
+  // even when `only` leaves pattern items out; only the wanted ones become plan items.
+  const notBaked: BakePlan['notBaked'] = []
+  const patterns: BakePlan['patterns'] = []
+  const namespace = await patternNamespace(themeDir, snapshot.theme)
+  const registered = await themePatternSlugs(themeDir)
+  for (const p of snapshot.syncedPatterns) {
+    const refuse = (reason: string) =>
+      notBaked.push({ kind: 'synced-pattern', title: p.title, reason })
+    const file = safeThemeFile('pattern', p.slug)
+    if (!file) {
+      refuse(`its slug "${p.slug}" is not a plain slug`)
+      continue
+    }
+    const slug = `${namespace}/${p.slug}`
+    const text = await readFileOrNull(path.join(themeDir, file))
+    const parsed = text === null ? null : readPatternFile(text)
+    if (parsed && parsed.bakedFrom !== p.id) {
+      refuse(`${file} exists and was not baked from this synced pattern (wp_block ${p.id})`)
+      continue
+    }
+    const other = [...registered].find(([rel, s]) => s === slug && rel !== file)
+    if (other) {
+      refuse(`${other[0]} already registers the pattern ${slug}`)
+      continue
+    }
+    if (hasPhpTag(p.content)) {
+      refuse('its content holds "<?", which PHP would run in a pattern file')
+      continue
+    }
+    const key = `pattern:${p.slug}`
+    const fileContent = parsed ? parsed.body : null
+    const committed = fileContent === null ? null : await committedAt(file)
+    const classification = classifyItem({
+      dbContent: p.content,
+      dbModifiedGmt: p.modifiedGmt,
+      fileContent,
+      fileCommittedAt: committed,
+      manifestItem: manifestEnv?.items?.[key],
+    })
+    patterns.push({ id: p.id, key, slug, status: classification.status })
+    if (!wanted(only, 'pattern')) continue
+    addItem(
+      {
+        key,
+        kind: 'pattern',
+        slug: p.slug,
+        file,
+        classification,
+        dbModifiedGmt: p.modifiedGmt,
+        fileCommittedAt: committed,
+        references: scanReferences(p.content, snapshot.site.homeUrl),
+        origin: null,
+        plugin: null,
+      },
+      fileContent !== null
+    )
+  }
+
   if (wanted(only, 'styles') && snapshot.globalStyles) {
     const user = userStyles(snapshot.globalStyles.content)
     if (user) {
@@ -231,9 +304,9 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
   // Open flags of templates and parts come from the manifest, not the snapshot: a cleared database
   // copy leaves the key flagged until the theme file is fixed. A key whose file is gone has none.
   for (const key of flaggedKeys) {
-    const m = /^(template|part):(.+)$/.exec(key)
+    const m = /^(template|part|pattern):(.+)$/.exec(key)
     if (!m) continue
-    const kind = m[1] as 'template' | 'part'
+    const kind = m[1] as FileKind
     if (!wanted(only, kind)) continue
     const file = safeThemeFile(kind, m[2])
     if (!file) continue // a manifest key with an unsafe slug is ignored, never read
@@ -314,16 +387,24 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
   }
   // A file whose key was cleared (no database copy, nothing pending) can no longer be refreshed
   // from the site, so it does not keep the menu open.
-  const siteKeys = new Set(
-    (snapshot.templates as SiteItem[]).map(
+  const siteKeys = new Set([
+    ...(snapshot.templates as SiteItem[]).map(
       (t) => `${t.type === 'wp_template' ? 'template' : 'part'}:${t.slug}`
-    )
-  )
+    ),
+    ...snapshot.syncedPatterns.map((p) => `pattern:${p.slug}`),
+  ])
   const pendingKeys = new Set((manifestEnv?.pendingClear ?? []).map((c) => c.key))
+  const KINDS: Record<string, FileKind> = {
+    templates: 'template',
+    parts: 'part',
+    patterns: 'pattern',
+  }
   const isCleared = (file: string): boolean => {
-    const m = /^(templates|parts)\/(.+)\.html$/.exec(file)
-    if (!m || !safeThemeFile(m[1] === 'templates' ? 'template' : 'part', m[2])) return false
-    const key = `${m[1] === 'templates' ? 'template' : 'part'}:${m[2]}`
+    const m = /^(templates|parts|patterns)\/(.+)\.(html|php)$/.exec(file)
+    if (!m) return false
+    const kind = KINDS[m[1]]
+    if (safeThemeFile(kind, m[2]) !== file) return false
+    const key = `${kind}:${m[2]}`
     return !siteKeys.has(key) && !pendingKeys.has(key)
   }
   const openMenus = editedMenus.filter(
@@ -337,10 +418,8 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
     theme: snapshot.theme,
     site: snapshot.site,
     items,
-    notBaked: snapshot.syncedPatterns.map((p) => ({
-      kind: 'synced-pattern' as const,
-      title: p.title,
-    })),
+    notBaked,
+    patterns,
     otherThemes: snapshot.otherThemes,
     openMenus,
     openFlags,

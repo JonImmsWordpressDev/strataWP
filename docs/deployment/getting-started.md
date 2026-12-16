@@ -516,16 +516,17 @@ parts/sidebar.html      new in the Site Editor                       → bake (s
 - **Suggested, first contact** means bake has no record of this item yet, so it suggests whichever is newer: the Site Editor save or the file's last git commit. Check these before accepting them. An accidental Site Editor save can be newer than a file you simply haven't needed to change, and baking it would replace your design. Answering no skips the item and leaves the database copy in place. To keep your file and still remove the database copy, let bake write the file, restore yours with `git checkout -- <file>`, and run `bake` again: the item becomes "file changed since last bake → clear".
 - After the first bake, the manifest records what each side looked like, so the reasons become "database changed since last bake", "file changed since last bake" or "both changed since last bake".
 - **⚑ flags** are values that tie the baked file to this one site, such as an uploads URL. They are written as they are and listed under "Open flags" until they are gone from the theme.
-- Copies saved for other themes, and synced patterns, are listed and ignored.
+- Copies saved for other themes are listed and ignored.
+- Synced patterns are planned like templates, as `patterns/<slug>.php` (see "Synced patterns" below). One that bake can't write safely is listed as "not baked", with the reason.
 
-`bake:plan` takes `--only templates,parts,styles` to limit the kinds, `--json` for machine-readable output and `--theme <slug>` when the theme folder's name is not the theme slug on the site. It exits 1 only on an error, never because something differs.
+`bake:plan` takes `--only templates,parts,patterns,styles` to limit the kinds, `--json` for machine-readable output and `--theme <slug>` when the theme folder's name is not the theme slug on the site. It exits 1 only on an error, never because something differs.
 
 ### Baking into the theme files
 
-`stratawp bake <environment>` pulls Site Editor edits of templates, template parts and Global Styles into the theme's `templates/`, `parts/` and `theme.json`, together with the fonts they use. It reads the site and never writes to it. For each item it asks whether to bake the database copy into the file, clear the database copy, or skip it; baked files are made portable (menus inlined, site URLs and the `theme` attribute rewritten) and new files are registered in `theme.json`. A `.stratawp-bake.json` manifest records what was baked, so a second run finds everything in step and writes nothing. Database copies that were baked or cleared are only queued in the manifest; they are removed from the site by `bake:clear` or by `deploy` (see below), not by `bake`.
+`stratawp bake <environment>` pulls Site Editor edits of templates, template parts, synced patterns and Global Styles into the theme's `templates/`, `parts/`, `patterns/` and `theme.json`, together with the fonts they use. It reads the site and never writes to it. For each item it asks whether to bake the database copy into the file, clear the database copy, or skip it; baked files are made portable (menus inlined, site URLs and the `theme` attribute rewritten) and new files are registered in `theme.json`. A `.stratawp-bake.json` manifest records what was baked, so a second run finds everything in step and writes nothing. Database copies that were baked or cleared are only queued in the manifest; they are removed from the site by `bake:clear` or by `deploy` (see below), not by `bake`.
 
 ```bash
-stratawp bake local [--only templates,parts,styles] [--dry-run] [--yes-to-safe] [--accept-suggested] [--force] [--theme slug]
+stratawp bake local [--only templates,parts,patterns,styles] [--dry-run] [--yes-to-safe] [--accept-suggested] [--force] [--theme slug]
 ```
 
 - `--dry-run` prints what would be written, registered and queued, and writes nothing.
@@ -535,13 +536,38 @@ stratawp bake local [--only templates,parts,styles] [--dry-run] [--yes-to-safe] 
 - A theme without `theme.json` still gets the baked file, but bake never creates `theme.json`; it prints the `templateParts` or `customTemplates` entry to add by hand.
 - `--force` writes even when a target file has uncommitted git changes. Without it, bake refuses and lists the files.
 - Global Styles are baked into `theme.json`, which must already exist with `"version": 3`; bake never creates it, and without it the styles item is refused with the reason. Only the `settings` and `styles` values are rewritten; the rest of the file, its indentation and its line endings stay as they are.
-- Fonts are baked with whatever uses them, so `--only fonts` is rejected: use `--only styles`, `templates` or `parts`. Only local font files are written. Font Library files are copied from the site into `assets/fonts/` and referenced as `file:./assets/fonts/<file>`; hosted fonts are downloaded over https (5 MiB a file, 25 MiB a run, `woff2`, `woff`, `ttf` or `otf` only; the run limit covers site files too). Font sources in `theme.json` never carry a remote URL. A source that already points at a font file in the theme, such as a style variation's `assets/fonts/<name>/` subfolder, is kept as it is.
+- Fonts are baked with whatever uses them, so `--only fonts` is rejected: use `--only styles`, `templates`, `parts` or `patterns`. Only local font files are written. Font Library files are copied from the site into `assets/fonts/` and referenced as `file:./assets/fonts/<file>`; hosted fonts are downloaded over https (5 MiB a file, 25 MiB a run, `woff2`, `woff`, `ttf` or `otf` only; the run limit covers site files too). Font sources in `theme.json` never carry a remote URL. A source that already points at a font file in the theme, such as a style variation's `assets/fonts/<name>/` subfolder, is kept as it is.
 - Other URLs in the Global Styles record, such as a background image or a `url()` or `@import` in custom CSS, are flagged, not rewritten: they go into `theme.json` as they are, and the next `bake:plan` lists them under "Open flags" until they are gone from `theme.json`.
 - A font that cannot be copied (a failed download, a missing file, a file that already exists in the theme with different bytes) is flagged and its family is left out of `theme.json`; the flag says the styles still reference it. The next `bake:plan` lists the font under "Fonts to copy" again until it is copied or no longer used. Flags never change the exit code or stop the bake.
 - Parts of the Global Styles record that `theme.json` cannot hold, such as changes to WordPress default presets, are reported and not baked. Installed fonts that nothing uses are listed and not copied.
 - `--dry-run` fetches no font; it lists each font copy and where it comes from (site file or URL), the `theme.json` top-level keys it would change, the reported items and the unused fonts.
 
 Bake writes all files or none, then runs the theme review and prints findings for the files it wrote.
+
+### Synced patterns
+
+A synced pattern (`wp_block`) is baked into `patterns/<slug>.php`. The file has this header, then the pattern's blocks, made portable like a template:
+
+```php
+<?php
+/**
+ * Title: Call to action
+ * Slug: my-theme/call-to-action
+ * Baked from: wp_block 41
+ */
+?>
+```
+
+- The slug's namespace is the theme's `Text Domain` from `style.css`, or the theme slug if there is none. Theme review expects that namespace.
+- Only the blocks after the header are compared with the Site Editor copy, so a header edit (a new title, say) is not a change.
+- In each template, part and pattern a bake writes, `<!-- wp:block {"ref":41} /-->` becomes `<!-- wp:pattern {"slug":"my-theme/call-to-action"} /-->`. This happens when pattern 41 is baked or kept in the same run, or its file is already in step. A ref that carries pattern overrides is kept and flagged, because a `wp:pattern` block can't carry them.
+- After that swap, editing the pattern in one place no longer updates every template that uses it. The theme file is the one copy. Edit it, and every template showing the pattern picks up the change.
+- Not baked, with the reason:
+  - a slug that is not a plain slug;
+  - a `patterns/<slug>.php` that bake didn't write (no `Baked from: wp_block <id>` header for this pattern);
+  - a slug another file in `patterns/` already registers;
+  - content that holds `<?`, which PHP would run in a pattern file.
+- Unsynced patterns are ordinary inserter patterns and are left alone. Pattern categories are not written.
 
 ### Clearing the database copies
 
@@ -555,9 +581,10 @@ pnpm stratawp deploy production --clear-baked
 - `bake:clear` asks first. Without a terminal it needs `--yes`; otherwise it lists what is waiting and exits 1.
 - `deploy` clears after a successful upload and validation. It asks in a terminal, and `--clear-baked` confirms without asking. `deploy --force` doesn't confirm the clear: it only skips the upload confirmation, so in a terminal the clear still asks. Without a terminal and without `--clear-baked`, deploy clears nothing and reports how many copies are waiting. An FTP environment skips clearing with a note.
 - `--dry-run` lists what would be cleared and changes nothing. On `deploy` it reads the site to build that list, so it can wait for the read timeout if the host is slow or unreachable.
-- Templates and parts are moved to the trash, and Global Styles is reset the way "Reset styles" does. To undo the reset, pick the earlier version in the Site Editor's Styles revisions (the reset is saved as a revision). `--verbose` also prints an equivalent one-line JSON backup of the old Global Styles record; it is never written to a file.
-- To restore a template or part: `wp eval 'wp_untrash_post( <id> ); wp_publish_post( <id> );'` (leaving the trash restores the post's original slug, and WordPress untrashes to draft, so the publish step restores the published status). List trashed ones with `wp post list --post_type=wp_template,wp_template_part --post_status=trash`. If `EMPTY_TRASH_DAYS` is 0 the trash is disabled, so templates and parts are not cleared and are reported as failed.
-- Skipped and left in the queue: items edited on the site since the bake; items whose inlined menu was edited since it was inlined (`bake:plan` keeps listing the menu while the item is queued; run `bake` first: an unchanged file is refreshed, and a file you changed since the bake is a conflict, where database re-inlines the menu and file keeps your links); Global Styles while `theme.json` doesn't hold all of the record yet (a font that failed to copy, a value missing from `theme.json`, or WordPress default presets, which `theme.json` cannot hold); items with no theme file; and templates and parts whose file changed since the bake (compared with the hash `bake` recorded in `.stratawp-bake.json`, ignoring line endings and trailing spaces), because the file may no longer hold the site's edit. Run `bake` again: it lists the item as a file change, and keeping the file records its new hash. Global Styles are checked by what `theme.json` holds instead, so adding to `theme.json` after a styles bake doesn't hold the reset back. An item `.stratawp-bake.json` has no file hash for is cleared as before.
+- Templates, parts and synced patterns are moved to the trash, and Global Styles is reset the way "Reset styles" does. To undo the reset, pick the earlier version in the Site Editor's Styles revisions (the reset is saved as a revision). `--verbose` also prints an equivalent one-line JSON backup of the old Global Styles record; it is never written to a file.
+- To restore a template, part or synced pattern: `wp eval 'wp_untrash_post( <id> ); wp_publish_post( <id> );'` (leaving the trash restores the post's original slug, and WordPress untrashes to draft, so the publish step restores the published status). List trashed ones with `wp post list --post_type=wp_template,wp_template_part,wp_block --post_status=trash`. If you restore a template that used a synced pattern, restore the pattern too: its database copy still refers to the pattern by ID. If `EMPTY_TRASH_DAYS` is 0 the trash is disabled, so templates, parts and patterns are not cleared and are reported as failed.
+- Synced patterns are cleared after the templates and parts that used them. Right before trashing one, the site checks again that nothing outside the trash still uses it. It then drops WordPress's cache of the theme's pattern files, so the new `patterns/` file is registered at once.
+- Skipped and left in the queue: items edited on the site since the bake; items whose inlined menu was edited since it was inlined (`bake:plan` keeps listing the menu while the item is queued; run `bake` first: an unchanged file is refreshed, and a file you changed since the bake is a conflict, where database re-inlines the menu and file keeps your links); Global Styles while `theme.json` doesn't hold all of the record yet (a font that failed to copy, a value missing from `theme.json`, or WordPress default presets, which `theme.json` cannot hold); items with no theme file; synced patterns that anything else on the site still uses, such as a page, or a template that is not cleared in the same run (trashing the pattern would break that use, so the reason names each use: replace the uses, or run `bake` and skip the pattern to keep it); and templates, parts and patterns whose file changed since the bake (compared with the hash `bake` recorded in `.stratawp-bake.json`, ignoring line endings and trailing spaces), because the file may no longer hold the site's edit. Run `bake` again: it lists the item as a file change, and keeping the file records its new hash. Global Styles are checked by what `theme.json` holds instead, so adding to `theme.json` after a styles bake doesn't hold the reset back. An item `.stratawp-bake.json` has no file hash for is cleared as before.
 - After a `deploy` clear that cleared something, the WordPress cache is flushed again (SSH environments, unless `postDeploy.clearCache` is false). After `bake:clear`, flush any page cache yourself.
 - `deploy` uses the theme folder's name as the theme slug (there is no `--theme` on deploy). If none of the queued items are found on the site, nothing is dropped, `bake:clear` exits 1, and the warning suggests checking `--theme` and the environment and lists the keys to remove from `environments.<env>.pendingClear` by hand if they really are gone.
 - If the manifest cannot be written after a clear, the cleared items are still printed with the keys to remove from `pendingClear` by hand.
@@ -581,7 +608,7 @@ Bake reads `ssh` environments over SSH with the site's WP-CLI. An environment ca
 Then use its name like any other environment:
 
 ```bash
-stratawp bake:plan local [--only templates,parts,styles] [--json] [--theme slug]
+stratawp bake:plan local [--only templates,parts,patterns,styles] [--json] [--theme slug]
 ```
 
 ### Show Site Editor drift on pull requests
