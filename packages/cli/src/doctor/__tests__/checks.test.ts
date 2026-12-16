@@ -11,11 +11,13 @@ import {
   checkNode,
   checkPnpm,
   checkStyleHeaders,
+  checkSyncConfig,
   checkThemeJson,
   checkWpCli,
   plaintextSecrets,
   readStyleHeader,
   runDoctor,
+  syncPlaintextSecrets,
 } from '../checks'
 import type { CommandResult, DoctorEnv } from '../checks'
 
@@ -205,6 +207,40 @@ describe('deploy config', () => {
   })
 })
 
+describe('sync config', () => {
+  it('finds literal database passwords and SSH passphrases but not ${VAR} references', () => {
+    expect(
+      syncPlaintextSecrets({
+        environments: {
+          local: { database: { password: '' } },
+          staging: { database: { password: '${STAGING_DB_PASS}' }, ssh: { passphrase: 'pp' } },
+          production: { database: { password: 'hunter2' } },
+        },
+      })
+    ).toEqual(['staging.ssh.passphrase', 'production.database.password'])
+    expect(syncPlaintextSecrets(null)).toEqual([])
+  })
+
+  it('passes with no config, fails on unreadable JSON, warns on a literal password', async () => {
+    expect(await checkSyncConfig(env)).toMatchObject({ status: 'pass' })
+    write('theme/.stratawp-sync.json', '{')
+    expect(await checkSyncConfig(env)).toMatchObject({ status: 'fail' })
+    write(
+      'theme/.stratawp-sync.json',
+      JSON.stringify({ environments: { production: { database: { password: 'x' } } } })
+    )
+    expect(await checkSyncConfig(env)).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining('production.database.password'),
+    })
+    write(
+      'theme/.stratawp-sync.json',
+      JSON.stringify({ environments: { production: { database: { password: '${DB_PASS}' } } } })
+    )
+    expect(await checkSyncConfig(env)).toMatchObject({ status: 'pass' })
+  })
+})
+
 describe('runDoctor', () => {
   it('runs every check in order', async () => {
     const ids = (await runDoctor(env)).map((r) => r.id)
@@ -218,6 +254,7 @@ describe('runDoctor', () => {
       'wp-cli',
       'deploy-config',
       'deploy-config-mode',
+      'sync-config',
     ])
   })
 })
