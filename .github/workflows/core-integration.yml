@@ -1,0 +1,67 @@
+name: Core integration (WordPress)
+
+# Runs packages/core against a real WordPress with the WordPress PHPUnit
+# suite in wp-env. The unit tests in packages/core/tests/Unit stub WordPress
+# with Brain Monkey; these boot the theme, register assets and blocks, render
+# blocks and go through the HTTP API for real.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    name: Core integration (WP ${{ matrix.wp }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        wp: ['6.7', 'latest']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+
+      - run: pnpm install --frozen-lockfile
+
+      # The WordPress PHPUnit suite needs PHPUnit 9 and the Yoast polyfills,
+      # so the integration tests carry their own Composer project.
+      - name: Install the integration test tools
+        working-directory: packages/core/tests/Integration
+        run: composer install --no-interaction --no-progress
+
+      - name: Pin WordPress ${{ matrix.wp }}
+        if: matrix.wp != 'latest'
+        env:
+          WP_VERSION: ${{ matrix.wp }}
+        run: |
+          echo "{ \"core\": \"WordPress/WordPress#${WP_VERSION}\" }" > .wp-env.override.json
+
+      - name: Start WordPress (wp-env)
+        run: pnpm exec wp-env start
+
+      - name: Run the integration tests
+        run: pnpm test:core:integration
