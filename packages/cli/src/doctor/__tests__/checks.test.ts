@@ -52,8 +52,8 @@ afterEach(() => {
 
 describe('checkNode', () => {
   it('uses the StrataWP minimum when the theme has no engines', async () => {
-    expect(await checkNode(env)).toMatchObject({ status: 'pass' })
-    expect(await checkNode({ ...env, nodeVersion: '16.20.0' })).toMatchObject({ status: 'fail' })
+    expect(await checkNode({ ...env, nodeVersion: '22.12.0' })).toMatchObject({ status: 'pass' })
+    expect(await checkNode(env)).toMatchObject({ status: 'fail' })
   })
 
   it('uses the theme engines when present', async () => {

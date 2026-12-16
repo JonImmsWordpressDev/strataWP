@@ -6,8 +6,8 @@ Thank you for your interest in contributing to StrataWP!
 
 ### Prerequisites
 
-- Node.js 18+
-- pnpm 8+
+- Node.js 22.12+
+- pnpm 12+
 - PHP 8.1+
 - Composer
 

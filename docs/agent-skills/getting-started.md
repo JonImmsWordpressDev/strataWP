@@ -6,7 +6,7 @@ This guide walks you through using WordPress agent skills in your StrataWP theme
 
 - StrataWP theme (created with `npx create-stratawp`)
 - Claude Code or Claude with access to the `.claude/skills/` directory
-- Node.js 18+ (for running inspection scripts)
+- Node.js 22.12+ (for running inspection scripts)
 - Optional: WP-CLI for performance and operations skills
 
 ## First Steps
@@ -249,10 +249,10 @@ parameters:
 
 ### Scripts Not Running
 
-Ensure Node.js 18+ is installed:
+Ensure Node.js 22.12+ is installed:
 
 ```bash
-node --version  # Should be 18.x or higher
+node --version  # Should be 22.12 or higher
 ```
 
 ### WP-CLI Commands Missing
