@@ -36,7 +36,7 @@ Turborepo (`turbo.json`) orchestrates `dev`, `build`, `test`, `typecheck`, `clea
 - The `Theme` class (`packages/core/src/Theme.php`) is a singleton that validates and initializes components.
 - Every component implements `ComponentInterface`: `get_slug(): string` + `initialize(): void`.
 - Components exposing template tags also implement `TemplatingComponentInterface`.
-- Default components live in `packages/core/src/Components/` (Setup, Assets, Blocks, Performance, Accessibility, ConditionalStyles, ImageSizes, Updates).
+- Default components live in `packages/core/src/Components/` (Setup, Assets, Blocks, Performance, Accessibility, ImageSizes, Updates).
 - Theme-specific components live in the theme's `inc/Components/`.
 - The `stratawp_theme_components` filter lets child themes/plugins add, remove, or replace components — prefer extending via this filter over modifying core defaults.
 
