@@ -170,16 +170,7 @@ export function createProgram(): Command {
   // Component explorer
   program
     .command('explorer')
-    .description('Launch interactive component explorer')
-    .option('-p, --port <port>', 'Port number', '3000')
-    .option('-H, --host <host>', 'Host address', 'localhost')
-    .option('--no-open', 'Do not open browser automatically')
-    .action((options: any) => startExplorer(options))
-
-  // Storybook alias
-  program
-    .command('storybook')
-    .description('Alias for explorer command')
+    .description("Browse the theme's blocks, patterns, templates and parts")
     .option('-p, --port <port>', 'Port number', '3000')
     .option('-H, --host <host>', 'Host address', 'localhost')
     .option('--no-open', 'Do not open browser automatically')

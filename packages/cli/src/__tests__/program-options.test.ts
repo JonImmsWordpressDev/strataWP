@@ -183,8 +183,8 @@ describe('parsed option shape', () => {
     expect(handlers.bakeClear.mock.calls[0]).toHaveLength(2)
   })
 
-  it.each(['explorer', 'storybook'])('%s: -H sets the host, -h shows help', async (name) => {
-    await run(name, '-H', '0.0.0.0', '-p', '4000', '--no-open')
+  it('explorer: -H sets the host, -h shows help', async () => {
+    await run('explorer', '-H', '0.0.0.0', '-p', '4000', '--no-open')
     expect(handlers.explorer).toHaveBeenCalledWith({ port: 4000, host: '0.0.0.0', open: false })
 
     const program = createProgram().exitOverride()
@@ -192,7 +192,7 @@ describe('parsed option shape', () => {
     for (const command of program.commands) {
       command.exitOverride().configureOutput({ writeOut: (text) => (help += text) })
     }
-    await expect(program.parseAsync([name, '-h'], { from: 'user' })).rejects.toMatchObject({
+    await expect(program.parseAsync(['explorer', '-h'], { from: 'user' })).rejects.toMatchObject({
       code: 'commander.helpDisplayed',
     })
     expect(help).toContain('-H, --host <host>')
@@ -224,5 +224,9 @@ describe('parsed option shape', () => {
 
   it('has no placeholder test command', () => {
     expect(createProgram().commands.map((c) => c.name())).not.toContain('test')
+  })
+
+  it('has no storybook alias, since Explorer is not Storybook', () => {
+    expect(createProgram().commands.map((c) => c.name())).not.toContain('storybook')
   })
 })
