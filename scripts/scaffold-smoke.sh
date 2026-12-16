@@ -159,8 +159,9 @@ for slug in "${themes[@]}"; do
   if [ "$slug" = scaffold-basic ]; then
     names=""
     for variant in "${block_variants[@]}"; do names+="'scaffold-basic/${variant%% *}',"; done
-    output="$("$wp_env" run cli wp eval "\$missing = array_filter( array( $names ), function ( \$name ) { return ! WP_Block_Type_Registry::get_instance()->is_registered( \$name ); } ); echo PHP_EOL . 'STRATAWP_BLOCKS_MISSING=' . implode( ',', \$missing ) . PHP_EOL;" 2>&1)"
-    missing="$(printf '%s\n' "$output" | grep -oE 'STRATAWP_BLOCKS_MISSING=.*' | head -1)"
+    output="$("$wp_env" run cli wp eval "\$missing = array_filter( array( $names ), function ( \$name ) { return ! WP_Block_Type_Registry::get_instance()->is_registered( \$name ); } ); echo PHP_EOL . 'STRATAWP_BLOCKS' . '_MISSING=' . implode( ',', \$missing ) . PHP_EOL;" 2>&1)"
+    # wp-env echoes the command, so the marker is split above and anchored here.
+    missing="$(printf '%s\n' "$output" | grep -oE '^STRATAWP_BLOCKS_MISSING=[a-z0-9/,-]*$' | head -1)"
     if [ "$missing" != STRATAWP_BLOCKS_MISSING= ]; then
       echo "::error::$slug: block:new variants not registered: ${missing#STRATAWP_BLOCKS_MISSING=}"
       printf '%s\n' "$output"
