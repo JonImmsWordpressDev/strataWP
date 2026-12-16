@@ -29,6 +29,8 @@ import { makePortable } from './transforms'
 import { fileBody, patternFileText } from './patterns'
 import { themeFilePath } from './write'
 import type { FileWrite } from './write'
+import type { TokensBakeReport } from './tokens'
+import type { TokenFile } from '../tokens'
 import { parseThemeJson } from '../utils/theme-json-edit'
 
 export type Resolution = 'bake' | 'clear' | 'skip'
@@ -45,6 +47,8 @@ export interface BakeInput {
   fonts: { plan: FontPlan; bytes: Map<string, Buffer | Error> }
   /** Font files the theme already has at a copy's relPath, keyed by relPath. Missing: no file. */
   existingFonts: Map<string, Buffer>
+  /** The theme's design token files (tokens/*.json); empty or missing when it has none. */
+  tokenFiles?: TokenFile[]
 }
 
 export interface BakeSummaryItem {
@@ -73,6 +77,8 @@ export interface BakeOutput {
   reported: MergeResult['reported']
   /** The style variation the site's Global Styles record names, else null. */
   styleVariation: string | null
+  /** Global Styles preset changes written back to the design token files that own them. */
+  tokens: TokensBakeReport
 }
 
 function listedCustomTemplate(themeJson: string | null, slug: string): boolean {
@@ -287,6 +293,7 @@ export function prepareBake(input: BakeInput): BakeOutput {
     fonts: input.fonts,
     existingFonts: input.existingFonts,
     now,
+    tokenFiles: input.tokenFiles,
   })
   themeJson = styles.themeJson
   manifest = styles.manifest
@@ -302,7 +309,7 @@ export function prepareBake(input: BakeInput): BakeOutput {
     handled++
   }
 
-  const ordered: FileWrite[] = [...styles.fontWrites, ...writes]
+  const ordered: FileWrite[] = [...styles.fontWrites, ...writes, ...styles.tokens.writes]
   if (themeJson !== null && themeJson !== input.themeJson)
     ordered.push({ relPath: 'theme.json', content: themeJson })
   if (handled > 0 || styles.recorded)
@@ -317,5 +324,6 @@ export function prepareBake(input: BakeInput): BakeOutput {
     unusedFonts: input.fonts.plan.unused,
     reported: styles.reported,
     styleVariation: snapshot.styleVariation,
+    tokens: styles.tokens,
   }
 }

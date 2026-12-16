@@ -33,6 +33,7 @@ import {
   runClear,
   serializeManifest,
 } from '../bake'
+import { readTokenFiles } from '../tokens'
 import type {
   Ask,
   Asker,
@@ -308,6 +309,7 @@ export async function bakeCommand(
       now: (deps.now ?? (() => new Date().toISOString()))(),
       fonts: { plan: fontPlan, bytes: fontBytes },
       existingFonts,
+      tokenFiles: readTokenFiles(cwd),
     })
 
     const targets = result.writes.map((w) => w.relPath).filter((r) => r !== MANIFEST_FILE)
@@ -325,7 +327,8 @@ export async function bakeCommand(
       const from = fontPlan.copies.find((c) => c.relPath === rel)?.from
       return from && 'site' in from ? `site file ${from.site}` : `download ${from?.url ?? ''}`
     }
-    /** Font, default-preset and variation notes. Flags never change the exit code. */
+    const dryRunTense = options.dryRun === true
+    /** Font, default-preset, variation and design token notes. Flags never change the exit code. */
     const fontReport = () => {
       if (result.styleVariation) {
         console.log(`Style variation "${result.styleVariation}" was active on the site.`)
@@ -341,6 +344,19 @@ export async function bakeCommand(
         console.log('Not baked (theme.json cannot hold these):')
         for (const r of result.reported) console.log(`  ${r.path}: ${r.reason}`)
       }
+      const tokens = result.tokens
+      if (tokens.changed.length > 0) {
+        console.log(
+          `Design tokens ${dryRunTense ? 'that would change' : 'changed'}: ${tokens.changed.join(', ')}`
+        )
+      }
+      for (const c of tokens.conflicts) {
+        console.log(chalk.yellow(`  token conflict ${c.path} (${c.file}): ${c.reason}`))
+      }
+      for (const w of tokens.warnings) {
+        console.log(chalk.yellow(`  token warning ${w.code}: ${w.message}`))
+      }
+      if (tokens.error) console.log(chalk.yellow(`  tokens: ${tokens.error}`))
     }
     const summaryLine = (dry = false) => {
       // A skip whose item prepare refused is counted only as refused: it has no summary entry.

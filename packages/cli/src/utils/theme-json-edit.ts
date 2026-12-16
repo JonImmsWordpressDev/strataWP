@@ -204,6 +204,37 @@ export function setValueAtPath(themeJson: string, keys: string[], value: unknown
   return themeJson
 }
 
+/**
+ * Remove the member at a nested key path. Only that member's text (and the comma that joined
+ * it) is removed; every other byte is kept. A path that does not exist leaves the text as it is.
+ *
+ * @throws Error when the text is not a JSON object, or the path is empty.
+ */
+export function removeValueAtPath(json: string, keys: string[]): string {
+  parseThemeJson(json)
+  if (keys.length === 0) throw new Error('removeValueAtPath needs at least one key')
+  let open = skipSpace(json, 0)
+  for (let k = 0; k < keys.length; k++) {
+    const { members, close } = objectMembers(json, open)
+    const index = members.map((m) => m.key).lastIndexOf(keys[k])
+    if (index === -1) return json
+    const member = members[index]
+    if (k < keys.length - 1) {
+      if (json[member.valueStart] !== '{') return json
+      open = member.valueStart
+      continue
+    }
+    if (index < members.length - 1) {
+      return json.slice(0, member.keyStart) + json.slice(members[index + 1].keyStart)
+    }
+    if (index > 0) {
+      return json.slice(0, members[index - 1].valueEnd) + json.slice(member.valueEnd)
+    }
+    return json.slice(0, open + 1) + json.slice(close)
+  }
+  return json
+}
+
 export interface CustomTemplateEntry {
   name: string
   title: string
