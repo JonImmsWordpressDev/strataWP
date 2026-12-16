@@ -1,11 +1,22 @@
 // Core types for @stratawp/sync
 
+export interface DatabaseTlsOptions {
+  /** CA certificate: PEM text, or a path to a PEM file */
+  ca?: string
+  /** Verify the server certificate (default true) */
+  rejectUnauthorized?: boolean
+}
+
 export interface DatabaseConfig {
   host: string
   port?: number
   user: string
   password: string
   database: string
+  /** Connect through this Unix socket instead of host and port */
+  socketPath?: string
+  /** TLS for the connection. Unset or false connects in plaintext. */
+  ssl?: false | DatabaseTlsOptions
 }
 
 export interface SSHConfig {

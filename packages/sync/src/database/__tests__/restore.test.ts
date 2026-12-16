@@ -321,6 +321,17 @@ INSERT INTO wp_wfhits VALUES (2, X'0a0d3b27', '');`
       ])
     })
 
+    it('should refuse a versioned comment that holds a ;, before running anything', async () => {
+      const mysql = await import('mysql2/promise')
+      const sql =
+        'SET NAMES utf8mb4;\n' + '/*!50000 SET @a = 1; DROP TABLE wp_users */;\n' + 'SELECT 1;\n'
+
+      await expect(new DatabaseRestorer(mockConfig).restoreFromSQL(sql)).rejects.toThrow(
+        /; inside a versioned comment/
+      )
+      expect(mysql.default.createConnection).not.toHaveBeenCalled()
+    })
+
     it('should not let a quote inside a comment swallow the next statements', async () => {
       const sql =
         "-- don't touch this table\n" +

@@ -2,7 +2,13 @@
 import chalk from 'chalk'
 import ora from 'ora'
 import prompts from 'prompts'
-import { DatabaseDumper, SSHDatabaseDumper, DatabaseRestorer, UrlReplacer } from '@stratawp/sync'
+import {
+  DatabaseDumper,
+  SSHDatabaseDumper,
+  SSHDatabaseRestorer,
+  DatabaseRestorer,
+  UrlReplacer,
+} from '@stratawp/sync'
 import * as fs from 'fs/promises'
 import * as path from 'path'
 import { config as loadEnv } from 'dotenv'
@@ -34,6 +40,56 @@ interface EnvironmentConfig {
     user: string
     password: string
     database: string
+    socketPath?: string
+    /** TLS for direct connections: `{ ca, rejectUnauthorized }`, or false for plaintext */
+    ssl?: false | { ca?: string; rejectUnauthorized?: boolean }
+  }
+}
+
+type DatabaseSettings = EnvironmentConfig['database']
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
+
+/**
+ * TLS for a direct (non-SSH) push. A local host or socket may stay plaintext.
+ * Any other host gets verified TLS unless the environment sets `ssl: false`,
+ * which pushes in plaintext and is reported by `plaintext` so the push can warn.
+ */
+export function directPushTls(database: DatabaseSettings): {
+  ssl: false | { ca?: string; rejectUnauthorized: boolean }
+  plaintext: boolean
+} {
+  if (database.ssl) {
+    return {
+      ssl: { ...database.ssl, rejectUnauthorized: database.ssl.rejectUnauthorized !== false },
+      plaintext: false,
+    }
+  }
+  const local = !!database.socketPath || LOCAL_HOSTS.has(database.host.trim().toLowerCase())
+  if (local) return { ssl: false, plaintext: false }
+  if (database.ssl === false) return { ssl: false, plaintext: true }
+  return { ssl: { rejectUnauthorized: true }, plaintext: false }
+}
+
+/** SSH settings for @stratawp/sync, asking for the key passphrase when none is set. */
+async function sshSettings(env: EnvironmentConfig & { ssh: SSHConfig }) {
+  let passphrase = env.ssh.passphrase || process.env.STRATAWP_SSH_PASSPHRASE
+  if (env.ssh.key && !passphrase) {
+    const response = await prompts({
+      type: 'password',
+      name: 'passphrase',
+      message: 'SSH key passphrase (or set STRATAWP_SSH_PASSPHRASE env var):',
+    })
+    passphrase = response.passphrase
+  }
+  return {
+    host: env.ssh.host,
+    port: env.ssh.port || 22,
+    username: env.ssh.user,
+    privateKey: env.ssh.key,
+    passphrase,
+    knownHostsPath: env.ssh.knownHostsPath,
+    hostKeyChecking: env.ssh.hostKeyChecking,
   }
 }
 
@@ -128,30 +184,12 @@ export async function syncDbPullCommand(
         return
       }
 
-      // Get passphrase from env var or prompt if key is encrypted
-      let passphrase = remoteEnv.ssh.passphrase || process.env.STRATAWP_SSH_PASSPHRASE
-
-      if (remoteEnv.ssh.key && !passphrase) {
-        spinner.stop()
-        const response = await prompts({
-          type: 'password',
-          name: 'passphrase',
-          message: 'SSH key passphrase (or set STRATAWP_SSH_PASSPHRASE env var):',
-        })
-        passphrase = response.passphrase
-        spinner.start()
-      }
+      spinner.stop()
+      const ssh = await sshSettings({ ...remoteEnv, ssh: remoteEnv.ssh })
+      spinner.start()
 
       const sshDumper = new SSHDatabaseDumper({
-        ssh: {
-          host: remoteEnv.ssh.host,
-          port: remoteEnv.ssh.port || 22,
-          username: remoteEnv.ssh.user,
-          privateKey: remoteEnv.ssh.key,
-          passphrase,
-          knownHostsPath: remoteEnv.ssh.knownHostsPath,
-          hostKeyChecking: remoteEnv.ssh.hostKeyChecking,
-        },
+        ssh,
         wpPath: remoteEnv.wpPath,
         wpCliPath: remoteEnv.wpCliPath,
       })
@@ -259,7 +297,30 @@ export async function syncDbPushCommand(
     return
   }
 
-  const target = `${remoteEnv.database.database} on ${remoteEnv.database.host}`
+  // With SSH, the push goes over the verified SSH connection and WP-CLI loads it on
+  // the server. Without it, it connects to the database directly, over TLS unless local.
+  const viaSsh = remoteEnv.ssh
+  if (viaSsh && !remoteEnv.wpPath) {
+    console.log(chalk.red('Pushing over SSH requires wpPath to be configured.'))
+    console.log(chalk.dim('Add "wpPath": "/path/to/wordpress" to your environment config'))
+    process.exitCode = 1
+    return
+  }
+  const tls = directPushTls(remoteEnv.database)
+  const target = viaSsh
+    ? `the WordPress database at ${remoteEnv.wpPath} on ${viaSsh.host} (over SSH)`
+    : `${remoteEnv.database.database} on ${remoteEnv.database.host}`
+
+  if (!viaSsh && tls.plaintext) {
+    console.log(
+      chalk.bold.red(
+        `\n⚠️  ${environment} has "ssl": false: the database password and every row cross the network unencrypted.`
+      )
+    )
+    console.log(
+      chalk.dim('  Configure "ssh" to push over SSH, or remove "ssl": false to require TLS.')
+    )
+  }
 
   // Every push asks first. --force skips that, except for a protected
   // environment, where the user must type its name.
@@ -289,7 +350,19 @@ export async function syncDbPushCommand(
     return
   }
 
-  const restorer = new DatabaseRestorer(remoteEnv.database)
+  let restorer: DatabaseRestorer | SSHDatabaseRestorer
+  if (viaSsh && remoteEnv.wpPath) {
+    spinner.stop()
+    const ssh = await sshSettings({ ...remoteEnv, ssh: viaSsh })
+    spinner.start()
+    restorer = new SSHDatabaseRestorer({
+      ssh,
+      wpPath: remoteEnv.wpPath,
+      wpCliPath: remoteEnv.wpCliPath,
+    })
+  } else {
+    restorer = new DatabaseRestorer({ ...remoteEnv.database, ssl: tls.ssl })
+  }
 
   // Back up the remote first. Without a backup there is no push.
   let backupPath: string
