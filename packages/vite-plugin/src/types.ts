@@ -45,6 +45,30 @@ export interface StrataWPPluginOptions {
    * @default false
    */
   tokens?: boolean | TokensOptions
+
+  /**
+   * Dev-server hot file: while `vite` serves, the plugin writes the dev-server
+   * URL to `dist/hot`, which StrataWP core reads to load the theme from Vite
+   */
+  devServer?: DevServerOptions
+}
+
+/**
+ * Dev-server hot file options
+ */
+export interface DevServerOptions {
+  /**
+   * The URL the browser should load dev assets from. Set it when the browser
+   * reaches Vite at a different address than Vite reports, for example under
+   * Docker. Defaults to Vite's `server.origin`, then its first local URL.
+   */
+  url?: string
+
+  /**
+   * Hot file path, relative to the Vite root. Core reads `dist/hot`.
+   * @default '<build.outDir>/hot'
+   */
+  hotFile?: string
 }
 
 /**
