@@ -56,9 +56,9 @@ export interface BakePlanDeps {
   cwd?: string
 }
 
-const VALID_ONLY = ['templates', 'parts', 'styles'] as const
+const VALID_ONLY = ['templates', 'parts', 'patterns', 'styles'] as const
 const FONTS_ONLY_MESSAGE =
-  'fonts are baked with the styles, templates and parts that use them; use --only styles, templates or parts'
+  'fonts are baked with the styles, templates, parts and patterns that use them; use --only styles, templates, parts or patterns'
 
 function parseOnly(value: string | undefined): OnlyKind[] | undefined {
   if (!value) return undefined
@@ -192,11 +192,14 @@ function showBothFor(
       console.log(isPlainObject(file) ? stylesJson(file) : (text ?? '(no file)'))
       return
     }
-    const site = snapshot.templates.find(
-      (t) =>
-        t.slug === item.slug &&
-        t.type === (item.kind === 'template' ? 'wp_template' : 'wp_template_part')
-    )
+    const site =
+      item.kind === 'pattern'
+        ? snapshot.syncedPatterns.find((p) => p.slug === item.slug)
+        : snapshot.templates.find(
+            (t) =>
+              t.slug === item.slug &&
+              t.type === (item.kind === 'template' ? 'wp_template' : 'wp_template_part')
+          )
     const file = (await fs.pathExists(path.join(cwd, item.file)))
       ? await fs.readFile(path.join(cwd, item.file), 'utf8')
       : null

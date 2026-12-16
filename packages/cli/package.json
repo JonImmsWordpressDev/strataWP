@@ -42,6 +42,10 @@
       "types": "./dist/bake/index.d.ts",
       "import": "./dist/bake/index.js"
     },
+    "./tokens": {
+      "types": "./dist/tokens/index.d.ts",
+      "import": "./dist/tokens/index.js"
+    },
     "./dist/create.js": "./dist/create.js"
   },
   "files": [
@@ -90,11 +94,11 @@
     "@types/prompts": "^2.4.9",
     "@types/semver": "^7.5.8",
     "@types/validate-npm-package-name": "^4.0.2",
-    "@vitest/coverage-v8": "^1.0.4",
+    "@vitest/coverage-v8": "^3.2.6",
     "stylelint": "^16.0.0",
     "tsup": "^8.0.1",
     "typescript": "^5.3.3",
-    "vitest": "^1.0.4",
+    "vitest": "^3.2.6",
     "@stratawp/explorer": "workspace:^"
   },
   "templateDependencies": {

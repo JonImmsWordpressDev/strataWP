@@ -1,8 +1,12 @@
 /**
  * The PHP that clears the database copies bake captured: the only code in bake's workflow that
- * writes to a site. Template and part posts go to the trash with `wp_trash_post`; the Global
- * Styles record is reset with `wp_update_post` to what "Reset styles" saves. Nothing else is
- * written.
+ * writes to a site. Template, part and synced pattern posts go to the trash with
+ * `wp_trash_post`; the Global Styles record is reset with `wp_update_post` to what "Reset
+ * styles" saves. Nothing else is written.
+ *
+ * Synced patterns (`wp_block`) have no theme term: one is looked up by slug among all published
+ * patterns, must still be synced, and is cleared after every other candidate, only when no post
+ * outside the trash (revisions and auto-drafts aside) still uses it through a `core/block` ref.
  *
  * The PHP resolves each post itself, like the reader: the published posts of the type (and the
  * slug), keeping only those whose `wp_theme` term names include the theme (never a tax_query,
@@ -25,12 +29,12 @@ export const CLEAR_END_MARKER = '<<<END-STRATAWP-CLEAR>>>'
 /** What the Site Editor's "Reset styles" saves, and what the styles reset writes. */
 export const STYLES_RESET_CONTENT = '{"version":3,"isGlobalStylesUserThemeJSON":true}'
 
-export type ClearPostType = 'wp_template' | 'wp_template_part' | 'wp_global_styles'
+export type ClearPostType = 'wp_template' | 'wp_template_part' | 'wp_global_styles' | 'wp_block'
 
 export interface ClearCandidate {
-  key: string // 'template:<slug>' | 'part:<slug>' | 'styles'
+  key: string // 'template:<slug>' | 'part:<slug>' | 'pattern:<slug>' | 'styles'
   type: ClearPostType
-  /** The post_name of a template or part; null for the styles record. */
+  /** The post_name of a template, part or synced pattern; null for the styles record. */
   slug: string | null
   /** The post_modified_gmt the check read, as the reader prints it ('' for a zero date). */
   modifiedGmt: string
@@ -52,8 +56,8 @@ function checkCandidate(c: ClearCandidate): void {
     if (c.key !== 'styles' || c.slug !== null) {
       throw invalid(c, 'a styles candidate has the key "styles" and no slug')
     }
-  } else if (c.type === 'wp_template' || c.type === 'wp_template_part') {
-    const kind = c.type === 'wp_template' ? 'template' : 'part'
+  } else if (c.type === 'wp_template' || c.type === 'wp_template_part' || c.type === 'wp_block') {
+    const kind = c.type === 'wp_template' ? 'template' : c.type === 'wp_block' ? 'pattern' : 'part'
     if (typeof c.slug !== 'string') throw invalid(c, `a ${kind} candidate needs a slug`)
     themeFilePath(kind, c.slug) // throws on anything but a plain slug
     if (c.key !== `${kind}:${c.slug}`) {
@@ -93,9 +97,11 @@ $stratawp_theme     = $stratawp_input['theme'];
 $stratawp_prefixes  = array(
 	'wp_template'      => 'template:',
 	'wp_template_part' => 'part:',
+	'wp_block'         => 'pattern:',
 );
 $stratawp_trash_off = defined( 'EMPTY_TRASH_DAYS' ) && ! EMPTY_TRASH_DAYS;
 $stratawp_any_reset = false;
+$stratawp_any_block = false;
 
 // The reader's conversion, so the modified times compare as the check read them.
 $stratawp_iso = static function ( $gmt ) {
@@ -106,13 +112,61 @@ $stratawp_iso = static function ( $gmt ) {
 	return false === $time ? '' : gmdate( 'Y-m-d\TH:i:s\Z', $time );
 };
 
-foreach ( $stratawp_input['candidates'] as $stratawp_candidate ) {
+// The posts outside the trash that use synced pattern $id through a core/block ref.
+$stratawp_uses = static function ( $id ) {
+	$found = static function ( $blocks ) use ( &$found, $id ) {
+		foreach ( $blocks as $block ) {
+			$attrs = isset( $block['attrs'] ) && is_array( $block['attrs'] ) ? $block['attrs'] : array();
+			if ( 'core/block' === ( $block['blockName'] ?? '' ) && isset( $attrs['ref'] ) && is_numeric( $attrs['ref'] ) && (int) $attrs['ref'] === $id ) {
+				return true;
+			}
+			if ( ! empty( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) && $found( $block['innerBlocks'] ) ) {
+				return true;
+			}
+		}
+		return false;
+	};
+	$ids = array();
+	foreach ( array( 'wp:block', 'wp:core/block' ) as $needle ) {
+		foreach ( get_posts(
+			array(
+				'post_type'        => array_values( array_diff( get_post_types(), array( 'revision' ) ) ),
+				'post_status'      => array_values( array_diff( get_post_stati(), array( 'trash', 'auto-draft', 'inherit' ) ) ),
+				's'                => $needle,
+				'sentence'         => true,
+				'search_columns'   => array( 'post_content' ),
+				'numberposts'      => -1,
+				'suppress_filters' => true,
+			)
+		) as $post ) {
+			if ( (int) $post->ID !== $id && $found( parse_blocks( (string) $post->post_content ) ) ) {
+				$ids[ (int) $post->ID ] = true;
+			}
+		}
+	}
+	ksort( $ids );
+	return array_keys( $ids );
+};
+
+// Synced patterns last: the templates and parts that use them are trashed first.
+$stratawp_ordered = array();
+foreach ( array( false, true ) as $stratawp_blocks_now ) {
+	foreach ( $stratawp_input['candidates'] as $stratawp_candidate ) {
+		$stratawp_is_block = is_array( $stratawp_candidate ) && isset( $stratawp_candidate['type'] ) && 'wp_block' === $stratawp_candidate['type'];
+		if ( $stratawp_is_block === $stratawp_blocks_now ) {
+			$stratawp_ordered[] = $stratawp_candidate;
+		}
+	}
+}
+
+foreach ( $stratawp_ordered as $stratawp_candidate ) {
 	$stratawp_key      = is_array( $stratawp_candidate ) && isset( $stratawp_candidate['key'] ) && is_string( $stratawp_candidate['key'] ) ? $stratawp_candidate['key'] : '';
 	$stratawp_type     = is_array( $stratawp_candidate ) && isset( $stratawp_candidate['type'] ) && is_string( $stratawp_candidate['type'] ) ? $stratawp_candidate['type'] : '';
 	$stratawp_slug     = is_array( $stratawp_candidate ) && isset( $stratawp_candidate['slug'] ) ? $stratawp_candidate['slug'] : null;
 	$stratawp_modified = is_array( $stratawp_candidate ) && isset( $stratawp_candidate['modifiedGmt'] ) ? $stratawp_candidate['modifiedGmt'] : null;
 	$stratawp_hash     = is_array( $stratawp_candidate ) && isset( $stratawp_candidate['contentHash'] ) ? $stratawp_candidate['contentHash'] : null;
 	$stratawp_styles   = 'wp_global_styles' === $stratawp_type;
+	$stratawp_block    = 'wp_block' === $stratawp_type;
 
 	if ( $stratawp_styles ) {
 		$stratawp_valid = 'styles' === $stratawp_key && null === $stratawp_slug;
@@ -144,6 +198,11 @@ foreach ( $stratawp_input['candidates'] as $stratawp_candidate ) {
 	}
 	$stratawp_mine = array();
 	foreach ( get_posts( $stratawp_args ) as $stratawp_found ) {
+		// A synced pattern belongs to the site, not a theme.
+		if ( $stratawp_block ) {
+			$stratawp_mine[] = $stratawp_found;
+			continue;
+		}
 		$stratawp_found_names = wp_get_post_terms( $stratawp_found->ID, 'wp_theme', array( 'fields' => 'names' ) );
 		if ( ! is_wp_error( $stratawp_found_names ) && is_array( $stratawp_found_names ) && in_array( $stratawp_theme, $stratawp_found_names, true ) ) {
 			$stratawp_mine[] = $stratawp_found;
@@ -176,8 +235,8 @@ foreach ( $stratawp_input['candidates'] as $stratawp_candidate ) {
 		$stratawp_out['failed'][] = array( 'key' => $stratawp_key, 'reason' => 'not published' );
 		continue;
 	}
-	$stratawp_names = wp_get_post_terms( $stratawp_id, 'wp_theme', array( 'fields' => 'names' ) );
-	if ( is_wp_error( $stratawp_names ) || ! is_array( $stratawp_names ) || ! in_array( $stratawp_theme, $stratawp_names, true ) ) {
+	$stratawp_names = $stratawp_block ? null : wp_get_post_terms( $stratawp_id, 'wp_theme', array( 'fields' => 'names' ) );
+	if ( ! $stratawp_block && ( is_wp_error( $stratawp_names ) || ! is_array( $stratawp_names ) || ! in_array( $stratawp_theme, $stratawp_names, true ) ) ) {
 		$stratawp_out['failed'][] = array( 'key' => $stratawp_key, 'reason' => 'other theme' );
 		continue;
 	}
@@ -202,6 +261,18 @@ foreach ( $stratawp_input['candidates'] as $stratawp_candidate ) {
 		continue;
 	}
 
+	if ( $stratawp_block ) {
+		if ( 'unsynced' === get_post_meta( $stratawp_id, 'wp_pattern_sync_status', true ) ) {
+			$stratawp_out['failed'][] = array( 'key' => $stratawp_key, 'reason' => 'no longer a synced pattern' );
+			continue;
+		}
+		$stratawp_used = $stratawp_uses( $stratawp_id );
+		if ( ! empty( $stratawp_used ) ) {
+			$stratawp_out['failed'][] = array( 'key' => $stratawp_key, 'reason' => 'still used by post ' . implode( ', ', $stratawp_used ) );
+			continue;
+		}
+	}
+
 	// With the trash turned off, wp_trash_post deletes for good: refuse instead.
 	if ( $stratawp_trash_off ) {
 		$stratawp_out['failed'][] = array( 'key' => $stratawp_key, 'reason' => 'the trash is turned off on this site (EMPTY_TRASH_DAYS is 0)' );
@@ -212,10 +283,21 @@ foreach ( $stratawp_input['candidates'] as $stratawp_candidate ) {
 		continue;
 	}
 	$stratawp_out['cleared'][] = array( 'key' => $stratawp_key, 'postId' => $stratawp_id, 'action' => 'trashed' );
+	if ( $stratawp_block ) {
+		$stratawp_any_block = true;
+	}
 }
 
 if ( $stratawp_any_reset && function_exists( 'wp_clean_theme_json_cache' ) ) {
 	wp_clean_theme_json_cache();
+}
+// WordPress caches the theme's pattern files: drop that cache so a pattern file baked since is
+// registered now, and the wp:pattern blocks that replaced the trashed synced patterns render.
+if ( $stratawp_any_block ) {
+	$stratawp_theme_object = wp_get_theme( $stratawp_theme );
+	if ( $stratawp_theme_object->exists() && method_exists( $stratawp_theme_object, 'delete_pattern_cache' ) ) {
+		$stratawp_theme_object->delete_pattern_cache();
+	}
 }
 
 echo __START__ . wp_json_encode( $stratawp_out ) . __END__;

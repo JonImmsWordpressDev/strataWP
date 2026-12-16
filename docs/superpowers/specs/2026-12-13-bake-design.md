@@ -241,6 +241,8 @@ Removing the database copy is the only write bake's workflow makes to a site, an
 - Phase 3 dry run on the local site (2026-12-13, `bake local --dry-run --accept-suggested --yes-to-safe` on jonimms.com): the Global Styles record is empty, so there is no styles item, and no `Fonts to copy` line appeared. Templates and parts match the phase 2 dry run (bake `page` and `sidebar`, clear `archive` and `single`). Nothing was fetched or written.
 - Departures from the design: (1) site fonts are read through `wp eval` instead of the SFTP or rsync path the Fonts section describes, so `local`, SSH and wp-env environments share one path; (2) `--only fonts` is rejected, because fonts follow the items that use them; (3) fonts are tracked by the plan (`BakePlan.fonts`) rather than as manifest items.
 
+**Follow-up (#183): synced patterns.** Synced patterns are baked into `patterns/<slug>.php`, their `wp:block` refs in baked files become `wp:pattern` blocks, and the `wp_block` is queued for clearing. The clear holds it back while anything else uses it. See `2026-12-15-bake-synced-patterns.md`.
+
 **Phase 4 (PR 4): clearing on deploy.**
 - The deploy step that offers to remove baked and cleared database copies, skips items edited again, and updates the manifest.
 - Result (2026-12-13): `stratawp bake:clear` and the clear step after `deploy` were built. The bake workflow (run 49163184613) passed on WordPress 6.7 and on latest. It ran `bake:clear` against wp-env: a real clear, the edited-since-bake and other-theme guards, and a restore. The clear step inside `deploy` is covered by unit tests only, because CI has no SSH.

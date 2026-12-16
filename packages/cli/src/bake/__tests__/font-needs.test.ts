@@ -37,6 +37,7 @@ function planOf(...items: PlanItem[]): BakePlan {
     site: bakeSnapshot.site,
     items,
     notBaked: [],
+    patterns: [],
     otherThemes: [],
     openMenus: [],
     openFlags: [],

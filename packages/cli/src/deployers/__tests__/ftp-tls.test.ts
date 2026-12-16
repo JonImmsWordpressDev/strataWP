@@ -15,7 +15,7 @@ import { FTPDeployer } from '../ftp.js'
 
 describe('FTPDeployer TLS', () => {
   let config: EnvironmentConfig
-  let warn: MockInstance<Parameters<Console['warn']>, void>
+  let warn: MockInstance<Console['warn']>
 
   beforeEach(() => {
     vi.clearAllMocks()

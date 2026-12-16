@@ -2,23 +2,30 @@ import fs from 'fs-extra'
 import path from 'path'
 import { execa } from 'execa'
 import { BakeError } from './errors'
+import type { FileKind } from './types'
 
 export const STAGING_DIR = '.stratawp-bake-staging'
 
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9_-]*$/
 
+const FOLDERS: Record<FileKind, string> = {
+  template: 'templates',
+  part: 'parts',
+  pattern: 'patterns',
+}
+
 /**
- * The theme-relative path of a template or part. A remote slug is untrusted: anything that is
- * not a plain slug (`../functions`, `a/b`, empty) is refused, so it can never leave
- * `templates/` or `parts/`.
+ * The theme-relative path of a template, part or synced pattern. A remote slug is untrusted:
+ * anything that is not a plain slug (`../functions`, `a/b`, empty) is refused, so it can never
+ * leave `templates/`, `parts/` or `patterns/`.
  */
-export function themeFilePath(kind: 'template' | 'part', slug: string): string {
+export function themeFilePath(kind: FileKind, slug: string): string {
   if (!SLUG.test(slug)) {
     throw new BakeError(
       `Refusing the ${kind} slug "${slug}": a slug may only contain letters, numbers, "-" and "_".`
     )
   }
-  return `${kind === 'template' ? 'templates' : 'parts'}/${slug}.html`
+  return `${FOLDERS[kind]}/${slug}.${kind === 'pattern' ? 'php' : 'html'}`
 }
 
 /**

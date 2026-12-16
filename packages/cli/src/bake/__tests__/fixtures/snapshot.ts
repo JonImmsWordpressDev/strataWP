@@ -1,7 +1,7 @@
 import fs from 'fs-extra'
 import os from 'os'
 import path from 'path'
-import type { SiteItem, SiteSnapshot } from '../../reader'
+import type { SiteItem, SiteSnapshot, SyncedPattern } from '../../reader'
 
 export const item = (
   type: SiteItem['type'],
@@ -21,6 +21,16 @@ export const item = (
 
 const HEADER_DB =
   '<!-- wp:navigation {"ref":6} /-->\n<!-- wp:paragraph --><p>Header</p><!-- /wp:paragraph -->'
+
+/** A synced pattern of the jonimms-shaped data, used by nothing. */
+export const SAMPLE_PATTERN: SyncedPattern = {
+  id: 9,
+  slug: 'sample-home-page-copy',
+  title: 'Sample home page copy',
+  content: '<!-- wp:paragraph --><p>Sample home page copy</p><!-- /wp:paragraph -->',
+  modifiedGmt: '2026-08-09T12:00:00Z',
+  usedBy: [],
+}
 
 export const snapshot: SiteSnapshot = {
   readerVersion: 2,
@@ -48,7 +58,7 @@ export const snapshot: SiteSnapshot = {
       modifiedGmt: '2026-08-09T12:00:00Z',
     },
   ],
-  syncedPatterns: [{ id: 9, title: 'Sample home page copy' }],
+  syncedPatterns: [],
   otherThemes: [{ type: 'wp_template', slug: 'home', theme: 'old-theme' }],
 }
 
