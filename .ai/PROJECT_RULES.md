@@ -174,3 +174,9 @@ Entry format:
 
 - **Context:** `perf.yml` was `continue-on-error`, so a performance regression never failed a build, and lhci's default `optimistic` aggregation checked the best of the 3 runs.
 - **Decision:** The perf job blocks: no `continue-on-error`. `.lighthouserc.cjs` asserts on the median of 3 runs (`assert.aggregationMethod: 'median'`) and adds `BYTE_BUDGETS` for transferred JS (38000 B) and CSS (11000 B) on the front page, set from the 2026-12-15 measurements (JS 34279 B on every theme, CSS up to 9687 B on store-theme) plus about 10%. The gap report prints each preset's JS, CSS and total transfer size against those budgets; raise a budget there, with the new measurement, when a change really needs the bytes.
+
+### 📅 2026-12-15 - bake:clear checks the theme file hash (#152)
+
+- **Decision:** Before a template or part is cleared, `checkPendingClears` compares `sha256(normalise(file))` with the item's `fileHash` in `.stratawp-bake.json`. A different hash skips the item with "the theme file changed since the bake; run stratawp bake again before clearing" and keeps it queued: a changed file (a revert, a merge that took the other side) may no longer hold the site's edit. Running `bake` again classifies it as a file change, and keeping the file records the new hash. A key with no recorded `fileHash` (or no manifest item) is cleared as before.
+- **Decision:** Global Styles are not hash-checked. The existing check (a styles bake run now would change nothing) already compares `theme.json` with the record, more precisely: adding to `theme.json` after a styles bake loses nothing on reset, and dropping a value is already skipped there. So no item is reported twice.
+- **Decision:** The check runs after the menu checks and the missing-file check, so a missing file reads as "no theme file" and an edited inlined menu keeps its own reason.

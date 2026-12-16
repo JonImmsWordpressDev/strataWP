@@ -393,6 +393,197 @@ describe('checkPendingClears', () => {
   })
 })
 
+describe('checkPendingClears against the file hash bake recorded', () => {
+  const single = { key: 'template:single', dbHash: hashOf('single db') }
+  const FILE_CHANGED =
+    'the theme file changed since the bake; run stratawp bake again before clearing'
+
+  /** The manifest with `items` recorded for the local environment. */
+  const withItems =
+    (items: BakeManifest['environments'][string]['items']) =>
+    (m: BakeManifest): BakeManifest => ({
+      ...m,
+      environments: { local: { ...m.environments.local, items } },
+    })
+  const recorded = (fileHash: string | null, resolution: 'bake' | 'clear' = 'bake') => ({
+    dbHash: hashOf('single db'),
+    fileHash,
+    bakedAt: '2026-12-01T00:00:00Z',
+    resolution,
+  })
+
+  it('readies a file that still matches the hash bake recorded', async () => {
+    const result = await check([single], {
+      files: { 'templates/single.html': 'single db' },
+      manifest: withItems({ 'template:single': recorded(hashOf('single db')) }),
+    })
+    expect(result.skipped).toEqual([])
+    expect(result.ready.map((c) => c.key)).toEqual(['template:single'])
+  })
+
+  it('compares the file the way bake hashed it, so line endings and trailing spaces do not count', async () => {
+    const result = await check([single], {
+      files: { 'templates/single.html': 'single db  \r\n\r\n' },
+      manifest: withItems({ 'template:single': recorded(hashOf('single db')) }),
+    })
+    expect(result.ready.map((c) => c.key)).toEqual(['template:single'])
+  })
+
+  it('skips a file changed since the bake and keeps it queued', async () => {
+    const pending = [single, { key: 'part:footer', dbHash: hashOf('footer db') }]
+    const result = await check(pending, {
+      files: {
+        'templates/single.html': 'single db, then reverted by a merge',
+        'parts/footer.html': 'footer db',
+      },
+      manifest: withItems({
+        'template:single': recorded(hashOf('single db')),
+        'part:footer': { ...recorded(hashOf('footer db')), dbHash: hashOf('footer db') },
+      }),
+    })
+    expect(result.ready.map((c) => c.key)).toEqual(['part:footer'])
+    expect(result.skipped).toEqual([{ key: 'template:single', reason: FILE_CHANGED }])
+    expect(result.gone).toEqual([])
+    // bake:clear and deploy drop only the cleared and gone keys, so the skipped one stays queued.
+    const after = clearedManifest(manifestWith(pending), 'local', ['part:footer', ...result.gone])
+    expect(after.environments.local.pendingClear).toEqual([single])
+  })
+
+  it('skips a file changed since a clear decision too', async () => {
+    // The user kept the file over the database copy; the file then changed again.
+    const result = await check([single], {
+      files: { 'templates/single.html': 'single file, edited after the bake' },
+      manifest: withItems({ 'template:single': recorded(hashOf('single file'), 'clear') }),
+    })
+    expect(result.skipped).toEqual([{ key: 'template:single', reason: FILE_CHANGED }])
+  })
+
+  it('clears as before when the manifest has no file hash for the key', async () => {
+    const noItem = await check([single], {
+      files: { 'templates/single.html': 'anything at all' },
+    })
+    expect(noItem.ready.map((c) => c.key)).toEqual(['template:single'])
+    const nullHash = await check([single], {
+      files: { 'templates/single.html': 'anything at all' },
+      manifest: withItems({ 'template:single': recorded(null) }),
+    })
+    expect(nullHash.ready.map((c) => c.key)).toEqual(['template:single'])
+  })
+
+  it('reports a missing file as a missing file, not as a changed one', async () => {
+    const result = await check([single], {
+      remove: ['templates/single.html'],
+      manifest: withItems({ 'template:single': recorded(hashOf('single db')) }),
+    })
+    expect(result.skipped).toEqual([{ key: 'template:single', reason: 'no theme file' }])
+  })
+
+  it('checks Global Styles by what theme.json holds, not by its hash', async () => {
+    const styles = (fileHash: string) => ({
+      styles: {
+        dbHash: stylesHash,
+        fileHash,
+        bakedAt: '2026-12-01T00:00:00Z',
+        resolution: 'bake' as const,
+      },
+    })
+    // theme.json gained a value after the bake but still holds the record: nothing is lost.
+    const grown = JSON.stringify({
+      version: 3,
+      settings: { color: { palette: [{ slug: 'accent', color: '#ff0000', name: 'Accent' }] } },
+      styles: { color: { background: '#101010' } },
+    })
+    const ready = await check([{ key: 'styles', dbHash: stylesHash }], {
+      files: { 'theme.json': grown },
+      manifest: withItems(styles('hash of theme.json as baked')),
+    })
+    expect(ready.skipped).toEqual([])
+    expect(ready.ready.map((c) => c.key)).toEqual(['styles'])
+    // theme.json lost the record's value: reported once, by the theme.json check.
+    const lost = await check([{ key: 'styles', dbHash: stylesHash }], {
+      files: { 'theme.json': BARE_THEME_JSON },
+      manifest: withItems(styles('hash of theme.json as baked')),
+    })
+    expect(lost.ready).toEqual([])
+    expect(lost.skipped).toEqual([
+      {
+        key: 'styles',
+        reason:
+          "the theme.json doesn't hold everything in the site's Global Styles yet; run stratawp bake to finish it",
+      },
+    ])
+  })
+})
+
+describe('checkPendingClears after a real template bake', () => {
+  const NOW = '2026-12-13T10:00:00Z'
+
+  /** Bakes or clears template:single into a theme folder and returns the folder and manifest. */
+  async function bake(dir: string, manifest: BakeManifest | null, resolution: Resolution) {
+    const plan = await buildPlan({
+      environment: 'local',
+      themeDir: dir,
+      snapshot: snap,
+      manifest,
+      committedAt,
+      only: ['templates'],
+    })
+    const out = prepareBake({
+      plan,
+      snapshot: snap,
+      themeJson: THEME_JSON,
+      files: new Map([
+        ['templates/single.html', fs.readFileSync(path.join(dir, 'templates/single.html'), 'utf8')],
+      ]),
+      manifest,
+      decisions: new Map<string, Resolution>([['template:single', resolution]]),
+      fonts: {
+        plan: { families: [], copies: [], unused: [], flags: [], themeSources: [], used: [] },
+        bytes: new Map(),
+      },
+      existingFonts: new Map(),
+      now: NOW,
+    })
+    for (const w of out.writes) fs.outputFileSync(path.join(dir, w.relPath), w.content)
+    return out.manifest
+  }
+
+  async function clearCheck(dir: string, manifest: BakeManifest) {
+    const plan = await buildPlan({
+      environment: 'local',
+      themeDir: dir,
+      snapshot: snap,
+      manifest,
+      committedAt,
+    })
+    return checkPendingClears({
+      environment: 'local',
+      themeDir: dir,
+      snapshot: snap,
+      manifest,
+      plan,
+    })
+  }
+
+  it('readies the baked file, skips it once edited, and readies it again after bake re-records it', async () => {
+    const dir = makeThemeDir(dirs, { 'theme.json': THEME_JSON })
+    const baked = await bake(dir, null, 'bake')
+    expect((await clearCheck(dir, baked)).ready.map((c) => c.key)).toContain('template:single')
+
+    fs.outputFileSync(path.join(dir, 'templates/single.html'), 'single, edited after the bake')
+    const edited = await clearCheck(dir, baked)
+    expect(edited.ready.map((c) => c.key)).not.toContain('template:single')
+    expect(edited.skipped).toContainEqual({
+      key: 'template:single',
+      reason: 'the theme file changed since the bake; run stratawp bake again before clearing',
+    })
+
+    // bake sees the file change, and keeping the file records its new hash.
+    const again = await bake(dir, baked, 'clear')
+    expect((await clearCheck(dir, again)).ready.map((c) => c.key)).toContain('template:single')
+  })
+})
+
 describe('checkPendingClears after a real styles bake', () => {
   const NOW = '2026-12-13T10:00:00Z'
 

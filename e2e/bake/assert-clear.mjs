@@ -1,6 +1,6 @@
 // Checks `stratawp bake:clear` against a real WordPress site, one stage at a time.
 // Usage: node assert-clear.mjs <stage> name=path ...
-// Stages: edited, unchanged, clear1, restored, refreshed, clear2, final. Each stage names the files
+// Stages: edited, unchanged, file-changed, clear1, restored, refreshed, clear2, final. Each stage names the files
 // it reads: post dumps (dump-posts.php output), `bake:plan --json` output, bake and clear logs,
 // copies of .stratawp-bake.json and `wp post list --post_status=trash --field=ID` output.
 import assert from 'node:assert/strict'
@@ -198,6 +198,25 @@ if (stage === 'edited') {
     notLine(log, 'reset ', 'a dry run reset nothing')
   }
   console.log('unchanged-site assertions passed')
+} else if (stage === 'file-changed') {
+  // A dry run with parts/sidebar.html edited after the bake: the sidebar is skipped, not ready,
+  // and nothing on the site or in the manifest changed.
+  assert.deepEqual(posts('after'), posts('before'), 'the site posts changed')
+  assert.equal(readText('manifestAfter'), readText('manifestBefore'), 'the manifest changed')
+  const log = lines('log')
+  for (const line of [
+    '  template:landing (move to the trash)',
+    'Skipped:',
+    '  part:sidebar: the theme file changed since the bake; run stratawp bake again before clearing',
+    'Dry run: nothing was cleared.',
+  ]) {
+    assert.ok(log.includes(line), `dry-run output has the line "${line}"`)
+  }
+  assert.ok(
+    !log.includes('  part:sidebar (move to the trash)'),
+    'the edited sidebar is not ready to clear'
+  )
+  console.log('file-changed assertions passed')
 } else if (stage === 'clear1') {
   const before = edited()
   const after = posts('after')
