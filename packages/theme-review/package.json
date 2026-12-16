@@ -36,10 +36,12 @@
     "build": "tsup",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "blocks:snapshot": "node scripts/build-core-blocks.mjs"
   },
   "devDependencies": {
     "@types/node": "^20.11.0",
+    "@wordpress/block-library": "10.2.1",
     "tsup": "^8.0.1",
     "typescript": "^5.3.3",
     "vitest": "^1.0.4"

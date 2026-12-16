@@ -11,6 +11,11 @@
       "groupName": "non-major dependencies",
       "additionalBranchPrefix": "{{parentDir}}-",
       "commitMessageSuffix": "({{packageFileDir}})"
+    },
+    {
+      "description": "Pinned to the WordPress release the themes are tested up to, and bumped by hand with the theme-review core block snapshot (pnpm --filter @stratawp/theme-review blocks:snapshot)",
+      "matchPackageNames": ["@wordpress/block-library"],
+      "enabled": false
     }
   ],
   "lockFileMaintenance": {
