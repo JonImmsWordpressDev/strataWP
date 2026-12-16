@@ -128,6 +128,7 @@ StrataWP uses a component-based architecture inspired by a prior-art WordPress s
 
 - `stratawp_theme_patterns_only` (default `true`): editors see only the theme's patterns. Return `false` to bring back core and Pattern Directory patterns.
 - `$content_width` comes from `theme.json` `contentSize` when it is in pixels (640px in the bundled themes), and falls back to 1200 otherwise. It is still filterable with `stratawp_content_width`.
+- `stratawp_console_credit` (default `true`): `Theme::initialize()` prints "This site proudly runs on the StrataWP theme framework, version <x>" to the browser console on the front end, whatever components the theme lists. Return `false` to turn it off. The version is `StrataWP\Theme::VERSION`, which a test keeps equal to the `@stratawp/cli` package version, so bump both together.
 
 ### Component Extensibility
 
