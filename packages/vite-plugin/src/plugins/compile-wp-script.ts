@@ -59,9 +59,12 @@ export async function compileWpScript(
       write: false,
       emptyOutDir: false,
       copyPublicDir: false,
+      // Only the script chunk is kept. Vite 6+ names a library's CSS after
+      // package.json `name` and fails without one; a fixed name keeps a
+      // theme without `name` building (Vite 5 ignores the option).
       lib: opts.module
-        ? { entry, formats: ['es'], fileName: 'module' }
-        : { entry, formats: ['iife'], name: '__stratawpBlock' },
+        ? { entry, formats: ['es'], fileName: 'module', cssFileName: 'style' }
+        : { entry, formats: ['iife'], name: '__stratawpBlock', cssFileName: 'style' },
       rollupOptions: opts.module
         ? { external: (id) => wpModuleIdFor(id) !== null }
         : {
