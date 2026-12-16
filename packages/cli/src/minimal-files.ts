@@ -151,3 +151,44 @@ onlyBuiltDependencies:
   - sharp
 `
 }
+
+/** The minimal template's `vite.config.ts`. */
+export function buildMinimalViteConfig(slug: string, cssFramework: string): string {
+  return `import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import { strataWP } from '@stratawp/vite-plugin'
+
+export default defineConfig({
+  plugins: [
+    react(),
+    strataWP({
+      blocks: {
+        dir: 'src/blocks',
+        autoRegister: true,
+        namespace: '${slug}',
+      },
+      ${
+        cssFramework !== 'vanilla'
+          ? `designSystem: {
+        enabled: true,
+        framework: '${cssFramework}',
+        wordpressPresets: true,
+      },`
+          : ''
+      }
+      phpHmr: {
+        enabled: true,
+        watch: ['**/*.php', 'theme.json', 'templates/**/*'],
+      },
+    }),
+  ],
+  build: {
+    rollupOptions: {
+      input: {
+        main: './src/js/main.ts',
+        editor: './src/js/editor.ts',
+      },
+    },
+  },
+})`
+}
