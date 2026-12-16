@@ -14,6 +14,8 @@
   - `@stratawp/mcp` no longer depends on `@stratawp/testing` (Vitest, happy-dom, jsdom) or `@stratawp/explorer` at runtime: component discovery and the screenshot helper are bundled into the server at build time. It moves to `zod` 4 and `@modelcontextprotocol/sdk` 1.32. Tool input schemas no longer advertise `additionalProperties: false` (zod 4's JSON Schema output); unknown arguments are still stripped as before.
   - `@stratawp/cli` raises `minimatch` and `postcss` to patched versions.
 
+- 9a33ec2: **Breaking:** core removes the `ConditionalStyles` component. It looked for unhashed `dist/css/comments.css`, `sidebar.css` and `widgets.css` files the build never emits, so it never loaded a stylesheet. It is gone from the default components and from the basic example, along with the `stratawp_conditional_css_files`, `stratawp_preloading_styles_enabled` and `stratawp_conditional_styles_preload_priority` filters. A theme that lists `new \StrataWP\Components\ConditionalStyles()` in its `functions.php` must drop that line before it updates core, or it fails with a missing class. For CSS that should load only with a block, use per-block CSS (`assets/css/blocks/core/<block>.css`, loaded by `BlockStyles`).
+
 ### Minor Changes
 
 - d0f498f: Add `formatPlanComment`, `countPlanStatuses` and `planCommentMarker` to `@stratawp/cli/bake`, used by the new reusable `bake-drift.yml` workflow that posts Site Editor drift (`bake:plan`) as a pull request comment.
@@ -65,6 +67,12 @@
 
 - 96f9a13: Remove the vite-plugin's dead custom manifest and its broken critical CSS extractor, and load Tailwind with `import()`. The `manifest` and `performance.criticalCSS` options are deprecated and ignored (`criticalCSS` prints a warning). The Tailwind integration now resolves Tailwind 4's `@tailwindcss/postcss` (or Tailwind 3's `tailwindcss` plus `autoprefixer`) from the theme, and steps aside when the theme has its own PostCSS config. `stratawp design-system:setup tailwind` installs a pinned Tailwind 4 and writes `postcss.config.mjs`.
 
+- 2ed521b: SSH deploy backups now go to `~/.stratawp-backups/<slug>` in the SSH user's home, outside the web root, so old theme PHP files can no longer be requested over HTTP. Set `backupPath` on an environment to use another directory (`stratawp deploy:setup` asks for it on SSH environments). `stratawp rollback` still lists and restores backups from the old `<themes dir>/.stratawp-backups/<slug>` location and says so, and deploy cleanup removes them as newer backups replace them. `backup.keepLast` now defaults to 3 instead of 1.
+
+- fb3bbac: `stratawp block:new` takes `--js` (plain JavaScript: `index.js`, `edit.jsx`), `--static` (a `save.tsx` component, no `render.php`) and `--view-script` (a classic `view.ts` front-end script, `viewScript`). The default is unchanged: a dynamic TypeScript block.
+
+- 49d7385: Explorer is now described as what it is, a browser for a theme's blocks, components, patterns, templates and parts. The placeholder preview pane (viewport buttons, attribute inputs and "preview will be rendered here" text) is removed, and so is the `stratawp storybook` alias: run `stratawp explorer` instead.
+
 ### Patch Changes
 
 - bc20b1d: `bake:clear` and the `deploy` clear step now skip a template or part whose theme file changed since the bake, and keep it queued. The file is compared with the hash `bake` recorded in `.stratawp-bake.json`; run `bake` again to record the new file.
@@ -89,6 +97,20 @@
   - @stratawp/sync@1.0.0
   - @stratawp/theme-review@1.0.0
   - @stratawp/explorer@0.8.0
+
+- 001d070: The browser console credit no longer prints the StrataWP version, so anonymous visitors cannot match a site to a framework release. It still prints "This site proudly runs on the StrataWP theme framework" through `wp_print_inline_script_tag` (CSP nonce filters apply), and `stratawp_console_credit` still turns it off.
+
+- 79c312a: `stratawp deploy` exits with code 1 when it fails: an unknown or `local` environment, a failed build, a failed upload, a thrown error, or failed post-deploy validation. When validation fails it no longer prints "Deployment successful!". A clean deploy still exits 0.
+
+- 6f16b59: `create-stratawp --template minimal` now sets up the CSS framework it scaffolds for: with `--css unocss` (the default) it adds `unocss` and `@unocss/vite`, `uno.config.ts`, the `UnoCSS()` Vite plugin and `import 'virtual:uno.css'`; with `--css tailwind` it adds Tailwind 4, `tailwind.config.js`, `postcss.config.mjs` and `src/css/design-system.css`. A fresh minimal theme no longer warns "Run: stratawp design-system:setup" on every dev run. Its `@wordpress/*` dependencies move to the current majors. `stratawp design-system:setup unocss` now imports `strataWPUnoPreset` from `@stratawp/vite-plugin` (the old `integrations/unocss-preset` path was not exported), and the UnoCSS preset no longer lists RegExp safelist entries, which made UnoCSS builds fail with `s.trim is not a function`.
+
+- e422564: Core no longer adds `?ver=` to the theme's script module entry and its chunks. The built files import each other by relative URL with no query string, so a versioned `modulepreload` link pointed at a different URL than the import: the browser fetched the chunk twice and the preload was wasted. The file names are already content-hashed by the build. Core also stops reading a `dependencies` key from the Vite manifest for module entries, which Vite never writes.
+
+- b78b5c3: The Typography settings page no longer loads Select2 from jsDelivr. The heading and body font lists are plain `<select>` elements with a small filter field above each, so core loads no third-party script in wp-admin. The Google Fonts preview stylesheet is unchanged.
+
+- 1d0cbe5: The minimal template's `vite.config.ts` no longer passes `performance.lazyLoading` and `performance.preload`, which the Vite plugin no longer accepts (a type error, and a no-op). The bundled templates drop the unused `inc/lazy-loading-generated.php` and `inc/preload-generated.php`. `stratawp deploy` records a real build hash in its deployment manifest (the SHA-256 of `dist/.vite/manifest.json`, empty when the theme has no build) instead of the literal `build-hash`.
+
+- 6b62b10: **Breaking:** `@stratawp/testing` no longer installs `vitest`, `happy-dom`, `jsdom` or `@vitest/ui`. They are peer dependencies now, so a project's own test runner versions win: `vitest` is required (`^3.2.6`) when you use the main entry or `@stratawp/testing/vitest`, and `happy-dom`, `jsdom` and `@vitest/ui` are optional. Add the ones you use to your `devDependencies`. The Playwright entries (`/playwright`, `/config`, `/parity`, `/screenshots`) need none of them. Scaffolded themes declare `vitest` in their `devDependencies`.
 
 ## 2.5.0
 
