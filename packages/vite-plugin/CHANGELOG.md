@@ -1,5 +1,26 @@
 # @stratawp/vite-plugin
 
+## 0.6.0
+
+### Minor Changes
+
+- 6cc30a8: Blocks can use the Interactivity API: a `file:` source in block.json `viewScriptModule` (for example `"file:./view.ts"`) now builds as an ES module instead of failing the build. `@wordpress/*` packages such as `@wordpress/interactivity` stay external as module imports, and a `view.asset.php` lists their module ids (dynamic imports as `'import' => 'dynamic'`) with a content-hash version, the way `wp-scripts` writes it. `stratawp block:new <name> --interactive` scaffolds a `view.ts` store and a `render.php` with `data-wp-*` directives, and the advanced theme ships a Toggle Panel example block.
+- 51d7f1a: Generate theme.json from design tokens. W3C DTCG files in a theme's `tokens/` folder (`color`, `fontSize`, `fontFamily` and `spacing` groups, which Tokens Studio can open) now produce theme.json's palette, font sizes, font families and spacing sizes. WordPress-only data sits in `$extensions["org.wordpress"]`: fluid sizes, raw `clamp()` sizes, `fontFace` lists and the color group's `contrastPairs`. Only those four preset lists are rewritten, in place; every other byte of theme.json is kept, and an unchanged theme is a no-op.
+
+  - New `stratawp tokens` command writes theme.json and `dist/tokens.css` (`--check` for CI, `--strict`, `--css <file>`, `--no-css`, `--tokens <dir>`, `--theme-json <file>`). The generator is also exported from `@stratawp/cli/tokens`.
+  - New `tokens.source` option in `@stratawp/vite-plugin` runs the same generation at build and dev start, and again in dev when a token file changes. A broken token file fails the build.
+  - Both warn when a declared contrast pair is below WCAG AA (4.5:1 for text, 3:1 for large text and UI), and when a preset slug matches a WordPress core default while that section's defaults are on, since WordPress then drops the theme's preset.
+
+  The basic example theme now keeps its presets in `tokens/`. See `docs/design-tokens.md`.
+
+- adfd158: Dev-server detection no longer makes an HTTP request on every page load. While `vite` serves, the Vite plugin writes the dev-server URL to `dist/hot` and deletes it on exit; core's `Assets` component reads it in a `local` environment and loads the Vite client and `src/js/main.ts` from the dev server instead of the built entries and their CSS. The new `devServer.url` option sets the URL the browser uses (for Docker setups), and `devServer.hotFile` moves the file. The theme templates drop their own dev-detection code from `functions.php`, and their `vite.config.ts` binds the dev server to `localhost` instead of `0.0.0.0` (set `server.host` or run `pnpm dev --host` to expose it).
+- aad982d: Add `stratawp bundle [--out <dir>] [--zip] [--no-build]`: builds the theme and copies only the files WordPress needs (no `src/`, `node_modules/`, tests, configs, dotfiles or `.map` files, plus `vendor/stratawp/core` with its Composer-free autoloader) into `<out>/<slug>/`, writes `bundle-manifest.json` with each file's SHA-256, and optionally zips it. `@stratawp/vite-plugin` no longer forces `build.sourcemap: true`, so production builds ship no source maps unless the theme sets `build.sourcemap`.
+- 5be9fe7: `@stratawp/vite-plugin` supports Vite 5, 6 and 7 (`peerDependencies.vite` is `^5.0.0 || ^6.0.0 || ^7.0.0`). It no longer installs its own copy of Vite: block scripts compile with the theme's Vite. Block compilation also works in a theme whose `package.json` has no `name`, which Vite 6 and later otherwise require for library builds.
+
+  New themes from `create-stratawp` and the bundled templates (basic, advanced, store and minimal) use Vite 7 and `@vitejs/plugin-react` 4.7. Vite 7 needs Node 20.19 or 22.12 and later.
+
+- 96f9a13: Remove the vite-plugin's dead custom manifest and its broken critical CSS extractor, and load Tailwind with `import()`. The `manifest` and `performance.criticalCSS` options are deprecated and ignored (`criticalCSS` prints a warning). The Tailwind integration now resolves Tailwind 4's `@tailwindcss/postcss` (or Tailwind 3's `tailwindcss` plus `autoprefixer`) from the theme, and steps aside when the theme has its own PostCSS config. `stratawp design-system:setup tailwind` installs a pinned Tailwind 4 and writes `postcss.config.mjs`.
+
 ## 0.5.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @stratawp/testing
 
+## 0.5.0
+
+### Minor Changes
+
+- 695d217: **Breaking:** `@stratawp/testing` now depends on Vitest 3 (was Vitest 1), with `@vitest/ui` 3 to match. Tests that import `vitest` through `@stratawp/testing/vitest` run on Vitest 3; see the Vitest 2 and 3 migration guides for changes such as the single type argument of `MockInstance`.
+
 ## 0.4.0
 
 ### Minor Changes

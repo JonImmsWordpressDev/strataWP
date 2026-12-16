@@ -18,7 +18,7 @@ class Theme {
 	/**
 	 * StrataWP framework version, kept equal to the @stratawp/cli package version.
 	 */
-	public const VERSION = '2.5.0';
+	public const VERSION = '3.0.0';
 
 	/**
 	 * Theme components

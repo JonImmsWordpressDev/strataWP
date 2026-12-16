@@ -30,7 +30,7 @@ Themes without Composer keep working on the copy in `vendor/stratawp/core` and i
 
 ```bash
 composer config repositories.stratawp-core vcs https://github.com/JonImmsWordpressDev/stratawp-core
-composer require stratawp/core:^2.5
+composer require stratawp/core:^3.0
 ```
 
 Then load Composer's autoloader from `functions.php` (`require_once __DIR__ . '/vendor/autoload.php';`). Releases up to v2.5.0 have no `autoload.php`, so a theme on one of those loads core only through Composer's autoloader.

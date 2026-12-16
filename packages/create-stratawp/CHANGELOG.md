@@ -1,5 +1,78 @@
 # create-stratawp
 
+## 3.0.0
+
+### Major Changes
+
+- f49b790: **Breaking:** Node.js 22.12 or later is required (`engines.node` is `>=22.12`). Node 18 and 20 are end of life, and `tar` 8, which fixes the path-traversal advisories in snapshots, needs Node 22.
+
+  `pnpm audit --prod --audit-level high` now reports no high or critical advisories for `@stratawp/cli`, `@stratawp/sync` and `@stratawp/mcp`:
+
+  - `@stratawp/sync` uses `tar` 8.
+  - `@stratawp/explorer` is now an optional peer dependency of `@stratawp/cli`, loaded only when `stratawp explorer` runs, so the CLI no longer installs Express and Vite. Install it with `pnpm add -D @stratawp/explorer` to use the explorer; without it the command says how to install it.
+  - `@stratawp/explorer` exports `ComponentDiscovery` on its own from `@stratawp/explorer/discovery`, without the dev server. Its Express and `ws` ranges move to patched versions.
+  - `@stratawp/mcp` no longer depends on `@stratawp/testing` (Vitest, happy-dom, jsdom) or `@stratawp/explorer` at runtime: component discovery and the screenshot helper are bundled into the server at build time. It moves to `zod` 4 and `@modelcontextprotocol/sdk` 1.32. Tool input schemas no longer advertise `additionalProperties: false` (zod 4's JSON Schema output); unknown arguments are still stripped as before.
+  - `@stratawp/cli` raises `minimatch` and `postcss` to patched versions.
+
+### Minor Changes
+
+- 6cf0286: Scaffolded themes now get StrataWP core updates through Composer (issue #159). `composer.json` requires `stratawp/core` (`^2.5`), from the read-only `stratawp-core` mirror through a `vcs` repository entry until the package is on Packagist, so `composer update stratawp/core` updates core. The vendored copy in `vendor/stratawp/core` stays, so a theme still boots without Composer: `functions.php` loads `vendor/autoload.php` when it exists and core's own `autoload.php` when that exists. `stratawp bundle` runs `composer install` when core is required but missing, and writes the Composer-free autoloader into the bundle when the installed core has none (v2.5.0 and earlier). `stratawp doctor` accepts a core installed by Composer. The core README documents installing it and the parent/child theme limitation.
+- 6fe694c: Core loads the theme's front-end entry (`src/js/main.ts`) as a script module (`wp_enqueue_script_module`, WordPress 6.5+) instead of a classic script, so a `main.ts` that imports an npm package or uses `import()` no longer throws "Cannot use import statement outside a module". Every chunk the entry imports is registered as a module dependency (WordPress prints `modulepreload` links for them), and CSS on those chunks is enqueued too. The templates' Vite dev-server check now dequeues the built entry with `wp_dequeue_script_module( 'stratawp-main' )`; a theme that still calls `wp_dequeue_script( 'stratawp-main' )` should switch, or the built entry loads next to the dev server's.
+- 5e35e48: Themes scaffolded from the published CLI boot again. They fatal-errored on activation: `functions.php` required `vendor/autoload.php`, which the package never shipped, and `composer install` failed on a path repository that only resolves inside the StrataWP monorepo. Core now ships a Composer-free autoloader (`vendor/stratawp/core/autoload.php`) that the templates load. The template `composer.json` files no longer point into the monorepo or repeat the `require` key, and scaffolding rewrites the package name to the theme slug.
+
+  `create-stratawp` takes flags for every prompt, the theme slug as a positional argument, and `--yes` to run unattended with defaults (no WordPress linking). Run `create-stratawp --help` for the list.
+
+- f5989c6: The core `Updates` component now verifies theme updates. It downloads the release zip and a `<zip>.sha256` asset through the WordPress HTTP API instead of raw curl, and refuses the update with a clear error when the checksum does not match or the release has no checksum asset. `STRATAWP_GITHUB_TOKEN` is only sent to `api.github.com`. Releases must now attach `<zip>.sha256` next to the zip (`sha256sum theme.zip > theme.zip.sha256`). The basic example theme no longer checks the StrataWP framework repository for theme updates: its `Updates` component is an empty placeholder until you name your own repository.
+- 5be9fe7: `@stratawp/vite-plugin` supports Vite 5, 6 and 7 (`peerDependencies.vite` is `^5.0.0 || ^6.0.0 || ^7.0.0`). It no longer installs its own copy of Vite: block scripts compile with the theme's Vite. Block compilation also works in a theme whose `package.json` has no `name`, which Vite 6 and later otherwise require for library builds.
+
+  New themes from `create-stratawp` and the bundled templates (basic, advanced, store and minimal) use Vite 7 and `@vitejs/plugin-react` 4.7. Vite 7 needs Node 20.19 or 22.12 and later.
+
+### Patch Changes
+
+- fc7137a: The core PHP framework bundled in the templates now prints ConditionalStyles' preload links after the enqueued stylesheets (`wp_head` priority 10 instead of 2). A preloaded sheet applies where its `<link>` sits, so at 2 the conditional sheets came before the global sheets in the cascade and lost style ties to them. The new `stratawp_conditional_styles_preload_priority` filter changes the priority.
+- 0c7e8f1: The core PHP framework bundled in the templates fixes two font bugs (issue #154). The Google Fonts preconnect hints now cover fonts added with `set_google_fonts()` or `add_google_font()` after the Assets component initializes: they are added when the hints print on `wp_head`, so before they were never added. The optional `stratawp_google_fonts_api_key` is now URL-encoded in the Google Fonts list request. The Fonts component is split into `Fonts\GoogleFonts`, `Fonts\AdminPage` and `Fonts\ThemeJson`, with the settings page markup, styles and script in view files under `Fonts/views/`; its public methods, hooks, filters and option names are unchanged.
+- b484f00: The core PHP framework bundled in the templates now passes PHPStan 2 at level 8 with no baseline. Asset versions are always strings (the built file's modification time, or `1.0.0`), a Vite manifest that cannot be read is treated as missing, and the theme update check no longer follows a redirect that has several `Location` headers.
+- fd12444: The core PHP framework bundled in the templates now serves the AVIF and WebP copies the Vite image step builds (issue #155). The ImageSizes component adds the `strata_picture( 'images/hero.jpg', array( 'alt' => ... ) )` template tag, which prints `<picture>` with an AVIF and a WebP `<source>` for each copy that exists in `dist/images` and the original as the `<img>`, with `width` and `height` read from the file. It also wraps a `core/image` block's `<img>` in the same `<picture>` on output when the image is in the theme's `dist/images/`, without changing the saved block markup.
+- caf0477: The core PHP framework bundled in the templates now passes the `WordPress-Extra` coding standard, which adds the `WordPress.Security` escaping and input sniffs. The Fonts settings screen escapes its translated labels with `esc_html_e()`, and the advanced template's meta boxes unslash `$_POST` values with `wp_unslash()` before sanitizing them, so saved values no longer keep added backslashes.
+- adfd158: Dev-server detection no longer makes an HTTP request on every page load. While `vite` serves, the Vite plugin writes the dev-server URL to `dist/hot` and deletes it on exit; core's `Assets` component reads it in a `local` environment and loads the Vite client and `src/js/main.ts` from the dev server instead of the built entries and their CSS. The new `devServer.url` option sets the URL the browser uses (for Docker setups), and `devServer.hotFile` moves the file. The theme templates drop their own dev-detection code from `functions.php`, and their `vite.config.ts` binds the dev server to `localhost` instead of `0.0.0.0` (set `server.host` or run `pnpm dev --host` to expose it).
+- c11ff2e: Scaffolded themes install with pnpm 11 and later. Every template, minimal included, ships a `pnpm-workspace.yaml` that approves the build scripts of `esbuild`, `sharp`, `@parcel/watcher` and `better-sqlite3` (which `@stratawp/cli` brings in) and declines the optional `ssh2` and `cpu-features` add-ons (`allowBuilds` for pnpm 11+, `onlyBuiltDependencies` for pnpm 10); without it pnpm 11+ fails the install with `ERR_PNPM_IGNORED_BUILDS`. Deploys and the default `.deployignore` leave the file out.
+- 2319904: New review rule THEME-015 checks the block comments in `templates/`, `parts/` and `patterns/` against core and theme block definitions: unknown or misspelled block names, attributes that are not valid JSON, values of the wrong type or outside an `enum`, and comments WordPress would keep as HTML are errors; attributes a block does not define are warnings; plugin blocks are reported as info and not checked. Core blocks come from a snapshot generated from the pinned `@wordpress/block-library` (10.2.1, WordPress 7.1), so the package keeps zero runtime dependencies; the report prints that version and includes it as `coreBlocks` in the JSON report and in the MCP `review_theme` result. Run `pnpm --filter @stratawp/theme-review blocks:snapshot` to refresh it after bumping the dev dependency. The templates' `home-content` pattern no longer repeats the button `url` in the block comment, where WordPress ignores it.
+- Updated dependencies [bc20b1d]
+- Updated dependencies [d0f498f]
+- Updated dependencies [53042a0]
+- Updated dependencies [2960bb0]
+- Updated dependencies [5b3e189]
+- Updated dependencies [6cc30a8]
+- Updated dependencies [fc7137a]
+- Updated dependencies
+- Updated dependencies [0c7e8f1]
+- Updated dependencies [6cf0286]
+- Updated dependencies [b484f00]
+- Updated dependencies [fd12444]
+- Updated dependencies [caf0477]
+- Updated dependencies [f0e637c]
+- Updated dependencies [51d7f1a]
+- Updated dependencies [adfd158]
+- Updated dependencies [7173095]
+- Updated dependencies [6fe694c]
+- Updated dependencies [e65c202]
+- Updated dependencies [c11ff2e]
+- Updated dependencies [f49b790]
+- Updated dependencies [1dfbe97]
+- Updated dependencies [7250e84]
+- Updated dependencies [5e35e48]
+- Updated dependencies [3e4318d]
+- Updated dependencies [c9caa47]
+- Updated dependencies [aad982d]
+- Updated dependencies [287bcc6]
+- Updated dependencies [1808f5a]
+- Updated dependencies [0755bfd]
+- Updated dependencies [2319904]
+- Updated dependencies [f5989c6]
+- Updated dependencies [5be9fe7]
+- Updated dependencies [96f9a13]
+  - @stratawp/cli@3.0.0
+
 ## 2.5.0
 
 ### Minor Changes
