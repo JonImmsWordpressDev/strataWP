@@ -42,7 +42,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Build the Vite plugin (theme build dependency)
-        run: pnpm --filter @stratawp/vite-plugin build
+        run: pnpm --filter '@stratawp/vite-plugin...' build
 
       - name: Build the testing package (axe fixture)
         run: pnpm --filter @stratawp/testing build
