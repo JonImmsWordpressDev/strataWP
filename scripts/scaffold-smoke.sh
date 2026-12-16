@@ -18,27 +18,67 @@ wp_env="$repo_root/node_modules/.bin/wp-env"
 port="${WP_ENV_PORT:-8888}"
 
 mkdir -p "$work/pack" "$work/sites"
-echo "::group::Pack @stratawp/cli (work dir: $work)"
-(cd "$repo_root/packages/cli" && pnpm pack --pack-destination "$work/pack")
-tarball="$(ls "$work"/pack/stratawp-cli-*.tgz)"
+# Pack every workspace package, not just the CLI. On a release PR the CLI and
+# the themes it scaffolds depend on versions that are not on npm yet (for
+# example @stratawp/sync@^1.0.0), so they must resolve to these tarballs.
+echo "::group::Pack the workspace packages (work dir: $work)"
+rm -f "$work"/pack/*.tgz
+for pkg in "$repo_root"/packages/*/; do
+  [ -f "$pkg/package.json" ] || continue
+  if node -e 'process.exit(require(process.argv[1]).private ? 0 : 1)' "$pkg/package.json"; then continue; fi
+  (cd "$pkg" && pnpm pack --pack-destination "$work/pack" >/dev/null)
+done
+ls "$work/pack"
 echo "::endgroup::"
 
-echo "::group::Install the tarball outside the monorepo"
+# name<TAB>absolute tarball path, for every packed package.
+pack_index="$work/pack/index.tsv"
+for tgz in "$work"/pack/*.tgz; do
+  name="$(tar -xzOf "$tgz" package/package.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).name))')"
+  printf '%s\t%s\n' "$name" "$tgz"
+done > "$pack_index"
+
+echo "::group::Install the CLI tarball outside the monorepo"
 cd "$work/sites"
 [ -f package.json ] || npm init -y >/dev/null
-npm install --no-audit --no-fund "$tarball"
+# Name every tarball the CLI can pull in, so npm satisfies its @stratawp/*
+# dependencies from them instead of the registry.
+npm install --no-audit --no-fund $(grep -v -e '^create-stratawp' -e '^@stratawp/mcp' "$pack_index" | cut -f2)
 echo "::endgroup::"
+
+# Point a scaffolded theme's @stratawp/* dependencies at the packed tarballs.
+use_local_packages() {
+  {
+    echo "# Added by scaffold-smoke.sh: use this checkout's packages, not npm."
+    echo "overrides:"
+    while IFS=$'\t' read -r name tgz; do
+      printf "  '%s': 'file:%s'\n" "$name" "$tgz"
+    done < "$pack_index"
+  } >> "$1/pnpm-workspace.yaml"
+}
 
 for t in "${templates[@]}"; do
   slug="scaffold-$t"
   echo "::group::Scaffold $slug"
   rm -rf "$slug"
-  ./node_modules/.bin/create-stratawp --yes --template "$t" --slug "$slug" --name "Scaffold $t" --author "StrataWP CI"
+  ./node_modules/.bin/create-stratawp --yes --template "$t" --slug "$slug" --name "Scaffold $t" --author "StrataWP CI" --skip-install
+  use_local_packages "$slug"
+  (cd "$slug" && pnpm install)
   if [ -f "$slug/composer.json" ]; then
     # composer install replaces the vendored core with the stratawp/core
     # release composer.json requires (from the stratawp-core mirror until
     # Packagist serves it), so the boot below runs on Composer's copy.
-    (cd "$slug" && composer validate --no-check-publish && composer install --no-interaction --no-progress)
+    (cd "$slug" && composer validate --no-check-publish)
+    if ! (cd "$slug" && composer install --no-interaction --no-progress 2>&1 | tee "$work/composer-$t.log"; exit "${PIPESTATUS[0]}"); then
+      if ! grep -q 'stratawp/core.*does not match the constraint' "$work/composer-$t.log"; then exit 1; fi
+      # A release PR bumps the core constraint before the stratawp-core mirror
+      # is tagged, so the mirror can't satisfy it yet. Install this checkout's
+      # core instead, at the CLI's version (core and the CLI share a version).
+      core_version="$(node -p 'require(process.argv[1]).version' "$repo_root/packages/cli/package.json")"
+      echo "::warning::stratawp-core mirror has no release matching the scaffold's constraint; using packages/core as $core_version"
+      (cd "$slug" && composer config repositories.0 "{\"type\": \"path\", \"url\": \"$repo_root/packages/core\", \"options\": {\"symlink\": false, \"versions\": {\"stratawp/core\": \"$core_version\"}}}" \
+        && composer install --no-interaction --no-progress)
+    fi
     if grep -q '"stratawp/core"' "$slug/composer.json"; then
       (cd "$slug" && composer show stratawp/core)
     fi

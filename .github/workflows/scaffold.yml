@@ -43,8 +43,10 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Build the CLI and the packages it bundles
-        run: pnpm --filter @stratawp/cli... build
+      # Every package, not just the CLI's: the smoke script packs them all so
+      # scaffolded themes use this checkout's vite-plugin, testing and so on.
+      - name: Build the workspace packages
+        run: pnpm --filter "./packages/**" build
 
       - name: Pack, scaffold, build, activate and request each theme
         run: scripts/scaffold-smoke.sh "$RUNNER_TEMP/scaffold"
