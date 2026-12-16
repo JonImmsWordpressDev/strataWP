@@ -382,23 +382,32 @@ class Assets implements ComponentInterface {
 
 	/**
 	 * Add preconnect hints for Google Fonts via Performance component filter
+	 *
+	 * The filter runs when Performance prints the hints on `wp_head`, so
+	 * fonts added with set_google_fonts() or add_google_font() after
+	 * initialize() still get their hints.
 	 */
 	public function add_font_preconnect(): void {
+		add_filter( 'stratawp_preconnect_hints', array( $this, 'add_font_preconnect_hints' ) );
+	}
+
+	/**
+	 * Add the Google Fonts origins to the preconnect hints when fonts are set.
+	 *
+	 * @param array<int, mixed> $hints Preconnect hints.
+	 * @return array<int, mixed>
+	 */
+	public function add_font_preconnect_hints( array $hints ): array {
 		if ( empty( $this->google_fonts ) ) {
-			return;
+			return $hints;
 		}
 
-		add_filter(
-			'stratawp_preconnect_hints',
-			function ( array $hints ): array {
-				$hints[] = 'https://fonts.googleapis.com';
-				$hints[] = array(
-					'href'        => 'https://fonts.gstatic.com',
-					'crossorigin' => true,
-				);
-				return $hints;
-			}
+		$hints[] = 'https://fonts.googleapis.com';
+		$hints[] = array(
+			'href'        => 'https://fonts.gstatic.com',
+			'crossorigin' => true,
 		);
+		return $hints;
 	}
 
 	/**

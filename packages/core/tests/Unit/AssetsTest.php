@@ -372,4 +372,32 @@ final class AssetsTest extends TestCase {
 
         $this->assertSame('https://theme.test:5173', $this->builtMainManifest()->dev_server_url());
     }
+
+    public function test_font_preconnect_filter_is_added_on_initialize(): void {
+        $assets = new Assets();
+        \Brain\Monkey\Filters\expectAdded('stratawp_preconnect_hints')->once()->with(array($assets, 'add_font_preconnect_hints'));
+
+        $assets->initialize();
+        $this->addToAssertionCount(1);
+    }
+
+    public function test_font_preconnect_hints_cover_fonts_added_after_initialize(): void {
+        $assets = new Assets();
+        $assets->initialize();
+
+        // Before any font is set, the hints are left alone.
+        $this->assertSame(array('https://example.com'), $assets->add_font_preconnect_hints(array('https://example.com')));
+
+        // A font added after initialize() still gets its hints when wp_head runs the filter.
+        $assets->add_google_font('Inter:wght@400;700');
+        $hints = $assets->add_font_preconnect_hints(array());
+
+        $this->assertSame(
+            array(
+                'https://fonts.googleapis.com',
+                array('href' => 'https://fonts.gstatic.com', 'crossorigin' => true),
+            ),
+            $hints
+        );
+    }
 }
