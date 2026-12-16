@@ -21,6 +21,10 @@
 
 - 96f9a13: Remove the vite-plugin's dead custom manifest and its broken critical CSS extractor, and load Tailwind with `import()`. The `manifest` and `performance.criticalCSS` options are deprecated and ignored (`criticalCSS` prints a warning). The Tailwind integration now resolves Tailwind 4's `@tailwindcss/postcss` (or Tailwind 3's `tailwindcss` plus `autoprefixer`) from the theme, and steps aside when the theme has its own PostCSS config. `stratawp design-system:setup tailwind` installs a pinned Tailwind 4 and writes `postcss.config.mjs`.
 
+### Patch Changes
+
+- 6f16b59: `create-stratawp --template minimal` now sets up the CSS framework it scaffolds for: with `--css unocss` (the default) it adds `unocss` and `@unocss/vite`, `uno.config.ts`, the `UnoCSS()` Vite plugin and `import 'virtual:uno.css'`; with `--css tailwind` it adds Tailwind 4, `tailwind.config.js`, `postcss.config.mjs` and `src/css/design-system.css`. A fresh minimal theme no longer warns "Run: stratawp design-system:setup" on every dev run. Its `@wordpress/*` dependencies move to the current majors. `stratawp design-system:setup unocss` now imports `strataWPUnoPreset` from `@stratawp/vite-plugin` (the old `integrations/unocss-preset` path was not exported), and the UnoCSS preset no longer lists RegExp safelist entries, which made UnoCSS builds fail with `s.trim is not a function`.
+
 ## 0.5.0
 
 ### Minor Changes
