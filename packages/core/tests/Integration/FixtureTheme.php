@@ -61,6 +61,7 @@ final class FixtureTheme {
                 'isEntry'      => true,
                 'imports'      => array('_vendor-d4e5f6.js'),
                 'css'          => array('assets/main-a1b2c3.css'),
+                // Not written by Vite; AssetsTest checks core ignores it.
                 'dependencies' => array('wp-i18n'),
             ),
             '_vendor-d4e5f6.js' => array(
