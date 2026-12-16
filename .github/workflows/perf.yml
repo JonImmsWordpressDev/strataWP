@@ -45,7 +45,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Build the Vite plugin (the theme's framework build dependency)
-        run: pnpm --filter @stratawp/vite-plugin build
+        run: pnpm --filter '@stratawp/vite-plugin...' build
 
       - name: Prepare the theme (copy core into vendor, build assets)
         working-directory: examples/${{ matrix.theme }}
