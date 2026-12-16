@@ -77,4 +77,4 @@ pnpm --filter @stratawp/theme-review add -D --save-exact @wordpress/block-librar
 pnpm --filter @stratawp/theme-review blocks:snapshot
 ```
 
-A test fails while the committed snapshot does not match the installed package.
+A test fails while the committed snapshot does not match the installed package. Renovate leaves this dev dependency alone (`renovate.json`), so it moves with WordPress releases rather than npm releases.
