@@ -11,19 +11,21 @@ use StrataWP\ComponentInterface;
 
 /**
  * Asset management for Vite-built assets and web fonts
+ *
+ * @phpstan-type ManifestEntry array{file: string, css?: list<string>, imports?: list<string>, dependencies?: list<string>}
  */
 class Assets implements ComponentInterface {
 	/**
 	 * Vite manifest
 	 *
-	 * @var array|null
+	 * @var array<string, ManifestEntry>|null
 	 */
 	protected ?array $manifest = null;
 
 	/**
 	 * Google Fonts to load
 	 *
-	 * @var array
+	 * @var array<string>
 	 */
 	protected array $google_fonts = array();
 
@@ -213,6 +215,8 @@ class Assets implements ComponentInterface {
 	 * @param array               $entry Manifest entry.
 	 * @param array<string, true> $seen  Manifest keys already registered (by reference).
 	 * @return array<int, array{id: string}> The entry's direct imports, as module dependencies.
+	 *
+	 * @phpstan-param ManifestEntry $entry
 	 */
 	protected function register_module_imports( array $entry, array &$seen ): array {
 		$manifest = $this->get_manifest();
@@ -252,11 +256,13 @@ class Assets implements ComponentInterface {
 	/**
 	 * Enqueue every stylesheet in a manifest entry's `css` array
 	 *
-	 * @param string     $handle  Base handle; each file gets an index suffix.
-	 * @param array      $entry   Manifest entry.
-	 * @param string|int $version Asset version.
+	 * @param string $handle  Base handle; each file gets an index suffix.
+	 * @param array  $entry   Manifest entry.
+	 * @param string $version Asset version.
+	 *
+	 * @phpstan-param ManifestEntry $entry
 	 */
-	protected function enqueue_entry_css( string $handle, array $entry, $version ): void {
+	protected function enqueue_entry_css( string $handle, array $entry, string $version ): void {
 		if ( empty( $entry['css'] ) ) {
 			return;
 		}
@@ -274,18 +280,21 @@ class Assets implements ComponentInterface {
 	 * Version for a manifest entry, from its built file's modification time
 	 *
 	 * @param array $entry Manifest entry.
-	 * @return string|int
+	 * @return string
+	 *
+	 * @phpstan-param ManifestEntry $entry
 	 */
-	protected function entry_version( array $entry ) {
-		$path = get_template_directory() . '/dist/' . $entry['file'];
+	protected function entry_version( array $entry ): string {
+		$path  = get_template_directory() . '/dist/' . $entry['file'];
+		$mtime = file_exists( $path ) ? filemtime( $path ) : false;
 
-		return file_exists( $path ) ? filemtime( $path ) : '1.0.0';
+		return false !== $mtime ? (string) $mtime : '1.0.0';
 	}
 
 	/**
 	 * Get Vite manifest
 	 *
-	 * @return array|null
+	 * @return array<string, ManifestEntry>|null
 	 */
 	protected function get_manifest(): ?array {
 		if ( null !== $this->manifest ) {
@@ -300,7 +309,8 @@ class Assets implements ComponentInterface {
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reads the theme's local Vite manifest, not a URL.
 		$manifest_content = file_get_contents( $manifest_path );
-		$this->manifest   = json_decode( $manifest_content, true );
+		$manifest         = false !== $manifest_content ? json_decode( $manifest_content, true ) : null;
+		$this->manifest   = is_array( $manifest ) ? $manifest : null;
 
 		return $this->manifest;
 	}
@@ -370,7 +380,7 @@ class Assets implements ComponentInterface {
 	/**
 	 * Set Google Fonts to load
 	 *
-	 * @param array $fonts Array of font strings (e.g., ['Inter:wght@400;700']).
+	 * @param array<string> $fonts Array of font strings (e.g., ['Inter:wght@400;700']).
 	 * @return self
 	 */
 	public function set_google_fonts( array $fonts ): self {

@@ -36,13 +36,17 @@ use StrataWP\ComponentInterface;
 
 /**
  * Font Management Component
+ *
+ * @phpstan-type FontRole array{family: string, weights: list<int>, category: string}
+ * @phpstan-type FontPairing array{name: string, description: string, heading: FontRole, body: FontRole}
+ * @phpstan-type GoogleFont array{category: string, variants: list<string>, subsets: list<string>}
  */
 class Fonts implements ComponentInterface {
 
 	/**
 	 * Curated Google Font pairings
 	 *
-	 * @var array
+	 * @var array<string, FontPairing>
 	 */
 	private array $font_pairings = array();
 
@@ -170,7 +174,7 @@ class Fonts implements ComponentInterface {
 	/**
 	 * Get curated Google Font pairings
 	 *
-	 * @return array
+	 * @return array<string, FontPairing>
 	 */
 	private function get_font_pairings(): array {
 		return array(
@@ -293,7 +297,7 @@ class Fonts implements ComponentInterface {
 	/**
 	 * Fetch all Google Fonts from API
 	 *
-	 * @return array
+	 * @return array<string, GoogleFont>
 	 */
 	private function fetch_google_fonts_from_api(): array {
 		// Check cache first (24 hour cache)
@@ -351,7 +355,7 @@ class Fonts implements ComponentInterface {
 	/**
 	 * Get list of available Google Fonts
 	 *
-	 * @return array
+	 * @return array<string, string>
 	 */
 	private function get_available_fonts(): array {
 		$all_fonts = $this->fetch_google_fonts_from_api();
@@ -368,7 +372,7 @@ class Fonts implements ComponentInterface {
 	/**
 	 * Get fallback font list (used when API is unavailable)
 	 *
-	 * @return array
+	 * @return array<string, GoogleFont>
 	 */
 	private function get_fallback_fonts(): array {
 		return array(
@@ -456,7 +460,7 @@ class Fonts implements ComponentInterface {
 	/**
 	 * Get available font weights
 	 *
-	 * @return array
+	 * @return array<int, string>
 	 */
 	private function get_available_weights(): array {
 		return array(
@@ -761,7 +765,7 @@ class Fonts implements ComponentInterface {
 									<input type="hidden" name="stratawp_custom_heading_weights[]" value="">
 									<?php foreach ( $available_weights as $weight => $label ) : ?>
 										<label style="display: inline-block; margin-right: 15px;">
-											<input type="checkbox" name="stratawp_custom_heading_weights[]" value="<?php echo esc_attr( $weight ); ?>"
+											<input type="checkbox" name="stratawp_custom_heading_weights[]" value="<?php echo esc_attr( (string) $weight ); ?>"
 													<?php checked( in_array( $weight, $custom_heading_weights ) ); ?>>
 											<?php echo esc_html( $weight . ' - ' . $label ); ?>
 										</label>
@@ -792,7 +796,7 @@ class Fonts implements ComponentInterface {
 									<input type="hidden" name="stratawp_custom_body_weights[]" value="">
 									<?php foreach ( $available_weights as $weight => $label ) : ?>
 										<label style="display: inline-block; margin-right: 15px;">
-											<input type="checkbox" name="stratawp_custom_body_weights[]" value="<?php echo esc_attr( $weight ); ?>"
+											<input type="checkbox" name="stratawp_custom_body_weights[]" value="<?php echo esc_attr( (string) $weight ); ?>"
 													<?php checked( in_array( $weight, $custom_body_weights ) ); ?>>
 											<?php echo esc_html( $weight . ' - ' . $label ); ?>
 										</label>
@@ -909,6 +913,8 @@ class Fonts implements ComponentInterface {
 
 	/**
 	 * Enqueue admin styles
+	 *
+	 * @param string $hook Current admin page hook suffix.
 	 */
 	public function enqueue_admin_styles( $hook ): void {
 		if ( 'settings_page_stratawp-typography' !== $hook ) {
@@ -1091,23 +1097,6 @@ class Fonts implements ComponentInterface {
 	}
 
 	/**
-	 * Get font pairing choices for Customizer
-	 *
-	 * @return array
-	 */
-	private function get_font_pairing_choices(): array {
-		$choices = array();
-		foreach ( $this->font_pairings as $key => $pairing ) {
-			$choices[ $key ] = sprintf(
-				'%s — %s',
-				$pairing['name'],
-				$pairing['description']
-			);
-		}
-		return $choices;
-	}
-
-	/**
 	 * Sanitize font loading mode selection
 	 *
 	 * @param string $value Font loading mode
@@ -1142,7 +1131,7 @@ class Fonts implements ComponentInterface {
 	 * Sanitize font weights array
 	 *
 	 * @param mixed $value Font weights array
-	 * @return array
+	 * @return array<int>
 	 */
 	public function sanitize_font_weights( $value ): array {
 		if ( ! is_array( $value ) ) {
@@ -1670,7 +1659,7 @@ class Fonts implements ComponentInterface {
 	/**
 	 * Get current font pairing
 	 *
-	 * @return array|null
+	 * @return FontPairing|null
 	 */
 	public function get_current_pairing(): ?array {
 		$pairing_key = get_option( 'stratawp_font_pairing', 'playfair-source' );

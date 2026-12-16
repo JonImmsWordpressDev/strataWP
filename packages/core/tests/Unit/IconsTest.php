@@ -92,7 +92,7 @@ final class IconsTest extends TestCase {
 
 		Functions\expect( 'wp_enqueue_style' )
 			->once()
-			->with( 'stratawp-icons', 'https://example.test/wp-content/themes/strata/src/icons/flaticon.css', array(), \Mockery::type( 'int' ) );
+			->with( 'stratawp-icons', 'https://example.test/wp-content/themes/strata/src/icons/flaticon.css', array(), \Mockery::pattern( '/^\d+$/' ) );
 		Functions\when( 'wp_add_inline_style' )->justReturn( true );
 
 		( new Icons() )->enqueue_icon_styles();
@@ -104,7 +104,7 @@ final class IconsTest extends TestCase {
 
 		Functions\expect( 'wp_enqueue_style' )
 			->once()
-			->with( 'stratawp-icons', 'https://example.test/wp-content/themes/strata/assets/fonts/icons.css', array(), \Mockery::type( 'int' ) );
+			->with( 'stratawp-icons', 'https://example.test/wp-content/themes/strata/assets/fonts/icons.css', array(), \Mockery::pattern( '/^\d+$/' ) );
 		Functions\when( 'wp_add_inline_style' )->justReturn( true );
 
 		( new Icons( '/assets/fonts/icons.css' ) )->enqueue_icon_styles();

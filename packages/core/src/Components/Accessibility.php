@@ -52,12 +52,15 @@ class Accessibility implements ComponentInterface {
 	/**
 	 * Add aria-current="page" to current navigation menu items
 	 *
-	 * @param array    $atts HTML attributes for the menu item link.
-	 * @param \WP_Post $item The current menu item object.
-	 * @return array
+	 * @param array<string, mixed> $atts HTML attributes for the menu item link.
+	 * @param \WP_Post             $item The current menu item object.
+	 * @return array<string, mixed>
 	 */
 	public function add_nav_aria_current( array $atts, \WP_Post $item ): array {
-		if ( in_array( 'current-menu-item', (array) $item->classes, true ) ) {
+		// wp_setup_nav_menu_item() adds `classes`; it is not a declared WP_Post property.
+		$classes = isset( $item->classes ) ? (array) $item->classes : array();
+
+		if ( in_array( 'current-menu-item', $classes, true ) ) {
 			$atts['aria-current'] = 'page';
 		}
 

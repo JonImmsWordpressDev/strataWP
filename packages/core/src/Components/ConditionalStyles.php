@@ -53,7 +53,7 @@ class ConditionalStyles implements ComponentInterface, TemplatingComponentInterf
 	 *
 	 * Themes should filter 'stratawp_conditional_css_files' to register their own.
 	 *
-	 * @return array<string, array{file: string, global?: bool, preload_callback?: callable}>
+	 * @return array<string, array{file: string, global: bool, preload_callback: callable|null}>
 	 */
 	public function get_css_files(): array {
 		$css_files = array(
@@ -80,7 +80,7 @@ class ConditionalStyles implements ComponentInterface, TemplatingComponentInterf
 		/**
 		 * Filter conditional CSS files.
 		 *
-		 * @param array $css_files Associative array of handle => file config.
+		 * @param array<string, array{file: string, global?: bool, preload_callback?: callable|null}> $css_files Associative array of handle => file config.
 		 */
 		$css_files = apply_filters( 'stratawp_conditional_css_files', $css_files );
 
