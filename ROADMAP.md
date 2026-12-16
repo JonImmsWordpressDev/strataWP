@@ -14,13 +14,13 @@ A modern, type-safe scaffolding + dev server + deploy pipeline for WordPress blo
 
 ## Still under review
 
-- **`@stratawp/explorer`** is experimental. Discovery, filtering and the source viewer work, but the preview area is a placeholder. If it is not finished, recommending Storybook in its place removes a package we would otherwise have to keep building.
+- **`@stratawp/explorer`** is experimental: a browser for a theme's blocks, components, patterns, templates and parts, with their metadata and source. The placeholder preview pane and the `storybook` alias were removed (#225); it does not render previews.
 
 `@stratawp/headless` was under review for v2.1. It stayed: `create-stratawp` now scaffolds headless sites (the theme as CMS plus a Next.js frontend).
 
 ## Shipped since v2.0
 
-The packages are at 2.5.0 (`@stratawp/cli`). See the package changelogs listed in [CHANGELOG.md](./CHANGELOG.md) for details.
+The packages are at 3.0.0 (`@stratawp/cli`). See the package changelogs listed in [CHANGELOG.md](./CHANGELOG.md) for details.
 
 - **Type-safe `block.json` codegen.** The Vite plugin generates each block's attribute types from its `block.json` (`packages/vite-plugin/src/plugins/block-types.ts`).
 - **Bake.** `stratawp bake:plan`, `bake` and `bake:clear` move Site Editor templates, parts and Global Styles into theme files.
@@ -28,15 +28,15 @@ The packages are at 2.5.0 (`@stratawp/cli`). See the package changelogs listed i
 - **Headless sites** from `create-stratawp`, with the `@stratawp/headless` client.
 - **Quality gates.** A shared Stylelint preset, axe accessibility checks, cross-browser smoke tests, editor parity checks, screenshots and an opt-in visual compare.
 - **`@stratawp/mcp`.** Generators, the component catalog and read-only review, screenshot and bake plan tools over MCP.
+- **`stratawp doctor`.** Checks a theme's Node and pnpm versions, `style.css` headers, core autoloader, `theme.json` schema, build output, WP-CLI and deploy config secrets, and exits 1 when a check fails.
 
 ## What we're investing in (ranked by leverage)
 
 1. **Git-based deployer.** The v1.0 CHANGELOG advertised "SFTP, FTP, SSH/rsync (coming soon), Git (coming soon)." SSH/rsync landed in v1.6; Git is the last unshipped promise (`deploy:setup` lists it, disabled). Finishing it gives push-to-deploy workflows that complete the deployment story started in v1.0.
 2. **Real rollback.** `stratawp rollback` restores the theme from the server's pre-deploy copy on SSH environments. Still open: FTP/SFTP rollback and database rollback (restore the `sync:db:push` backup by hand).
-3. **`stratawp doctor`.** A diagnostic CLI command that finds broken symlinks (common in Local by Flywheel setups), invalid `theme.json` schemas, missing PHP Components the theme expects, deploy config mistakes, and PHP/Node version mismatches. Cheap to build, dramatically reduces support overhead.
-4. **`stratawp adopt`.** A retrofit command for existing themes, not just greenfield. Removes the biggest current adoption barrier: developers with running themes who'd otherwise have to migrate from scratch.
-5. **New PHP Components.** Candidate list, picked one at a time based on demand: **Errors** (Sentry/Bugsnag), **Cookies/Consent** (pairs with `Analytics`), **Forms** (lightweight, no Gravity Forms dependency), **Cache** (object cache helpers with WP-CLI integration).
-6. **Performance budgets in `build`.** Fail the build if JS or CSS exceeds thresholds in `stratawp.config.ts`. One day of work, lifelong payoff for any team that ships to production.
+3. **`stratawp adopt`.** A retrofit command for existing themes, not just greenfield. Removes the biggest current adoption barrier: developers with running themes who'd otherwise have to migrate from scratch.
+4. **New PHP Components.** Candidate list, picked one at a time based on demand: **Errors** (Sentry/Bugsnag), **Cookies/Consent** (pairs with `Analytics`), **Forms** (lightweight, no Gravity Forms dependency), **Cache** (object cache helpers with WP-CLI integration).
+5. **Performance budgets in `build`.** Fail the build if JS or CSS exceeds thresholds in `stratawp.config.ts`. One day of work, lifelong payoff for any team that ships to production.
 
 ## What we're explicitly not building
 

@@ -32,15 +32,14 @@ return <<<'CSS'
 	background: white;
 	border-radius: 4px;
 }
-.select2-container {
+.stratawp-font-filter,
+.stratawp-font-select {
+	display: block;
+	width: 100%;
 	max-width: 500px;
 }
-.select2-container--default .select2-selection--single {
-	height: 38px;
-	padding: 4px;
-}
-.select2-container--default .select2-selection--single .select2-selection__rendered {
-	line-height: 30px;
+.stratawp-font-filter {
+	margin-bottom: 6px;
 }
 .stratawp-font-loading {
 	display: inline-block;

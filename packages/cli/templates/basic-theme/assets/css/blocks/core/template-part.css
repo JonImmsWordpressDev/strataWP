@@ -2,20 +2,13 @@
  * Header and footer template part wrappers (core/template-part).
  *
  * Loaded with wp_enqueue_block_style in the editor and on the front end. The
- * background, padding and border live on the group inside each part.
+ * background and padding live on the group inside each part.
  */
 
 .wp-block-template-part.site-header {
   position: sticky;
   top: 0;
   z-index: 100;
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--wp--preset--color--contrast) 5%, transparent);
-  backdrop-filter: blur(10px);
-  transition: box-shadow 0.3s ease;
-}
-
-.wp-block-template-part.site-header:hover {
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--wp--preset--color--contrast) 8%, transparent);
 }
 
 .wp-block-template-part.site-footer {

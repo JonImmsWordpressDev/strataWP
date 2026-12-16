@@ -35,14 +35,23 @@ describe('enableHeadlessComponent', () => {
 })
 
 describe('enableTokenExport', () => {
-  it('turns on tokens in the basic theme vite config', async () => {
+  it('turns on tokens in the advanced theme vite config', async () => {
     const source = await fs.readFile(
-      path.join(templatesDir, 'basic-theme', 'vite.config.ts'),
+      path.join(templatesDir, 'advanced-theme', 'vite.config.ts'),
       'utf-8'
     )
     expect(enableTokenExport(source)).toContain(
       '    strataWP({\n      tokens: true,\n      blocks: {'
     )
+  })
+
+  it('keeps the basic theme vite config, whose token source also exports tokens', async () => {
+    const source = await fs.readFile(
+      path.join(templatesDir, 'basic-theme', 'vite.config.ts'),
+      'utf-8'
+    )
+    expect(source).toContain('tokens: { source: true }')
+    expect(enableTokenExport(source)).toBe(source)
   })
 
   it('keeps an existing tokens setting', () => {

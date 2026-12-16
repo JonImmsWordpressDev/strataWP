@@ -62,6 +62,13 @@ for t in "${templates[@]}"; do
   echo "::group::Scaffold $slug"
   rm -rf "$slug"
   ./node_modules/.bin/create-stratawp --yes --template "$t" --slug "$slug" --name "Scaffold $t" --author "StrataWP CI" --skip-install
+  # The theme must ship a .gitignore that keeps secrets and database dumps out of git.
+  for f in .env .stratawp-sync.json .stratawp-snapshots/x.sql.gz; do
+    if ! (cd "$slug" && git -c init.defaultBranch=main init -q 2>/dev/null; git check-ignore -q "$f"); then
+      echo "::error::$slug: .gitignore does not ignore $f"; exit 1
+    fi
+  done
+  rm -rf "$slug/.git"
   use_local_packages "$slug"
   (cd "$slug" && pnpm install)
   if [ -f "$slug/composer.json" ]; then

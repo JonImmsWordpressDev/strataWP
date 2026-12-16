@@ -1,15 +1,4 @@
 {
   "$comment": "Advisories accepted on purpose by scripts/audit-prod.mjs. Each entry: GHSA id, why it is safe to accept, and an expiry date (YYYY-MM-DD) after which it stops counting.",
-  "advisories": [
-    {
-      "id": "GHSA-5gmw-xhrv-c9v3",
-      "reason": "tinypool 1.x comes only from vitest 3, a runtime dependency of @stratawp/testing, and runs only inside a developer's or CI's own test run, with worker options vitest builds from the project's own config. The advisory is a gadget: it needs a separate prototype pollution bug in the same test process to reach. No fixed tinypool works with vitest 3; vitest 4 drops tinypool, so the fix is moving @stratawp/testing to vitest 4.",
-      "expires": "2027-03-16"
-    },
-    {
-      "id": "GHSA-85c8-ppgw-ccpr",
-      "reason": "tinypool 1.x comes only from vitest 3, a runtime dependency of @stratawp/testing, and runs only inside a developer's or CI's own test run, with worker options vitest builds from the project's own config. The advisory is a gadget: it needs a separate prototype pollution bug in the same test process to reach. No fixed tinypool works with vitest 3; vitest 4 drops tinypool, so the fix is moving @stratawp/testing to vitest 4.",
-      "expires": "2027-03-16"
-    }
-  ]
+  "advisories": []
 }

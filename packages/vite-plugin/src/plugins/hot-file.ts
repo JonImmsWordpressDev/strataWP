@@ -17,7 +17,8 @@ interface DevServerUrlInput {
 /**
  * The URL the browser should load dev assets from, without a trailing slash.
  * The `devServer.url` option wins (for Docker, where the browser and Vite see
- * different hosts), then Vite's `server.origin`, then localhost and the port.
+ * different hosts), then Vite's `server.origin` when the config sets one, then
+ * localhost and the port the server is listening on.
  */
 export function resolveDevServerUrl(input: DevServerUrlInput): string {
   const url =
@@ -26,6 +27,24 @@ export function resolveDevServerUrl(input: DevServerUrlInput): string {
     `${input.https ? 'https' : 'http'}://localhost:${input.port ?? 5173}`
 
   return url.replace(/\/+$/, '')
+}
+
+/**
+ * The port a localhost `server.origin` names when it is not the port the
+ * server is listening on, else null. Other hosts (Docker, a proxy) are left alone.
+ */
+export function staleOriginPort(origin: string, port: number | undefined): number | null {
+  let parsed: URL
+  try {
+    parsed = new URL(origin)
+  } catch {
+    return null
+  }
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname) || port === undefined) {
+    return null
+  }
+  const originPort = Number(parsed.port || (parsed.protocol === 'https:' ? 443 : 80))
+  return originPort === port ? null : originPort
 }
 
 /**
@@ -60,12 +79,30 @@ export function strataWPHotFile(options: DevServerOptions = {}): Plugin {
         // The bound port, not server.port: Vite moves to the next free port
         // unless strictPort is set.
         const address = server.httpServer?.address() as AddressInfo | string | null | undefined
+        const port =
+          typeof address === 'object' && address ? address.port : server.config.server.port
+        const origin = server.config.server.origin
         const url = resolveDevServerUrl({
           override: options.url,
-          origin: server.config.server.origin,
+          origin,
           https: Boolean(server.config.server.https),
-          port: typeof address === 'object' && address ? address.port : server.config.server.port,
+          port,
         })
+
+        if (origin) {
+          const stale = staleOriginPort(origin, port)
+          if (stale !== null && !options.url) {
+            server.config.logger.warn(
+              `[stratawp] server.origin is ${origin}, but the dev server is on port ${port}, so ` +
+                `WordPress loads assets from port ${stale}. Remove server.origin from vite.config.ts.`
+            )
+          }
+        } else {
+          // Asset URLs in CSS must point at the dev server, not the WordPress
+          // site. Vite reads server.origin per request, so setting it here
+          // follows --port and the port fallback.
+          server.config.server.origin = url
+        }
 
         fs.mkdirSync(path.dirname(hotFile), { recursive: true })
         fs.writeFileSync(hotFile, url)

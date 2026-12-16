@@ -1,54 +1,28 @@
 /**
  * CSS Custom Properties & Variables
- *
- * Every token aliases a theme.json-generated preset (--wp--preset--*), so
- * the palette and typography a theme author defines in theme.json flow
- * through to all SCSS consumers automatically. Hardcoding values here
- * would shadow theme.json (issue #29).
+ * Minimal design system
  */
 
 :root {
-  // Design System Colors — aliases of the theme.json palette
-  --color-base: var(--wp--preset--color--base);           // Background
-  --color-contrast: var(--wp--preset--color--contrast);   // Text
-  --color-primary: var(--wp--preset--color--primary);     // Brand color
-  --color-secondary: var(--wp--preset--color--secondary); // Accent
-  --color-neutral: var(--wp--preset--color--neutral);     // Borders/subtle backgrounds
+  // Colors - using WordPress CSS variables from theme.json
+  --color-base: var(--wp--preset--color--base, #ffffff);
+  --color-contrast: var(--wp--preset--color--contrast, #000000);
+  --color-primary: var(--wp--preset--color--primary, #0000ff);
+  --color-secondary: var(--wp--preset--color--secondary, #000099);
+  --color-neutral: var(--wp--preset--color--neutral, #eeeeee);
 
-  // Semantic tokens consumed by the partials
-  --color-accent: var(--wp--preset--color--primary);      // Focus outlines, highlights
-  --color-border: var(--wp--preset--color--neutral);
-  --color-text-light: color-mix(in srgb, var(--wp--preset--color--contrast) 70%, var(--wp--preset--color--base));
-
-  // Legacy aliases
-  --color-text: var(--color-contrast);
-  --color-bg: var(--color-base);
-  --color-bg-alt: var(--color-neutral);
-
-  // Typography — the tokens the partials consume. The font tokens defer to
-  // the Fonts component's theme.json presets, which exist only while it is
-  // enabled; otherwise they fall back to the theme's system font.
-  --font-heading: var(--wp--preset--font-family--stratawp-heading, var(--wp--preset--font-family--system-font));
-  --font-body: var(--wp--preset--font-family--stratawp-body, var(--wp--preset--font-family--system-font));
-  --font-size-base: var(--wp--preset--font-size--medium);
-  --line-height-base: var(--wp--custom--line-height--body);
-  --font-mono: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace;
+  // Typography
+  --font-body: var(--wp--preset--font-family--outfit, 'Outfit', sans-serif);
+  --font-heading: var(--wp--preset--font-family--outfit, 'Outfit', sans-serif);
 
   // Spacing
-  // WordPress generates from theme.json: --wp--preset--spacing--x-small, etc.
-  // These are fallbacks for custom usage
   --spacing-xs: 0.5rem;
   --spacing-sm: 1rem;
   --spacing-md: 1.5rem;
   --spacing-lg: 2rem;
   --spacing-xl: 3rem;
 
-  // Border Radius
-  --radius-sm: 0.25rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 1rem;
-
-  // Container (matches theme.json layout settings)
-  --container-width: 640px;     // contentSize from theme.json
-  --container-wide: 1200px;     // wideSize from theme.json
+  // Container
+  --container-width: 640px;
+  --container-wide: 1200px;
 }

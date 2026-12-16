@@ -239,6 +239,11 @@ class Assets implements ComponentInterface {
 	 * module dependency, so WordPress prints modulepreload links for it.
 	 * Dynamic imports are loaded at runtime by Vite's own preload helper.
 	 *
+	 * Entries and chunks get no ?ver: the built files import each other by
+	 * relative URL without a query string, so a versioned URL is a second
+	 * module that the browser fetches (and could run) again, and the
+	 * modulepreload is wasted. Vite already hashes their file names.
+	 *
 	 * @param string $id  Script module ID.
 	 * @param string $src Source path in manifest.
 	 */
@@ -249,23 +254,15 @@ class Assets implements ComponentInterface {
 			return;
 		}
 
-		$entry   = $manifest[ $src ];
-		$url     = get_template_directory_uri() . '/dist/' . $entry['file'];
-		$version = $this->entry_version( $entry );
-
-		// Classic WordPress handles (wp-element and so on) cannot be module
-		// dependencies. Enqueue them as scripts so their globals exist before
-		// the deferred module runs.
-		foreach ( $entry['dependencies'] ?? array() as $handle ) {
-			wp_enqueue_script( $handle );
-		}
+		$entry = $manifest[ $src ];
+		$url   = get_template_directory_uri() . '/dist/' . $entry['file'];
 
 		$seen = array();
 		$deps = $this->register_module_imports( $entry, $seen );
 
-		wp_enqueue_script_module( $id, $url, $deps, $version );
+		wp_enqueue_script_module( $id, $url, $deps, null );
 
-		$this->enqueue_entry_css( $id, $entry, $version );
+		$this->enqueue_entry_css( $id, $entry, $this->entry_version( $entry ) );
 	}
 
 	/**
@@ -303,16 +300,14 @@ class Assets implements ComponentInterface {
 
 			$chunk_deps = $this->register_module_imports( $chunk, $seen );
 
-			$version = $this->entry_version( $chunk );
-
 			wp_register_script_module(
 				$id,
 				get_template_directory_uri() . '/dist/' . $chunk['file'],
 				$chunk_deps,
-				$version
+				null
 			);
 
-			$this->enqueue_entry_css( $id, $chunk, $version );
+			$this->enqueue_entry_css( $id, $chunk, $this->entry_version( $chunk ) );
 		}
 
 		return $ids;

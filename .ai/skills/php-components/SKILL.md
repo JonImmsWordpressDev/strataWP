@@ -53,16 +53,15 @@ add_filter('stratawp_theme_components', function (array $components): array {
 
 ## Default Components (packages/core/src/Components/)
 
-| Component           | Responsibility                                                   |
-| ------------------- | ---------------------------------------------------------------- |
-| `Setup`             | Theme supports, thumbnails, menus                                |
-| `Assets`            | Enqueues from the Vite manifest                                  |
-| `Blocks`            | Block registration and patterns                                  |
-| `Performance`       | Filter-driven resource hints, async/defer, bloat removal         |
-| `Accessibility`     | Skip-link focus fix, `aria-current` on nav, screen-reader styles |
-| `ConditionalStyles` | Non-render-blocking per-page CSS via preload/onload swap         |
-| `ImageSizes`        | Responsive `sizes` tuning for LCP/CLS                            |
-| `Updates`           | GitHub-release-based theme update notifications                  |
+| Component       | Responsibility                                                   |
+| --------------- | ---------------------------------------------------------------- |
+| `Setup`         | Theme supports, thumbnails, menus                                |
+| `Assets`        | Enqueues from the Vite manifest                                  |
+| `Blocks`        | Block registration and patterns                                  |
+| `Performance`   | Filter-driven resource hints, async/defer, bloat removal         |
+| `Accessibility` | Skip-link focus fix, `aria-current` on nav, screen-reader styles |
+| `ImageSizes`    | Responsive `sizes` tuning for LCP/CLS                            |
+| `Updates`       | GitHub-release-based theme update notifications                  |
 
 ## Distribution Rules (critical)
 

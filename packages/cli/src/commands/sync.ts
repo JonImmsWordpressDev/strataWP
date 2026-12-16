@@ -5,6 +5,7 @@ import prompts from 'prompts'
 import { DatabaseDumper, SSHDatabaseDumper, DatabaseRestorer, UrlReplacer } from '@stratawp/sync'
 import * as fs from 'fs/promises'
 import * as path from 'path'
+import { config as loadEnv } from 'dotenv'
 
 interface SyncConfig {
   environments: Record<string, EnvironmentConfig>
@@ -46,6 +47,7 @@ export async function syncDbPullCommand(
   }
 ) {
   const config = await loadSyncConfig()
+  if (config === false) return
 
   if (!config) {
     console.log(chalk.red('No sync configuration found.'))
@@ -240,6 +242,7 @@ export async function syncDbPushCommand(
   }
 ) {
   const config = await loadSyncConfig()
+  if (config === false) return
 
   if (!config) {
     console.log(chalk.red('No sync configuration found.'))
@@ -356,12 +359,56 @@ async function confirmPush(
   return confirmed === true
 }
 
-async function loadSyncConfig(): Promise<SyncConfig | null> {
+const ENV_REFERENCE = /^\$\{([^}]+)\}$/
+
+/**
+ * Replace every string value that is exactly a ${VAR} reference with that variable,
+ * as the deploy config does. Returns the names of referenced variables that are not set.
+ */
+export function resolveSyncEnv<T>(
+  config: T,
+  env: NodeJS.ProcessEnv = process.env
+): { config: T; missing: string[] } {
+  const missing = new Set<string>()
+  const resolve = (value: unknown): unknown => {
+    if (typeof value === 'string') {
+      const match = ENV_REFERENCE.exec(value)
+      if (!match) return value
+      const resolved = env[match[1]]
+      if (resolved === undefined) {
+        missing.add(match[1])
+        return value
+      }
+      return resolved
+    }
+    if (Array.isArray(value)) return value.map(resolve)
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolve(v)]))
+    }
+    return value
+  }
+  return { config: resolve(config) as T, missing: [...missing] }
+}
+
+/** null when there is no config file; false (exit code set) when it refers to unset variables. */
+async function loadSyncConfig(): Promise<SyncConfig | null | false> {
+  let raw: SyncConfig
   try {
     const configPath = path.join(process.cwd(), '.stratawp-sync.json')
     const content = await fs.readFile(configPath, 'utf8')
-    return JSON.parse(content)
+    raw = JSON.parse(content)
   } catch {
     return null
   }
+  loadEnv({ path: path.join(process.cwd(), '.env') })
+  const { config, missing } = resolveSyncEnv(raw)
+  if (missing.length > 0) {
+    console.log(
+      chalk.red(`.stratawp-sync.json refers to unset environment variables: ${missing.join(', ')}`)
+    )
+    console.log(chalk.dim('Set them in your shell or in .env.'))
+    process.exitCode = 1
+    return false
+  }
+  return config
 }

@@ -2,45 +2,24 @@
  * Typography Styles
  */
 
-// Headings — sizes, weight, and line-height come from theme.json
-// (styles.elements.heading / h1–h6); only rhythm is set here.
+// Headings use theme.json styles - minimal overrides only
 h1, h2, h3, h4, h5, h6 {
   margin-top: 0;
 }
 
-h1, h2 {
-  margin-bottom: 1rem;
-}
-
-h3, h4 {
-  margin-bottom: 0.75rem;
-}
-
-h5, h6 {
-  margin-bottom: 0.625rem;
-}
-
-// Body text - use body font
+// Body text
 p {
   margin-top: 0;
   margin-bottom: 1rem;
-}
-
-// Links — colors come from theme.json (styles.elements.link)
-a {
-  text-decoration: underline;
-  transition: color 0.2s ease;
 }
 
 // Lists
 ul, ol {
   margin-top: 0;
   margin-bottom: 1rem;
-  padding-left: 2rem;
 }
 
-// Blockquotes — the quote look (border, padding, italic, colour) comes
-// from theme.json (styles.blocks core/quote and core/pullquote).
+// Blockquotes - minimal styling, let theme.json handle it
 blockquote {
   margin: 2rem 0;
 

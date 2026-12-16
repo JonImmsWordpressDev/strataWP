@@ -63,7 +63,8 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "clean": "rm -rf dist",
-    "prepack": "node scripts/sync-template-vendor.mjs"
+    "sync:templates": "node scripts/sync-templates.mjs",
+    "prepack": "node scripts/sync-templates.mjs && node scripts/sync-template-vendor.mjs"
   },
   "dependencies": {
     "@stratawp/sync": "workspace:^",

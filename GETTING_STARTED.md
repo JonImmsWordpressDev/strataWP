@@ -482,7 +482,7 @@ StrataWP makes it easy to create different types of components with CLI commands
 cd ~/Projects/my-first-theme
 
 # Use stratawp commands
-npx stratawp block:new hero --type=dynamic --category=design
+npx stratawp block:new hero --category=design
 ```
 
 All CLI commands work directly in themes created with `create-stratawp`.
@@ -490,20 +490,27 @@ All CLI commands work directly in themes created with `create-stratawp`.
 ### Create a Gutenberg Block
 
 ```bash
-stratawp block:new hero --type=dynamic --category=design
+stratawp block:new hero --category=design
 ```
 
-This creates:
+Every generated block is dynamic: `render.php` renders it on the server, and `save` returns `null`. This creates:
 
 - `src/blocks/hero/block.json` - Block metadata
-- `src/blocks/hero/index.tsx` - Edit component
-- `src/blocks/hero/save.tsx` - Save component
-- `src/blocks/hero/style.scss` - Block styles
+- `src/blocks/hero/index.tsx` - Registers the block (`edit` plus `save: () => null`)
+- `src/blocks/hero/edit.tsx` - Edit component (the editor UI)
+- `src/blocks/hero/render.php` - Front-end output, rendered on the server
+- `src/blocks/hero/style.css` - Block styles
+
+Add `--interactive` to also get `src/blocks/hero/view.ts`, a script module (`viewScriptModule` in `block.json`) with an Interactivity API store, plus the matching `data-wp-*` directives in `render.php`:
+
+```bash
+stratawp block:new accordion --interactive
+```
 
 **Example block:**
 
 ```tsx
-// src/blocks/hero/index.tsx
+// src/blocks/hero/edit.tsx
 import { useBlockProps, RichText } from '@wordpress/block-editor'
 
 export default function Edit({ attributes, setAttributes }) {
