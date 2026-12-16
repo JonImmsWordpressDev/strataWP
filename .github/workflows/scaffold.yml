@@ -1,7 +1,8 @@
 name: Scaffold from packed CLI
 
 # Packs @stratawp/cli, scaffolds every template from the tarball outside the
-# monorepo, and boots each theme in wp-env. The other e2e jobs run against
+# monorepo, and boots each theme in wp-env, once on the vendored core alone and
+# once after composer install. The other e2e jobs run against
 # examples/, where Composer's path repository resolves inside the monorepo,
 # so they cannot see what a user gets from `npx create-stratawp`.
 
@@ -23,7 +24,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # Full history and tags: the smoke script compares the core Composer
+      # installs from the stratawp-core mirror with packages/core at the
+      # release tag.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4

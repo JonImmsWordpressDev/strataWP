@@ -6,6 +6,13 @@
 # examples/, where Composer's path repository resolves inside the monorepo, so
 # they cannot catch a scaffolded theme that fails to boot.
 #
+# Each theme with a composer.json boots twice: scaffold-<template>-vendored, a
+# copy taken before Composer runs (vendored core and its Composer-free
+# autoloader only), and scaffold-<template> after `composer install`. When this
+# checkout has the v<version> tag and packages/core is unchanged since it, the
+# core Composer installed from the stratawp-core mirror must equal packages/core
+# at that tag (check_mirror_core); otherwise that check is skipped with a notice.
+#
 # Needs: pnpm, npm, composer, Docker. Build the workspace packages first
 # (`pnpm build`). Usage: scripts/scaffold-smoke.sh [work-dir]
 # SCAFFOLD_TEMPLATES (space-separated, default "basic advanced store minimal")
@@ -61,6 +68,51 @@ cd "$work/sites"
 npm install --no-audit --no-fund $(grep -v -e '^create-stratawp' -e '^@stratawp/mcp' "$pack_index" | cut -f2)
 echo "::endgroup::"
 
+# Core and the CLI share a version; the mirror tags core as v<version>.
+core_version="$(node -p 'require(process.argv[1]).version' "$repo_root/packages/cli/package.json")"
+# Themes copied before `composer install`, booted on the vendored core only.
+vendored_themes=()
+
+# After `composer install` in a scaffold: the core Composer installed from the
+# stratawp-core mirror must be packages/core as it was at the release tag. A
+# release PR (no v<version> tag here yet) and an unreleased core change
+# (packages/core differs from the tag) are skipped with a notice; a missing or
+# different mirror release for a tag that exists here fails.
+check_mirror_core() {
+  local slug="$1" source="$2" tag="v$core_version" installed expected
+  if ! git -C "$repo_root" rev-parse -q --verify "refs/tags/$tag^{commit}" >/dev/null; then
+    echo "::notice::$slug: no $tag tag in this checkout (unreleased version, or a checkout without tags); not comparing the Composer-installed core with the mirror"
+    return 0
+  fi
+  if ! git -C "$repo_root" diff --quiet "$tag" HEAD -- packages/core; then
+    echo "::notice::$slug: packages/core changed since $tag, so the next release ships it; not comparing the Composer-installed core with the mirror"
+    return 0
+  fi
+  if [ "$source" != mirror ]; then
+    echo "::error::$slug: $tag is tagged here but the stratawp-core mirror has no release matching the scaffold's constraint. Publish it with release-core.yml."
+    exit 1
+  fi
+  installed="$(node -e '
+    const data = require(process.argv[1]);
+    const pkg = (Array.isArray(data) ? data : data.packages).find((p) => p.name === "stratawp/core");
+    console.log(pkg ? pkg.version.replace(/^v/, "") : "");
+  ' "$slug/vendor/composer/installed.json")"
+  if [ "$installed" != "$core_version" ]; then
+    echo "::error::$slug: Composer installed stratawp/core ${installed:-nothing}, not $core_version: the stratawp-core mirror is behind $tag. Publish it with release-core.yml."
+    exit 1
+  fi
+  expected="$work/core-$tag"
+  if [ ! -d "$expected" ]; then
+    mkdir -p "$expected"
+    git -C "$repo_root" archive "$tag" packages/core | tar -x -C "$expected" --strip-components=2
+  fi
+  if ! diff -r -x .git "$expected" "$slug/vendor/stratawp/core"; then
+    echo "::error::$slug: stratawp/core $tag from the mirror differs from packages/core at $tag (diff above)"
+    exit 1
+  fi
+  echo "$slug: Composer installed stratawp/core $tag from the mirror, identical to packages/core at $tag"
+}
+
 # Point a scaffolded theme's @stratawp/* dependencies at the packed tarballs.
 use_local_packages() {
   {
@@ -86,25 +138,6 @@ for t in "${templates[@]}"; do
   rm -rf "$slug/.git"
   use_local_packages "$slug"
   (cd "$slug" && pnpm install)
-  if [ -f "$slug/composer.json" ]; then
-    # composer install replaces the vendored core with the stratawp/core
-    # release composer.json requires (from the stratawp-core mirror until
-    # Packagist serves it), so the boot below runs on Composer's copy.
-    (cd "$slug" && composer validate --no-check-publish)
-    if ! (cd "$slug" && composer install --no-interaction --no-progress 2>&1 | tee "$work/composer-$t.log"; exit "${PIPESTATUS[0]}"); then
-      if ! grep -q 'stratawp/core.*does not match the constraint' "$work/composer-$t.log"; then exit 1; fi
-      # A release PR bumps the core constraint before the stratawp-core mirror
-      # is tagged, so the mirror can't satisfy it yet. Install this checkout's
-      # core instead, at the CLI's version (core and the CLI share a version).
-      core_version="$(node -p 'require(process.argv[1]).version' "$repo_root/packages/cli/package.json")"
-      echo "::warning::stratawp-core mirror has no release matching the scaffold's constraint; using packages/core as $core_version"
-      (cd "$slug" && composer config repositories.0 "{\"type\": \"path\", \"url\": \"$repo_root/packages/core\", \"options\": {\"symlink\": false, \"versions\": {\"stratawp/core\": \"$core_version\"}}}" \
-        && composer install --no-interaction --no-progress)
-    fi
-    if grep -q '"stratawp/core"' "$slug/composer.json"; then
-      (cd "$slug" && composer show stratawp/core)
-    fi
-  fi
   if [ "$t" = basic ]; then
     for variant in "${block_variants[@]}"; do
       read -r block_slug flags <<< "$variant"
@@ -117,14 +150,46 @@ for t in "${templates[@]}"; do
   if grep -q 'design-system:setup' "$work/build-$t.log"; then
     echo "::error::$slug: the build asks for stratawp design-system:setup"; exit 1
   fi
+  if [ -f "$slug/composer.json" ]; then
+    # Boot 1: the theme as scaffolded, on the vendored core and its
+    # Composer-free autoloader, before Composer has run.
+    rm -rf "$slug-vendored"
+    mkdir "$slug-vendored"
+    tar -C "$slug" --exclude=./node_modules -cf - . | tar -C "$slug-vendored" -xf -
+    test -f "$slug-vendored/vendor/stratawp/core/autoload.php"
+    test ! -e "$slug-vendored/vendor/autoload.php"
+    vendored_themes+=("$slug-vendored")
+    # Boot 2 (the theme itself): composer install replaces the vendored core
+    # with the stratawp/core release composer.json requires (from the
+    # stratawp-core mirror until Packagist serves it).
+    (cd "$slug" && composer validate --no-check-publish)
+    core_source=mirror
+    if ! (cd "$slug" && composer install --no-interaction --no-progress 2>&1 | tee "$work/composer-$t.log"; exit "${PIPESTATUS[0]}"); then
+      if ! grep -q 'stratawp/core.*does not match the constraint' "$work/composer-$t.log"; then exit 1; fi
+      # A release PR bumps the core constraint before the stratawp-core mirror
+      # is tagged, so the mirror can't satisfy it yet. Install this checkout's
+      # core instead, at the CLI's version (core and the CLI share a version).
+      echo "::warning::stratawp-core mirror has no release matching the scaffold's constraint; using packages/core as $core_version"
+      (cd "$slug" && composer config repositories.0 "{\"type\": \"path\", \"url\": \"$repo_root/packages/core\", \"options\": {\"symlink\": false, \"versions\": {\"stratawp/core\": \"$core_version\"}}}" \
+        && composer install --no-interaction --no-progress)
+      core_source=checkout
+    fi
+    if grep -q '"stratawp/core"' "$slug/composer.json"; then
+      (cd "$slug" && composer show stratawp/core)
+      check_mirror_core "$slug" "$core_source"
+    fi
+  fi
   echo "::endgroup::"
 done
 
+# Each Composer theme boots twice: as scaffold-<template>-vendored (copied
+# before Composer ran, vendored core only) and as scaffold-<template> (after
+# composer install).
 # The production bundle of a Composer-installed theme loads core without
 # Composer (vendor/autoload.php is never bundled), so booting it checks the
 # Composer-free fallback, and that bundle writes core's autoloader when the
 # installed release has none.
-themes=()
+themes=("${vendored_themes[@]}")
 for t in "${templates[@]}"; do themes+=("scaffold-$t"); done
 
 if [[ " ${templates[*]} " == *" basic "* ]]; then
@@ -172,7 +237,7 @@ for slug in "${themes[@]}"; do
       failed=1
     fi
   fi
-  if [ "$slug" = scaffold-basic ]; then
+  if [ "$slug" = scaffold-basic ] || [ "$slug" = scaffold-basic-vendored ]; then
     names=""
     for variant in "${block_variants[@]}"; do names+="'scaffold-basic/${variant%% *}',"; done
     output="$("$wp_env" run cli wp eval "\$missing = array_filter( array( $names ), function ( \$name ) { return ! WP_Block_Type_Registry::get_instance()->is_registered( \$name ); } ); echo PHP_EOL . 'STRATAWP_BLOCKS' . '_MISSING=' . implode( ',', \$missing ) . PHP_EOL;" 2>&1)"
