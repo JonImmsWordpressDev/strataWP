@@ -32,7 +32,7 @@ That's it! StrataWP will:
 
 - Build your theme automatically
 - Upload only the necessary files
-- Back up the remote theme folder (SSH copies it into `.stratawp-backups/`, and `stratawp rollback` restores it; SFTP and FTP only create an empty marker folder)
+- Back up the remote theme folder (SSH copies it into `~/.stratawp-backups/<slug>/`, outside the web root, and `stratawp rollback` restores it; SFTP and FTP only create an empty marker folder)
 - **Flush WordPress cache and OPcache** (SSH deployments)
 - **Clean up old backups** automatically
 - **Validate the deployment** (file checks, WP health)
@@ -289,7 +289,7 @@ Overrides global configuration for project-specific settings.
       "buildBefore": true,
       "backup": {
         "enabled": true,
-        "keepLast": 1
+        "keepLast": 3
       },
       "postDeploy": {
         "clearCache": true,

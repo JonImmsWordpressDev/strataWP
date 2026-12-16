@@ -42,6 +42,7 @@ vi.mock('fs-extra', () => ({
 import { execFileSync } from 'child_process'
 import fs from 'fs-extra'
 import { SSHDeployer, shellQuote, phpQuote, REMOTE_MKTEMP } from '../ssh.js'
+import { resolveBackupDir, legacyBackupDir } from '../base.js'
 
 /** A hostile file name: command substitution, a backtick, a quote and a space. */
 const HOSTILE = "/var/www/a$(touch pwned) `id` it's.css"
@@ -278,39 +279,71 @@ describe('SSHDeployer', () => {
     })
   })
 
-  describe('createBackup', () => {
-    it('should create backup using cp command', async () => {
-      await deployer.connect()
-
-      mockExecCommand
-        .mockResolvedValueOnce({ code: 0, stdout: '', stderr: '' }) // test -e
-        .mockResolvedValueOnce({ code: 0, stdout: '', stderr: '' }) // cp -r
-
-      const backupPath = await deployer.createBackup()
-
-      expect(backupPath).toMatch(/backup-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}/)
-      expect(mockExecCommand).toHaveBeenCalledWith(
-        expect.stringContaining('cp -r'),
-        expect.any(Object)
-      )
+  /** Answer `printf %s "$HOME"` with `home`; other commands get `rest` (or success). */
+  function remoteHome(home: string, rest?: (command: string) => unknown) {
+    mockExecCommand.mockImplementation(async (command: string) => {
+      if (command === 'printf %s "$HOME"') return { code: 0, stdout: home, stderr: '' }
+      return (rest?.(command) as object) ?? { code: 0, stdout: '', stderr: '' }
     })
+  }
 
-    it('should put the backup in a dot directory scoped to the theme slug', async () => {
+  const legacyDir = '/var/www/html/wp-content/themes/.stratawp-backups/my-theme'
+  const homeDir = '/home/deploy/.stratawp-backups/my-theme'
+
+  describe('createBackup', () => {
+    it("puts the backup in the SSH user's home, outside the web root", async () => {
       await deployer.connect()
-
-      mockExecCommand
-        .mockResolvedValueOnce({ code: 0, stdout: '', stderr: '' }) // test -e
-        .mockResolvedValueOnce({ code: 0, stdout: '', stderr: '' }) // mkdir -p && cp -r
+      remoteHome('/home/deploy')
 
       const backupPath = await deployer.createBackup()
 
       expect(backupPath).toMatch(
-        /^\/var\/www\/html\/wp-content\/themes\/\.stratawp-backups\/my-theme\/backup-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}$/
+        /^\/home\/deploy\/\.stratawp-backups\/my-theme\/backup-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}$/
       )
       expect(mockExecCommand).toHaveBeenLastCalledWith(
-        `mkdir -p -- '/var/www/html/wp-content/themes/.stratawp-backups/my-theme' && cp -r -- '/var/www/html/wp-content/themes/my-theme' '${backupPath}'`,
+        `mkdir -p -- '${homeDir}' && cp -r -- '/var/www/html/wp-content/themes/my-theme' '${backupPath}'`,
         expect.any(Object)
       )
+    })
+
+    it('uses the configured backupPath, with ~ as the SSH home', async () => {
+      deployer = new SSHDeployer({ ...config, backupPath: '~/backups/site-a/' })
+      await deployer.connect()
+      remoteHome('/home/deploy')
+
+      const backupPath = await deployer.createBackup()
+
+      expect(backupPath).toMatch(/^\/home\/deploy\/backups\/site-a\/backup-/)
+    })
+
+    it('uses an absolute backupPath as it is', async () => {
+      deployer = new SSHDeployer({ ...config, backupPath: '/srv/backups/my-theme' })
+      await deployer.connect()
+      remoteHome('/home/deploy')
+
+      const backupPath = await deployer.createBackup()
+
+      expect(backupPath).toMatch(/^\/srv\/backups\/my-theme\/backup-/)
+    })
+
+    it('reads the home directory once per connection', async () => {
+      await deployer.connect()
+      remoteHome('/home/deploy')
+
+      await deployer.createBackup()
+      await deployer.createBackup()
+
+      const homeReads = mockExecCommand.mock.calls.filter((c) => c[0] === 'printf %s "$HOME"')
+      expect(homeReads).toHaveLength(1)
+    })
+
+    it('falls back to the old location when the home directory cannot be read', async () => {
+      await deployer.connect()
+      mockExecCommand.mockResolvedValue({ code: 0, stdout: '', stderr: '' })
+
+      const backupPath = await deployer.createBackup()
+
+      expect(backupPath.startsWith(`${legacyDir}/backup-`)).toBe(true)
     })
 
     it('should ignore a trailing slash on remotePath', async () => {
@@ -319,78 +352,131 @@ describe('SSHDeployer', () => {
         remotePath: '/var/www/html/wp-content/themes/my-theme/',
       })
       await deployer.connect()
-
-      mockExecCommand.mockResolvedValue({ code: 0, stdout: '', stderr: '' })
+      remoteHome('/home/deploy')
 
       const backupPath = await deployer.createBackup()
 
-      expect(backupPath).toContain('/wp-content/themes/.stratawp-backups/my-theme/backup-')
+      expect(backupPath).toContain(`${homeDir}/backup-`)
     })
 
     it('should throw error when backup fails', async () => {
       await deployer.connect()
-
-      mockExecCommand
-        .mockResolvedValueOnce({ code: 0, stdout: '', stderr: '' }) // test -e
-        .mockResolvedValueOnce({
-          code: 1,
-          stdout: '',
-          stderr: 'Permission denied',
-        }) // cp -r fails
+      remoteHome('/home/deploy', (command) =>
+        command.startsWith('mkdir -p')
+          ? { code: 1, stdout: '', stderr: 'Permission denied' }
+          : undefined
+      )
 
       await expect(deployer.createBackup()).rejects.toThrow('Failed to create backup')
     })
   })
 
   describe('restoreBackup', () => {
-    const dir = '/var/www/html/wp-content/themes/.stratawp-backups/my-theme'
+    const kept = `${homeDir}/backup-2026-12-15T05-00-00-before-rollback`
 
-    it('copies the backup to a staging folder, then swaps it in with renames', async () => {
+    it('copies the backup next to the theme, swaps it in with renames, then keeps the old theme as a backup', async () => {
       await deployer.connect()
-      mockExecCommand.mockResolvedValue({
-        code: 0,
-        stdout: `kept=${dir}/backup-2026-12-15T05-00-00-before-rollback\n`,
-        stderr: '',
-      })
+      remoteHome('/home/deploy', () => ({ code: 0, stdout: `kept=${kept}\n`, stderr: '' }))
 
-      const result = await deployer.rollbackTo(`${dir}/backup-2024-01-01`)
+      const result = await deployer.rollbackTo(`${homeDir}/backup-2024-01-01`)
 
       const command = mockExecCommand.mock.calls.at(-1)?.[0] as string
       expect(command.startsWith("sh -c '")).toBe(true)
-      expect(command).toContain(`src='\\''${dir}/backup-2024-01-01'\\''`)
+      expect(command).toContain(`src='\\''${homeDir}/backup-2024-01-01'\\''`)
+      expect(command).toContain(`stage='\\''/var/www/html/wp-content/themes/.stratawp-rollback-`)
       expect(command).toContain('cp -a "$src" "$stage"')
-      expect(command).toContain('mv "$target" "$keep"')
+      expect(command).toContain('mv "$target" "$aside"')
       expect(command).toContain('mv "$stage" "$target"')
+      expect(command).toContain('mv "$aside" "$keep"')
+      expect(command).toContain(`dir='\\''${homeDir}'\\''`)
       // The live theme is never deleted: it is moved aside and kept as a backup
       expect(command).not.toContain('rm -rf "$target"')
+      expect(command).not.toContain('rm -rf "$aside"')
       expect(command.indexOf('cp -a')).toBeLessThan(command.indexOf('mv "$target"'))
-      expect(result.previousPath).toBe(`${dir}/backup-2026-12-15T05-00-00-before-rollback`)
+      expect(command.indexOf('mv "$stage" "$target"')).toBeLessThan(
+        command.indexOf('mv "$aside" "$keep"')
+      )
+      expect(result.previousPath).toBe(kept)
+    })
+
+    it('restores a backup from the old location inside the web root', async () => {
+      await deployer.connect()
+      remoteHome('/home/deploy', () => ({ code: 0, stdout: `kept=${kept}\n`, stderr: '' }))
+
+      await deployer.rollbackTo(`${legacyDir}/backup-2024-01-01`)
+
+      const command = mockExecCommand.mock.calls.at(-1)?.[0] as string
+      expect(command).toContain(`src='\\''${legacyDir}/backup-2024-01-01'\\''`)
+      // The replaced theme goes to the new location, not back into the web root
+      expect(command).toContain(`dir='\\''${homeDir}'\\''`)
     })
 
     it('reports a failed restore with the remote error', async () => {
       await deployer.connect()
-      mockExecCommand.mockResolvedValue({
+      remoteHome('/home/deploy', () => ({
         code: 4,
         stdout: '',
         stderr: 'Could not copy the backup; the theme was not changed',
-      })
+      }))
 
-      await expect(deployer.restoreBackup(`${dir}/backup-2024-01-01`)).rejects.toThrow(
+      await expect(deployer.restoreBackup(`${homeDir}/backup-2024-01-01`)).rejects.toThrow(
         'the theme was not changed'
       )
     })
 
-    it("refuses a path outside this theme's backup directory", async () => {
+    it("refuses a path outside this theme's backup directories", async () => {
       await deployer.connect()
-      mockExecCommand.mockClear()
+      remoteHome('/home/deploy')
 
       await expect(deployer.restoreBackup('/var/www/html/backup-2024-01-01')).rejects.toThrow(
         'not a backup of this theme'
       )
-      await expect(deployer.restoreBackup(`${dir}/../other/backup-1`)).rejects.toThrow(
+      await expect(deployer.restoreBackup(`${homeDir}/../other/backup-1`)).rejects.toThrow(
         'not a backup of this theme'
       )
-      expect(mockExecCommand).not.toHaveBeenCalled()
+      const scripts = mockExecCommand.mock.calls.filter((c) =>
+        (c[0] as string).startsWith('sh -c ')
+      )
+      expect(scripts).toHaveLength(0)
+    })
+  })
+
+  describe('restore script', () => {
+    const tmp = () => execFileSync('mktemp', ['-d'], { encoding: 'utf8' }).trim()
+
+    it('really swaps the theme and moves the replaced one into the backup directory', async () => {
+      const root = tmp()
+      const themes = `${root}/www/wp-content/themes`
+      const home = `${root}/home`
+      execFileSync('sh', [
+        '-c',
+        `mkdir -p "${themes}/my-theme" "${home}/.stratawp-backups/my-theme/backup-1" && echo new > "${themes}/my-theme/style.css" && echo old > "${home}/.stratawp-backups/my-theme/backup-1/style.css"`,
+      ])
+      deployer = new SSHDeployer({ ...config, remotePath: `${themes}/my-theme` })
+      await deployer.connect()
+      mockExecCommand.mockImplementation(async (command: string) => {
+        if (command === 'printf %s "$HOME"') return { code: 0, stdout: home, stderr: '' }
+        try {
+          const stdout = execFileSync('sh', ['-c', command], { encoding: 'utf8' })
+          return { code: 0, stdout, stderr: '' }
+        } catch (error: any) {
+          return { code: error.status ?? 1, stdout: '', stderr: String(error.stderr ?? '') }
+        }
+      })
+
+      const { previousPath } = await deployer.rollbackTo(
+        `${home}/.stratawp-backups/my-theme/backup-1`
+      )
+
+      const read = (f: string) => execFileSync('cat', [f], { encoding: 'utf8' }).trim()
+      expect(read(`${themes}/my-theme/style.css`)).toBe('old')
+      expect(previousPath).toMatch(
+        new RegExp(`^${home}/\\.stratawp-backups/my-theme/backup-.*-before-rollback$`)
+      )
+      expect(read(`${previousPath}/style.css`)).toBe('new')
+      // Nothing is left behind in the themes directory
+      expect(execFileSync('ls', ['-A', themes], { encoding: 'utf8' }).trim()).toBe('my-theme')
+      execFileSync('rm', ['-rf', root])
     })
   })
 
@@ -426,36 +512,70 @@ describe('SSHDeployer', () => {
       expect(backups).toEqual([])
     })
 
-    it("should only look in this theme's backup directory", async () => {
+    it('reads the new and the old location, newest first', async () => {
       await deployer.connect()
-      mockExecCommand.mockResolvedValue({ code: 0, stdout: '', stderr: '' })
+      remoteHome('/home/deploy', (command) => {
+        if (command.startsWith(`find '${homeDir}'`)) {
+          return { code: 0, stdout: `1704153600 ${homeDir}/backup-2024-01-02\n`, stderr: '' }
+        }
+        if (command.startsWith(`find '${legacyDir}'`)) {
+          return { code: 0, stdout: `1704067200 ${legacyDir}/backup-2024-01-01\n`, stderr: '' }
+        }
+        return undefined
+      })
 
-      await deployer.listBackups()
+      const backups = await deployer.listBackups()
 
-      const command = mockExecCommand.mock.calls.at(-1)?.[0] as string
-      expect(command).toContain("find '/var/www/html/wp-content/themes/.stratawp-backups/my-theme'")
-      expect(command).not.toContain("find '/var/www/html/wp-content/themes' ")
+      expect(backups.map((b) => b.path)).toEqual([
+        `${homeDir}/backup-2024-01-02`,
+        `${legacyDir}/backup-2024-01-01`,
+      ])
+      const finds = mockExecCommand.mock.calls
+        .map((c) => c[0] as string)
+        .filter((c) => c.startsWith('find '))
+      expect(finds).toHaveLength(2)
+      expect(finds.some((c) => c.includes("find '/var/www/html/wp-content/themes' "))).toBe(false)
     })
   })
 
   describe('cleanupOldBackups', () => {
-    it("should delete only this theme's older backups", async () => {
+    it("deletes only this theme's older backups, in either location", async () => {
       await deployer.connect()
-      const dir = '/var/www/html/wp-content/themes/.stratawp-backups/my-theme'
-      mockExecCommand.mockResolvedValue({ code: 0, stdout: '', stderr: '' })
-      mockExecCommand.mockResolvedValueOnce({
-        code: 0,
-        stdout: `1704067200 ${dir}/backup-2024-01-01\n1704153600 ${dir}/backup-2024-01-02`,
-        stderr: '',
+      remoteHome('/home/deploy', (command) => {
+        if (command.startsWith(`find '${homeDir}'`)) {
+          return {
+            code: 0,
+            stdout: `1704153600 ${homeDir}/backup-2024-01-02\n1704240000 ${homeDir}/backup-2024-01-03\n`,
+            stderr: '',
+          }
+        }
+        if (command.startsWith(`find '${legacyDir}'`)) {
+          return { code: 0, stdout: `1704067200 ${legacyDir}/backup-2024-01-01\n`, stderr: '' }
+        }
+        return undefined
       })
 
-      const removed = await deployer.cleanupOldBackups(1)
+      const removed = await deployer.cleanupOldBackups(2)
 
       expect(removed).toBe(1)
       const rmCalls = mockExecCommand.mock.calls
         .map((call) => call[0] as string)
         .filter((cmd) => cmd.startsWith('rm -rf'))
-      expect(rmCalls).toEqual([`rm -rf -- '${dir}/backup-2024-01-01'`])
+      expect(rmCalls).toEqual([`rm -rf -- '${legacyDir}/backup-2024-01-01'`])
+    })
+
+    it('keeps three backups by default', async () => {
+      await deployer.connect()
+      const listing = [1, 2, 3, 4, 5]
+        .map((d) => `${1704067200 + d * 86400} ${homeDir}/backup-2024-01-0${d}`)
+        .join('\n')
+      remoteHome('/home/deploy', (command) =>
+        command.startsWith(`find '${homeDir}'`)
+          ? { code: 0, stdout: listing, stderr: '' }
+          : undefined
+      )
+
+      expect(await deployer.cleanupOldBackups()).toBe(2)
     })
   })
 
@@ -605,5 +725,37 @@ describe('SSHDeployer', () => {
         remotePath: '/var/www/html/wp-content/themes/my-theme',
       })
     })
+  })
+})
+
+describe('resolveBackupDir', () => {
+  const theme = '/var/www/html/wp-content/themes/my-theme'
+
+  it("defaults to ~/.stratawp-backups/<slug> in the remote user's home", () => {
+    expect(resolveBackupDir(theme, undefined, '/home/deploy')).toBe(
+      '/home/deploy/.stratawp-backups/my-theme'
+    )
+    expect(resolveBackupDir(`${theme}/`, '', '/home/deploy')).toBe(
+      '/home/deploy/.stratawp-backups/my-theme'
+    )
+  })
+
+  it('falls back to the old location next to the theme when the home is unknown', () => {
+    expect(resolveBackupDir(theme, undefined, null)).toBe(legacyBackupDir(theme))
+    expect(legacyBackupDir(`${theme}/`)).toBe(
+      '/var/www/html/wp-content/themes/.stratawp-backups/my-theme'
+    )
+  })
+
+  it('uses a configured path, expanding ~ and resolving relative paths against the home', () => {
+    expect(resolveBackupDir(theme, '/srv/backups/site/', '/home/deploy')).toBe('/srv/backups/site')
+    expect(resolveBackupDir(theme, '~/b/site', '/home/deploy')).toBe('/home/deploy/b/site')
+    expect(resolveBackupDir(theme, '~', '/home/deploy')).toBe('/home/deploy')
+    expect(resolveBackupDir(theme, 'b/site', '/home/deploy')).toBe('/home/deploy/b/site')
+  })
+
+  it('keeps a configured path relative to the login directory when the home is unknown', () => {
+    expect(resolveBackupDir(theme, '~/b/site', null)).toBe('b/site')
+    expect(resolveBackupDir(theme, '/srv/b', null)).toBe('/srv/b')
   })
 })

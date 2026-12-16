@@ -315,7 +315,8 @@ SSH-specific features:
 - rsync for efficient bulk file transfers with proper SSH key args (`-i`, `-o StrictHostKeyChecking=no`)
 - **Post-deploy hooks**: Cache flush, OPcache reset, backup cleanup, custom WP-CLI commands
 - **Post-deploy validation**: File existence checks, WP-CLI health check, HTTP health check
-- **Backup auto-cleanup**: Keeps only N most recent backups (configurable via `backup.keepLast`)
+- **Backup auto-cleanup**: Keeps only N most recent backups (configurable via `backup.keepLast`, default 3)
+- **Backups outside the web root**: `~/.stratawp-backups/<slug>` in the SSH user's home, or the environment's `backupPath`; `rollback` still reads the old `<themes dir>/.stratawp-backups/<slug>` location
 - **FSE template sync**: Sync Site Editor templates via WP-CLI over SSH
 - Server-side backup/restore operations
 
@@ -323,7 +324,8 @@ Deploy config options:
 
 ```json
 {
-  "backup": { "enabled": true, "keepLast": 1 },
+  "backup": { "enabled": true, "keepLast": 3 },
+  "backupPath": "~/.stratawp-backups/my-theme",
   "postDeploy": {
     "clearCache": true,
     "resetOpcache": true,
