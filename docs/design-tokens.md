@@ -117,6 +117,13 @@ strataWP({
 
 The step runs when the build and the dev server start, and in dev again whenever a token file changes (the theme.json change then reloads the page through PHP HMR). A token error fails a build and is logged in dev; warnings are printed in both. With `tokens` enabled the build also writes `dist/tokens.json` and `dist/tokens.css` from the updated theme.json; `{ source: true, enabled: false }` only generates theme.json.
 
-## Not yet: bake
+## Bake writes back to the tokens
 
-`stratawp bake` still writes Global Styles palette and size changes into theme.json, not into the token files. In a theme with tokens, the next generation overwrites those baked presets, so copy them into `tokens/` first. Writing them back to the token files is a planned follow-up.
+In a theme with `tokens/`, `stratawp bake --only styles` writes Global Styles changes to the preset lists the tokens own (`color`, `fontSize`, `fontFamily`, `spacing`) back to the token files, then regenerates `theme.json` from them, so the next `stratawp tokens` keeps them. Only the presets the bake changes are written, and each file keeps its formatting and key order:
+
+- A changed preset updates its token: `$value` (or `$extensions["org.wordpress"].size` when the token already uses it, or when the new size is not a plain dimension such as a `clamp()`), `$description` from the preset name, and `fluid` / `fontFace` in `org.wordpress`.
+- A new preset becomes a token in the file that holds its group (the first, in path order).
+- A removed preset's token is deleted.
+- An aliased token (`"$value": "{base.blue}"`) is not overwritten: the change is reported as a token conflict, `theme.json` keeps the token's value, and the next `bake:plan` lists the styles item again. A removed token that another token refers to is reported the same way.
+
+Lists the tokens do not own still go to `theme.json`. The contrast and core-slug checks run on the regenerated presets and print as token warnings. When a token file has an error, nothing is written back and the bake says so. `bake:plan` shows the styles item as `presets → tokens/<file>.json`, with any token conflicts under it.

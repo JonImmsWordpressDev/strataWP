@@ -24,6 +24,7 @@ import {
 import { fontNeeds, themeBlockFiles } from '../font-needs'
 import { stylesDbHash, stylesFileHash, userStyles } from '../styles'
 import type { FileWrite } from '../write'
+import type { TokenFile } from '../../tokens'
 
 const dirs: string[] = []
 afterEach(() => dirs.splice(0).forEach((d) => fs.removeSync(d)))
@@ -561,6 +562,8 @@ describe('prepareBake: Global Styles and fonts', () => {
     existingFonts?: Map<string, Buffer>
     /** `file:./` srcs whose file the theme has (existingThemeFontSources). */
     themeFiles?: string[]
+    /** Design token files, written to the theme folder too. */
+    tokenFiles?: TokenFile[]
   }
 
   /** Plans against a real theme folder, works out the font needs, then prepares the bake. */
@@ -570,6 +573,7 @@ describe('prepareBake: Global Styles and fonts', () => {
     const onDisk: Record<string, string> = { ...c.files }
     // buildPlan needs a theme.json whenever the site has Global Styles.
     onDisk['theme.json'] = themeJson ?? STYLES_THEME_JSON
+    for (const t of c.tokenFiles ?? []) onDisk[t.path] = t.text
     const plan = await planFor(snapshot, onDisk, c.manifest ?? null, committedAt)
     const decisions = c.decisions ?? decide([['styles', 'bake']])
     const files = new Map<string, string | null>(Object.entries(c.files ?? {}))
@@ -598,9 +602,124 @@ describe('prepareBake: Global Styles and fonts', () => {
       fonts: { plan: fontPlan, bytes },
       existingFonts: c.existingFonts ?? new Map(),
       now: NOW,
+      tokenFiles: c.tokenFiles,
     })
     return { plan, out, fontPlan }
   }
+
+  describe('design tokens', () => {
+    const COLOR_TOKENS = {
+      path: 'tokens/color.json',
+      text: `{
+  "color": {
+    "$type": "color",
+    "primary": { "$value": "#000000", "$description": "Primary" },
+    "secondary": { "$value": "#666666", "$description": "Secondary" }
+  }
+}
+`,
+    }
+    const FONT_TOKENS = {
+      path: 'tokens/typography.json',
+      text: `{
+  "fontFamily": {
+    "$type": "fontFamily",
+    "system": { "$value": "system-ui, sans-serif", "$description": "System" }
+  }
+}
+`,
+    }
+
+    it('writes token-owned preset changes to the token files and regenerates theme.json', async () => {
+      const { plan, out } = await stylesCase({ tokenFiles: [COLOR_TOKENS, FONT_TOKENS] })
+      const styles = plan.items.find((i) => i.key === 'styles')
+      expect(styles?.tokenFiles).toEqual(['tokens/color.json', 'tokens/typography.json'])
+
+      expect(out.writes.map((w) => w.relPath)).toEqual([
+        INTER_400,
+        INTER_700,
+        'tokens/color.json',
+        'tokens/typography.json',
+        'theme.json',
+        MANIFEST_FILE,
+      ])
+      expect(textOf(out.writes, 'tokens/color.json')).toBe(`{
+  "color": {
+    "$type": "color",
+    "primary": { "$value": "#123456", "$description": "Primary" },
+    "secondary": { "$value": "#666666", "$description": "Secondary" },
+    "custom-brand": {
+      "$value": "#abcdef",
+      "$description": "Brand"
+    }
+  }
+}
+`)
+      const fonts = JSON.parse(textOf(out.writes, 'tokens/typography.json'))
+      expect(fonts.fontFamily.inter.$value).toBe('Inter, sans-serif')
+      expect(fonts.fontFamily.inter.$extensions['org.wordpress'].fontFace).toHaveLength(2)
+      expect(out.tokens.changed).toEqual([
+        'color.primary',
+        'color.custom-brand',
+        'fontFamily.inter',
+      ])
+      expect(out.tokens.conflicts).toEqual([])
+
+      const json = JSON.parse(textOf(out.writes, 'theme.json'))
+      expect(json.settings.color.palette).toEqual([
+        { name: 'Primary', slug: 'primary', color: '#123456' },
+        { name: 'Secondary', slug: 'secondary', color: '#666666' },
+        { name: 'Brand', slug: 'custom-brand', color: '#abcdef' },
+      ])
+      expect(json.settings.typography.fontFamilies.map((f: { slug: string }) => f.slug)).toEqual([
+        'system',
+        'inter',
+      ])
+      // The manifest hash is taken from the theme.json that is written.
+      expect(out.manifest.environments.local.items.styles.fileHash).toBe(stylesFileHash(json))
+    })
+
+    it('reports an aliased token instead of overwriting it, and theme.json keeps the token value', async () => {
+      const aliased = {
+        path: 'tokens/color.json',
+        text: JSON.stringify(
+          {
+            base: { black: { $type: 'color', $value: '#000000' } },
+            color: {
+              $type: 'color',
+              primary: { $value: '{base.black}', $description: 'Primary' },
+              secondary: { $value: '#666666', $description: 'Secondary' },
+            },
+          },
+          null,
+          2
+        ),
+      }
+      const { plan, out } = await stylesCase({ tokenFiles: [aliased] })
+      expect(plan.items.find((i) => i.key === 'styles')?.tokenConflicts).toEqual([
+        expect.objectContaining({ path: 'color.primary', file: 'tokens/color.json' }),
+      ])
+      expect(out.tokens.conflicts).toEqual([
+        expect.objectContaining({ path: 'color.primary', file: 'tokens/color.json' }),
+      ])
+      const color = JSON.parse(textOf(out.writes, 'tokens/color.json')).color
+      expect(color.primary.$value).toBe('{base.black}')
+      expect(color['custom-brand'].$value).toBe('#abcdef')
+      const json = JSON.parse(textOf(out.writes, 'theme.json'))
+      expect(json.settings.color.palette[0]).toEqual({
+        name: 'Primary',
+        slug: 'primary',
+        color: '#000000',
+      })
+    })
+
+    it('leaves a theme without tokens as before', async () => {
+      const { plan, out } = await stylesCase()
+      expect(plan.items.find((i) => i.key === 'styles')?.tokenFiles).toBeUndefined()
+      expect(out.tokens.writes).toEqual([])
+      expect(out.writes.some((w) => w.relPath.startsWith('tokens/'))).toBe(false)
+    })
+  })
 
   it('bakes the styles: font files first, the merged theme.json, then the manifest', async () => {
     const { out } = await stylesCase({
