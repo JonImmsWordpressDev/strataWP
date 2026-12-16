@@ -729,6 +729,9 @@ importers:
       '@types/node':
         specifier: ^20.11.0
         version: 20.19.43
+      '@wordpress/block-library':
+        specifier: 10.2.1
+        version: 10.2.1(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(date-fns@4.4.0)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
       tsup:
         specifier: ^8.0.1
         version: 8.5.1(postcss@8.5.35)(supports-color@8.1.1)(typescript@5.9.3)(yaml@2.9.1)
@@ -791,8 +794,17 @@ packages:
     resolution: {integrity: sha512-30iZtAPgz+LTIYoeivqYo853f02jBYSd5uGnGpkFV0M3xOt9aN73erkgYAmZU43x4VfqcnLxW9Kpg3R5LC4YYw==}
     engines: {node: '>=6.0.0'}
 
+  '@ariakit/components@0.1.16':
+    resolution: {integrity: sha512-c7Si9XlYxietoHb63ibgJCDNim30w6pMeGT3Pps9nJ7YS1rffCf+Y/YpqJYOlZ7BNQFk/qg3+1PvZc9kwH/DBw==}
+
   '@ariakit/core@0.3.11':
     resolution: {integrity: sha512-+MnOeqnA4FLI/7vqsZLbZQHHN4ofd9kvkNjz44fNi0gqmD+ZbMWiDkFAvZII75dYnxYw5ZPpWjA4waK22VBWig==}
+
+  '@ariakit/react-components@0.7.3':
+    resolution: {integrity: sha512-zKxdn+QbSxk2kPYurCH1FZYjJ8IVQxMYcDPxV6u2+JjmsmaCC6BZ0QCmxJ5BVPvCxc7A2zSkIDO1Fw4+OWOvJA==}
+    peerDependencies:
+      react: ^17.0.0 || ^18.0.0 || ^19.0.0
+      react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
 
   '@ariakit/react-core@0.3.14':
     resolution: {integrity: sha512-16Qj6kDPglpdWtU5roY9q+G66naOjauTY5HvUIaL2aLY0187ATaRrABIKoMMzTtJyhvsud4jFlzivz+/zCQ8yw==}
@@ -800,11 +812,37 @@ packages:
       react: ^17.0.0 || ^18.0.0
       react-dom: ^17.0.0 || ^18.0.0
 
+  '@ariakit/react-store@0.1.14':
+    resolution: {integrity: sha512-guEnGSPKvAzgNIOudhs3h6WvJQQVOSXDqvKg5+rtGTkoPfI6A5rjZTDdF50D0ej7T5JLG08lCFNmfbzrT0KBEQ==}
+    peerDependencies:
+      react: ^17.0.0 || ^18.0.0 || ^19.0.0
+
+  '@ariakit/react-utils@0.2.9':
+    resolution: {integrity: sha512-BHGU4MzRqCbeNoyXqCfsgCU8h8tgz6aBN1wZP2uJhpunlPlUh4itVRw6z4X/8T1tXhGGlLK9nU5PQGZx0QvuiA==}
+    peerDependencies:
+      react: ^17.0.0 || ^18.0.0 || ^19.0.0
+
   '@ariakit/react@0.3.14':
     resolution: {integrity: sha512-h71BPMZ2eW+E2ESbdYxSAEMR1DozYzd5eHE5IOzGd9Egi5u7EZxqmuW4CXVXZ1Y6vbaDMV3SudgPh7iHS/ArFw==}
     peerDependencies:
       react: ^17.0.0 || ^18.0.0
       react-dom: ^17.0.0 || ^18.0.0
+
+  '@ariakit/react@0.4.44':
+    resolution: {integrity: sha512-Spkk2nX/O6O8iVfv+Z4x8gjga+iXex4aRQpm8UyKiv2qvptW5am2/sXEus829mGTEhSTurSgiOBKtin4oTANUA==}
+    peerDependencies:
+      react: ^17.0.0 || ^18.0.0 || ^19.0.0
+      react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
+
+  '@ariakit/store@0.1.12':
+    resolution: {integrity: sha512-Kdn1Q4b/E+TRUaakvLgjLsvcKtBhzB4sU6wu461ExVRmwNJE7N4yK8+Oljz211CFt2cwhuVEtkrki63CejJWiw==}
+
+  '@ariakit/utils@0.2.3':
+    resolution: {integrity: sha512-kdXn5ZtDngEIJAJ878WMeNYc+FZ3+XVc4FckuJlRpAXAVWX5ymDzSQ/UqAr4Y1YWPc9MbT90F8o+WVhiOyVN9Q==}
+
+  '@arraypress/waveform-player@1.30.2':
+    resolution: {integrity: sha512-CQP7xVBtGefs1h9MfPWPDPNDVOzAxn+mAt8HNZGaAIKgaCdwWHJmGbOnA8VB4O+kB8tXzrPpdFvKD8LP9j8RRQ==}
+    engines: {node: '>=14.0.0'}
 
   '@asamuzakjp/css-color@3.2.0':
     resolution: {integrity: sha512-K1A6z8tS3XsmCMM86xoWdn7Fkdn9m6RSVtocUrJYIwZnFVkng/PvkEoWtOWmP+Scc6saYWHWZYbndEEXxl24jw==}
@@ -996,6 +1034,33 @@ packages:
     resolution: {integrity: sha512-mE7CnaDw8d6YZeACu9N6OVAI/XJ0G4QmWGBfQ0jC+1UOvZheAwPeygLhDZ1sCce9lR4q/NuCfa4r6Jqs86Mgcg==}
     engines: {node: '>=6.9.0'}
 
+  '@base-ui/react@1.9.0':
+    resolution: {integrity: sha512-S8CSYosASBKtpL8SWUfS78rFElfLijiCgA7oHOK22jCJ95FULsYyKwBNFOgudt0RA+/7yNc7F81bOvQnRgbBiQ==}
+    engines: {node: '>=14.0.0'}
+    peerDependencies:
+      '@date-fns/tz': ^1.2.0
+      '@types/react': ^17 || ^18 || ^19
+      date-fns: ^4.0.0
+      react: ^17 || ^18 || ^19
+      react-dom: ^17 || ^18 || ^19
+    peerDependenciesMeta:
+      '@date-fns/tz':
+        optional: true
+      '@types/react':
+        optional: true
+      date-fns:
+        optional: true
+
+  '@base-ui/utils@0.5.0':
+    resolution: {integrity: sha512-dYGGcEttjkYiMoa5nHm8vLaJ2UcuTWxo3BFAwOYXeRg/q7UVVvA6cacEIXEs3FgBfK1CGtW1ptElqs7wsx+t9A==}
+    peerDependencies:
+      '@types/react': ^17 || ^18 || ^19
+      react: ^17 || ^18 || ^19
+      react-dom: ^17 || ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   '@bcoe/v8-coverage@0.2.3':
     resolution: {integrity: sha512-0hYQ8SB4Db5zvZB4axdMHGwEaQjkZzFjQiN9LVYvIFB2nSUHW9tYpxWriPrWDASIxiaXax83REcLxuSdnGPZtw==}
 
@@ -1108,6 +1173,22 @@ packages:
     engines: {node: '>=18'}
     peerDependencies:
       postcss-selector-parser: ^7.0.0
+
+  '@date-fns/tz@1.5.0':
+    resolution: {integrity: sha512-lwYN/vDPeNRULcepoE/LO2Pgx+7/RV+S9ARfbc9lr2DtGkOD7pAiruHvbR1RX3Qyf6ja47EWJDMsNK5vK08DJg==}
+
+  '@date-fns/utc@2.1.1':
+    resolution: {integrity: sha512-SlJDfG6RPeEX8wEVv6ZB3kak4MmbtyiI2qX/5zuKdordbrhB/iaJ58GVMZgJ6P1sJaM1gMgENFYYeg1JWrCFrA==}
+
+  '@daypicker/react@10.0.3':
+    resolution: {integrity: sha512-utFwEaHXWfmd4YoBNuSNZVfLxhTwngDVj94lAYworGV0y1uXEQ8GIvpAN8c1z5GydpUb0REBLE0bS8AbtbFEgA==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      '@types/react': '>=16.8.0'
+      react: '>=16.8.0'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   '@dual-bundle/import-meta-resolve@4.2.1':
     resolution: {integrity: sha512-id+7YRUgoUX6CgV0DtuhirQWodeeA7Lf4i2x71JS/vtA5pRb/hIGWlw+G6MeXvsM+MXrz0VAydTGElX1rAfgPg==}
@@ -2560,6 +2641,14 @@ packages:
   '@polka/url@1.0.0-next.29':
     resolution: {integrity: sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww==}
 
+  '@preact/signals-core@1.15.0':
+    resolution: {integrity: sha512-iYhZ8rLdxFjzrBhQol4fKeSgYUJzjVEqeYeIJdT6EbcFSOpbMtA6org/SdJ2mBxVqvRJVdRD67SH+kKGpNTlMg==}
+
+  '@preact/signals@1.3.4':
+    resolution: {integrity: sha512-TPMkStdT0QpSc8FpB63aOwXoSiZyIrPsP9Uj347KopdS6olZdAYeeird/5FZv/M1Yc1ge5qstub2o8VDbvkT4g==}
+    peerDependencies:
+      preact: 10.x
+
   '@puppeteer/browsers@2.3.0':
     resolution: {integrity: sha512-ioXoq9gPxkss4MYhD+SFaU9p1IHFUX0ILAWFPyjGaBdjLsYAlZw6j1iLA0N/m12uVHLFDfSYNF7EQccjinIMDA==}
     engines: {node: '>=18'}
@@ -2573,10 +2662,28 @@ packages:
     peerDependencies:
       react: ^16.8 || ^17.0 || ^18.0
 
+  '@radix-ui/react-compose-refs@1.1.7':
+    resolution: {integrity: sha512-e6g9aoeXgkZmhXjQAgEYEfZp9Pn7xu/RquJI2SkR+QvAZy6rMP2zUcZJOXcmzAL2/arwQrx69L+3KfkJsqNG7Q==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   '@radix-ui/react-context@1.0.0':
     resolution: {integrity: sha512-1pVM9RfOQ+n/N5PJK33kRSKsr1glNxomxONs5c49MliinBY6Yw2Q995qfBUUo0/Mbg05B/sGA0gkgPI7kmSHBg==}
     peerDependencies:
       react: ^16.8 || ^17.0 || ^18.0
+
+  '@radix-ui/react-context@1.3.2':
+    resolution: {integrity: sha512-phE60tbercHmwN6uy8iREpTCVcIRJc3eihj3NlwbVPOL4cdO0zWlgAu5Cl9trFz2lmRhXGW2ar1IPyvkNc832w==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   '@radix-ui/react-dialog@1.0.0':
     resolution: {integrity: sha512-Yn9YU+QlHYLWwV1XfKiqnGVpWYWk6MeBVM6x/bcoyPvxgjQGoeT35482viLPctTMWoMw0PoHgqfSox7Ig+957Q==}
@@ -2584,16 +2691,51 @@ packages:
       react: ^16.8 || ^17.0 || ^18.0
       react-dom: ^16.8 || ^17.0 || ^18.0
 
+  '@radix-ui/react-dialog@1.3.4':
+    resolution: {integrity: sha512-Fr9dJRSQRE/gz1v3z54V0IaUMumfkAPfK/fMuhMyp7/xIuhZHWuTKZg+8km2wb69OtsjRnkCoPRai59fe9gaSQ==}
+    peerDependencies:
+      '@types/react': '*'
+      '@types/react-dom': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+      react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+
   '@radix-ui/react-dismissable-layer@1.0.0':
     resolution: {integrity: sha512-n7kDRfx+LB1zLueRDvZ1Pd0bxdJWDUZNQ/GWoxDn2prnuJKRdxsjulejX/ePkOsLi2tTm6P24mDqlMSgQpsT6g==}
     peerDependencies:
       react: ^16.8 || ^17.0 || ^18.0
       react-dom: ^16.8 || ^17.0 || ^18.0
 
+  '@radix-ui/react-dismissable-layer@1.2.4':
+    resolution: {integrity: sha512-DphCV/FMD1DPI9+iG/dH3o7XPgTXB6hEl1UETcDrGP2Jt5DXEPArKMC9hsST2TQp2QD4U+cNdQBWU0uZ5vx5RA==}
+    peerDependencies:
+      '@types/react': '*'
+      '@types/react-dom': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+      react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+
   '@radix-ui/react-focus-guards@1.0.0':
     resolution: {integrity: sha512-UagjDk4ijOAnGu4WMUPj9ahi7/zJJqNZ9ZAiGPp7waUWJO0O1aWXi/udPphI0IUjvrhBsZJGSN66dR2dsueLWQ==}
     peerDependencies:
       react: ^16.8 || ^17.0 || ^18.0
+
+  '@radix-ui/react-focus-guards@1.2.2':
+    resolution: {integrity: sha512-/OofybH0EeMGXMFMOF1dElj0SRIbCJjq54MsGXSAIjDjvUWoLbdlK6bCu4CtXeNlDvOgEoyfY13FskmyQBS3mQ==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   '@radix-ui/react-focus-scope@1.0.0':
     resolution: {integrity: sha512-C4SWtsULLGf/2L4oGeIHlvWQx7Rf+7cX/vKOAD2dXW0A1b5QXwi3wWeaEgW+wn+SEVrraMUk05vLU9fZZz5HbQ==}
@@ -2601,10 +2743,32 @@ packages:
       react: ^16.8 || ^17.0 || ^18.0
       react-dom: ^16.8 || ^17.0 || ^18.0
 
+  '@radix-ui/react-focus-scope@1.3.4':
+    resolution: {integrity: sha512-dIPLYWS/3xXyI4ps4gDjKDVvJyrohS0jLNqV+QCZTl7ZwSWvKYI+fq11WTCJvwFCvu7zgI3Zi5k5s36Ay2l1+A==}
+    peerDependencies:
+      '@types/react': '*'
+      '@types/react-dom': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+      react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+
   '@radix-ui/react-id@1.0.0':
     resolution: {integrity: sha512-Q6iAB/U7Tq3NTolBBQbHTgclPmGWE3OlktGGqrClPozSw4vkQ1DfQAOtzgRPecKsMdJINE05iaoDUG8tRzCBjw==}
     peerDependencies:
       react: ^16.8 || ^17.0 || ^18.0
+
+  '@radix-ui/react-id@1.1.6':
+    resolution: {integrity: sha512-JUdaGKOeSt6TbL9rVYQbG4Dvfm84fmbUUS6caYo9D98TNXCNqc2bcpYjfp7NvVAE44cZVM4r/PiTV8cOqUOOOw==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   '@radix-ui/react-portal@1.0.0':
     resolution: {integrity: sha512-a8qyFO/Xb99d8wQdu4o7qnigNjTPG123uADNecz0eX4usnQEj7o+cG4ZX4zkqq98NYekT7UoEQIjxBNWIFuqTA==}
@@ -2612,11 +2776,37 @@ packages:
       react: ^16.8 || ^17.0 || ^18.0
       react-dom: ^16.8 || ^17.0 || ^18.0
 
+  '@radix-ui/react-portal@1.2.3':
+    resolution: {integrity: sha512-PB+XSGO/f6/Mcp4rNBLUVGwciOr7GsCyC3oM37Kdgd6dv1LmQLm4nk+HqkzaRCxF7oKMU0goyvVLF14TshnNcw==}
+    peerDependencies:
+      '@types/react': '*'
+      '@types/react-dom': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+      react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+
   '@radix-ui/react-presence@1.0.0':
     resolution: {integrity: sha512-A+6XEvN01NfVWiKu38ybawfHsBjWum42MRPnEuqPsBZ4eV7e/7K321B5VgYMPv3Xx5An6o1/l9ZuDBgmcmWK3w==}
     peerDependencies:
       react: ^16.8 || ^17.0 || ^18.0
       react-dom: ^16.8 || ^17.0 || ^18.0
+
+  '@radix-ui/react-presence@1.1.13':
+    resolution: {integrity: sha512-+a0yHItzfR+mFM/N1G1LYyEXajSVL2g7tRXkhsITErBOQlvy+ggor3bT7NEBywnXtPTI23ifPmrpvzavV2BAxg==}
+    peerDependencies:
+      '@types/react': '*'
+      '@types/react-dom': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+      react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
 
   '@radix-ui/react-primitive@1.0.0':
     resolution: {integrity: sha512-EyXe6mnRlHZ8b6f4ilTDrXmkLShICIuOTTj0GX4w1rp+wSxf3+TD05u1UOITC8VsJ2a9nwHvdXtOXEOl0Cw/zQ==}
@@ -2624,20 +2814,69 @@ packages:
       react: ^16.8 || ^17.0 || ^18.0
       react-dom: ^16.8 || ^17.0 || ^18.0
 
+  '@radix-ui/react-primitive@2.2.3':
+    resolution: {integrity: sha512-ZjzQ6DzzYzcdRDYq9IuA5sjee7PN+a0/WvFzfTuhrWk8KVSZzheX+9FKi5gytinF0WDf72LLP5xlyDg6dlduIg==}
+    peerDependencies:
+      '@types/react': '*'
+      '@types/react-dom': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+      react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+
   '@radix-ui/react-slot@1.0.0':
     resolution: {integrity: sha512-3mrKauI/tWXo1Ll+gN5dHcxDPdm/Df1ufcDLCecn+pnCIVcdWE7CujXo8QaXOWRJyZyQWWbpB8eFwHzWXlv5mQ==}
     peerDependencies:
       react: ^16.8 || ^17.0 || ^18.0
+
+  '@radix-ui/react-slot@1.5.3':
+    resolution: {integrity: sha512-PUCzX7PM79VFt+jMLiZGZc6zUYrslrWvUt6aqDZJmH8/5Jlt4rio6ctY7IReD3Uyjn8wW11xorBuwX8bvbxL1Q==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   '@radix-ui/react-use-callback-ref@1.0.0':
     resolution: {integrity: sha512-GZtyzoHz95Rhs6S63D2t/eqvdFCm7I+yHMLVQheKM7nBD8mbZIt+ct1jz4536MDnaOGKIxynJ8eHTkVGVVkoTg==}
     peerDependencies:
       react: ^16.8 || ^17.0 || ^18.0
 
+  '@radix-ui/react-use-callback-ref@1.1.7':
+    resolution: {integrity: sha512-wu6l4yZ2EFm4UVmBs0yD2yYsvT1n/cOV2t3RBO72qO76DsQOJFobsAGA1yocMN4dYPTvm6Qr6FR2aiu+uxl4Tg==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   '@radix-ui/react-use-controllable-state@1.0.0':
     resolution: {integrity: sha512-FohDoZvk3mEXh9AWAVyRTYR4Sq7/gavuofglmiXB2g1aKyboUD4YtgWxKj8O5n+Uak52gXQ4wKz5IFST4vtJHg==}
     peerDependencies:
       react: ^16.8 || ^17.0 || ^18.0
+
+  '@radix-ui/react-use-controllable-state@1.3.3':
+    resolution: {integrity: sha512-7fhMFU/cH0C/37Uxa5uXQ7OBy/Je7qDEcDI/gjldG9fasI/hDZp/tpXdY9LVLrUh41WFpT6UvbcjnAdoClDTAA==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@radix-ui/react-use-effect-event@0.0.7':
+    resolution: {integrity: sha512-ucPbzze8BOWZrh+N1HvqRcBpW5YfL3msKyiySJErjAhPV1AwjyxTDlK27TymXoiSDlQ/AoHGUmDwMTjo6gGQdw==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   '@radix-ui/react-use-escape-keydown@1.0.0':
     resolution: {integrity: sha512-JwfBCUIfhXRxKExgIqGa4CQsiMemo1Xt0W/B4ei3fpzpvPENKpMKQ8mZSB6Acj3ebrAEgi2xiQvcI1PAAodvyg==}
@@ -2649,26 +2888,79 @@ packages:
     peerDependencies:
       react: ^16.8 || ^17.0 || ^18.0
 
+  '@radix-ui/react-use-layout-effect@1.1.6':
+    resolution: {integrity: sha512-mnR6QNdzRgmbQdGUqsX87EfKC+4xYwrOJcRNAJB8P4GrNOPBovLC+0RNqYCsKY9wVy2UklIL+dnqR9g3WBEMDQ==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@radix-ui/utils@0.0.5':
+    resolution: {integrity: sha512-oWD8ir4kwvjnW3Qk6NJLRSYxnzZeQWuLX1uGu5X3RR3IXMoGIGRipKLoVAXpYE0AGjZIs3rIQI/LTjN+7/ZmeA==}
+    peerDependencies:
+      '@types/react': '*'
+      '@types/react-dom': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+      react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+      react:
+        optional: true
+      react-dom:
+        optional: true
+
+  '@react-spring/animated@10.1.2':
+    resolution: {integrity: sha512-yAsQ/bbp6+vko7WNCI1M00c6KLE9XKTGCrgRhQqS4JcK3oF5qBV4rHYrQEprvEvYXxt+1H5FsLS2eVValEPfFw==}
+    peerDependencies:
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+
   '@react-spring/animated@9.7.5':
     resolution: {integrity: sha512-Tqrwz7pIlsSDITzxoLS3n/v/YCUHQdOIKtOJf4yL6kYVSDTSmVK1LI1Q3M/uu2Sx4X3pIWF3xLUhlsA6SPNTNg==}
     peerDependencies:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0
+
+  '@react-spring/core@10.1.2':
+    resolution: {integrity: sha512-lPGOAg0V+PV3ucopOajD+YCxoe8twALqAeG4c/+sqVjBsyUNNdx8qfz/DcNSPKA8PV3+AyQELlCxlDfap9cmBQ==}
+    peerDependencies:
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
   '@react-spring/core@9.7.5':
     resolution: {integrity: sha512-rmEqcxRcu7dWh7MnCcMXLvrf6/SDlSokLaLTxiPlAYi11nN3B5oiCUAblO72o+9z/87j2uzxa2Inm8UbLjXA+w==}
     peerDependencies:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0
 
+  '@react-spring/rafz@10.1.2':
+    resolution: {integrity: sha512-KC6vSFZyPnRJ2rXqipV9QqR4SaYbYXjvKfdYKWipNK2mWuV79gr20WmpVUOsTiEHGRY3WSOdWCHN+P9Pdaqb7Q==}
+
   '@react-spring/rafz@9.7.5':
     resolution: {integrity: sha512-5ZenDQMC48wjUzPAm1EtwQ5Ot3bLIAwwqP2w2owG5KoNdNHpEJV263nGhCeKKmuA3vG2zLLOdu3or6kuDjA6Aw==}
+
+  '@react-spring/shared@10.1.2':
+    resolution: {integrity: sha512-47/8bNQ/o0uEmxEnPBuERlC29VSqiTn5P9ln9tUMSVkYKYxBtouYE686F5kAGj+eHRPoNCw7drxWE9nv2d1LMw==}
+    peerDependencies:
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
   '@react-spring/shared@9.7.5':
     resolution: {integrity: sha512-wdtoJrhUeeyD/PP/zo+np2s1Z820Ohr/BbuVYv+3dVLW7WctoiN7std8rISoYoHpUXtbkpesSKuPIw/6U1w1Pw==}
     peerDependencies:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0
 
+  '@react-spring/types@10.1.2':
+    resolution: {integrity: sha512-G4CWowmVPz+rDG1y9QRVq/prZNxiNwQaHC0kgT/MgY6jAGgdRgTV4VThpvJDwWvUitk3xZB4soP4d36fjeQ09g==}
+
   '@react-spring/types@9.7.5':
     resolution: {integrity: sha512-HVj7LrZ4ReHWBimBvu2SKND3cDVUPWKLqRTmWe/fNY6o1owGOX0cAHbdPDTMelgBlVbrTKrre6lFkhqGZErK/g==}
+
+  '@react-spring/web@10.1.2':
+    resolution: {integrity: sha512-KxDB3zaDqy9qFsu7fdxjyraAxweHH4k5TW5WGT/OuMK6hKaxSDfhrQfRBzfFaSVvMBf+NghbJFanllV4ia6i7A==}
+    peerDependencies:
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+      react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
   '@react-spring/web@9.7.5':
     resolution: {integrity: sha512-lmvqGwpe+CSttsWNZVr+Dg62adtKhauGwLyGE/RRyZ8AAMLgb9x3NDMA5RMElXo+IMyTkPp7nxTB8ZQlmhb6JQ==}
@@ -2875,6 +3167,10 @@ packages:
     resolution: {integrity: sha512-4BAffykYOgO+5nzBWYwE3W90sBgLJoUPRWWcL8wlyiM8IB8ipJz3UMJ9KXQd1RKQXpKp8Tutn80HZtWsu2u76w==}
     engines: {node: '>=10'}
 
+  '@tabby_ai/hijri-converter@1.0.5':
+    resolution: {integrity: sha512-r5bClKrcIusDoo049dSL8CawnHR6mRdDwhlQuIgZRNty68q0x8k3Lf1BtPAMxRf/GgnHBnIO4ujd3+GQdLWzxQ==}
+    engines: {node: '>=16.0.0'}
+
   '@tannin/compile@1.1.0':
     resolution: {integrity: sha512-n8m9eNDfoNZoxdvWiTfW/hSPhehzLJ3zW7f8E7oT6mCROoMNWCB4TYtv041+2FMAxweiE0j7i1jubQU4MEC/Gg==}
 
@@ -2886,6 +3182,9 @@ packages:
 
   '@tannin/postfix@1.1.0':
     resolution: {integrity: sha512-oocsqY7g0cR+Gur5jRQLSrX2OtpMLMse1I10JQBm8CdGMrDkh1Mg2gjsiquMHRtBs4Qwu5wgEp5GgIYHk4SNPw==}
+
+  '@tannin/sprintf@1.3.4':
+    resolution: {integrity: sha512-Kypdet5L0Hhkfbdkn2QREczNTjCXhiAnouRINyAePy1lZKHD/zcwiqN93HC7i/vVCAuzNAlp+wuT4yOZ5icOSQ==}
 
   '@testing-library/dom@9.3.4':
     resolution: {integrity: sha512-FlS4ZWlp97iiNWig0Muq8p+3rVDjRiYE+YKGbAqXOu9nwJFFOdL00kFpz42M+4huzYi86vAK1sOOfyOG45muIQ==}
@@ -2947,6 +3246,12 @@ packages:
   '@types/connect@3.4.38':
     resolution: {integrity: sha512-K6uROf1LD88uDQqJCktA4yzL1YYAK6NgfsI0v/mTgyPKWsX1CnJ0XPSDhViejru1GcRkLWb8RlzFYJRqGUbaug==}
 
+  '@types/dom-mediacapture-transform@0.1.12':
+    resolution: {integrity: sha512-d7/QsLRwF864A5mgIM/YrfiglHoYn7zgCcAoJgW404r+2DwnNr7EBbLnCWpmOMgH8y0te73L1AV6H1bmauaWFw==}
+
+  '@types/dom-webcodecs@0.1.13':
+    resolution: {integrity: sha512-O5hkiFIcjjszPIYyUSyvScyvrBoV3NOEEZx/pMlsu44TKzWNkLVBBxnxJz42in5n3QIolYOcBYFCPZZ0h8SkwQ==}
+
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
 
@@ -2964,6 +3269,9 @@ packages:
 
   '@types/gradient-parser@0.1.3':
     resolution: {integrity: sha512-XDbrTSBlQV9nxE1GiDL3FaOPy4G/KaJkhDutBX48Kg8CYZMBARyyDFGCWfWJn4pobmInmwud1xxH7VJMAr0CKQ==}
+
+  '@types/gradient-parser@1.1.0':
+    resolution: {integrity: sha512-SaEcbgQscHtGJ1QL+ajgDTmmqU2f6T+00jZRcFlVHUW2Asivc84LNUev/UQFyu117AsdyrtI+qpwLvgjJXJxmw==}
 
   '@types/highlight-words-core@1.2.1':
     resolution: {integrity: sha512-9VZUA5omXBfn+hDxFjUDu1FOJTBM3LmvqfDey+Z6Aa8B8/JmF5SMj6FBrjfgJ/Q3YXOZd3qyTDfJyMZSs/wCUA==}
@@ -3303,17 +3611,45 @@ packages:
     resolution: {integrity: sha512-7NnJKl4+pxP6kV/jvXaJcZZCGzW7zaj6YeMnyjUd96cH4ta1ykBIveWgejerFOGsbK+88FnStcxSFj+dbDXs/w==}
     engines: {node: '>=12'}
 
+  '@wordpress/a11y@4.57.0':
+    resolution: {integrity: sha512-1BhlEYblenx5w5SkHaEdBodcNf93NDt5nd7QmOc1PpDVxWsGc/ARO30puvUlTnc1tq0Z8KEwy/wiPaTJUoprLw==}
+    engines: {node: '>=18.12.0'}
+
   '@wordpress/api-fetch@6.55.0':
     resolution: {integrity: sha512-1HrCUsJdeRY5Y0IjplotINwqMRO81e7O7VhBScuKk7iOuDm/E1ioKv2uLGnPNWziYu+Zf025byxOqVzXDyM2gw==}
     engines: {node: '>=12'}
+
+  '@wordpress/api-fetch@7.57.0':
+    resolution: {integrity: sha512-NM9whtviaDmHmoJORHCZ1TqDRiC0nPooN/IqGEwfr2nX1X8F6d4hvOceiOZJJDTXQzdJoun5c9oUNQ4IrABQ4w==}
+    engines: {node: '>=18.12.0'}
 
   '@wordpress/autop@3.58.0':
     resolution: {integrity: sha512-RsdUV57A+DTJGU3slq/S9vTOtVkatnT1YyGIK3UDKaEhXkvBPtLTWwd3WR13GCfjFZ5XupH9FAGUQFkOve0eKQ==}
     engines: {node: '>=12'}
 
+  '@wordpress/autop@4.57.0':
+    resolution: {integrity: sha512-qDnGKl9zdGYFPeFXetG7DGjhHLQW2GVlNYqFW2CjSwysRy6lACTGmyvRyGIOdm1EYeDBt5o0mvQxVPnh1TRo9A==}
+    engines: {node: '>=18.12.0'}
+
+  '@wordpress/base-styles@11.0.1':
+    resolution: {integrity: sha512-zLRP/4ZUSzs3i9u+VPacMUbacqhZAxgb0uxTgAIzD7WYnPOhgyrD437qYTh7bZbEBERAM7YvfwFMs44YvZyBzg==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+
+  '@wordpress/base-styles@12.1.0':
+    resolution: {integrity: sha512-B8Ab7dU574B1lNtjnTolO340nnW+WeaztR4RFpoL6tyqWrvDU1hK6xcjQnuNtQYJc2ngH/MO/rZOVFaFa7HFxw==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+
+  '@wordpress/base-styles@13.3.0':
+    resolution: {integrity: sha512-Uzq0wdx9JtQtoxUVSSajV9QN8wE+H6DRxL0Fk1zQrVtwKn/0q6v6UaS9qcu3JEiFmoS1m+YZuawO9hZRnznJ0g==}
+    engines: {node: '>=18.12.0'}
+
   '@wordpress/blob@3.58.0':
     resolution: {integrity: sha512-6L3WqbOWEGFOSs3vLMwJ83YScggCiJ9NvZj1kC7mgeiP302UP2Fxkt4KlfjeTsD350XcvakkD/57wRkHXd819Q==}
     engines: {node: '>=12'}
+
+  '@wordpress/blob@4.57.0':
+    resolution: {integrity: sha512-t1ghgANfEzzSSNyPEIWE8PDX+wgvtzxkQX9yYG8o7jeDDqRS3aveKJS8226HkISqt7pAg+JN7iS7MaoQWT5Fuw==}
+    engines: {node: '>=18.12.0'}
 
   '@wordpress/block-editor@12.26.0':
     resolution: {integrity: sha512-wkBP37hB6Fb1AaUIjry6S3LlFrjnVq3Seg8ktZPLozDv2cyODs/ym8+wjv8TR/aiuSWdk0dZZywYMNc+vHEfEg==}
@@ -3322,15 +3658,87 @@ packages:
       react: ^18.0.0
       react-dom: ^18.0.0
 
+  '@wordpress/block-editor@16.2.0':
+    resolution: {integrity: sha512-DStCn1dp5YZ7zFS8ZrvfUKj8H+7eB2VW2vN3KX6QzIXBIycNJaG2ZulYDif999q7hyVGeXNo+YEl2JhQBdfqlw==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/block-editor@17.1.0':
+    resolution: {integrity: sha512-p+4YgopJOP/gXif9QEjE3LpQY8fGMtGCVkRZ37Ia6fl9rH8QPD6MDhgCjsg1LDazMTc18MwbMyRKLFfFrwqeUw==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/block-editor@18.1.0':
+    resolution: {integrity: sha512-sBoxUAXNGz/yiEOhbzR0nSmkTIiQSlK5Pi/l5+cy0c+XffslX/rgGjHWgKoh5orJtmS2if5HYPvB8nnKSe8sfQ==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/block-library@10.2.1':
+    resolution: {integrity: sha512-adQf1wpr5wCL6vdsud0r3HQdmS2g/9mQDWgR1r6StuMJVlpVVWEuB6MoD4hVCEy/X81AFz0ShvRmJgCAf5/kDg==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   '@wordpress/block-serialization-default-parser@4.58.0':
     resolution: {integrity: sha512-++fowmFEJC+1SwiCGuLPO9k+g3rgI2SCAA/p8/Bc1rNgnKB+rowzmQvSIIlRpcUkmOxHOrH5uruOEX27Ksg6uw==}
     engines: {node: '>=12'}
+
+  '@wordpress/block-serialization-default-parser@5.57.0':
+    resolution: {integrity: sha512-gxqS1TIMiWcIIsPTPdvztOZNEl7+TkVJ5WHk8BWOe2+WsaEcjL44heSceDl873+WZQ1RIAOBdHDyds8h4FjiaQ==}
+    engines: {node: '>=18.12.0'}
 
   '@wordpress/blocks@12.35.0':
     resolution: {integrity: sha512-BwjMca4aGuttu3C0nLLpt6MBg6IBCogA6ulGTyg+0YdKnwac52k+2wfersqAem8AFgG0hTDwrIpLsWLxpF9dtg==}
     engines: {node: '>=12'}
     peerDependencies:
       react: ^18.0.0
+
+  '@wordpress/blocks@15.27.0':
+    resolution: {integrity: sha512-HW8SJBMF2HhZn8/9XKxu37Rspm3Oqb5odGHnpcc29jZKbYRzH/7AhEUYAdjuUedVwXB2UvzaybDMFFOZ6lN4FA==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/blocks@16.2.0':
+    resolution: {integrity: sha512-Ga1MWeUNUSs3pDdiBL4uTrdt0mVnnx+eE83LZOweqjxeVmsqWjg1cwsOUrI+eDos1ffxeYqzgI+uxsSJ4mkcjQ==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      '@types/react-dom': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
 
   '@wordpress/commands@0.29.0':
     resolution: {integrity: sha512-HqTrYfQw/5cdT2hPgmuKW6gugnt1Pqtg9zjRHUa+D4ME7mjR4dYQoHRgnFM+hm8OOuEZRVBsa1kYO3t3041Jew==}
@@ -3339,6 +3747,13 @@ packages:
       react: ^18.0.0
       react-dom: ^18.0.0
 
+  '@wordpress/commands@1.57.0':
+    resolution: {integrity: sha512-3RuolvhR3+jeTlYgb/PAQfRCAKOBPTLuvnggnH5XLShE1qKzTjJugXgWdcrquym9VP3b4TSgs5YHxDrwjmGv3w==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+
   '@wordpress/components@27.6.0':
     resolution: {integrity: sha512-f+fXENkgrPs5GLo2yu9fEAdVX0KriEatRcjDUyw0+DbNbJR62sCdDtGdhJRW4jPUUoUowxaGO0y4+jvQWxnbyg==}
     engines: {node: '>=12'}
@@ -3346,11 +3761,116 @@ packages:
       react: ^18.0.0
       react-dom: ^18.0.0
 
+  '@wordpress/components@37.0.1':
+    resolution: {integrity: sha512-fh+sV/Eby8o84VeoHBaHfyp4IwlrkK+cQXTcLnD9p8EWUXILCziGOmbPm8S3JwgRrVbqYUfQ1UeRILQbNMSkJA==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/components@39.0.0':
+    resolution: {integrity: sha512-gt7RRF95iH6HoFo1qOfe0mRPONIDgkDeuNoJO6g94W4mVKUf5HgSqqpLuwuuXb3RxINloCRvgucvU13I5DgjDg==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/components@40.1.0':
+    resolution: {integrity: sha512-kSMoGcAwf752S18Y2RCEy6EM94NpemrMKWOM6+GSFE3wLYDArO8g9rXXOVBSd1R09Vc+s6Rk//Z+d3pN+DOx6A==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/components@41.0.0':
+    resolution: {integrity: sha512-phVMPF/vfxOX6LZKXb7HUPRrEwVIWqAkuKoaIjRPB1JL5Pdj4c1DGBOb4EAD9VjEF3Bio79V28vw0L8mx0a2Kw==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/components@42.0.0':
+    resolution: {integrity: sha512-cSFeqIkPSlLXU2hlxJ1dtnIwJxoU8K7DmOJw6qK7DsbFaVla1Peseyr6nrZKhZv39UfbHfWpvvM/08v0wDNe6g==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   '@wordpress/compose@6.35.0':
     resolution: {integrity: sha512-PfruhCxxxJokDQHc2YBgerEiHV7BIxQk9g5vU4/f9X/0PBQWUTuxOzSFcAba03vnjfAgtPTSMp50T50hcJwXfA==}
     engines: {node: '>=12'}
     peerDependencies:
       react: ^18.0.0
+
+  '@wordpress/compose@8.10.0':
+    resolution: {integrity: sha512-ilezxcwhnlCLBZHYjgRgVf4+QxIKb373WLrab47EVFck9GwdLlq1rBWcWCnXME6r1MJ1r8q30RTGSbA5shub6Q==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      '@types/react-dom': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+
+  '@wordpress/core-data@7.54.0':
+    resolution: {integrity: sha512-4a1FVQFJIcdsy2BX3ejxtCbYZktrUg14z4Qy9QvMGjyVWRYgtXvqxInHUIaGDCMU4uEt59wb7gMEhWrgMu1ouw==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/core-data@8.2.0':
+    resolution: {integrity: sha512-X4Zqu/0RpSc0xvFGz1jk9st6IMWZk6jvg0MFlie0Hjr/Dci3XSrUtokKg6TCbGZqdgzmDIi8UNT5nU4/LbrFoQ==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/data@10.57.0':
+    resolution: {integrity: sha512-R/b8HUJu+XxyPgbOiY62UySzsRNf1gcVXw4vB4lyOyraVrXzK1tbxOXnSugpZLHKJFRvyipV0/m3o/M4DpZmzQ==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      '@types/react-dom': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
 
   '@wordpress/data@9.28.0':
     resolution: {integrity: sha512-EDPpZdkngdoW7EMzPpGj0BmNcr7syJO67pgTODtN/4XFIdYL2RKzFyn3nlLBKhX17UsE/ALq9WdijacH4QJ9qw==}
@@ -3358,25 +3878,102 @@ packages:
     peerDependencies:
       react: ^18.0.0
 
+  '@wordpress/dataviews@18.1.0':
+    resolution: {integrity: sha512-vV3wvSnqxjGqsUj9fnRmVVzXVCy/N+pRGYx+WyyXZUslbLX9xn1JfI2Z8uXFptKZJ5vGJ3BnLkfE4r2HdvG0Zg==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/dataviews@19.1.0':
+    resolution: {integrity: sha512-H1L3HtXep459hUwOdawUzndPMCdVm6nEthtZ3fQ7vrhgPF+67zjcTvCEEbYsyfXJoMUfnziPIobUyzMBHgC1AA==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/dataviews@20.0.0':
+    resolution: {integrity: sha512-xUg0RIgtS12qK1QG2XY+O0SailD4+t0YZEFE4IoIkGvC7BSqV1DsPqUEAOASCOea0JVotxWXilSfWhxOtjaPxQ==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   '@wordpress/date@4.58.0':
     resolution: {integrity: sha512-yFT7DU0H9W0lsDytMaVMmjho08X1LeBMIQMppxdtKB04Ujx58hVh7gtunOsstUQ7pVg23nE2eLaVfx5JOdjzAw==}
     engines: {node: '>=12'}
+
+  '@wordpress/date@5.57.0':
+    resolution: {integrity: sha512-mT+Yd+ADpT74G/VsarsaiUNb7E61MjS+Ry6lq5f6Q4T8V0AVMLEQ2O06KskE4lW+q6z6hbnN2+reWiZzfkYeVw==}
+    engines: {node: '>=18.12.0'}
 
   '@wordpress/deprecated@3.58.0':
     resolution: {integrity: sha512-knweE2lLEUxWRr6A48sHiO0ww5pPybGe2NVIZVq/y7EaYCMdpy6gYA0ZdVqMKZvtxKKqicJfwigcn+hinsTvUQ==}
     engines: {node: '>=12'}
 
+  '@wordpress/deprecated@4.57.0':
+    resolution: {integrity: sha512-eRjYiN5wE8cmV+sehqGTHpb2VxwSqv/FMkcQ+0po4G3JK+Y1V0StqZRDhsgcwUocPRKuAtTO7E28fcdo615DFw==}
+    engines: {node: '>=18.12.0'}
+
   '@wordpress/dom-ready@3.58.0':
     resolution: {integrity: sha512-sDgRPjNBToRKgYrpwvMRv2Yc7/17+sp8hm/rRnbubwb+d/DbGkK4Tc/r4sNLSZCqUAtcBXq9uk1lzvhge3QUSg==}
     engines: {node: '>=12'}
+
+  '@wordpress/dom-ready@4.57.0':
+    resolution: {integrity: sha512-3UVrsq4LQxnPO7N28H2s0jdUbOb6+jJKT5EJVgwPJnZpCw2RLvpaN0u+P+6yZWIl8ytPwayTHuLHGnKBnIXZKQ==}
+    engines: {node: '>=18.12.0'}
 
   '@wordpress/dom@3.58.0':
     resolution: {integrity: sha512-t3xSr/nqekj2qwUGRAqSeGx6116JOBxzI+VBiUfZrjGEnuyKdLelXDEeYtcwbb7etMkj/6F60/NB7GTl5IwizQ==}
     engines: {node: '>=12'}
 
+  '@wordpress/dom@4.57.0':
+    resolution: {integrity: sha512-KjnGUcxtdh8+Gvi0zUhh4iDRE8fsvVJkd798aS65HL6ysZYLuOVsdHwy5Qh6LT//tB3juSn1EMJ/TzdgtIOg6A==}
+    engines: {node: '>=18.12.0'}
+
   '@wordpress/element@5.35.0':
     resolution: {integrity: sha512-puswpGcIdS+0A2g28uHriMkZqqRCmzFczue5Tk99VNtzBdehyk7Ae+DZ4xw5yT6GqYai8NTqv6MRwCB78uh5Mw==}
     engines: {node: '>=12'}
+
+  '@wordpress/element@8.8.0':
+    resolution: {integrity: sha512-cMQ32/FbQVwwa10+R1QUjJwXM+FSnNtL0t1ZOmY/rdtjm8sZh1A6idpQEC0JFCoBGx61ZXYA2EUyjqJoLyU9QQ==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      '@types/react-dom': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+
+  '@wordpress/element@9.0.0':
+    resolution: {integrity: sha512-o4m80wTlAkqbdJ7F7vkmFzWx6B46fJ3eyG9dWu5BJ1adjL1tA1wv0xStTkFzKuU1iPHCRN0dhauS9G9rfdF3jw==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      '@types/react-dom': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
 
   '@wordpress/env@10.39.0':
     resolution: {integrity: sha512-Hgl2RQAAzXFMqkpegGWT1/KkX88OVikRroPidWkij1WtU8p+AZniTcncWmlWqbdLdfGbPqQS5ZkqDZCzrQjgnA==}
@@ -3387,26 +3984,128 @@ packages:
     resolution: {integrity: sha512-9YJXMNfzkrhHEVP1jFEhgijbZqW8Mt3NHIMZjIQoWtBf7QE86umpYpGGBXzYC0YlpGTRGzZTBwYaqFKxjeaSgA==}
     engines: {node: '>=12'}
 
+  '@wordpress/escape-html@3.57.0':
+    resolution: {integrity: sha512-QT0x2X39blQjLHru11Dp00DAR0LLRMKMC6ATSWidliD3xQfKz+BjiPzTJd/LyhPLEE8C9li7ylKUlseIO2EYjQ==}
+    engines: {node: '>=18.12.0'}
+
+  '@wordpress/global-styles-engine@1.24.0':
+    resolution: {integrity: sha512-gr6/lc6pWi7SjpmLwsRiJJfUOY4Xp3poyfouLD7+2QbA2bK7m2yhUWx9FR6T7YMGAG5fgUKQq5pQgiQkC5iyag==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      '@types/react-dom': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+
   '@wordpress/hooks@3.58.0':
     resolution: {integrity: sha512-9LB0ZHnZRQlORttux9t/xbAskF+dk2ujqzPGsVzc92mSKpQP3K2a5Wy74fUnInguB1vLUNHT6nrNdkVom5qX1Q==}
     engines: {node: '>=12'}
 
+  '@wordpress/hooks@4.57.0':
+    resolution: {integrity: sha512-vRJxRhOj+a19RvdW6u0ZBmiQc/t/ueVGsIP3IbS9zuvfLJILtvMSWXU8Fe3m/W+mBK5ZEOfm72LYBhWGPse0DA==}
+    engines: {node: '>=18.12.0'}
+
   '@wordpress/html-entities@3.58.0':
     resolution: {integrity: sha512-FU7b6QZdwTCuLKq6wCl0IZqqOMcMRxMcekVVytzTse7hYk9dvL1qQL/U4eQ/CNyKqiT9u7fb5NKTQILOzoolVQ==}
     engines: {node: '>=12'}
+
+  '@wordpress/html-entities@4.57.0':
+    resolution: {integrity: sha512-1g6qT2mnpe1ZGUDNFF8+AfeUDEqGuJgVJsiYz7Z+QPi0tl2kNF2mvSunuZTu6bBuHR9cabwTfD4z9k4CEioQrQ==}
+    engines: {node: '>=18.12.0'}
 
   '@wordpress/i18n@4.58.0':
     resolution: {integrity: sha512-VfvS3BWv/RDjRKD6PscIcvYfWKnGJcI/DEqyDgUMhxCM6NRwoL478CsUKTiGJIymeyRodNRfprdcF086DpGKYw==}
     engines: {node: '>=12'}
     hasBin: true
 
+  '@wordpress/i18n@6.30.0':
+    resolution: {integrity: sha512-Q8ivagc2aG+Qe5dTzmiohR+pDo4xDcD746fGI2dq+JIbTibYRnkFoN1VyGFZX/Q+g98I80ZJLJ5Vk3svSXb9ag==}
+    engines: {node: '>=18.12.0'}
+    hasBin: true
+
+  '@wordpress/icons@15.5.0':
+    resolution: {integrity: sha512-ES/PmxhDyBvx5Z+SqMXJCO1hLJ6XLs4L6FZNQLfqhFDn/xppjkFtFw6B0EnfumpdcZX/tSYDU3PfcicFilIGKQ==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/icons@16.0.0':
+    resolution: {integrity: sha512-dWoe+vgVd/hCvGK33LJH5mRvHxNp4iQlDs5e/vyVANRqnyUdxqnGHVvlqGygJF2b4dQXDN6/pwyyNkcw2VBBug==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/icons@17.0.0':
+    resolution: {integrity: sha512-r9XLmnYM5ntzTGFVQjlPPrj2A8RG7rZ6inW0lAdK6AapO0WlLqCdltE+YaLZx0lgY282CvTw8HwDhsDPWE6fjA==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/icons@18.0.0':
+    resolution: {integrity: sha512-83UkY3h5dOMkCPUfk47q82n29GUOOxsiwyEKxJys2wCmPm1BfGKmfdtBmeKfmD4k2KvXsS6/73DbcOqF1R1aCw==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      '@types/react-dom': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+
   '@wordpress/icons@9.49.0':
     resolution: {integrity: sha512-Z8F+ledkfkcKDuS1c/RkM0dEWdfv2AXs6bCgey89p0atJSscf7qYbMJR9zE5rZ5aqXyFfV0DAFKJEgayNqneNQ==}
     engines: {node: '>=12'}
 
+  '@wordpress/image-cropper@1.21.0':
+    resolution: {integrity: sha512-v+vbwKih9Wwfn713BNMLAROxxfylqha4Vn/bcrKK+a8RplZrgtTcsMbWx2DTMlG9lzQhv6on9+eC6v/M3Cdi/w==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/interactivity-router@2.57.0':
+    resolution: {integrity: sha512-9iT4W91TOnekKdCV7VLFa3S3pUBpM/7OIbt8tsPitvwlU4boVk7NAvrJ9OOskq8qhXIa71LRWTde2DPEPYbaPQ==}
+    engines: {node: '>=18.12.0'}
+
+  '@wordpress/interactivity@6.56.0':
+    resolution: {integrity: sha512-wUbJ0CQttTit5Z4VcQkcr5nJUA8Roqi1q5l7pOcUpr5pPUEDzIWrqTEYewiVbwh089sSry0IT6PN5c3vpNVGGA==}
+    engines: {node: '>=18.12.0'}
+
+  '@wordpress/interactivity@7.0.0':
+    resolution: {integrity: sha512-VIYgydqUiKq+KNzSPqbJyCcDdDUqChdWksyOJ496h6/F1/dVMYe9sA9KABSXpVh1TgDaXGr48UgVdD7EtBSiAw==}
+    engines: {node: '>=18.12.0'}
+
   '@wordpress/is-shallow-equal@4.58.0':
     resolution: {integrity: sha512-NH2lbXo/6ix1t4Zu9UBXpXNtoLwSaYmIRSyDH34XNb0ic8a7yjEOhYWVW3LTfSCv9dJVyxlM5TJPtL85q7LdeQ==}
     engines: {node: '>=12'}
+
+  '@wordpress/is-shallow-equal@5.57.0':
+    resolution: {integrity: sha512-QoIVWgnkKHAgrFB9hfpnmGvrAbutsa53DNl08i98guhtVVTSLzttlxgJxA3wpIepmR8FYiLNGB2Kfa49NdyIwg==}
+    engines: {node: '>=18.12.0'}
 
   '@wordpress/jest-console@7.29.0':
     resolution: {integrity: sha512-/9PZJhyszdRX4mka7t1WzoooM+Q/DwC4jkNVtJxqci5lbL3Lrhy1cCJGCgMr1n/9w+zs7eLmExFBvV4v44iyNw==}
@@ -3423,21 +4122,73 @@ packages:
       '@babel/core': '>=7'
       jest: '>=29'
 
+  '@wordpress/kebab-case@1.4.0':
+    resolution: {integrity: sha512-JPKIhuGPJD4NE4HBK4+lviDCi2SgBWcOLpmggBCpbeHKI4ogTKmzaeTL1RYFlMOjKkrkjAPJ0R1v7r5aX0YkLQ==}
+    engines: {node: '>=20.10.0'}
+
   '@wordpress/keyboard-shortcuts@4.35.0':
     resolution: {integrity: sha512-DR+fWhHt67GQT6PlrfMBpSmEYNCep+XvMYA55cnxoQ80LIFN5N5bkr4VeYdbrSatuOSRACm+6cfoQSIMQbdmjw==}
     engines: {node: '>=12'}
     peerDependencies:
       react: ^18.0.0
 
+  '@wordpress/keyboard-shortcuts@5.57.0':
+    resolution: {integrity: sha512-vmA9pHbrZvI9jZHEU7rqjFIwuyEUR0azuPtgjvMXB00FXiQIjCdEWJCJSdpAzKdSJPiZmqgan7//ypjyd00k1g==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      '@types/react-dom': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+
   '@wordpress/keycodes@3.58.0':
     resolution: {integrity: sha512-Q/LRKpx8ndzuHlkxSQ2BD+NTYYKQPIneNNMng8hTAfyU7RFwXpqj06HpeOFGh4XIdPKCs/8hmucoLJRmmLmZJA==}
     engines: {node: '>=12'}
+
+  '@wordpress/keycodes@4.57.0':
+    resolution: {integrity: sha512-IhPt1cAy00wxGECraOlWJMT+PwgLdh1CqS57RDsdhXMCs//AbIKFBMNxvEjPyq9aeU3looVJzcBR1zVhWkDErQ==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/latex-to-mathml@1.25.0':
+    resolution: {integrity: sha512-VP+ZyxJPREAP7W57rYv8+FzvzMqd7YU0aAQ6PaDjpfrNA89BKQi4gymsBe+xtFIsHJ/R8vHSDJaU/jsbixGT+w==}
+    engines: {node: '>=18.12.0'}
 
   '@wordpress/notices@4.26.0':
     resolution: {integrity: sha512-Lu98xQdtZHgC3d32IFalZbOiIu8aRFWlEQXXfRutD7EhXXp6FIXvnvc054700/Dk1mg9P/bWd0zm/cigkXgfkA==}
     engines: {node: '>=12'}
     peerDependencies:
       react: ^18.0.0
+
+  '@wordpress/notices@5.57.0':
+    resolution: {integrity: sha512-h9JgAqeO3jlnfxRHrn9VwxYmBTWaShLTBGepAQdRqnkc54WteYAW+3lkKUTc8ORIKTwKsKbg8ncyelrf6Jdw6w==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      '@types/react-dom': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+
+  '@wordpress/patterns@2.57.0':
+    resolution: {integrity: sha512-1S2zwevnTdlXoVngHLIRJqGdY1dMEqb67BZhykMCEvKpLlu/+BPnUE6d+/5dR2o4mQDB2iFsE5L+B9K51lWxhg==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
 
   '@wordpress/preferences@3.35.0':
     resolution: {integrity: sha512-OFzSEiI8Kk5YJtyPFnAauRHXtjuTJHkWapvcagpMoTP0WvwBwGfr5AeIIgV2ONtA3edrfMGgmrJUK7pd61K/1Q==}
@@ -3446,17 +4197,64 @@ packages:
       react: ^18.0.0
       react-dom: ^18.0.0
 
+  '@wordpress/preferences@4.57.0':
+    resolution: {integrity: sha512-whB6UYV80wLuGGZ7hlqV67jRIXIfPocZVBy59OfXgy/dLmr6rhCdApXiAIF8gdRRwd55B4Nn+oCgfEzCrn5ehg==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   '@wordpress/primitives@3.56.0':
     resolution: {integrity: sha512-NXBq1ODjl6inMWx/l7KCbATcjdoeIOqYeL9i9alqdAfWeKx1EH9PIvKWylIkqZk7erXxCxldiRkuyjTtwjNBxw==}
     engines: {node: '>=12'}
+
+  '@wordpress/primitives@4.57.0':
+    resolution: {integrity: sha512-TP4t+RTe7krEIhdl4oiqkmuKHAkRj3FAlCYfTjutrYHNGzBeYCkNdRd4QcMl2l+uSabLVQZ7XXDyFcKSzZJNdA==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      '@types/react-dom': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
 
   '@wordpress/priority-queue@2.58.0':
     resolution: {integrity: sha512-W+qCS8HJWsXG8gE6yK/H/IObowcghPrQMM3cQHtfd/U05yFNU1Bd/fbj3AO1fVRztktS47lIpi9m3ll1evPEHA==}
     engines: {node: '>=12'}
 
+  '@wordpress/priority-queue@3.57.0':
+    resolution: {integrity: sha512-ZIfR49tJ8MKEARh/Ucy18QsVQXzeriFXcR0q+urvnCwaPwgpAY1bQo1a5oA0Mw5wO+uDvjGt7m5uZZeSxfHzxg==}
+    engines: {node: '>=18.12.0'}
+
   '@wordpress/private-apis@0.40.0':
     resolution: {integrity: sha512-ZX/9Y8eA3C3K6LOj32bHFj+9tNV819CBd8+chqMmmlvQRcTngiuXbMbnSdZnnAr1gLQgNpH9PJ60dIwJnGSEtQ==}
     engines: {node: '>=12'}
+
+  '@wordpress/private-apis@1.56.0':
+    resolution: {integrity: sha512-LwtJallQ1xT1ABbulaW9lYswuMS20s/sQCX71Rf9s37M9qQBZ0Pw7hkkeCU6ik6jPkorHsLhbGCeThcAcHYr2w==}
+    engines: {node: '>=18.12.0'}
+
+  '@wordpress/private-apis@2.0.0':
+    resolution: {integrity: sha512-VmGwebQZoebF5t1xFMXbj6z/dTtAca4d8YaO3IPN2aP8IT+eOrUBvoAthC5BmLPU4JLN5m3r8vbrid3mcli6vw==}
+    engines: {node: '>=18.12.0'}
+
+  '@wordpress/react-inert-value@1.0.0':
+    resolution: {integrity: sha512-7B8vdjQhqdeyblzL/RldlWpaJuCidRq5TrY0s33brpONmayMLlc4na+o4qckKONxEoZKg3KN1cm81A3WeSnOzw==}
+    engines: {node: '>=20.10.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   '@wordpress/redux-routine@4.58.0':
     resolution: {integrity: sha512-r0mMWFeJr93yPy2uY/M5+gdUUYj0Zu8+21OFFb5hyQ0z7UHIa3IdgQxzCaTbV1LDA1ZYJrjHeCnA6s4gNHjA2Q==}
@@ -3464,11 +4262,38 @@ packages:
     peerDependencies:
       redux: '>=4'
 
+  '@wordpress/redux-routine@5.57.0':
+    resolution: {integrity: sha512-k28mJoPzwJaIWtpM6kSSEXG3bggqMbFtaRm9tu9uDYtIc268NYb0j9/wAR8Zi8IZ7Gw2bP3So3r0hv0RoXVIPA==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      redux: '>=4'
+
+  '@wordpress/reusable-blocks@5.54.0':
+    resolution: {integrity: sha512-UEDUTMPQb/CjlvypFnpWC6Ts4t/t7SQMzkuQ9AAk39pXaQAUbg6h8GiwH6tqvWhUHknwiey7RRmiCn/X3x4eGw==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+    peerDependencies:
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+
   '@wordpress/rich-text@6.35.0':
     resolution: {integrity: sha512-h6/XftSqo9UQZebuNZyLfOVu+ButBLITW/BILsKeJhSpmM19VNdz8UhVGLp+xQPE+/GPCIMJrhhqipISDfc2Ig==}
     engines: {node: '>=12'}
     peerDependencies:
       react: ^18.0.0
+
+  '@wordpress/rich-text@7.57.0':
+    resolution: {integrity: sha512-7Qlh8jynGsaagfOUA3t8bourV+r6F8CN5EOanj6MIrsqZaasLT80zhGZeBBR21V77HVNFFCMlDIFNjxmvgmmxA==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      '@types/react-dom': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
 
   '@wordpress/server-side-render@4.35.0':
     resolution: {integrity: sha512-yTbq31iGFc9VaRMtdCLlyZtbwCN+WdiECEqY6MsMXf31/TDmUcdZPxRTORy3Rz2HxEpFfUMjpRz7A8wn1QZmzA==}
@@ -3477,33 +4302,318 @@ packages:
       react: ^18.0.0
       react-dom: ^18.0.0
 
+  '@wordpress/server-side-render@6.33.0':
+    resolution: {integrity: sha512-9SlMZ3ZUbVrqya4hGOJK5DQdvm8n5szMFEKZrRml1PzszlvmUx4cyDJBQ+HSVQd+tE6Ke/ZDiwebCTU5G1M/gg==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   '@wordpress/shortcode@3.58.0':
     resolution: {integrity: sha512-yM3Y25XqLfz/X6xXowXbrTvk+tslKeALNNESI5nGt1X7wWPsYQDOqyBb1HT9TglSLFgWYlQlNtgEbz07dEiDgQ==}
     engines: {node: '>=12'}
+
+  '@wordpress/shortcode@4.57.0':
+    resolution: {integrity: sha512-FQvDTVC6XS/Q8RYxgCLCo/akf/UlgUwHvI8zga0bzKzyuyXHprx4ujQkGO8w4uM4uDSxLVaO/ISYW9KGSNvhpA==}
+    engines: {node: '>=18.12.0'}
 
   '@wordpress/style-engine@1.41.0':
     resolution: {integrity: sha512-aM5bbJn6m8SHRotCoh/fSGuIB0MQJoVFBjpzIDoUDQ1KlO7CbY+fj9daDV1FZPMNv0h0ZEFWZ+y7Gv/CERypMA==}
     engines: {node: '>=12'}
 
+  '@wordpress/style-engine@2.57.0':
+    resolution: {integrity: sha512-CmBwZjdWJkqOlPIkEgbyOczd8jn7hrg/lwXhNji0ICs4IgZFh6bk1z10njFFs02v4rBh/rJ0OWUBDrc+C6LtsQ==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/style-runtime@0.10.0':
+    resolution: {integrity: sha512-yZm2r8qzt++oW+4X2UEHl2FBuO/9O+BazXsQbSjGxcabA2g4apjBH2pEZqKbdbNqlArkj5KZm0LCxY1p6DKYTQ==}
+    engines: {node: '>=20.10.0', npm: '>=10.2.3'}
+
+  '@wordpress/style-runtime@0.11.0':
+    resolution: {integrity: sha512-bVtgHLe7dfN3o4OzgYD9owOxuiwVu2SzfKjtndFI7kkYFVNZ48goiHQ8X1bJT+iXz8ay8/A4chVjrRbhSlPjiw==}
+    engines: {node: '>=20.10.0', npm: '>=10.2.3'}
+
+  '@wordpress/style-runtime@0.12.0':
+    resolution: {integrity: sha512-qCEKNYAGyJ3II+EQS4HNDbwPwddPUf1Pf3C7dSqqEuM9x0zbQm4/uZlf9i8CyV2k7ul9MzHeVjzIYlI+IuXEvA==}
+    engines: {node: '>=20.10.0'}
+
+  '@wordpress/style-runtime@0.13.0':
+    resolution: {integrity: sha512-P8/7C0NLt+0r6Ks7csJPRUvTgdPccI51AMs05h8/LEJdVtW2k1nSdAgSpgC/lFAsZCPlCeicxjnelJChNRhXZQ==}
+    engines: {node: '>=20.10.0'}
+
+  '@wordpress/style-runtime@0.7.1':
+    resolution: {integrity: sha512-mcTdFc4nSt0ptk0xIsc9H8A1OZ8bBRfXSn65qqvR1Dt2RDntVat9NfUA135+zbyebGBpozLWnrGbG1uLtXS6zw==}
+    engines: {node: '>=20.10.0', npm: '>=10.2.3'}
+
+  '@wordpress/style-runtime@0.9.0':
+    resolution: {integrity: sha512-K2T4OfVbqgsp07zi7C6UemlJK7fF78EPmxFYuxSjnbbB14fJcOxX+Tqi/4y24hn9ECahoGjCKHZCY2U2kts8dQ==}
+    engines: {node: '>=20.10.0', npm: '>=10.2.3'}
+
+  '@wordpress/sync@1.56.0':
+    resolution: {integrity: sha512-vqhlXSfIkbTLV9UFolu7NWIaZNThDBJz4zlmUAEiPo+5eEIHGaPvkbvj3pgNjlLXQYjNeHurgxqc6uVot/zLiw==}
+    engines: {node: '>=18.12.0'}
+
+  '@wordpress/sync@2.0.0':
+    resolution: {integrity: sha512-dnYTt9zlC7ugCkoreknK1qTsx87XmfwYIWlPMRr6o8TmSXTzPPNeeMJCW3GEJIO+Sf32GtBq7QjGEpEm2Man6w==}
+    engines: {node: '>=18.12.0'}
+
+  '@wordpress/theme@1.2.0':
+    resolution: {integrity: sha512-pILS4ytGGiASrpJ8sLp+pRbcBspFYeMTr5LdM4fWBv/EN2CIKhBLpX3qGlXwKzS+HzjrbXZwj60Bfbg/PxvQew==}
+    engines: {node: ^20.19.0 || >=22.13.0, npm: '>=10.2.3'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      esbuild: '>=0.27.2 <1.0.0'
+      postcss: ^8.0.0
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+      stylelint: ^16 || ^17
+      vite: ^7 || ^8
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      esbuild:
+        optional: true
+      postcss:
+        optional: true
+      stylelint:
+        optional: true
+      vite:
+        optional: true
+
+  '@wordpress/theme@2.3.0':
+    resolution: {integrity: sha512-rPIBgKLq3WE0OiwNMBUGQcIpweLGYUjjt6IBn30J1i/Jvxpz8bE/SVMMZxN5R40orq3oswWXvjsuB1L61Bqvkg==}
+    engines: {node: ^20.19.0 || >=22.13.0}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      esbuild: '>=0.27.2 <1.0.0'
+      lightningcss: '>=1.33.0 <2.0.0'
+      postcss: ^8.0.0
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+      stylelint: ^16 || ^17
+      vite: ^7 || ^8
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      esbuild:
+        optional: true
+      lightningcss:
+        optional: true
+      postcss:
+        optional: true
+      react:
+        optional: true
+      react-dom:
+        optional: true
+      stylelint:
+        optional: true
+      vite:
+        optional: true
+
   '@wordpress/token-list@2.58.0':
     resolution: {integrity: sha512-xzNGzAZ87GERq7rZvZjMv742nj37tSLFBb8+c7oaLdpUpfn8YTaXQacvphdN2jmtfHvEZHivW7hErwqF9eQW/A==}
     engines: {node: '>=12'}
+
+  '@wordpress/token-list@3.57.0':
+    resolution: {integrity: sha512-K8CNdJRHjQzKAL0HYSxab/pNJVQZTv0xV/cbssaf2WwiDy3jVCNvWGg7S886rRPr2yLgoVMhv12B6IAhJ1SSFw==}
+    engines: {node: '>=18.12.0'}
+
+  '@wordpress/ui@0.18.1':
+    resolution: {integrity: sha512-YlxcMCS1q4ZELD0Wjd61kvl/i3h2CvzFrCkebZiIay2fwJPFy+2aRuzYYkS53SqwCtAWusn65AkvRlRifR0AvQ==}
+    engines: {node: ^20.19.0 || >=22.13.0, npm: '>=10.2.3'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/ui@0.20.0':
+    resolution: {integrity: sha512-otLrXwHKekMy9RX3z/vlTWDwvtQlZW18niCOWcd7FtzSWZYRk4Nu7wwRLEv4oq3HyuTCbL+oOOOBPeQrN9IyeQ==}
+    engines: {node: ^20.19.0 || >=22.13.0, npm: '>=10.2.3'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/ui@0.21.0':
+    resolution: {integrity: sha512-/FeDG6daDYGEeIl3lKxoA3Xf5cCGC97v7wzj+ExNUPg8mjmiYt3CKwWJiV0DyjJJ53riXMOc3Mizh9U08Wimvw==}
+    engines: {node: ^20.19.0 || >=22.13.0, npm: '>=10.2.3'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/ui@0.22.0':
+    resolution: {integrity: sha512-4mljrQzSG7c5v1LxgOLMisewPVoZIHHX2f3ixixl++D5jNDUGJlRilxi8Mo5eGjN8McoBvyunIu+PkeZ5I2y6Q==}
+    engines: {node: ^20.19.0 || >=22.13.0, npm: '>=10.2.3'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/ui@0.23.0':
+    resolution: {integrity: sha512-Pc7iLkDVn38Y9OxZxf5yGRBpHRBSYRljI03TDsqSVwxviDOJiyGqpVirQiF0KQ2QWayCs/Ayrd/RgLFynClovg==}
+    engines: {node: ^20.19.0 || >=22.13.0}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/ui@0.24.0':
+    resolution: {integrity: sha512-UpfBEzfu5OSuniCsQyC/ex2pz8jRUWRP02F5j4T6b8SqfAJKq6XX2zX0V7WYMlyZbuQW7/Q1dP71Ok86N3f8Bg==}
+    engines: {node: ^20.19.0 || >=22.13.0}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   '@wordpress/undo-manager@0.18.0':
     resolution: {integrity: sha512-upbzPEToa095XG+2JXLHaolF1LfXEMFS0lNMYV37myoUS+eZ7/tl9Gx+yU2+OqWy57TMwx33NlWUX/n+ynzPRw==}
     engines: {node: '>=12'}
 
+  '@wordpress/undo-manager@1.57.0':
+    resolution: {integrity: sha512-LGTnpgeuRKDiEMrfzfAxkivlhN6apCsIVx3v7lyRb3vcr1rM9j8JL34W/+sLDLaUafb4I1f/LEBFRB18F55/Gg==}
+    engines: {node: '>=18.12.0'}
+
+  '@wordpress/upload-media@0.36.1':
+    resolution: {integrity: sha512-kgzOuRpzBmQxa+EjD6bPTFKT6RqFClQYIUjt/Hbe0VcB3R7ivj1Bxq7SCTMd87r5vh/LT1AtsG4CN37bFlOF1Q==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/upload-media@0.38.0':
+    resolution: {integrity: sha512-Li3CxFP3mb0oD+bbIQijmo5PJgioNJNKb/i2HEbybhYItH3FPP4r8ouR5kwVj9O5sK3Mca1FOmbpD7DvuWQkeA==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/upload-media@0.40.0':
+    resolution: {integrity: sha512-LCADF7BRGhQiw5HGqvLpvIIyJbXukFvAZfNBgzLQazc0g6/cMd/v0mMQKU6VI+KLa5QcOcKt7UGpkPXwOAsJwQ==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@wordpress/upload-media@0.42.0':
+    resolution: {integrity: sha512-uDN+5d4fkR4iph36H5vX0OaQgQ+myZKoZjhcqhZ/ZXbo/mgsyv8D4wTzRPENCQ033M/Cu1J5kQhSLXQQh0Xx2Q==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   '@wordpress/url@3.59.0':
     resolution: {integrity: sha512-GxvoMjYCav0w4CiX0i0h3qflrE/9rhLIZg5aPCQjbrBdwTxYR3Exfw0IJYcmVaTKXQOUU8fOxlDxULsbLmKe9w==}
     engines: {node: '>=12'}
+
+  '@wordpress/url@4.57.0':
+    resolution: {integrity: sha512-2y8No4z7GNlrNjR7hUTThSG7hVRDAQixwFxPj8JUydjMS9nv02PBgZhy7XakFXVZFw2PsmajTW56+BdQFKp96A==}
+    engines: {node: '>=18.12.0'}
+
+  '@wordpress/video-conversion@0.2.1':
+    resolution: {integrity: sha512-1rj6kj8MzoVrSgqqf3b62HBA156iYrk+dqCkCNSdWs+xv7pBfzkgdDqEk+xy8dtY3CpEZWH5GVuUBnH3CKgtEw==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+
+  '@wordpress/video-conversion@0.4.0':
+    resolution: {integrity: sha512-lMo7fbREfkmxQbA8kn4D3VAmukFf4WRbzIy8yNMVUGPloEQNT9ih/csPqIGXC2m6QIdgFeFM4hNnDoT8khRrgQ==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+
+  '@wordpress/video-conversion@0.6.0':
+    resolution: {integrity: sha512-4/68n731fbXGyQCq1ReV64iRMjASo6yw+CsZbLZYbGhPbNdX34BAQy++9iOI0nK4ukl7jFz1WqiLB/eAsklyPg==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+
+  '@wordpress/video-conversion@0.8.0':
+    resolution: {integrity: sha512-z4hw+G/DgrMe6O3c4YoQCg8FhqGO0Fj1iHpFhviSvI7IHShR/CaoyPbxSi7HfTXr8HuX5yNe4VDD4VOCZnFYlQ==}
+    engines: {node: '>=18.12.0'}
+
+  '@wordpress/viewport@6.57.0':
+    resolution: {integrity: sha512-dYt89XwmFhLGy6qaav4d4uT/OemNiyMQ6ZheztdsCkJdAhjofsXFEJuQTsp7xb+JrOrHcoxDrvneM1dR6sO2DQ==}
+    engines: {node: '>=18.12.0'}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      '@types/react-dom': ^18 || ^19
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+
+  '@wordpress/vips@2.4.1':
+    resolution: {integrity: sha512-A7wjcao14y2Ni/RlBVzLDm9HBX9CoQRguITJCos0agB7JVb2ODx3qyt2Utnpjo9uWTZBWX/avTI/R23Cg7hymA==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+
+  '@wordpress/vips@3.1.0':
+    resolution: {integrity: sha512-amL2KFU/K24orX96ZlZnZz52RcNKzhgezv1pI1OLURtrq2SIbcV0HPhqWTaaWw++H5joXccr/UAwBw95hoaTbQ==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+
+  '@wordpress/vips@4.3.0':
+    resolution: {integrity: sha512-yGvJ/qKTD9PpoUdUpXctQxcdYyewiSltror2NTSn0G+fHYJyH2U5NQG5/VwBEioMJt6fzTeUhIYspY7A0045fQ==}
+    engines: {node: '>=18.12.0'}
 
   '@wordpress/warning@2.58.0':
     resolution: {integrity: sha512-9bZlORhyMY2nbWozeyC5kqJsFzEPP4DCLhGmjtbv+YWGHttUrxUZEfrKdqO+rUODA8rP5zeIly1nCQOUnkw4Lg==}
     engines: {node: '>=12'}
 
+  '@wordpress/warning@3.57.0':
+    resolution: {integrity: sha512-QZiohW7oPbHci796qcfz6i4jw1ybNwQqCaFk7/KigCUUjXMQv8WoKVX8IdoRF8MpelDmEUoZur6O+KXWPQ0bLw==}
+    engines: {node: '>=18.12.0'}
+
   '@wordpress/wordcount@3.58.0':
     resolution: {integrity: sha512-cxmOOh8d4VeIC3B9HcqhlTQePmNkNrPeHQLj6xWHfC0Elflj+kYAjsTwkjVQ3tBMC4+mQzva1O8tFSVh02gs7w==}
     engines: {node: '>=12'}
+
+  '@wordpress/wordcount@4.57.0':
+    resolution: {integrity: sha512-V/pTuODLnqrlZFm7kL++EpUX/CFP371JPstswdPQeuE0tu1F+wYLRmSPEazQSNgj9VGJXaAF9VCz7pF7M5INrw==}
+    engines: {node: '>=18.12.0'}
+
+  '@wordpress/worker-threads@1.17.0':
+    resolution: {integrity: sha512-Pnw5u+BmiY5fNsoyUi7+99BmncNXalhu7nWos83TLX1RSxyWunTouUZagbq0La+DLoc4ogYhJNVtLfMygvwsEw==}
+    engines: {node: '>=18.12.0'}
 
   '@wp-playground/blueprints@3.1.68':
     resolution: {integrity: sha512-m3kmJKcQ8Er+/DgTFCT0wRlat3ZvUzzLXzZecll/R1rkty2+Jj4SYm04tWeYvwL3f2CbGKWPSTj1jtjx92PVdg==}
@@ -4113,6 +5223,12 @@ packages:
       react: ^18.0.0
       react-dom: ^18.0.0
 
+  cmdk@1.1.1:
+    resolution: {integrity: sha512-Vsv7kFaXm+ptHDMZ7izaRsP70GgrW9NBNGswt9OZaVBLlE0SNpDq8eu/VGXyF9r7M0azK3Wy7OlYXsuyYLFzHg==}
+    peerDependencies:
+      react: ^18 || ^19 || ^19.0.0-rc
+      react-dom: ^18 || ^19 || ^19.0.0-rc
+
   co@4.6.0:
     resolution: {integrity: sha512-QVb0dM5HvG+uaxitm8wONl7jltx8dqhfU33DcqtOZcLSVIKSDDLDi7+0LbAKiyI8hD9u42m2YxXSkMGWThaecQ==}
     engines: {iojs: '>= 1.0.0', node: '>= 0.12.0'}
@@ -4143,9 +5259,15 @@ packages:
   colord@2.14.1:
     resolution: {integrity: sha512-oAnRdUZtIoONz9y5JZEM/Ogg4m/eYIvpCvzFZIFOPfraLqVYTmevf61yeIhcLq/9EXztGOwF4O36pCu143BqGw==}
 
+  colorjs.io@0.7.1:
+    resolution: {integrity: sha512-LY7OHnJZxHwT5UlzNa9bbhHHDbzB6yE5+3MIPwJEQKRvSCt/T4G7epsj+9j2BExUIIfXFIJGsIXUKdfrK9Q5tA==}
+
   combined-stream@1.0.8:
     resolution: {integrity: sha512-FQN4MRfuJeHf7cBbBMJFXhKSDq+2kAArBlmRBvcvFE5BB1HZKXtSFASDhdlz9zOYwxh8lDdnvmMOe/+5cdoEdg==}
     engines: {node: '>= 0.8'}
+
+  comctx@1.7.7:
+    resolution: {integrity: sha512-ul2WAOR50T9IB9DixjZrUNZgXOjNuSeLnvUKIDLHzDOHc/uwBD7r7q7Xlb7YpI5M+yR4qbJQOblYYIbjQhy0VA==}
 
   commander@11.1.0:
     resolution: {integrity: sha512-yPVavfyCcRhmorC7rWlkHn15b4wDVgVmBA7kV4QVBsF7kv/9TKJAbAXVTxvTnwP8HHKjRCJDClKbciiYS7p0DQ==}
@@ -4321,8 +5443,14 @@ packages:
     resolution: {integrity: sha512-ZYP5VBHshaDAiVZxjbRVcFJpc+4xGgT0bK3vzy1HLN8jTO975HEbuYzZJcHoQEY5K1a0z8YayJkyVETa08eNTg==}
     engines: {node: '>=18'}
 
+  date-fns-jalali@4.1.0-0:
+    resolution: {integrity: sha512-hTIP/z+t+qKwBDcmmsnmjWTduxCg+5KfdqWQvb2X/8C9+knYY6epN/pfxdDuyVlSVeFz0sM5eEfwIUQ70U4ckg==}
+
   date-fns@3.6.0:
     resolution: {integrity: sha512-fRHTG8g/Gif+kSh50gaGEdToemgfj74aRX3swtiouboip5JDLAyDE9F11nHMIcvOaXeOC6D7SpNhi7uFyB7Uww==}
+
+  date-fns@4.4.0:
+    resolution: {integrity: sha512-+1UMbeh68lH1SegH83CGWwpb6OHHbpSgr3+s5Eww5M4CAgswBpoWS0AjTOfEJ33HiYKz1hdj/KTFprzXHmq/6w==}
 
   debug@2.6.9:
     resolution: {integrity: sha512-bC7ElrdJaJnPbAP+1EotYvqZsb3ecl5wi6Bfi6BJTUcNowp6cvspg0jXznRTKDjm/E7AdgFBVeAPVMNcKGsHMA==}
@@ -4465,6 +5593,10 @@ packages:
     resolution: {integrity: sha512-X07nttJQkwkfKfvTPG/KSnE2OMdcUCao6+eXF3wmnIQRn2aPAHH3VxDbDOdegkd6JbPsXqShpvEOHfAT+nCNwQ==}
     engines: {node: '>=0.3.1'}
 
+  diff@8.0.4:
+    resolution: {integrity: sha512-DPi0FmjiSU5EvQV0++GFDOJ9ASQUVFh5kD+OzOnYdi7n3Wpm9hWWGfB/O2blfHcMVTL5WkQXSnRiK9makhrcnw==}
+    engines: {node: '>=0.3.1'}
+
   dir-glob@3.0.1:
     resolution: {integrity: sha512-WkrWp9GR4KXfKGYzOLmTuGVi1UWFfws377n9cc55/tb6DuqyF6pcQ5AbiHEshaDpY9v6oaSr2XCDidGmMwdzIA==}
     engines: {node: '>=8'}
@@ -4563,6 +5695,10 @@ packages:
     resolution: {integrity: sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g==}
     engines: {node: '>=0.12'}
 
+  entities@7.0.1:
+    resolution: {integrity: sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA==}
+    engines: {node: '>=0.12'}
+
   env-paths@2.2.1:
     resolution: {integrity: sha512-+h1lkLKhZMTYjog1VEpJNG7NZJWcuc2DDk/qsqSTRRCOXiLjeQ1d1/udrUGhqMxUgAlwKNZ0cf2uqan5GLuS2A==}
     engines: {node: '>=6'}
@@ -4586,6 +5722,9 @@ packages:
 
   es-get-iterator@1.1.3:
     resolution: {integrity: sha512-sPZmqHBe6JIiTfN5q2pEi//TwxmAFHwj/XEuYjTuse78i8KxaqMTTzxPoFKuzRpDpTJ+0NAbpfenkmH2rePtuw==}
+
+  es-module-lexer@1.7.0:
+    resolution: {integrity: sha512-jEQoCwk8hyb2AZziIOLhDqpm5+2ww5uIE6lkO/6jcOCusfk6LhMHpXXfBLXTZ7Ydyt0j4VoUQv6uGNYbdW+kBA==}
 
   es-module-lexer@2.3.2:
     resolution: {integrity: sha512-poHGpORABojJJucnV9KbOavETW8lBVnphkW77ER5/BQ5Fz7oXSoCNek7IH3vR5nRjdsEz926ibFYX8KtLQmdyw==}
@@ -4755,6 +5894,10 @@ packages:
     resolution: {integrity: sha512-GDhU9ntwuKyGXdZBUgTIe+vXnWj0fppUEtMDL0+idd5Sta8TGpHssn/eusA9mrPr9qNDym6SxAYZjNvCn/9RBg==}
     engines: {node: '>= 10.17.0'}
     hasBin: true
+
+  fast-average-color@9.6.0:
+    resolution: {integrity: sha512-ysLmWrUZb0E7WJ0ikJaXrbo0qEHBS3R6zT8aYlSknpiIzd8hJ+O1Gv3Gi4VNl1pO8YZGREC3vjWK7uqk/49ZuA==}
+    engines: {node: '>= 12'}
 
   fast-deep-equal@3.1.3:
     resolution: {integrity: sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==}
@@ -5055,6 +6198,10 @@ packages:
     resolution: {integrity: sha512-+uPlcVbjrKOnTzvz0MjTj7BfACj8OmxIa1moIjJV7btvhUMSJk0D47RfDCgDrZE3dYMz9Cf5xKJwnrKLjUq0KQ==}
     engines: {node: '>=0.10.0'}
 
+  gradient-parser@1.2.0:
+    resolution: {integrity: sha512-6ABGa9CR7WR/0pAJicBy5SJkiikbFM6kf/JjykwX7x+t+s8ORWVnlbi6FkHeFFb36yWsjUpHqSYrygd7ofEUqA==}
+    engines: {node: '>=0.10.0'}
+
   happy-dom@12.10.3:
     resolution: {integrity: sha512-JzUXOh0wdNGY54oKng5hliuBkq/+aT1V3YpTM+lrN/GoLQTANZsMaIvmHiHe612rauHvPJnDZkZ+5GZR++1Abg==}
 
@@ -5111,6 +6258,9 @@ packages:
   hpq@1.4.0:
     resolution: {integrity: sha512-ycJQMRaRPBcfnoT1gS5I1XCvbbw9KO94Y0vkwksuOjcJMqNZtb03MF2tCItLI2mQbkZWSSeFinoRDPmjzv4tKg==}
 
+  html-dom-parser@5.1.8:
+    resolution: {integrity: sha512-MCIUng//mF2qTtGHXJWr6OLfHWmg3Pm8ezpfiltF83tizPWY17JxT4dRLE8lykJ5bChJELoY3onQKPbufJHxYA==}
+
   html-encoding-sniffer@4.0.0:
     resolution: {integrity: sha512-Y22oTqIU4uuPgEemfz7NDJz6OeKf12Lsu+QC+s3BVpda64lTiMYCyGwg5ki4vFxkMwQdeZDl2adZoqUgdFuTgQ==}
     engines: {node: '>=18'}
@@ -5118,9 +6268,21 @@ packages:
   html-escaper@2.0.2:
     resolution: {integrity: sha512-H2iMtd0I4Mt5eYiapRdIDjp+XzelXQ0tFE4JS7YFwFevXXMmOp9myNrUvCg0D6ws8iqkRPBfKHgbwig1SmlLfg==}
 
+  html-react-parser@5.2.17:
+    resolution: {integrity: sha512-m+K/7Moq1jodAB4VL0RXSOmtwLUYoAsikZhwd+hGQe5Vtw2dbWfpFd60poxojMU0Tsh9w59mN1QLEcoHz0Dx9w==}
+    peerDependencies:
+      '@types/react': 0.14 || 15 || 16 || 17 || 18 || 19
+      react: 0.14 || 15 || 16 || 17 || 18 || 19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   html-tags@3.3.1:
     resolution: {integrity: sha512-ztqyC3kLto0e9WbNp0aeP+M3kTt+nbaIveGmUxAtZa+8iFgKLUOD4YKM5j+f3QD89bra7UeumolZHKuOXnTmeQ==}
     engines: {node: '>=8'}
+
+  htmlparser2@10.1.0:
+    resolution: {integrity: sha512-VTZkM9GWRAtEpveh7MSF6SjjrpNVNNVJfFup7xTY3UpFtm67foy9HDVXneLtFVt4pMz5kZtgNcvCniNFb1hlEQ==}
 
   htmlparser2@9.1.0:
     resolution: {integrity: sha512-5zfg6mHUoaer/97TxnGpxmbR7zJtPwIYFMZ/H5ucTlPZhKvtum05yiPK3Mgai3a0DyVxv7qYqoweaEd2nrYQzQ==}
@@ -5223,6 +6385,9 @@ packages:
   ini@4.1.2:
     resolution: {integrity: sha512-AMB1mvwR1pyBFY/nSevUX6y8nJWS63/SzUKD3JyQn97s4xgIdgQPT75IRouIiBAN4yLQBUShNYVW0+UG25daCw==}
     engines: {node: ^14.17.0 || ^16.13.0 || >=18.0.0}
+
+  inline-style-parser@0.2.7:
+    resolution: {integrity: sha512-Nb2ctOyNR8DqQoR0OwRG95uNWIC0C1lCgf5Naz5H6Ji72KZ8OcFZLz2P5sNgwlyoJ8Yif11oMuYs5pBQa86csA==}
 
   inquirer@6.5.2:
     resolution: {integrity: sha512-cntlB5ghuB0iuO65Ovoi8ogLHiWGs/5yNrtUcKjFhSSiVeAIVpD7koaSU9RM8mpXw5YDi9RdYXGQMaOURB7ycQ==}
@@ -5439,6 +6604,9 @@ packages:
     resolution: {integrity: sha512-s4g8B1KBBYMop1dU/QqratyTjdhNTPMTP9dOBurGto8lBg6fRD4J5osy9fEY+vOj8W4/QpYMs6bzwhtM5K+6Vg==}
     engines: {node: '>=14.17'}
     hasBin: true
+
+  isomorphic.js@0.2.5:
+    resolution: {integrity: sha512-PIeMbHqMt4DnUP3MA/Flc0HElYjMXArsw1qwJZcm9sqR8mq3l8NYizFMty0pWwE/tzIGH3EKK5+jes5mAr85yw==}
 
   istanbul-lib-coverage@3.2.2:
     resolution: {integrity: sha512-O8dpsF+r0WV/8MNRKfnmrtCWhuKjxrq2w+jpzBL5UZKTi2LeVWnWOmWRxFlesJONmc+wLAGvKQZEOanko0LFTg==}
@@ -5727,6 +6895,11 @@ packages:
     resolution: {integrity: sha512-+bT2uH4E5LGE7h/n3evcS/sQlJXCpIp6ym8OWJ5eV6+67Dsql/LaaT7qJBAt2rzfoa/5QBGBhxDix1dMt2kQKQ==}
     engines: {node: '>= 0.8.0'}
 
+  lib0@0.2.121:
+    resolution: {integrity: sha512-w86wgI9XTeaTaqkl7SRAKE18in8zsPsYXmAEZZddCNj2LiqPk8x76w8ukr6Y4SroVdPJ35Bq2JqG+rJW3GR+tQ==}
+    engines: {node: '>=16'}
+    hasBin: true
+
   lighthouse-logger@1.2.0:
     resolution: {integrity: sha512-wzUvdIeJZhRsG6gpZfmSCfysaxNEr43i+QT+Hie94wvHDKFLi4n7C2GqZ4sTC+PH5b5iktmXJvU87rWvhP3lHw==}
 
@@ -5872,6 +7045,11 @@ packages:
   makeerror@1.0.12:
     resolution: {integrity: sha512-JmqCvUhmt43madlpFzG4BQzG2Z3m6tvQDNKdClZnO3VbIudJYmxsT0FNJMeiB2+JTSlTQTSbU8QdesVmwJcmLg==}
 
+  marked@18.4.1:
+    resolution: {integrity: sha512-t0LCLuEv9HH38OZDnLhwUQZ/bwCeg0tK8eY3ssZHKEtiYW0nS5CKWqwETSt/pP6OC46Zwa26S1m5bwbjKTJgPA==}
+    engines: {node: '>= 20'}
+    hasBin: true
+
   marky@1.3.0:
     resolution: {integrity: sha512-ocnPZQLNpvbedwTy9kNrQEsknEfgvcLMvOtz3sFeWApDq1MXH1TqkCIx58xlpESsfwQOnuBO9beyQuNGzVvuhQ==}
 
@@ -5898,6 +7076,9 @@ packages:
   media-typer@1.1.1:
     resolution: {integrity: sha512-yz3xRaG20c6/BOzvYoDaGtPmGscs7YivItZEEqe6GbwNfHuxu9YNmvnEkMzKldAGY4/80pRcQRZSEnhquk9XuQ==}
     engines: {node: '>= 0.8'}
+
+  mediabunny@1.66.7:
+    resolution: {integrity: sha512-5/3j+YXAq0/SfF8jkaCNC9GMoukCGe/hPZxlzGYDubp275Tn3SE8OqfvcESXc5eWCEMBISYz8rSDXCUzfjEJiA==}
 
   memize@2.1.1:
     resolution: {integrity: sha512-8Nl+i9S5D6KXnruM03Jgjb+LwSupvR13WBr4hJegaaEyobvowCVupi79y2WSiWvO1mzBWxPwEYE5feCe8vyA5w==}
@@ -6326,6 +7507,9 @@ packages:
   parse5@7.3.0:
     resolution: {integrity: sha512-IInvU7fabl34qmi9gY8XOVxhYyMyuH2xUNpb2q8/Y+7552KlejkRvqvD19nMoUW/uQGGbqNpA6Tufu5FL5BZgw==}
 
+  parsel-js@1.2.3:
+    resolution: {integrity: sha512-kJHFmSNnujpusFfVEXjNaoJ09VYHF8Ih0aVUn7Clu+Ug8AFoA2wx7Ezh17JfW4+vhm/lauAd9A+//uFkmydZtQ==}
+
   parseurl@1.3.3:
     resolution: {integrity: sha512-CiyeOxFT/JZyN5m0z9PfXw4SCBJ6Sygz1Dpl0wqjlhDEGGBP1GnsUVEL0p63hoG1fcj3fHynXi9NYO4nWOL+qQ==}
     engines: {node: '>= 0.8'}
@@ -6465,6 +7649,11 @@ packages:
   postcss-media-query-parser@0.2.3:
     resolution: {integrity: sha512-3sOlxmbKcSHMjlUXQZKQ06jOswE7oVkXPxmZdoB1r5l0q6gTFTQSHxNxOrCccElbW7dxNytifNEo8qidX2Vsig==}
 
+  postcss-prefix-selector@1.16.1:
+    resolution: {integrity: sha512-Umxu+FvKMwlY6TyDzGFoSUnzW+NOfMBLyC1tAkIjgX+Z/qGspJeRjVC903D7mx7TuBpJlwti2ibXtWuA7fKMeQ==}
+    peerDependencies:
+      postcss: '>4 <9'
+
   postcss-prefixwrap@1.60.0:
     resolution: {integrity: sha512-FxMTaLd9uyS4ZNLbfJL8Q/HZ5vYzV1NYju2/TW9dGK9/oH3FvNbYFc8C0bnikd91/4vD62LDx3rAfZzaWvGCqg==}
     peerDependencies:
@@ -6504,6 +7693,14 @@ packages:
   postcss@8.5.35:
     resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
     engines: {node: ^10 || ^12 || >=14}
+
+  preact@10.29.8:
+    resolution: {integrity: sha512-ej2aVZ+vZ8WO7tvlQWRM9N63A0KzF9q4mWJfDUHgYaIofWY9hu74QdnQrjoPMmZi2/nZ5gN0bJCQF49xQqx09Q==}
+    peerDependencies:
+      preact-render-to-string: '>=5'
+    peerDependenciesMeta:
+      preact-render-to-string:
+        optional: true
 
   prebuild-install@7.1.3:
     resolution: {integrity: sha512-8Mf2cbV7x1cXPUILADGI3wuhfqWvtiLA1iclTDbFRZkgRQS0NqsPZphna9V+HyTEadheuPmjaJMsbzKQFOzLug==}
@@ -6650,6 +7847,22 @@ packages:
       react: '>=16.8.0'
       react-dom: '>=16.8.0'
 
+  react-day-picker@10.0.3:
+    resolution: {integrity: sha512-FIKiz+fa1xZfxaPV16vTuVwFMjGh+XCNcRNVht7wIyXjHUc+9ITlWAB5AqfuTMbAo0RKsl/9Vp0coWPJjVxBAA==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      '@types/react': '>=16.8.0'
+      react: '>=16.8.0'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  react-day-picker@9.14.0:
+    resolution: {integrity: sha512-tBaoDWjPwe0M5pGrum4H0SR6Lyk+BO9oHnp9JbKpGKW2mlraNPgP9BMfsg5pWpwrssARmeqk7YBl2oXutZTaHA==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      react: '>=16.8.0'
+
   react-dom@18.3.1:
     resolution: {integrity: sha512-5m4nQKp+rZRb09LNH59GM4BxTh9251/ylbKIbpe7TpGxfJ+9kv6BLkLBXIjjspbgbnIBNqlI23tRnTWT0snUIw==}
     peerDependencies:
@@ -6673,6 +7886,9 @@ packages:
   react-is@19.3.1:
     resolution: {integrity: sha512-RRieF6IyxQBkcK6pP8xOHprLTPW6QjRkbGdImtqNme+/hYVwCZkLQLdlZGOhUqXwkS9IEynaGvPJtv6XB/cz0Q==}
 
+  react-property@2.0.2:
+    resolution: {integrity: sha512-+PbtI3VuDV0l6CleQMsx2gtK0JZbZKbpdu5ynr+lbsuvtmgbNcS3VM0tuY2QjFNOcWxvXeHjDpy42RO+4U2rug==}
+
   react-refresh@0.17.0:
     resolution: {integrity: sha512-z6F7K9bV85EfseRCp2bzrpyQ0Gkw1uLoCel9XBVWPg/TjRj94SkJzUTGfOa4bs7iJvBWtQG0Wq7wnI0syw3EBQ==}
     engines: {node: '>=0.10.0'}
@@ -6693,6 +7909,16 @@ packages:
     peerDependencies:
       '@types/react': ^16.8.0 || ^17.0.0 || ^18.0.0
       react: ^16.8.0 || ^17.0.0 || ^18.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  react-remove-scroll@2.7.2:
+    resolution: {integrity: sha512-Iqb9NjCCTt6Hf+vOdNIZGdTiH1QSqr27H/Ek9sv/a97gfueI/5h1s3yRi1nngzMUaOOToin5dI1dXKdXiF+u0Q==}
+    engines: {node: '>=10'}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0 || ^19.0.0-rc
     peerDependenciesMeta:
       '@types/react':
         optional: true
@@ -6741,6 +7967,9 @@ packages:
   redux@4.2.1:
     resolution: {integrity: sha512-LAUYz4lc+Do8/g7aeRa8JkyDErK6ekstQaqWQrNRW//MY1TvCEpMtpTWvlQ+FPbWCx+Xixu/6SHt5N0HR+SB4w==}
 
+  redux@5.0.1:
+    resolution: {integrity: sha512-M9/ELqF6fy8FwmkpnF0S3YKOqMyoWJ4+CS5Efg2ct3oY9daQvd/Pc71FpGZsVsbl3Cpb+IIcjBDUnnyBdQbq4w==}
+
   regexp.prototype.flags@1.5.4:
     resolution: {integrity: sha512-dYqgNSZbDwkaJ2ceRd9ojCGjBq+mOm9LmtXnAnEGyHhN/5R7iDW2TRw3h+o/jCFxus3P2LfWIIiwowAjANm7IA==}
     engines: {node: '>= 0.4'}
@@ -6767,6 +7996,9 @@ packages:
 
   requires-port@1.0.0:
     resolution: {integrity: sha512-KigOCHcocU3XODJxsu8i/j8T9tzT4adHiecwORRQ0ZZFcp7ahwXuRU1m+yuO90C5ZUyGeGfocHDI14M3L3yDAQ==}
+
+  reselect@5.3.0:
+    resolution: {integrity: sha512-XGoLeRAVzUTcJ1qkxPQhDJyIZ5d6zzZD9nT7AEZOaaU9UbWclhycElmhO+VD5bFeLuzhPBaOV2oXC8uG35ZSpg==}
 
   resolve-alpn@1.2.1:
     resolution: {integrity: sha512-0a1F4l73/ZFZOakJnQ3FvkJ2+gSTQWz/r2KE5OdDY0TxPm5h4GkqkWWfM47T7HsbnOtcJVEF4epCVy6u7Q3K+g==}
@@ -7198,6 +8430,12 @@ packages:
   strnum@2.5.1:
     resolution: {integrity: sha512-UM4nTLWzQiDBseVxUGxN0wJzIk0UU89Qi7pKXz9qISo+lhviJikTuikBsK/oFRlpvYHvSdz0TVoLyQ+sEpYwxA==}
 
+  style-to-js@1.1.21:
+    resolution: {integrity: sha512-RjQetxJrrUJLQPHbLku6U/ocGtzyjbJMP9lCNK7Ag0CNh690nSH8woqWH9u16nMjYBAok+i7JO1NP2pOy8IsPQ==}
+
+  style-to-object@1.0.14:
+    resolution: {integrity: sha512-LIN7rULI0jBscWQYaSswptyderlarFkjQ+t79nzty8tcIAceVomEVlLzH5VP4Cmsv6MtKhs7qaAiwlcp+Mgaxw==}
+
   styled-jsx@5.1.6:
     resolution: {integrity: sha512-qSVyDTeMotdvQYoHWLNGwRFJHC+i+ZvdBRYosOFgC+Wg1vx4frN2/RG/NA7SYqqvKNLf39P2LSRA2pu6n0XYZA==}
     engines: {node: '>= 12.0.0'}
@@ -7268,6 +8506,9 @@ packages:
     resolution: {integrity: sha512-eNRKgb3z66Yp3D2CixVujOUvXLFUTij/zVnV8KRyvFdQwpz7I5DS8UfRkTeLzb64u+dkzDSdelE24izu+zSSUg==}
     engines: {node: ^14.18.0 || >=16.0.0}
 
+  tabbable@6.5.3:
+    resolution: {integrity: sha512-j4SIctxVKG30ZFqT+NETm1f6NS5fiE6WGCXvwvwnUTKB1GptoRzY1oHbBroG2B7aAalbCOVwXZouUXqgbwnEAQ==}
+
   table@6.10.2:
     resolution: {integrity: sha512-8hxlFbKvz0li0OBM24GXVZjoY+tUweFlcLAiJVoSSg9+J/SyigcLPcNDcq9uIH6GaB1P6YN4WLPFblhWxetPHQ==}
     engines: {node: '>=10.0.0'}
@@ -7294,6 +8535,10 @@ packages:
 
   teex@1.0.1:
     resolution: {integrity: sha512-eYE6iEI62Ni1H8oIa7KlDU6uQBtqr4Eajni3wX7rpfXD8ysFx8z0+dri+KWEPWpBsxXfxu58x/0jvTVT1ekOSg==}
+
+  temml@0.10.34:
+    resolution: {integrity: sha512-f3b5CaPwPvMviA+CtHy0qoIGWvzpRrNpXmGRc/Y1jc9gAYy+xOlndJFyn7Vfcz7cBcS8QRvv8z0EEH59sHCQxg==}
+    engines: {node: '>=18.13.0'}
 
   term-size@2.2.1:
     resolution: {integrity: sha512-wK0Ri4fOGjv/XPy8SBHZChl8CM7uMc5VML7SqiQ0zG7+J5Vr+RMQDoHa2CNT6KHUnTGIXH34UDMkPzAUyapBZg==}
@@ -7628,6 +8873,10 @@ packages:
     resolution: {integrity: sha512-pMZTvIkT1d+TFGvDOqodOclx0QWkkgi6Tdoa8gC8ffGAAqz9pzPTZWAybbsHHoED/ztMtkv/VoYTYyShUn81hA==}
     engines: {node: '>= 0.4.0'}
 
+  uuid@14.0.3:
+    resolution: {integrity: sha512-Sc5u1VVln93y1Xnz4R+CunOZc7R9LUcTmhj7Rc7Eg3HVcf7rVn2FOoa812fe0W8p3jD7xeoGSYbfqCGGH2B6xw==}
+    hasBin: true
+
   uuid@8.3.2:
     resolution: {integrity: sha512-+NYs2QeMWy+GWFOEm9xnn6HCDp0l7QBD7ml8zLUmJ+93Q5NF0NocErnwkTkXVFNiX3/fpC6afS8Dhb/gz7R7eg==}
     deprecated: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
@@ -7720,6 +8969,10 @@ packages:
 
   wasm-feature-detect@1.8.0:
     resolution: {integrity: sha512-zksaLKM2fVlnB5jQQDqKXXwYHLQUVH9es+5TOOHwGOVJOCeRBCiPjwSg+3tN2AdTCzjgli4jijCH290kXb/zWQ==}
+
+  wasm-vips@0.0.18:
+    resolution: {integrity: sha512-AJyCvxZj/3qceKNnh+YyEobu/IaJFoPN7x7SxyyHmYBS3kASMqJqxQEuN0ZHKQDWsCJ8armfx4Tq3uKrNc+nMA==}
+    engines: {node: '>=17.0.0'}
 
   wcwidth@1.0.1:
     resolution: {integrity: sha512-XHPEwS0q6TaxcvG85+8EYkbiCux2XtWG2mkc47Ng2A77BQu9+DqIOJldST4HgPkuea7dvKSj5VgX3P1d4rW8Tg==}
@@ -7885,6 +9138,12 @@ packages:
   xmlchars@2.2.0:
     resolution: {integrity: sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw==}
 
+  y-protocols@1.0.7:
+    resolution: {integrity: sha512-YSVsLoXxO67J6eE/nV4AtFtT3QEotZf5sK5BHxFBXso7VDUT3Tx07IfA6hsu5Q5OmBdMkQVmFZ9QOA7fikWvnw==}
+    engines: {node: '>=16.0.0', npm: '>=8.0.0'}
+    peerDependencies:
+      yjs: ^13.0.0
+
   y18n@4.0.3:
     resolution: {integrity: sha512-JKhqTOwSrqNA1NY5lSztJ1GrBiUodLMmIZuLiDaMRJ+itFd+ABVE8XBjOvIWL+rSqNDC74LCSFmlb/U4UZ4hJQ==}
 
@@ -7936,6 +9195,10 @@ packages:
   yauzl@2.10.0:
     resolution: {integrity: sha512-p4a9I6X6nu6IhoGmBqAcbJy1mlC4j27vEPZX9F4L4/vZT3Lyq1VkFHw/V/PUcB9Buo+DG3iHkT0x3Qya58zc3g==}
 
+  yjs@13.6.33:
+    resolution: {integrity: sha512-q/UYvr1gOk4XII+Cu1CW2dINjYqJJFifTzogEaIARznrvX7uOlHsdTEXcnOBMuIsrCGEEKdNxi74kyMLZlKVfw==}
+    engines: {node: '>=16.0.0', npm: '>=8.0.0'}
+
   yocto-queue@0.1.0:
     resolution: {integrity: sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q==}
     engines: {node: '>=10'}
@@ -7971,7 +9234,21 @@ snapshots:
       '@jridgewell/gen-mapping': 0.3.13
       '@jridgewell/trace-mapping': 0.3.31
 
+  '@ariakit/components@0.1.16':
+    dependencies:
+      '@ariakit/store': 0.1.12
+      '@ariakit/utils': 0.2.3
+
   '@ariakit/core@0.3.11': {}
+
+  '@ariakit/react-components@0.7.3':
+    dependencies:
+      '@ariakit/components': 0.1.16
+      '@ariakit/react-store': 0.1.14
+      '@ariakit/react-utils': 0.2.9
+      '@ariakit/store': 0.1.12
+      '@ariakit/utils': 0.2.3
+      '@floating-ui/dom': 1.8.0
 
   '@ariakit/react-core@0.3.14(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
@@ -7981,11 +9258,35 @@ snapshots:
       react-dom: 18.3.1(react@18.3.1)
       use-sync-external-store: 1.7.0(react@18.3.1)
 
+  '@ariakit/react-store@0.1.14':
+    dependencies:
+      '@ariakit/react-utils': 0.2.9
+      '@ariakit/store': 0.1.12
+      '@ariakit/utils': 0.2.3
+      use-sync-external-store: 1.7.0(react@18.3.1)
+
+  '@ariakit/react-utils@0.2.9':
+    dependencies:
+      '@ariakit/store': 0.1.12
+      '@ariakit/utils': 0.2.3
+
   '@ariakit/react@0.3.14(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@ariakit/react-core': 0.3.14(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
+
+  '@ariakit/react@0.4.44':
+    dependencies:
+      '@ariakit/react-components': 0.7.3
+
+  '@ariakit/store@0.1.12':
+    dependencies:
+      '@ariakit/utils': 0.2.3
+
+  '@ariakit/utils@0.2.3': {}
+
+  '@arraypress/waveform-player@1.30.2': {}
 
   '@asamuzakjp/css-color@3.2.0':
     dependencies:
@@ -8205,6 +9506,27 @@ snapshots:
       '@babel/helper-string-parser': 7.29.17
       '@babel/helper-validator-identifier': 7.29.17
 
+  '@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@18.3.33)(date-fns@4.4.0)':
+    dependencies:
+      '@babel/runtime': 7.29.19
+      '@base-ui/utils': 0.5.0(@types/react@18.3.33)
+      '@floating-ui/react-dom': 2.1.9(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@floating-ui/utils': 0.2.12
+      use-sync-external-store: 1.7.0(react@18.3.1)
+    optionalDependencies:
+      '@date-fns/tz': 1.5.0
+      '@types/react': 18.3.33
+      date-fns: 4.4.0
+
+  '@base-ui/utils@0.5.0(@types/react@18.3.33)':
+    dependencies:
+      '@babel/runtime': 7.29.19
+      '@floating-ui/utils': 0.2.12
+      reselect: 5.3.0
+      use-sync-external-store: 1.7.0(react@18.3.1)
+    optionalDependencies:
+      '@types/react': 18.3.33
+
   '@bcoe/v8-coverage@0.2.3': {}
 
   '@cacheable/memory@2.2.0':
@@ -8394,6 +9716,16 @@ snapshots:
   '@csstools/selector-specificity@5.0.0(postcss-selector-parser@7.2.1)':
     dependencies:
       postcss-selector-parser: 7.2.1
+
+  '@date-fns/tz@1.5.0': {}
+
+  '@date-fns/utc@2.1.1': {}
+
+  '@daypicker/react@10.0.3(@types/react@18.3.33)':
+    dependencies:
+      react-day-picker: 10.0.3(@types/react@18.3.33)
+    optionalDependencies:
+      '@types/react': 18.3.33
 
   '@dual-bundle/import-meta-resolve@4.2.1': {}
 
@@ -9828,6 +11160,13 @@ snapshots:
 
   '@polka/url@1.0.0-next.29': {}
 
+  '@preact/signals-core@1.15.0': {}
+
+  '@preact/signals@1.3.4(preact@10.29.8)':
+    dependencies:
+      '@preact/signals-core': 1.15.0
+      preact: 10.29.8
+
   '@puppeteer/browsers@2.3.0(bare-buffer@3.7.4)(supports-color@8.1.1)':
     dependencies:
       debug: 4.4.3(supports-color@8.1.1)
@@ -9853,10 +11192,18 @@ snapshots:
       '@babel/runtime': 7.29.19
       react: 18.3.1
 
+  '@radix-ui/react-compose-refs@1.1.7(@types/react@18.3.33)':
+    optionalDependencies:
+      '@types/react': 18.3.33
+
   '@radix-ui/react-context@1.0.0(react@18.3.1)':
     dependencies:
       '@babel/runtime': 7.29.19
       react: 18.3.1
+
+  '@radix-ui/react-context@1.3.2(@types/react@18.3.33)':
+    optionalDependencies:
+      '@types/react': 18.3.33
 
   '@radix-ui/react-dialog@1.0.0(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
@@ -9880,6 +11227,26 @@ snapshots:
     transitivePeerDependencies:
       - '@types/react'
 
+  '@radix-ui/react-dialog@1.3.4(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@radix-ui/react-compose-refs': 1.1.7(@types/react@18.3.33)
+      '@radix-ui/react-context': 1.3.2(@types/react@18.3.33)
+      '@radix-ui/react-dismissable-layer': 1.2.4(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@radix-ui/react-focus-guards': 1.2.2(@types/react@18.3.33)
+      '@radix-ui/react-focus-scope': 1.3.4(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@radix-ui/react-id': 1.1.6(@types/react@18.3.33)
+      '@radix-ui/react-portal': 1.2.3(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@radix-ui/react-presence': 1.1.13(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@radix-ui/react-primitive': 2.2.3(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@radix-ui/react-slot': 1.5.3(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@radix-ui/react-use-controllable-state': 1.3.3(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@radix-ui/react-use-layout-effect': 1.1.6(@types/react@18.3.33)
+      '@radix-ui/utils': 0.0.5(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      react-remove-scroll: 2.7.2(@types/react@18.3.33)
+    optionalDependencies:
+      '@types/react': 18.3.33
+      '@types/react-dom': 18.3.7(@types/react@18.3.33)
+
   '@radix-ui/react-dismissable-layer@1.0.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@babel/runtime': 7.29.19
@@ -9891,10 +11258,25 @@ snapshots:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
 
+  '@radix-ui/react-dismissable-layer@1.2.4(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@radix-ui/react-compose-refs': 1.1.7(@types/react@18.3.33)
+      '@radix-ui/react-primitive': 2.2.3(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@radix-ui/react-use-callback-ref': 1.1.7(@types/react@18.3.33)
+      '@radix-ui/react-use-effect-event': 0.0.7(@types/react@18.3.33)
+      '@radix-ui/utils': 0.0.5(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+    optionalDependencies:
+      '@types/react': 18.3.33
+      '@types/react-dom': 18.3.7(@types/react@18.3.33)
+
   '@radix-ui/react-focus-guards@1.0.0(react@18.3.1)':
     dependencies:
       '@babel/runtime': 7.29.19
       react: 18.3.1
+
+  '@radix-ui/react-focus-guards@1.2.2(@types/react@18.3.33)':
+    optionalDependencies:
+      '@types/react': 18.3.33
 
   '@radix-ui/react-focus-scope@1.0.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
@@ -9905,11 +11287,26 @@ snapshots:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
 
+  '@radix-ui/react-focus-scope@1.3.4(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@radix-ui/react-compose-refs': 1.1.7(@types/react@18.3.33)
+      '@radix-ui/react-primitive': 2.2.3(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@radix-ui/react-use-callback-ref': 1.1.7(@types/react@18.3.33)
+    optionalDependencies:
+      '@types/react': 18.3.33
+      '@types/react-dom': 18.3.7(@types/react@18.3.33)
+
   '@radix-ui/react-id@1.0.0(react@18.3.1)':
     dependencies:
       '@babel/runtime': 7.29.19
       '@radix-ui/react-use-layout-effect': 1.0.0(react@18.3.1)
       react: 18.3.1
+
+  '@radix-ui/react-id@1.1.6(@types/react@18.3.33)':
+    dependencies:
+      '@radix-ui/react-use-layout-effect': 1.1.6(@types/react@18.3.33)
+    optionalDependencies:
+      '@types/react': 18.3.33
 
   '@radix-ui/react-portal@1.0.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
@@ -9917,6 +11314,14 @@ snapshots:
       '@radix-ui/react-primitive': 1.0.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
+
+  '@radix-ui/react-portal@1.2.3(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@radix-ui/react-primitive': 2.2.3(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@radix-ui/react-use-layout-effect': 1.1.6(@types/react@18.3.33)
+    optionalDependencies:
+      '@types/react': 18.3.33
+      '@types/react-dom': 18.3.7(@types/react@18.3.33)
 
   '@radix-ui/react-presence@1.0.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
@@ -9926,6 +11331,13 @@ snapshots:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
 
+  '@radix-ui/react-presence@1.1.13(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@radix-ui/react-use-layout-effect': 1.1.6(@types/react@18.3.33)
+    optionalDependencies:
+      '@types/react': 18.3.33
+      '@types/react-dom': 18.3.7(@types/react@18.3.33)
+
   '@radix-ui/react-primitive@1.0.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@babel/runtime': 7.29.19
@@ -9933,22 +11345,62 @@ snapshots:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
 
+  '@radix-ui/react-primitive@2.2.3(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@radix-ui/react-slot': 1.5.3(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+    optionalDependencies:
+      '@types/react': 18.3.33
+      '@types/react-dom': 18.3.7(@types/react@18.3.33)
+
   '@radix-ui/react-slot@1.0.0(react@18.3.1)':
     dependencies:
       '@babel/runtime': 7.29.19
       '@radix-ui/react-compose-refs': 1.0.0(react@18.3.1)
       react: 18.3.1
 
+  '@radix-ui/react-slot@1.5.3(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@radix-ui/react-compose-refs': 1.1.7(@types/react@18.3.33)
+      '@radix-ui/utils': 0.0.5(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@types/react-dom'
+      - react-dom
+
   '@radix-ui/react-use-callback-ref@1.0.0(react@18.3.1)':
     dependencies:
       '@babel/runtime': 7.29.19
       react: 18.3.1
+
+  '@radix-ui/react-use-callback-ref@1.1.7(@types/react@18.3.33)':
+    dependencies:
+      '@radix-ui/react-use-layout-effect': 1.1.6(@types/react@18.3.33)
+    optionalDependencies:
+      '@types/react': 18.3.33
 
   '@radix-ui/react-use-controllable-state@1.0.0(react@18.3.1)':
     dependencies:
       '@babel/runtime': 7.29.19
       '@radix-ui/react-use-callback-ref': 1.0.0(react@18.3.1)
       react: 18.3.1
+
+  '@radix-ui/react-use-controllable-state@1.3.3(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@radix-ui/react-use-effect-event': 0.0.7(@types/react@18.3.33)
+      '@radix-ui/react-use-layout-effect': 1.1.6(@types/react@18.3.33)
+      '@radix-ui/utils': 0.0.5(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@types/react-dom'
+      - react-dom
+
+  '@radix-ui/react-use-effect-event@0.0.7(@types/react@18.3.33)':
+    dependencies:
+      '@radix-ui/react-use-layout-effect': 1.1.6(@types/react@18.3.33)
+    optionalDependencies:
+      '@types/react': 18.3.33
 
   '@radix-ui/react-use-escape-keydown@1.0.0(react@18.3.1)':
     dependencies:
@@ -9961,11 +11413,31 @@ snapshots:
       '@babel/runtime': 7.29.19
       react: 18.3.1
 
+  '@radix-ui/react-use-layout-effect@1.1.6(@types/react@18.3.33)':
+    optionalDependencies:
+      '@types/react': 18.3.33
+
+  '@radix-ui/utils@0.0.5(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    optionalDependencies:
+      '@types/react': 18.3.33
+      '@types/react-dom': 18.3.7(@types/react@18.3.33)
+
+  '@react-spring/animated@10.1.2':
+    dependencies:
+      '@react-spring/shared': 10.1.2
+      '@react-spring/types': 10.1.2
+
   '@react-spring/animated@9.7.5(react@18.3.1)':
     dependencies:
       '@react-spring/shared': 9.7.5(react@18.3.1)
       '@react-spring/types': 9.7.5
       react: 18.3.1
+
+  '@react-spring/core@10.1.2':
+    dependencies:
+      '@react-spring/animated': 10.1.2
+      '@react-spring/shared': 10.1.2
+      '@react-spring/types': 10.1.2
 
   '@react-spring/core@9.7.5(react@18.3.1)':
     dependencies:
@@ -9974,7 +11446,14 @@ snapshots:
       '@react-spring/types': 9.7.5
       react: 18.3.1
 
+  '@react-spring/rafz@10.1.2': {}
+
   '@react-spring/rafz@9.7.5': {}
+
+  '@react-spring/shared@10.1.2':
+    dependencies:
+      '@react-spring/rafz': 10.1.2
+      '@react-spring/types': 10.1.2
 
   '@react-spring/shared@9.7.5(react@18.3.1)':
     dependencies:
@@ -9982,7 +11461,17 @@ snapshots:
       '@react-spring/types': 9.7.5
       react: 18.3.1
 
+  '@react-spring/types@10.1.2': {}
+
   '@react-spring/types@9.7.5': {}
+
+  '@react-spring/web@10.1.2':
+    dependencies:
+      '@react-spring/animated': 10.1.2
+      '@react-spring/core': 10.1.2
+      '@react-spring/shared': 10.1.2
+      '@react-spring/types': 10.1.2
+      csstype: 3.2.4
 
   '@react-spring/web@9.7.5(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
@@ -10139,6 +11628,8 @@ snapshots:
     dependencies:
       defer-to-connect: 2.0.1
 
+  '@tabby_ai/hijri-converter@1.0.5': {}
+
   '@tannin/compile@1.1.0':
     dependencies:
       '@tannin/evaluate': 1.2.0
@@ -10151,6 +11642,8 @@ snapshots:
       '@tannin/compile': 1.1.0
 
   '@tannin/postfix@1.1.0': {}
+
+  '@tannin/sprintf@1.3.4': {}
 
   '@testing-library/dom@9.3.4':
     dependencies:
@@ -10239,6 +11732,12 @@ snapshots:
     dependencies:
       '@types/node': 20.19.43
 
+  '@types/dom-mediacapture-transform@0.1.12':
+    dependencies:
+      '@types/dom-webcodecs': 0.1.13
+
+  '@types/dom-webcodecs@0.1.13': {}
+
   '@types/estree@1.0.11': {}
 
   '@types/express-serve-static-core@4.19.9':
@@ -10265,6 +11764,8 @@ snapshots:
       '@types/node': 20.19.43
 
   '@types/gradient-parser@0.1.3': {}
+
+  '@types/gradient-parser@1.1.0': {}
 
   '@types/highlight-words-core@1.2.1': {}
 
@@ -10629,19 +12130,40 @@ snapshots:
       '@wordpress/dom-ready': 3.58.0
       '@wordpress/i18n': 4.58.0
 
+  '@wordpress/a11y@4.57.0':
+    dependencies:
+      '@wordpress/dom-ready': 4.57.0
+      '@wordpress/i18n': 6.30.0
+
   '@wordpress/api-fetch@6.55.0':
     dependencies:
       '@babel/runtime': 7.29.19
       '@wordpress/i18n': 4.58.0
       '@wordpress/url': 3.59.0
 
+  '@wordpress/api-fetch@7.57.0':
+    dependencies:
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/private-apis': 2.0.0
+      '@wordpress/url': 4.57.0
+
   '@wordpress/autop@3.58.0':
     dependencies:
       '@babel/runtime': 7.29.19
 
+  '@wordpress/autop@4.57.0': {}
+
+  '@wordpress/base-styles@11.0.1': {}
+
+  '@wordpress/base-styles@12.1.0': {}
+
+  '@wordpress/base-styles@13.3.0': {}
+
   '@wordpress/blob@3.58.0':
     dependencies:
       '@babel/runtime': 7.29.19
+
+  '@wordpress/blob@4.57.0': {}
 
   '@wordpress/block-editor@12.26.0(@emotion/is-prop-valid@1.4.0)(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@8.1.1)':
     dependencies:
@@ -10698,9 +12220,272 @@ snapshots:
       - '@types/react'
       - supports-color
 
+  '@wordpress/block-editor@16.2.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@react-spring/web': 9.7.5(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/base-styles': 12.1.0
+      '@wordpress/blob': 4.57.0
+      '@wordpress/block-serialization-default-parser': 5.57.0
+      '@wordpress/blocks': 15.27.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/commands': 1.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/components': 39.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/dataviews': 18.1.0(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/date': 5.57.0
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/dom': 4.57.0
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/escape-html': 3.57.0
+      '@wordpress/global-styles-engine': 1.24.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/hooks': 4.57.0
+      '@wordpress/html-entities': 4.57.0
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 15.5.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/image-cropper': 1.21.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/interactivity': 6.56.0
+      '@wordpress/is-shallow-equal': 5.57.0
+      '@wordpress/kebab-case': 1.4.0
+      '@wordpress/keyboard-shortcuts': 5.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/notices': 5.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/preferences': 4.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/priority-queue': 3.57.0
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/rich-text': 7.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/style-engine': 2.57.0(@types/react@18.3.33)
+      '@wordpress/token-list': 3.57.0
+      '@wordpress/ui': 0.20.0(@date-fns/tz@1.5.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))
+      '@wordpress/upload-media': 0.38.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/url': 4.57.0
+      '@wordpress/warning': 3.57.0
+      '@wordpress/wordcount': 4.57.0
+      change-case: 4.1.2
+      clsx: 2.1.1
+      colord: 2.14.1
+      deepmerge: 4.3.1
+      diff: 8.0.4
+      fast-deep-equal: 3.1.3
+      parsel-js: 1.2.3
+      postcss: 8.5.35
+      postcss-prefix-selector: 1.16.1(postcss@8.5.35)
+      postcss-urlrebase: 1.4.1(postcss@8.5.35)
+      react-autosize-textarea: 7.1.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      react-easy-crop: 5.5.7(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      remove-accents: 0.5.0
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - preact-render-to-string
+      - stylelint
+      - supports-color
+      - vite
+
+  '@wordpress/block-editor@17.1.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@react-spring/web': 9.7.5(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/base-styles': 13.3.0
+      '@wordpress/blob': 4.57.0
+      '@wordpress/block-serialization-default-parser': 5.57.0
+      '@wordpress/blocks': 16.2.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/commands': 1.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/components': 40.1.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/dataviews': 19.1.0(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/date': 5.57.0
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/dom': 4.57.0
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/global-styles-engine': 1.24.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/hooks': 4.57.0
+      '@wordpress/html-entities': 4.57.0
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 16.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/image-cropper': 1.21.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/interactivity': 6.56.0
+      '@wordpress/is-shallow-equal': 5.57.0
+      '@wordpress/kebab-case': 1.4.0
+      '@wordpress/keyboard-shortcuts': 5.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/notices': 5.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/preferences': 4.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/priority-queue': 3.57.0
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/rich-text': 7.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/style-engine': 2.57.0(@types/react@18.3.33)
+      '@wordpress/token-list': 3.57.0
+      '@wordpress/ui': 0.22.0(@date-fns/tz@1.5.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))
+      '@wordpress/upload-media': 0.40.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/url': 4.57.0
+      '@wordpress/warning': 3.57.0
+      change-case: 4.1.2
+      clsx: 2.1.1
+      colord: 2.14.1
+      diff: 8.0.4
+      fast-deep-equal: 3.1.3
+      parsel-js: 1.2.3
+      postcss: 8.5.35
+      postcss-prefix-selector: 1.16.1(postcss@8.5.35)
+      postcss-urlrebase: 1.4.1(postcss@8.5.35)
+      react-autosize-textarea: 7.1.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      react-easy-crop: 5.5.7(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      remove-accents: 0.5.0
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - preact-render-to-string
+      - stylelint
+      - supports-color
+      - vite
+
+  '@wordpress/block-editor@18.1.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@react-spring/web': 10.1.2
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/base-styles': 13.3.0
+      '@wordpress/blob': 4.57.0
+      '@wordpress/block-serialization-default-parser': 5.57.0
+      '@wordpress/blocks': 16.2.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/commands': 1.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/components': 42.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/dataviews': 20.0.0(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/date': 5.57.0
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/dom': 4.57.0
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/global-styles-engine': 1.24.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/hooks': 4.57.0
+      '@wordpress/html-entities': 4.57.0
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 18.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/image-cropper': 1.21.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/interactivity': 7.0.0
+      '@wordpress/is-shallow-equal': 5.57.0
+      '@wordpress/kebab-case': 1.4.0
+      '@wordpress/keyboard-shortcuts': 5.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/notices': 5.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/preferences': 4.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/priority-queue': 3.57.0
+      '@wordpress/private-apis': 2.0.0
+      '@wordpress/react-inert-value': 1.0.0(@types/react@18.3.33)
+      '@wordpress/rich-text': 7.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/style-engine': 2.57.0(@types/react@18.3.33)
+      '@wordpress/token-list': 3.57.0
+      '@wordpress/ui': 0.24.0(@date-fns/tz@1.5.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))
+      '@wordpress/upload-media': 0.42.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/url': 4.57.0
+      '@wordpress/warning': 3.57.0
+      change-case: 4.1.2
+      clsx: 2.1.1
+      colord: 2.14.1
+      diff: 8.0.4
+      fast-deep-equal: 3.1.3
+      parsel-js: 1.2.3
+      postcss: 8.5.35
+      postcss-prefix-selector: 1.16.1(postcss@8.5.35)
+      postcss-urlrebase: 1.4.1(postcss@8.5.35)
+      react-easy-crop: 5.5.7(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      remove-accents: 0.5.0
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - preact-render-to-string
+      - stylelint
+      - supports-color
+      - vite
+
+  '@wordpress/block-library@10.2.1(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(date-fns@4.4.0)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@arraypress/waveform-player': 1.30.2
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/api-fetch': 7.57.0
+      '@wordpress/autop': 4.57.0
+      '@wordpress/base-styles': 11.0.1
+      '@wordpress/blob': 4.57.0
+      '@wordpress/block-editor': 16.2.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/blocks': 15.27.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/components': 37.0.1(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/core-data': 7.54.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/date': 5.57.0
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/dom': 4.57.0
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/escape-html': 3.57.0
+      '@wordpress/global-styles-engine': 1.24.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/hooks': 4.57.0
+      '@wordpress/html-entities': 4.57.0
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 15.5.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/interactivity': 6.56.0
+      '@wordpress/interactivity-router': 2.57.0
+      '@wordpress/keyboard-shortcuts': 5.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/latex-to-mathml': 1.25.0
+      '@wordpress/notices': 5.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/patterns': 2.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/primitives': 4.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/reusable-blocks': 5.54.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/rich-text': 7.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/server-side-render': 6.33.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/shortcode': 4.57.0
+      '@wordpress/ui': 0.18.1(@date-fns/tz@1.5.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(date-fns@4.4.0)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))
+      '@wordpress/upload-media': 0.36.1(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/url': 4.57.0
+      '@wordpress/viewport': 6.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/wordcount': 4.57.0
+      change-case: 4.1.2
+      clsx: 2.1.1
+      colord: 2.14.1
+      fast-average-color: 9.6.0
+      fast-deep-equal: 3.1.3
+      html-react-parser: 5.2.17(@types/react@18.3.33)
+      memize: 2.1.1
+      remove-accents: 0.5.0
+      uuid: 14.0.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - '@types/react-dom'
+      - date-fns
+      - esbuild
+      - lightningcss
+      - postcss
+      - preact-render-to-string
+      - stylelint
+      - supports-color
+      - vite
+
   '@wordpress/block-serialization-default-parser@4.58.0':
     dependencies:
       '@babel/runtime': 7.29.19
+
+  '@wordpress/block-serialization-default-parser@5.57.0': {}
 
   '@wordpress/blocks@12.35.0(react@18.3.1)':
     dependencies:
@@ -10733,6 +12518,74 @@ snapshots:
       simple-html-tokenizer: 0.5.11
       uuid: 9.0.1
 
+  '@wordpress/blocks@15.27.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@wordpress/autop': 4.57.0
+      '@wordpress/blob': 4.57.0
+      '@wordpress/block-serialization-default-parser': 5.57.0
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/dom': 4.57.0
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/hooks': 4.57.0
+      '@wordpress/html-entities': 4.57.0
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/is-shallow-equal': 5.57.0
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/rich-text': 7.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/shortcode': 4.57.0
+      '@wordpress/warning': 3.57.0
+      change-case: 4.1.2
+      colord: 2.14.1
+      fast-deep-equal: 3.1.3
+      hpq: 1.4.0
+      is-plain-object: 5.1.0
+      marked: 18.4.1
+      memize: 2.1.1
+      react-is: 18.3.1
+      remove-accents: 0.5.0
+      simple-html-tokenizer: 0.5.11
+      uuid: 14.0.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@types/react-dom'
+      - react-dom
+
+  '@wordpress/blocks@16.2.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@wordpress/autop': 4.57.0
+      '@wordpress/blob': 4.57.0
+      '@wordpress/block-serialization-default-parser': 5.57.0
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/dom': 4.57.0
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/hooks': 4.57.0
+      '@wordpress/html-entities': 4.57.0
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/is-shallow-equal': 5.57.0
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/private-apis': 2.0.0
+      '@wordpress/rich-text': 7.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/shortcode': 4.57.0
+      '@wordpress/warning': 3.57.0
+      change-case: 4.1.2
+      colord: 2.14.1
+      fast-deep-equal: 3.1.3
+      hpq: 1.4.0
+      is-plain-object: 5.1.0
+      marked: 18.4.1
+      memize: 2.1.1
+      react-is: 19.3.1
+      remove-accents: 0.5.0
+      simple-html-tokenizer: 0.5.11
+      uuid: 14.0.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+      '@types/react-dom': 18.3.7(@types/react@18.3.33)
+
   '@wordpress/commands@0.29.0(@emotion/is-prop-valid@1.4.0)(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@8.1.1)':
     dependencies:
       '@babel/runtime': 7.29.19
@@ -10751,6 +12604,32 @@ snapshots:
       - '@emotion/is-prop-valid'
       - '@types/react'
       - supports-color
+
+  '@wordpress/commands@1.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@wordpress/base-styles': 13.3.0
+      '@wordpress/components': 42.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 18.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/keyboard-shortcuts': 5.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/preferences': 4.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/private-apis': 2.0.0
+      clsx: 2.1.1
+      cmdk: 1.1.1(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - '@types/react'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - stylelint
+      - supports-color
+      - vite
 
   '@wordpress/components@27.6.0(@emotion/is-prop-valid@1.4.0)(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@8.1.1)':
     dependencies:
@@ -10808,6 +12687,330 @@ snapshots:
       - '@types/react'
       - supports-color
 
+  '@wordpress/components@37.0.1(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@ariakit/react': 0.4.44
+      '@date-fns/utc': 2.1.1
+      '@emotion/cache': 11.14.0
+      '@emotion/css': 11.13.5(supports-color@8.1.1)
+      '@emotion/react': 11.14.0(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1)
+      '@emotion/serialize': 1.3.3
+      '@emotion/styled': 11.14.1(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1))(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1)
+      '@emotion/utils': 1.4.2
+      '@floating-ui/react-dom': 2.1.9(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@types/gradient-parser': 1.1.0
+      '@types/highlight-words-core': 1.2.1
+      '@use-gesture/react': 10.3.1(react@18.3.1)
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/base-styles': 11.0.1
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/date': 5.57.0
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/dom': 4.57.0
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/escape-html': 3.57.0
+      '@wordpress/hooks': 4.57.0
+      '@wordpress/html-entities': 4.57.0
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 15.5.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/is-shallow-equal': 5.57.0
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/primitives': 4.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/rich-text': 7.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/style-runtime': 0.7.1
+      '@wordpress/ui': 0.18.1(@date-fns/tz@1.5.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(date-fns@4.4.0)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))
+      '@wordpress/warning': 3.57.0
+      change-case: 4.1.2
+      clsx: 2.1.1
+      colord: 2.14.1
+      csstype: 3.2.4
+      date-fns: 4.4.0
+      deepmerge: 4.3.1
+      fast-deep-equal: 3.1.3
+      framer-motion: 11.18.2(@emotion/is-prop-valid@1.4.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      gradient-parser: 1.2.0
+      highlight-words-core: 1.2.3
+      is-plain-object: 5.1.0
+      memize: 2.1.1
+      path-to-regexp: 6.3.0
+      re-resizable: 6.11.3(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      react-colorful: 5.9.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      react-day-picker: 9.14.0
+      remove-accents: 0.5.0
+      uuid: 14.0.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - '@types/react-dom'
+      - esbuild
+      - postcss
+      - stylelint
+      - supports-color
+      - vite
+
+  '@wordpress/components@39.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@ariakit/react': 0.4.44
+      '@date-fns/utc': 2.1.1
+      '@emotion/cache': 11.14.0
+      '@emotion/css': 11.13.5(supports-color@8.1.1)
+      '@emotion/react': 11.14.0(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1)
+      '@emotion/serialize': 1.3.3
+      '@emotion/styled': 11.14.1(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1))(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1)
+      '@emotion/utils': 1.4.2
+      '@floating-ui/react-dom': 2.1.9(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@types/gradient-parser': 1.1.0
+      '@types/highlight-words-core': 1.2.1
+      '@use-gesture/react': 10.3.1(react@18.3.1)
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/base-styles': 12.1.0
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/date': 5.57.0
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/dom': 4.57.0
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/escape-html': 3.57.0
+      '@wordpress/hooks': 4.57.0
+      '@wordpress/html-entities': 4.57.0
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 15.5.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/is-shallow-equal': 5.57.0
+      '@wordpress/kebab-case': 1.4.0
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/primitives': 4.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/rich-text': 7.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/style-runtime': 0.9.0
+      '@wordpress/ui': 0.20.0(@date-fns/tz@1.5.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))
+      '@wordpress/warning': 3.57.0
+      change-case: 4.1.2
+      clsx: 2.1.1
+      colord: 2.14.1
+      csstype: 3.2.4
+      date-fns: 4.4.0
+      deepmerge: 4.3.1
+      fast-deep-equal: 3.1.3
+      framer-motion: 11.18.2(@emotion/is-prop-valid@1.4.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      gradient-parser: 1.2.0
+      highlight-words-core: 1.2.3
+      is-plain-object: 5.1.0
+      memize: 2.1.1
+      path-to-regexp: 6.3.0
+      re-resizable: 6.11.3(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      react-colorful: 5.9.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      remove-accents: 0.5.0
+      uuid: 14.0.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - '@types/react-dom'
+      - esbuild
+      - postcss
+      - stylelint
+      - supports-color
+      - vite
+
+  '@wordpress/components@40.1.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@ariakit/react': 0.4.44
+      '@date-fns/utc': 2.1.1
+      '@emotion/cache': 11.14.0
+      '@emotion/css': 11.13.5(supports-color@8.1.1)
+      '@emotion/react': 11.14.0(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1)
+      '@emotion/serialize': 1.3.3
+      '@emotion/styled': 11.14.1(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1))(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1)
+      '@emotion/utils': 1.4.2
+      '@floating-ui/react-dom': 2.1.9(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@types/gradient-parser': 1.1.0
+      '@types/highlight-words-core': 1.2.1
+      '@use-gesture/react': 10.3.1(react@18.3.1)
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/base-styles': 13.3.0
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/date': 5.57.0
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/dom': 4.57.0
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/escape-html': 3.57.0
+      '@wordpress/hooks': 4.57.0
+      '@wordpress/html-entities': 4.57.0
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 16.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/is-shallow-equal': 5.57.0
+      '@wordpress/kebab-case': 1.4.0
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/primitives': 4.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/rich-text': 7.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/style-runtime': 0.11.0
+      '@wordpress/ui': 0.22.0(@date-fns/tz@1.5.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))
+      '@wordpress/warning': 3.57.0
+      change-case: 4.1.2
+      clsx: 2.1.1
+      colord: 2.14.1
+      csstype: 3.2.4
+      date-fns: 4.4.0
+      deepmerge: 4.3.1
+      fast-deep-equal: 3.1.3
+      framer-motion: 11.18.2(@emotion/is-prop-valid@1.4.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      gradient-parser: 1.2.0
+      highlight-words-core: 1.2.3
+      is-plain-object: 5.1.0
+      memize: 2.1.1
+      path-to-regexp: 6.3.0
+      re-resizable: 6.11.3(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      react-colorful: 5.9.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      remove-accents: 0.5.0
+      uuid: 14.0.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - stylelint
+      - supports-color
+      - vite
+
+  '@wordpress/components@41.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@ariakit/react': 0.4.44
+      '@date-fns/utc': 2.1.1
+      '@emotion/cache': 11.14.0
+      '@emotion/css': 11.13.5(supports-color@8.1.1)
+      '@emotion/react': 11.14.0(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1)
+      '@emotion/serialize': 1.3.3
+      '@emotion/styled': 11.14.1(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1))(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1)
+      '@emotion/utils': 1.4.2
+      '@floating-ui/react-dom': 2.1.9(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@types/gradient-parser': 1.1.0
+      '@types/highlight-words-core': 1.2.1
+      '@use-gesture/react': 10.3.1(react@18.3.1)
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/base-styles': 13.3.0
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/date': 5.57.0
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/dom': 4.57.0
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/escape-html': 3.57.0
+      '@wordpress/hooks': 4.57.0
+      '@wordpress/html-entities': 4.57.0
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 17.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/is-shallow-equal': 5.57.0
+      '@wordpress/kebab-case': 1.4.0
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/primitives': 4.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/rich-text': 7.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/style-runtime': 0.12.0
+      '@wordpress/ui': 0.23.0(@date-fns/tz@1.5.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))
+      '@wordpress/warning': 3.57.0
+      change-case: 4.1.2
+      clsx: 2.1.1
+      colord: 2.14.1
+      csstype: 3.2.4
+      date-fns: 4.4.0
+      deepmerge: 4.3.1
+      fast-deep-equal: 3.1.3
+      framer-motion: 11.18.2(@emotion/is-prop-valid@1.4.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      gradient-parser: 1.2.0
+      highlight-words-core: 1.2.3
+      is-plain-object: 5.1.0
+      memize: 2.1.1
+      path-to-regexp: 6.3.0
+      re-resizable: 6.11.3(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      react-colorful: 5.9.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      remove-accents: 0.5.0
+      uuid: 14.0.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - stylelint
+      - supports-color
+      - vite
+
+  '@wordpress/components@42.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@ariakit/react': 0.4.44
+      '@date-fns/utc': 2.1.1
+      '@emotion/cache': 11.14.0
+      '@emotion/css': 11.13.5(supports-color@8.1.1)
+      '@emotion/react': 11.14.0(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1)
+      '@emotion/serialize': 1.3.3
+      '@emotion/styled': 11.14.1(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1))(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1)
+      '@emotion/utils': 1.4.2
+      '@floating-ui/react-dom': 2.1.9(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@types/gradient-parser': 1.1.0
+      '@types/highlight-words-core': 1.2.1
+      '@use-gesture/react': 10.3.1(react@18.3.1)
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/base-styles': 13.3.0
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/date': 5.57.0
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/dom': 4.57.0
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/escape-html': 3.57.0
+      '@wordpress/hooks': 4.57.0
+      '@wordpress/html-entities': 4.57.0
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 18.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/is-shallow-equal': 5.57.0
+      '@wordpress/kebab-case': 1.4.0
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/primitives': 4.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/private-apis': 2.0.0
+      '@wordpress/react-inert-value': 1.0.0(@types/react@18.3.33)
+      '@wordpress/rich-text': 7.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/style-runtime': 0.13.0
+      '@wordpress/ui': 0.24.0(@date-fns/tz@1.5.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))
+      '@wordpress/warning': 3.57.0
+      change-case: 4.1.2
+      clsx: 2.1.1
+      colord: 2.14.1
+      csstype: 3.2.4
+      date-fns: 4.4.0
+      deepmerge: 4.3.1
+      fast-deep-equal: 3.1.3
+      framer-motion: 11.18.2(@emotion/is-prop-valid@1.4.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      gradient-parser: 1.2.0
+      highlight-words-core: 1.2.3
+      is-plain-object: 5.1.0
+      memize: 2.1.1
+      path-to-regexp: 6.3.0
+      re-resizable: 6.11.3(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      react-colorful: 5.9.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      remove-accents: 0.5.0
+      uuid: 14.0.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - stylelint
+      - supports-color
+      - vite
+
   '@wordpress/compose@6.35.0(react@18.3.1)':
     dependencies:
       '@babel/runtime': 7.29.19
@@ -10824,6 +13027,127 @@ snapshots:
       mousetrap: 1.6.5
       react: 18.3.1
       use-memo-one: 1.1.3(react@18.3.1)
+
+  '@wordpress/compose@8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@types/mousetrap': 1.6.15
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/dom': 4.57.0
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/is-shallow-equal': 5.57.0
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/priority-queue': 3.57.0
+      '@wordpress/private-apis': 2.0.0
+      '@wordpress/undo-manager': 1.57.0
+      change-case: 4.1.2
+      mousetrap: 1.6.5
+    optionalDependencies:
+      '@types/react': 18.3.33
+      '@types/react-dom': 18.3.7(@types/react@18.3.33)
+
+  '@wordpress/core-data@7.54.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@wordpress/api-fetch': 7.57.0
+      '@wordpress/base-styles': 13.3.0
+      '@wordpress/block-editor': 17.1.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/blocks': 15.27.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/components': 40.1.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/global-styles-engine': 1.24.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/html-entities': 4.57.0
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 15.5.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/is-shallow-equal': 5.57.0
+      '@wordpress/notices': 5.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/rich-text': 7.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/sync': 1.56.0
+      '@wordpress/undo-manager': 1.57.0
+      '@wordpress/url': 4.57.0
+      '@wordpress/warning': 3.57.0
+      change-case: 4.1.2
+      clsx: 2.1.1
+      equivalent-key-map: 0.2.2
+      fast-deep-equal: 3.1.3
+      memize: 2.1.1
+      uuid: 14.0.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - preact-render-to-string
+      - stylelint
+      - supports-color
+      - vite
+
+  '@wordpress/core-data@8.2.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@wordpress/api-fetch': 7.57.0
+      '@wordpress/base-styles': 13.3.0
+      '@wordpress/block-editor': 18.1.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/blocks': 16.2.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/components': 42.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/global-styles-engine': 1.24.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/html-entities': 4.57.0
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 18.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/notices': 5.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/private-apis': 2.0.0
+      '@wordpress/rich-text': 7.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/sync': 2.0.0
+      '@wordpress/undo-manager': 1.57.0
+      '@wordpress/url': 4.57.0
+      '@wordpress/warning': 3.57.0
+      change-case: 4.1.2
+      clsx: 2.1.1
+      equivalent-key-map: 0.2.2
+      fast-deep-equal: 3.1.3
+      memize: 2.1.1
+      uuid: 14.0.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - preact-render-to-string
+      - stylelint
+      - supports-color
+      - vite
+
+  '@wordpress/data@10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/is-shallow-equal': 5.57.0
+      '@wordpress/priority-queue': 3.57.0
+      '@wordpress/private-apis': 2.0.0
+      '@wordpress/redux-routine': 5.57.0(redux@5.0.1)
+      deepmerge: 4.3.1
+      equivalent-key-map: 0.2.2
+      is-plain-object: 5.1.0
+      is-promise: 4.0.0
+      redux: 5.0.1
+      rememo: 4.0.2
+    optionalDependencies:
+      '@types/react': 18.3.33
+      '@types/react-dom': 18.3.7(@types/react@18.3.33)
 
   '@wordpress/data@9.28.0(react@18.3.1)':
     dependencies:
@@ -10844,10 +13168,163 @@ snapshots:
       rememo: 4.0.2
       use-memo-one: 1.1.3(react@18.3.1)
 
+  '@wordpress/dataviews@18.1.0(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@ariakit/react': 0.4.44
+      '@date-fns/tz': 1.5.0
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/base-styles': 13.3.0
+      '@wordpress/components': 40.1.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/date': 5.57.0
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 15.5.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/kebab-case': 1.4.0
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/primitives': 4.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/ui': 0.21.0(@date-fns/tz@1.5.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))
+      '@wordpress/warning': 3.57.0
+      clsx: 2.1.1
+      colord: 2.14.1
+      date-fns: 4.4.0
+      deepmerge: 4.3.1
+      fast-deep-equal: 3.1.3
+      remove-accents: 0.5.0
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@emotion/is-prop-valid'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - stylelint
+      - supports-color
+      - vite
+
+  '@wordpress/dataviews@19.1.0(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@ariakit/react': 0.4.44
+      '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@18.3.33)(date-fns@4.4.0)
+      '@date-fns/tz': 1.5.0
+      '@daypicker/react': 10.0.3(@types/react@18.3.33)
+      '@emotion/cache': 11.14.0
+      '@emotion/css': 11.13.5(supports-color@8.1.1)
+      '@emotion/react': 11.14.0(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1)
+      '@emotion/styled': 11.14.1(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1))(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1)
+      '@emotion/utils': 1.4.2
+      '@floating-ui/react-dom': 2.1.9(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@use-gesture/react': 10.3.1(react@18.3.1)
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/base-styles': 13.3.0
+      '@wordpress/components': 41.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/date': 5.57.0
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/hooks': 4.57.0
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 17.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/kebab-case': 1.4.0
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/ui': 0.23.0(@date-fns/tz@1.5.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))
+      '@wordpress/warning': 3.57.0
+      change-case: 4.1.2
+      clsx: 2.1.1
+      colord: 2.14.1
+      colorjs.io: 0.7.1
+      date-fns: 4.4.0
+      deepmerge: 4.3.1
+      fast-deep-equal: 3.1.3
+      framer-motion: 11.18.2(@emotion/is-prop-valid@1.4.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      highlight-words-core: 1.2.3
+      is-plain-object: 5.1.0
+      memize: 2.1.1
+      react-colorful: 5.9.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      remove-accents: 0.5.0
+      use-memo-one: 1.1.3(react@18.3.1)
+      uuid: 14.0.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@emotion/is-prop-valid'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - stylelint
+      - supports-color
+      - vite
+
+  '@wordpress/dataviews@20.0.0(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@ariakit/react': 0.4.44
+      '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@18.3.33)(date-fns@4.4.0)
+      '@date-fns/tz': 1.5.0
+      '@daypicker/react': 10.0.3(@types/react@18.3.33)
+      '@emotion/cache': 11.14.0
+      '@emotion/css': 11.13.5(supports-color@8.1.1)
+      '@emotion/react': 11.14.0(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1)
+      '@emotion/styled': 11.14.1(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1))(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1)
+      '@emotion/utils': 1.4.2
+      '@floating-ui/react-dom': 2.1.9(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@use-gesture/react': 10.3.1(react@18.3.1)
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/base-styles': 13.3.0
+      '@wordpress/components': 42.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/date': 5.57.0
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/hooks': 4.57.0
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 18.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/kebab-case': 1.4.0
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/react-inert-value': 1.0.0(@types/react@18.3.33)
+      '@wordpress/ui': 0.24.0(@date-fns/tz@1.5.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))
+      '@wordpress/warning': 3.57.0
+      change-case: 4.1.2
+      clsx: 2.1.1
+      colord: 2.14.1
+      colorjs.io: 0.7.1
+      date-fns: 4.4.0
+      deepmerge: 4.3.1
+      fast-deep-equal: 3.1.3
+      framer-motion: 11.18.2(@emotion/is-prop-valid@1.4.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      highlight-words-core: 1.2.3
+      is-plain-object: 5.1.0
+      memize: 2.1.1
+      react-colorful: 5.9.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      remove-accents: 0.5.0
+      uuid: 14.0.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@emotion/is-prop-valid'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - stylelint
+      - supports-color
+      - vite
+
   '@wordpress/date@4.58.0':
     dependencies:
       '@babel/runtime': 7.29.19
       '@wordpress/deprecated': 3.58.0
+      moment: 2.31.0
+      moment-timezone: 0.5.48
+
+  '@wordpress/date@5.57.0':
+    dependencies:
+      '@wordpress/deprecated': 4.57.0
       moment: 2.31.0
       moment-timezone: 0.5.48
 
@@ -10856,14 +13333,24 @@ snapshots:
       '@babel/runtime': 7.29.19
       '@wordpress/hooks': 3.58.0
 
+  '@wordpress/deprecated@4.57.0':
+    dependencies:
+      '@wordpress/hooks': 4.57.0
+
   '@wordpress/dom-ready@3.58.0':
     dependencies:
       '@babel/runtime': 7.29.19
+
+  '@wordpress/dom-ready@4.57.0': {}
 
   '@wordpress/dom@3.58.0':
     dependencies:
       '@babel/runtime': 7.29.19
       '@wordpress/deprecated': 3.58.0
+
+  '@wordpress/dom@4.57.0':
+    dependencies:
+      '@wordpress/deprecated': 4.57.0
 
   '@wordpress/element@5.35.0':
     dependencies:
@@ -10875,6 +13362,24 @@ snapshots:
       is-plain-object: 5.1.0
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
+
+  '@wordpress/element@8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@wordpress/escape-html': 3.57.0
+      change-case: 4.1.2
+      is-plain-object: 5.1.0
+    optionalDependencies:
+      '@types/react': 18.3.33
+      '@types/react-dom': 18.3.7(@types/react@18.3.33)
+
+  '@wordpress/element@9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@wordpress/escape-html': 3.57.0
+      change-case: 4.1.2
+      is-plain-object: 5.1.0
+    optionalDependencies:
+      '@types/react': 18.3.33
+      '@types/react-dom': 18.3.7(@types/react@18.3.33)
 
   '@wordpress/env@10.39.0(@types/node@20.19.43)(supports-color@8.1.1)':
     dependencies:
@@ -10902,13 +13407,35 @@ snapshots:
     dependencies:
       '@babel/runtime': 7.29.19
 
+  '@wordpress/escape-html@3.57.0': {}
+
+  '@wordpress/global-styles-engine@1.24.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@wordpress/blocks': 16.2.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/private-apis': 2.0.0
+      '@wordpress/style-engine': 2.57.0(@types/react@18.3.33)
+      colord: 2.14.1
+      deepmerge: 4.3.1
+      fast-deep-equal: 3.1.3
+      is-plain-object: 5.1.0
+      memize: 2.1.1
+    optionalDependencies:
+      '@types/react': 18.3.33
+      '@types/react-dom': 18.3.7(@types/react@18.3.33)
+
   '@wordpress/hooks@3.58.0':
     dependencies:
       '@babel/runtime': 7.29.19
 
+  '@wordpress/hooks@4.57.0': {}
+
   '@wordpress/html-entities@3.58.0':
     dependencies:
       '@babel/runtime': 7.29.19
+
+  '@wordpress/html-entities@4.57.0': {}
 
   '@wordpress/i18n@4.58.0':
     dependencies:
@@ -10919,15 +13446,110 @@ snapshots:
       sprintf-js: 1.1.3
       tannin: 1.2.0
 
+  '@wordpress/i18n@6.30.0':
+    dependencies:
+      '@tannin/sprintf': 1.3.4
+      '@wordpress/hooks': 4.57.0
+      gettext-parser: 1.4.0
+      tannin: 1.2.0
+
+  '@wordpress/icons@15.5.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/primitives': 4.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      change-case: 4.1.2
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@types/react-dom'
+      - react-dom
+
+  '@wordpress/icons@16.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/primitives': 4.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      change-case: 4.1.2
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@types/react-dom'
+      - react-dom
+
+  '@wordpress/icons@17.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/primitives': 4.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      change-case: 4.1.2
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@types/react-dom'
+      - react-dom
+
+  '@wordpress/icons@18.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/primitives': 4.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      change-case: 4.1.2
+    optionalDependencies:
+      '@types/react': 18.3.33
+      '@types/react-dom': 18.3.7(@types/react@18.3.33)
+
   '@wordpress/icons@9.49.0':
     dependencies:
       '@babel/runtime': 7.29.19
       '@wordpress/element': 5.35.0
       '@wordpress/primitives': 3.56.0
 
+  '@wordpress/image-cropper@1.21.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@wordpress/components': 42.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/i18n': 6.30.0
+      dequal: 2.0.3
+      react-easy-crop: 5.5.7(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - stylelint
+      - supports-color
+      - vite
+
+  '@wordpress/interactivity-router@2.57.0':
+    dependencies:
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/interactivity': 7.0.0
+      es-module-lexer: 1.7.0
+    transitivePeerDependencies:
+      - preact-render-to-string
+
+  '@wordpress/interactivity@6.56.0':
+    dependencies:
+      '@preact/signals': 1.3.4(preact@10.29.8)
+      '@preact/signals-core': 1.15.0
+      preact: 10.29.8
+    transitivePeerDependencies:
+      - preact-render-to-string
+
+  '@wordpress/interactivity@7.0.0':
+    dependencies:
+      '@preact/signals': 1.3.4(preact@10.29.8)
+      '@preact/signals-core': 1.15.0
+      preact: 10.29.8
+    transitivePeerDependencies:
+      - preact-render-to-string
+
   '@wordpress/is-shallow-equal@4.58.0':
     dependencies:
       '@babel/runtime': 7.29.19
+
+  '@wordpress/is-shallow-equal@5.57.0': {}
 
   '@wordpress/jest-console@7.29.0(jest@30.5.2(@types/node@20.19.43)(babel-plugin-macros@3.1.0)(supports-color@8.1.1))':
     dependencies:
@@ -10944,6 +13566,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@wordpress/kebab-case@1.4.0':
+    dependencies:
+      change-case: 4.1.2
+
   '@wordpress/keyboard-shortcuts@4.35.0(react@18.3.1)':
     dependencies:
       '@babel/runtime': 7.29.19
@@ -10952,10 +13578,29 @@ snapshots:
       '@wordpress/keycodes': 3.58.0
       react: 18.3.1
 
+  '@wordpress/keyboard-shortcuts@5.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+    optionalDependencies:
+      '@types/react': 18.3.33
+      '@types/react-dom': 18.3.7(@types/react@18.3.33)
+
   '@wordpress/keycodes@3.58.0':
     dependencies:
       '@babel/runtime': 7.29.19
       '@wordpress/i18n': 4.58.0
+
+  '@wordpress/keycodes@4.57.0(@types/react@18.3.33)':
+    dependencies:
+      '@wordpress/i18n': 6.30.0
+    optionalDependencies:
+      '@types/react': 18.3.33
+
+  '@wordpress/latex-to-mathml@1.25.0':
+    dependencies:
+      temml: 0.10.34
 
   '@wordpress/notices@4.26.0(react@18.3.1)':
     dependencies:
@@ -10963,6 +13608,56 @@ snapshots:
       '@wordpress/a11y': 3.58.0
       '@wordpress/data': 9.28.0(react@18.3.1)
       react: 18.3.1
+
+  '@wordpress/notices@5.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/components': 42.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      clsx: 2.1.1
+    optionalDependencies:
+      '@types/react': 18.3.33
+      '@types/react-dom': 18.3.7(@types/react@18.3.33)
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - esbuild
+      - lightningcss
+      - postcss
+      - stylelint
+      - supports-color
+      - vite
+
+  '@wordpress/patterns@2.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/base-styles': 13.3.0
+      '@wordpress/block-editor': 18.1.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/blocks': 16.2.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/components': 42.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/core-data': 8.2.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/html-entities': 4.57.0
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 18.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/notices': 5.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/private-apis': 2.0.0
+      '@wordpress/ui': 0.24.0(@date-fns/tz@1.5.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))
+      '@wordpress/url': 4.57.0
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - '@types/react'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - preact-render-to-string
+      - stylelint
+      - supports-color
+      - vite
 
   '@wordpress/preferences@3.35.0(@emotion/is-prop-valid@1.4.0)(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@8.1.1)':
     dependencies:
@@ -10984,20 +13679,65 @@ snapshots:
       - '@types/react'
       - supports-color
 
+  '@wordpress/preferences@4.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/base-styles': 13.3.0
+      '@wordpress/components': 42.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 18.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/private-apis': 2.0.0
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - stylelint
+      - supports-color
+      - vite
+
   '@wordpress/primitives@3.56.0':
     dependencies:
       '@babel/runtime': 7.29.19
       '@wordpress/element': 5.35.0
       clsx: 2.1.1
 
+  '@wordpress/primitives@4.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      clsx: 2.1.1
+    optionalDependencies:
+      '@types/react': 18.3.33
+      '@types/react-dom': 18.3.7(@types/react@18.3.33)
+
   '@wordpress/priority-queue@2.58.0':
     dependencies:
       '@babel/runtime': 7.29.19
       requestidlecallback: 0.3.0
 
+  '@wordpress/priority-queue@3.57.0':
+    dependencies:
+      requestidlecallback: 0.3.0
+
   '@wordpress/private-apis@0.40.0':
     dependencies:
       '@babel/runtime': 7.29.19
+
+  '@wordpress/private-apis@1.56.0': {}
+
+  '@wordpress/private-apis@2.0.0': {}
+
+  '@wordpress/react-inert-value@1.0.0(@types/react@18.3.33)':
+    optionalDependencies:
+      '@types/react': 18.3.33
 
   '@wordpress/redux-routine@4.58.0(redux@4.2.1)':
     dependencies:
@@ -11006,6 +13746,41 @@ snapshots:
       is-promise: 4.0.0
       redux: 4.2.1
       rungen: 0.3.2
+
+  '@wordpress/redux-routine@5.57.0(redux@5.0.1)':
+    dependencies:
+      is-plain-object: 5.1.0
+      is-promise: 4.0.0
+      redux: 5.0.1
+      rungen: 0.3.2
+
+  '@wordpress/reusable-blocks@5.54.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@wordpress/base-styles': 13.3.0
+      '@wordpress/block-editor': 17.1.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/blocks': 15.27.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/components': 40.1.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/core-data': 7.54.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 15.5.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/notices': 5.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/url': 4.57.0
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - '@types/react'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - preact-render-to-string
+      - stylelint
+      - supports-color
+      - vite
 
   '@wordpress/rich-text@6.35.0(react@18.3.1)':
     dependencies:
@@ -11020,6 +13795,23 @@ snapshots:
       '@wordpress/keycodes': 3.58.0
       memize: 2.1.1
       react: 18.3.1
+
+  '@wordpress/rich-text@7.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/dom': 4.57.0
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/escape-html': 3.57.0
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/private-apis': 2.0.0
+      colord: 2.14.1
+    optionalDependencies:
+      '@types/react': 18.3.33
+      '@types/react-dom': 18.3.7(@types/react@18.3.33)
 
   '@wordpress/server-side-render@4.35.0(@emotion/is-prop-valid@1.4.0)(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@8.1.1)':
     dependencies:
@@ -11041,9 +13833,36 @@ snapshots:
       - '@types/react'
       - supports-color
 
+  '@wordpress/server-side-render@6.33.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@wordpress/api-fetch': 7.57.0
+      '@wordpress/blocks': 16.2.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/components': 42.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/url': 4.57.0
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - stylelint
+      - supports-color
+      - vite
+
   '@wordpress/shortcode@3.58.0':
     dependencies:
       '@babel/runtime': 7.29.19
+      memize: 2.1.1
+
+  '@wordpress/shortcode@4.57.0':
+    dependencies:
       memize: 2.1.1
 
   '@wordpress/style-engine@1.41.0':
@@ -11051,25 +13870,422 @@ snapshots:
       '@babel/runtime': 7.29.19
       change-case: 4.1.2
 
+  '@wordpress/style-engine@2.57.0(@types/react@18.3.33)':
+    dependencies:
+      change-case: 4.1.2
+    optionalDependencies:
+      '@types/react': 18.3.33
+
+  '@wordpress/style-runtime@0.10.0': {}
+
+  '@wordpress/style-runtime@0.11.0': {}
+
+  '@wordpress/style-runtime@0.12.0': {}
+
+  '@wordpress/style-runtime@0.13.0': {}
+
+  '@wordpress/style-runtime@0.7.1': {}
+
+  '@wordpress/style-runtime@0.9.0': {}
+
+  '@wordpress/sync@1.56.0':
+    dependencies:
+      '@wordpress/api-fetch': 7.57.0
+      '@wordpress/hooks': 4.57.0
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/undo-manager': 1.57.0
+      diff: 8.0.4
+      fast-deep-equal: 3.1.3
+      lib0: 0.2.121
+      y-protocols: 1.0.7(yjs@13.6.33)
+      yjs: 13.6.33
+
+  '@wordpress/sync@2.0.0':
+    dependencies:
+      '@wordpress/api-fetch': 7.57.0
+      '@wordpress/hooks': 4.57.0
+      diff: 8.0.4
+      fast-deep-equal: 3.1.3
+      lib0: 0.2.121
+      y-protocols: 1.0.7(yjs@13.6.33)
+      yjs: 13.6.33
+
+  '@wordpress/theme@1.2.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))':
+    dependencies:
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/style-runtime': 0.9.0
+      colorjs.io: 0.7.1
+      memize: 2.1.1
+    optionalDependencies:
+      '@types/react': 18.3.33
+      esbuild: 0.27.7
+      postcss: 8.5.35
+      stylelint: 16.26.1(supports-color@8.1.1)(typescript@5.9.3)
+    transitivePeerDependencies:
+      - '@types/react-dom'
+
+  '@wordpress/theme@2.3.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))':
+    dependencies:
+      '@babel/parser': 7.29.19
+      '@babel/types': 7.29.18
+      '@jridgewell/remapping': 2.3.5
+      '@jridgewell/trace-mapping': 0.3.31
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/deprecated': 4.57.0
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/private-apis': 2.0.0
+      '@wordpress/style-runtime': 0.13.0
+      colorjs.io: 0.7.1
+      magic-string: 0.30.21
+      memize: 2.1.1
+    optionalDependencies:
+      '@types/react': 18.3.33
+      esbuild: 0.27.7
+      postcss: 8.5.35
+      stylelint: 16.26.1(supports-color@8.1.1)(typescript@5.9.3)
+    transitivePeerDependencies:
+      - '@types/react-dom'
+
   '@wordpress/token-list@2.58.0':
     dependencies:
       '@babel/runtime': 7.29.19
+
+  '@wordpress/token-list@3.57.0': {}
+
+  '@wordpress/ui@0.18.1(@date-fns/tz@1.5.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(date-fns@4.4.0)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))':
+    dependencies:
+      '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@18.3.33)(date-fns@4.4.0)
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 15.5.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/primitives': 4.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/style-runtime': 0.7.1
+      '@wordpress/theme': 1.2.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))
+      clsx: 2.1.1
+      tabbable: 6.5.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@types/react-dom'
+      - date-fns
+      - esbuild
+      - postcss
+      - stylelint
+      - vite
+
+  '@wordpress/ui@0.20.0(@date-fns/tz@1.5.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))':
+    dependencies:
+      '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@18.3.33)(date-fns@4.4.0)
+      '@daypicker/react': 10.0.3(@types/react@18.3.33)
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 15.5.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/primitives': 4.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/style-runtime': 0.9.0
+      '@wordpress/theme': 1.2.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))
+      clsx: 2.1.1
+      date-fns: 4.4.0
+      tabbable: 6.5.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@types/react-dom'
+      - esbuild
+      - postcss
+      - stylelint
+      - vite
+
+  '@wordpress/ui@0.21.0(@date-fns/tz@1.5.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))':
+    dependencies:
+      '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@18.3.33)(date-fns@4.4.0)
+      '@daypicker/react': 10.0.3(@types/react@18.3.33)
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 15.5.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/primitives': 4.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/style-runtime': 0.10.0
+      '@wordpress/theme': 2.3.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))
+      '@wordpress/warning': 3.57.0
+      clsx: 2.1.1
+      date-fns: 4.4.0
+      tabbable: 6.5.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - stylelint
+      - vite
+
+  '@wordpress/ui@0.22.0(@date-fns/tz@1.5.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))':
+    dependencies:
+      '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@18.3.33)(date-fns@4.4.0)
+      '@daypicker/react': 10.0.3(@types/react@18.3.33)
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 16.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/primitives': 4.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/style-runtime': 0.11.0
+      '@wordpress/theme': 2.3.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))
+      '@wordpress/warning': 3.57.0
+      clsx: 2.1.1
+      date-fns: 4.4.0
+      tabbable: 6.5.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - stylelint
+      - vite
+
+  '@wordpress/ui@0.23.0(@date-fns/tz@1.5.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))':
+    dependencies:
+      '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@18.3.33)(date-fns@4.4.0)
+      '@daypicker/react': 10.0.3(@types/react@18.3.33)
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 17.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/primitives': 4.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/style-runtime': 0.12.0
+      '@wordpress/theme': 2.3.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))
+      '@wordpress/warning': 3.57.0
+      clsx: 2.1.1
+      date-fns: 4.4.0
+      tabbable: 6.5.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - stylelint
+      - vite
+
+  '@wordpress/ui@0.24.0(@date-fns/tz@1.5.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))':
+    dependencies:
+      '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@18.3.33)(date-fns@4.4.0)
+      '@daypicker/react': 10.0.3(@types/react@18.3.33)
+      '@wordpress/a11y': 4.57.0
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/icons': 18.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/keycodes': 4.57.0(@types/react@18.3.33)
+      '@wordpress/primitives': 4.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/private-apis': 2.0.0
+      '@wordpress/react-inert-value': 1.0.0(@types/react@18.3.33)
+      '@wordpress/style-runtime': 0.13.0
+      '@wordpress/theme': 2.3.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))
+      '@wordpress/warning': 3.57.0
+      clsx: 2.1.1
+      date-fns: 4.4.0
+      tabbable: 6.5.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - stylelint
+      - vite
 
   '@wordpress/undo-manager@0.18.0':
     dependencies:
       '@babel/runtime': 7.29.19
       '@wordpress/is-shallow-equal': 4.58.0
 
+  '@wordpress/undo-manager@1.57.0':
+    dependencies:
+      '@wordpress/is-shallow-equal': 5.57.0
+
+  '@wordpress/upload-media@0.36.1(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@wordpress/blob': 4.57.0
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/preferences': 4.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/url': 4.57.0
+      '@wordpress/video-conversion': 0.2.1
+      '@wordpress/vips': 2.4.1
+      uuid: 14.0.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - stylelint
+      - supports-color
+      - vite
+
+  '@wordpress/upload-media@0.38.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)':
+    dependencies:
+      '@wordpress/blob': 4.57.0
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/preferences': 4.57.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(esbuild@0.27.7)(postcss@8.5.35)(stylelint@16.26.1(supports-color@8.1.1)(typescript@5.9.3))(supports-color@8.1.1)
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/url': 4.57.0
+      '@wordpress/video-conversion': 0.4.0
+      '@wordpress/vips': 3.1.0
+      uuid: 14.0.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@emotion/is-prop-valid'
+      - '@types/react-dom'
+      - esbuild
+      - lightningcss
+      - postcss
+      - stylelint
+      - supports-color
+      - vite
+
+  '@wordpress/upload-media@0.40.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@wordpress/blob': 4.57.0
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/element': 8.8.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/private-apis': 1.56.0
+      '@wordpress/url': 4.57.0
+      '@wordpress/video-conversion': 0.6.0
+      '@wordpress/vips': 4.3.0
+      uuid: 14.0.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@types/react-dom'
+
+  '@wordpress/upload-media@0.42.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@wordpress/blob': 4.57.0
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/i18n': 6.30.0
+      '@wordpress/private-apis': 2.0.0
+      '@wordpress/url': 4.57.0
+      '@wordpress/video-conversion': 0.8.0
+      '@wordpress/vips': 4.3.0
+      uuid: 14.0.3
+    optionalDependencies:
+      '@types/react': 18.3.33
+    transitivePeerDependencies:
+      - '@types/react-dom'
+
   '@wordpress/url@3.59.0':
     dependencies:
       '@babel/runtime': 7.29.19
       remove-accents: 0.5.0
 
+  '@wordpress/url@4.57.0':
+    dependencies:
+      remove-accents: 0.5.0
+
+  '@wordpress/video-conversion@0.2.1':
+    dependencies:
+      '@wordpress/worker-threads': 1.17.0
+      mediabunny: 1.66.7
+
+  '@wordpress/video-conversion@0.4.0':
+    dependencies:
+      '@wordpress/worker-threads': 1.17.0
+      mediabunny: 1.66.7
+
+  '@wordpress/video-conversion@0.6.0':
+    dependencies:
+      '@wordpress/worker-threads': 1.17.0
+      mediabunny: 1.66.7
+
+  '@wordpress/video-conversion@0.8.0':
+    dependencies:
+      '@wordpress/worker-threads': 1.17.0
+      mediabunny: 1.66.7
+
+  '@wordpress/viewport@6.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)':
+    dependencies:
+      '@wordpress/compose': 8.10.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/data': 10.57.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@wordpress/element': 9.0.0(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+    optionalDependencies:
+      '@types/react': 18.3.33
+      '@types/react-dom': 18.3.7(@types/react@18.3.33)
+
+  '@wordpress/vips@2.4.1':
+    dependencies:
+      '@wordpress/worker-threads': 1.17.0
+      wasm-vips: 0.0.18
+
+  '@wordpress/vips@3.1.0':
+    dependencies:
+      '@wordpress/worker-threads': 1.17.0
+      wasm-vips: 0.0.18
+
+  '@wordpress/vips@4.3.0':
+    dependencies:
+      '@wordpress/worker-threads': 1.17.0
+      wasm-vips: 0.0.18
+
   '@wordpress/warning@2.58.0': {}
+
+  '@wordpress/warning@3.57.0': {}
 
   '@wordpress/wordcount@3.58.0':
     dependencies:
       '@babel/runtime': 7.29.19
+
+  '@wordpress/wordcount@4.57.0': {}
+
+  '@wordpress/worker-threads@1.17.0':
+    dependencies:
+      comctx: 1.7.7
 
   '@wp-playground/blueprints@3.1.68':
     dependencies:
@@ -11801,6 +15017,16 @@ snapshots:
     transitivePeerDependencies:
       - '@types/react'
 
+  cmdk@1.1.1(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33):
+    dependencies:
+      '@radix-ui/react-compose-refs': 1.1.7(@types/react@18.3.33)
+      '@radix-ui/react-dialog': 1.3.4(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+      '@radix-ui/react-id': 1.1.6(@types/react@18.3.33)
+      '@radix-ui/react-primitive': 2.2.3(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)
+    transitivePeerDependencies:
+      - '@types/react'
+      - '@types/react-dom'
+
   co@4.6.0: {}
 
   collect-v8-coverage@1.0.3: {}
@@ -11829,9 +15055,13 @@ snapshots:
 
   colord@2.14.1: {}
 
+  colorjs.io@0.7.1: {}
+
   combined-stream@1.0.8:
     dependencies:
       delayed-stream: 1.0.0
+
+  comctx@1.7.7: {}
 
   commander@11.1.0: {}
 
@@ -12008,7 +15238,11 @@ snapshots:
       whatwg-mimetype: 4.0.0
       whatwg-url: 14.2.0
 
+  date-fns-jalali@4.1.0-0: {}
+
   date-fns@3.6.0: {}
+
+  date-fns@4.4.0: {}
 
   debug@2.6.9(supports-color@8.1.1):
     dependencies:
@@ -12128,6 +15362,8 @@ snapshots:
 
   diff@4.0.4: {}
 
+  diff@8.0.4: {}
+
   dir-glob@3.0.1:
     dependencies:
       path-type: 4.0.0
@@ -12223,6 +15459,8 @@ snapshots:
 
   entities@6.0.1: {}
 
+  entities@7.0.1: {}
+
   env-paths@2.2.1: {}
 
   equivalent-key-map@0.2.2: {}
@@ -12248,6 +15486,8 @@ snapshots:
       is-string: 1.1.1
       isarray: 2.0.5
       stop-iteration-iterator: 1.1.0
+
+  es-module-lexer@1.7.0: {}
 
   es-module-lexer@2.3.2: {}
 
@@ -12600,6 +15840,8 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  fast-average-color@9.6.0: {}
+
   fast-deep-equal@3.1.3: {}
 
   fast-fifo@1.3.2: {}
@@ -12939,6 +16181,8 @@ snapshots:
 
   gradient-parser@0.1.5: {}
 
+  gradient-parser@1.2.0: {}
+
   happy-dom@12.10.3:
     dependencies:
       css.escape: 1.5.1
@@ -12991,13 +16235,34 @@ snapshots:
 
   hpq@1.4.0: {}
 
+  html-dom-parser@5.1.8:
+    dependencies:
+      domhandler: 5.0.3
+      htmlparser2: 10.1.0
+
   html-encoding-sniffer@4.0.0:
     dependencies:
       whatwg-encoding: 3.1.1
 
   html-escaper@2.0.2: {}
 
+  html-react-parser@5.2.17(@types/react@18.3.33):
+    dependencies:
+      domhandler: 5.0.3
+      html-dom-parser: 5.1.8
+      react-property: 2.0.2
+      style-to-js: 1.1.21
+    optionalDependencies:
+      '@types/react': 18.3.33
+
   html-tags@3.3.1: {}
+
+  htmlparser2@10.1.0:
+    dependencies:
+      domelementtype: 2.3.0
+      domhandler: 5.0.3
+      domutils: 3.2.2
+      entities: 7.0.1
 
   htmlparser2@9.1.0:
     dependencies:
@@ -13096,6 +16361,8 @@ snapshots:
   ini@1.3.8: {}
 
   ini@4.1.2: {}
+
+  inline-style-parser@0.2.7: {}
 
   inquirer@6.5.2:
     dependencies:
@@ -13298,6 +16565,8 @@ snapshots:
       pify: 4.0.1
       sha.js: 2.4.12
       simple-get: 4.0.1
+
+  isomorphic.js@0.2.5: {}
 
   istanbul-lib-coverage@3.2.2: {}
 
@@ -13828,6 +17097,10 @@ snapshots:
       prelude-ls: 1.2.1
       type-check: 0.4.0
 
+  lib0@0.2.121:
+    dependencies:
+      isomorphic.js: 0.2.5
+
   lighthouse-logger@1.2.0(supports-color@8.1.1):
     dependencies:
       debug: 2.6.9(supports-color@8.1.1)
@@ -13995,6 +17268,8 @@ snapshots:
     dependencies:
       tmpl: 1.0.5
 
+  marked@18.4.1: {}
+
   marky@1.3.0: {}
 
   math-intrinsics@1.1.0: {}
@@ -14010,6 +17285,11 @@ snapshots:
   media-typer@0.3.0: {}
 
   media-typer@1.1.1: {}
+
+  mediabunny@1.66.7:
+    dependencies:
+      '@types/dom-mediacapture-transform': 0.1.12
+      '@types/dom-webcodecs': 0.1.13
 
   memize@2.1.1: {}
 
@@ -14435,6 +17715,8 @@ snapshots:
     dependencies:
       entities: 6.0.1
 
+  parsel-js@1.2.3: {}
+
   parseurl@1.3.3: {}
 
   pascal-case@3.1.2:
@@ -14528,6 +17810,10 @@ snapshots:
 
   postcss-media-query-parser@0.2.3: {}
 
+  postcss-prefix-selector@1.16.1(postcss@8.5.35):
+    dependencies:
+      postcss: 8.5.35
+
   postcss-prefixwrap@1.60.0(postcss@8.5.35):
     dependencies:
       postcss: 8.5.35
@@ -14564,6 +17850,8 @@ snapshots:
       nanoid: 3.3.20
       picocolors: 1.1.1
       source-map-js: 1.3.0
+
+  preact@10.29.8: {}
 
   prebuild-install@7.1.3:
     dependencies:
@@ -14743,6 +18031,20 @@ snapshots:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
 
+  react-day-picker@10.0.3(@types/react@18.3.33):
+    dependencies:
+      '@date-fns/tz': 1.5.0
+      date-fns: 4.4.0
+    optionalDependencies:
+      '@types/react': 18.3.33
+
+  react-day-picker@9.14.0:
+    dependencies:
+      '@date-fns/tz': 1.5.0
+      '@tabby_ai/hijri-converter': 1.0.5
+      date-fns: 4.4.0
+      date-fns-jalali: 4.1.0-0
+
   react-dom@18.3.1(react@18.3.1):
     dependencies:
       loose-envify: 1.4.0
@@ -14764,6 +18066,8 @@ snapshots:
 
   react-is@19.3.1: {}
 
+  react-property@2.0.2: {}
+
   react-refresh@0.17.0: {}
 
   react-remove-scroll-bar@2.3.9(@types/react@18.3.33)(react@18.3.1):
@@ -14777,6 +18081,16 @@ snapshots:
   react-remove-scroll@2.5.4(@types/react@18.3.33)(react@18.3.1):
     dependencies:
       react: 18.3.1
+      react-remove-scroll-bar: 2.3.9(@types/react@18.3.33)(react@18.3.1)
+      react-style-singleton: 2.2.3(@types/react@18.3.33)(react@18.3.1)
+      tslib: 2.9.1
+      use-callback-ref: 1.3.3(@types/react@18.3.33)(react@18.3.1)
+      use-sidecar: 1.1.3(@types/react@18.3.33)(react@18.3.1)
+    optionalDependencies:
+      '@types/react': 18.3.33
+
+  react-remove-scroll@2.7.2(@types/react@18.3.33):
+    dependencies:
       react-remove-scroll-bar: 2.3.9(@types/react@18.3.33)(react@18.3.1)
       react-style-singleton: 2.2.3(@types/react@18.3.33)(react@18.3.1)
       tslib: 2.9.1
@@ -14837,6 +18151,8 @@ snapshots:
     dependencies:
       '@babel/runtime': 7.29.19
 
+  redux@5.0.1: {}
+
   regexp.prototype.flags@1.5.4:
     dependencies:
       call-bind: 1.0.9
@@ -14859,6 +18175,8 @@ snapshots:
   require-main-filename@2.0.0: {}
 
   requires-port@1.0.0: {}
+
+  reselect@5.3.0: {}
 
   resolve-alpn@1.2.1: {}
 
@@ -15415,6 +18733,14 @@ snapshots:
     dependencies:
       anynum: 1.0.1
 
+  style-to-js@1.1.21:
+    dependencies:
+      style-to-object: 1.0.14
+
+  style-to-object@1.0.14:
+    dependencies:
+      inline-style-parser: 0.2.7
+
   styled-jsx@5.1.6(@babel/core@7.29.19(supports-color@8.1.1))(babel-plugin-macros@3.1.0)(react@18.3.1):
     dependencies:
       client-only: 0.0.1
@@ -15528,6 +18854,8 @@ snapshots:
     dependencies:
       '@pkgr/core': 0.3.6
 
+  tabbable@6.5.3: {}
+
   table@6.10.2:
     dependencies:
       ajv: 8.20.0
@@ -15585,6 +18913,8 @@ snapshots:
     transitivePeerDependencies:
       - bare-abort-controller
       - react-native-b4a
+
+  temml@0.10.34: {}
 
   term-size@2.2.1: {}
 
@@ -15922,6 +19252,8 @@ snapshots:
 
   utils-merge@1.0.1: {}
 
+  uuid@14.0.3: {}
+
   uuid@8.3.2: {}
 
   uuid@9.0.1: {}
@@ -16010,6 +19342,8 @@ snapshots:
       makeerror: 1.0.12
 
   wasm-feature-detect@1.8.0: {}
+
+  wasm-vips@0.0.18: {}
 
   wcwidth@1.0.1:
     dependencies:
@@ -16153,6 +19487,11 @@ snapshots:
 
   xmlchars@2.2.0: {}
 
+  y-protocols@1.0.7(yjs@13.6.33):
+    dependencies:
+      lib0: 0.2.121
+      yjs: 13.6.33
+
   y18n@4.0.3: {}
 
   y18n@5.0.8: {}
@@ -16232,6 +19571,10 @@ snapshots:
     dependencies:
       buffer-crc32: 0.2.13
       fd-slicer: 1.1.0
+
+  yjs@13.6.33:
+    dependencies:
+      lib0: 0.2.121
 
   yocto-queue@0.1.0: {}
 

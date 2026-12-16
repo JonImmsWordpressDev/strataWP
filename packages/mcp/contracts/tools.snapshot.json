@@ -373,7 +373,7 @@
   },
   {
     "name": "review_theme",
-    "description": "Runs the StrataWP theme review (read-only) on a theme directory and returns structured findings. It approximates the WordPress.org theme guidelines with static checks and is not a certification. `passed` is false when there are errors, or warnings when `strict` is true.",
+    "description": "Runs the StrataWP theme review (read-only) on a theme directory and returns structured findings. It approximates the WordPress.org theme guidelines with static checks and is not a certification. `coreBlocks` names the @wordpress/block-library version whose block definitions the markup was checked against. `passed` is false when there are errors, or warnings when `strict` is true.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -450,11 +450,33 @@
             "additionalProperties": false
           }
         },
+        "coreBlocks": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": ["source", "version"],
+          "additionalProperties": false,
+          "description": "The core block snapshot THEME-015 checks markup against"
+        },
         "disclaimer": {
           "type": "string"
         }
       },
-      "required": ["themeType", "typeSource", "passed", "summary", "findings", "disclaimer"],
+      "required": [
+        "themeType",
+        "typeSource",
+        "passed",
+        "summary",
+        "findings",
+        "coreBlocks",
+        "disclaimer"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }

@@ -1,4 +1,5 @@
 import type { Rule } from '../types'
+import { THEME_015 } from './blocks'
 import { THEME_014 } from './presets'
 import { THEME_008, THEME_009, THEME_010, THEME_011, THEME_012 } from './php-scan'
 import {
@@ -28,4 +29,5 @@ export const RULES: Rule[] = [
   THEME_012,
   THEME_013,
   THEME_014,
+  THEME_015,
 ]

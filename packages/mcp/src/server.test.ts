@@ -506,9 +506,12 @@ describe('@stratawp/mcp theme review tools', () => {
       passed: boolean
       summary: { errors: number }
       findings: unknown[]
+      coreBlocks: { source: string; version: string }
       disclaimer: string
     }
     expect(report.summary.errors).toBe(0)
+    expect(report.coreBlocks.source).toBe('@wordpress/block-library')
+    expect(report.coreBlocks.version).toMatch(/^\d+\.\d+\.\d+$/)
     expect(report.passed).toBe(true)
     expect(report.themeType).toBe('block')
     expect(Array.isArray(report.findings)).toBe(true)

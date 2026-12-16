@@ -100,6 +100,7 @@ describe('THEME-014 undefined preset slugs', () => {
   })
 
   it('is registered after THEME-013', () => {
-    expect(RULES.map((r) => r.id).slice(-2)).toEqual(['THEME-013', 'THEME-014'])
+    const ids = RULES.map((r) => r.id)
+    expect(ids.indexOf('THEME-014')).toBe(ids.indexOf('THEME-013') + 1)
   })
 })

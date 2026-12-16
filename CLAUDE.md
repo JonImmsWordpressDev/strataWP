@@ -77,7 +77,7 @@ pnpm dev           # Start Vite dev server on port 3000
 - **packages/sync**: Environment sync, snapshots, and rollback
 - **packages/stylelint-config**: Shared Stylelint preset (nesting, specificity, custom-property rules)
 - **packages/testing**: Vitest and Playwright testing utilities, screenshots and visual compare
-- **packages/theme-review**: Theme review checks and theme-type detection (`pnpm review`)
+- **packages/theme-review**: Theme review checks and theme-type detection (`pnpm review`). THEME-015 checks block markup in templates, parts and patterns against `src/data/core-blocks.json`, a snapshot generated from the pinned `@wordpress/block-library` dev dependency (refresh with `pnpm --filter @stratawp/theme-review blocks:snapshot` after bumping it)
 - **packages/headless**: REST API client, React hooks, Next.js utilities
 - **packages/create-stratawp**: Theme creation CLI (bundled templates)
 - **packages/mcp**: MCP server exposing generators, the component catalog and read-only review, screenshot and `bake_plan` tools (`bake_plan` reads local sites only; it never opens an SSH session)

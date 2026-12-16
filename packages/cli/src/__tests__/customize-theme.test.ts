@@ -324,7 +324,13 @@ describe.each(['basic', 'advanced', 'store'] as const)(
         try {
           const { reviewTheme } = await import('@stratawp/theme-review')
           const report = reviewTheme(themePath)
-          expect(report.findings.map((f) => `${f.ruleId}: ${f.message}`)).toEqual([])
+          // Infos are not problems: the store theme's WooCommerce blocks are reported as
+          // third-party blocks THEME-015 does not check.
+          const problems = report.findings.filter((f) => f.severity !== 'info')
+          expect(problems.map((f) => `${f.ruleId}: ${f.message}`)).toEqual([])
+          for (const info of report.findings.filter((f) => f.severity === 'info')) {
+            expect(info.message).toMatch(/^woocommerce\/[a-z-]+ is not a core or theme block/)
+          }
           if (!author) {
             const style = await fs.readFile(path.join(themePath, 'style.css'), 'utf-8')
             expect(style).toMatch(/^Author: .+$/m)
