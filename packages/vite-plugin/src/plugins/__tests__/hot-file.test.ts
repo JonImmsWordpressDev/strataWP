@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer as createNetServer, type AddressInfo } from 'node:net'
 import { createServer } from 'vite'
-import { resolveDevServerUrl, strataWPHotFile } from '../hot-file'
+import { resolveDevServerUrl, staleOriginPort, strataWPHotFile } from '../hot-file'
 
 describe('resolveDevServerUrl', () => {
   it('prefers the url option, for Docker setups', () => {
@@ -24,6 +24,21 @@ describe('resolveDevServerUrl', () => {
 
   it('then to localhost and the configured port', () => {
     expect(resolveDevServerUrl({ https: true, port: 3000 })).toBe('https://localhost:3000')
+  })
+})
+
+describe('staleOriginPort', () => {
+  it('names the port a localhost origin points at when the server is elsewhere', () => {
+    expect(staleOriginPort('http://localhost:3000', 4000)).toBe(3000)
+    expect(staleOriginPort('http://127.0.0.1:3000', 4000)).toBe(3000)
+    expect(staleOriginPort('https://localhost', 4000)).toBe(443)
+  })
+
+  it('is null when the ports match, the port is unknown or the host is not local', () => {
+    expect(staleOriginPort('http://localhost:3000', 3000)).toBeNull()
+    expect(staleOriginPort('http://localhost:3000', undefined)).toBeNull()
+    expect(staleOriginPort('http://host.docker.internal:3000', 4000)).toBeNull()
+    expect(staleOriginPort('not a url', 4000)).toBeNull()
   })
 })
 
@@ -77,5 +92,56 @@ describe('strataWPHotFile', () => {
 
     await server.close()
     expect(existsSync(hotFile)).toBe(false)
+  })
+
+  it('points server.origin and CSS asset URLs at the port the server listens on', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'stratawp-hot-'))
+    mkdirSync(join(root, 'src'))
+    writeFileSync(join(root, 'src', 'main.css'), '.a{background:url(./img.png)}')
+    writeFileSync(join(root, 'src', 'img.png'), 'png')
+
+    // Port 0: the OS picks a free port, as `stratawp dev --port` or Vite's
+    // port fallback would pick one other than the config's.
+    const server = await createServer({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      server: { port: 0, host: 'localhost' },
+      plugins: [strataWPHotFile()],
+    })
+    await server.listen()
+    const port = (server.httpServer!.address() as AddressInfo).port
+    const url = `http://localhost:${port}`
+
+    expect(readFileSync(join(root, 'dist', 'hot'), 'utf8')).toBe(url)
+    expect(server.config.server.origin).toBe(url)
+    const css = await (await fetch(`${url}/src/main.css?direct`)).text()
+    expect(css).toContain(`url(${url}/src/img.png)`)
+
+    await server.close()
+  })
+
+  it('keeps an explicit server.origin and warns when it names another local port', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'stratawp-hot-'))
+    const warnings: string[] = []
+    const server = await createServer({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      server: { port: 0, host: 'localhost', origin: 'http://localhost:1' },
+      plugins: [strataWPHotFile()],
+    })
+    const warn = server.config.logger.warn
+    server.config.logger.warn = (msg, opts) => {
+      warnings.push(msg)
+      warn(msg, opts)
+    }
+    await server.listen()
+
+    expect(readFileSync(join(root, 'dist', 'hot'), 'utf8')).toBe('http://localhost:1')
+    expect(server.config.server.origin).toBe('http://localhost:1')
+    expect(warnings.join('\n')).toContain('Remove server.origin')
+
+    await server.close()
   })
 })
