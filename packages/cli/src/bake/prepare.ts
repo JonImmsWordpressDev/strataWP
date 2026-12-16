@@ -26,6 +26,7 @@ import {
 } from './registration'
 import type { SiteItem, SiteSnapshot } from './reader'
 import { makePortable } from './transforms'
+import { fileBody, patternFileText } from './patterns'
 import { themeFilePath } from './write'
 import type { FileWrite } from './write'
 import { parseThemeJson } from '../utils/theme-json-edit'
@@ -123,6 +124,16 @@ export function prepareBake(input: BakeInput): BakeOutput {
   const navigationContent = new Map(snapshot.navigation.map((n) => [n.id, { content: n.content }]))
   let handled = 0
 
+  // The synced patterns the theme holds after this bake: baked or kept now, or already in step.
+  // Baked `wp:block` refs to them become `wp:pattern` blocks.
+  const patterns = new Map<number, string>()
+  for (const p of plan.patterns) {
+    const decision = decisions.get(p.key)
+    if (decision === 'bake' || decision === 'clear' || p.status === 'in-step') {
+      patterns.set(p.id, p.slug)
+    }
+  }
+
   for (const item of plan.items as PlanItem[]) {
     const resolution = decisions.get(item.key)
     if (!resolution || item.kind === 'styles') continue
@@ -144,12 +155,18 @@ export function prepareBake(input: BakeInput): BakeOutput {
       })
       continue
     }
-    const site: SiteItem | undefined = snapshot.templates.find(
-      (t) =>
-        t.slug === slug &&
-        t.type === (item.kind === 'template' ? 'wp_template' : 'wp_template_part')
-    )
-    if (!site) {
+    const pattern =
+      item.kind === 'pattern' ? snapshot.syncedPatterns.find((p) => p.slug === slug) : undefined
+    const planned = plan.patterns.find((p) => p.key === item.key)
+    const site: Pick<SiteItem, 'content' | 'title' | 'area'> | undefined =
+      item.kind === 'pattern'
+        ? pattern && { content: pattern.content, title: pattern.title, area: null }
+        : snapshot.templates.find(
+            (t) =>
+              t.slug === slug &&
+              t.type === (item.kind === 'template' ? 'wp_template' : 'wp_template_part')
+          )
+    if (!site || (item.kind === 'pattern' && !planned)) {
       refused.push({ key: item.key, reason: `${item.key} is not in the site snapshot` })
       continue
     }
@@ -167,8 +184,20 @@ export function prepareBake(input: BakeInput): BakeOutput {
       const portable = makePortable(site.content, {
         homeUrl: snapshot.site.homeUrl,
         navigation: navigationContent,
+        patterns,
       })
-      writes.push({ relPath, content: portable.content })
+      writes.push({
+        relPath,
+        content:
+          pattern && planned
+            ? patternFileText({
+                id: pattern.id,
+                title: pattern.title,
+                slug: planned.slug,
+                body: portable.content,
+              })
+            : portable.content,
+      })
       manifest = recordItem(manifest, env, item.key, {
         dbHash,
         fileHash: sha256(normalise(portable.content)),
@@ -184,7 +213,7 @@ export function prepareBake(input: BakeInput): BakeOutput {
       entry.inlinedMenus = portable.inlinedMenus
       entry.flags = portable.flags
 
-      if (before === null) {
+      if (before === null && item.kind !== 'pattern') {
         try {
           const title = site.title || slug
           if (item.kind === 'part') {
@@ -222,7 +251,7 @@ export function prepareBake(input: BakeInput): BakeOutput {
     } else {
       manifest = recordItem(manifest, env, item.key, {
         dbHash,
-        fileHash: before === null ? null : sha256(normalise(before)),
+        fileHash: before === null ? null : sha256(normalise(fileBody(item, before))),
         bakedAt: now,
         resolution,
       })
