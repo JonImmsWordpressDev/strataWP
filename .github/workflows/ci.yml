@@ -46,9 +46,6 @@ jobs:
   audit:
     name: Audit (production dependencies)
     runs-on: ubuntu-latest
-    # Report-only until the remaining high and critical findings are fixed or
-    # accepted in audit-allowlist.json; then drop continue-on-error to block.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 
