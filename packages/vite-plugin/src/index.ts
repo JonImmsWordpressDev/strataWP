@@ -5,6 +5,7 @@ import { strataWPAssets } from './plugins/assets'
 import { strataWPDesignSystem } from './plugins/design-system'
 import { strataWPPerformance } from './plugins/performance'
 import { strataWPTokens } from './plugins/tokens'
+import { strataWPHotFile } from './plugins/hot-file'
 import { checkForUpdatesAsync } from './utils/update-checker'
 import type { StrataWPPluginOptions } from './types'
 
@@ -15,6 +16,7 @@ import type { StrataWPPluginOptions } from './types'
  * - Block auto-discovery and registration
  * - Vite's native manifest (dist/.vite/manifest.json), which core reads
  * - PHP file watching with HMR
+ * - dist/hot with the dev-server URL while `vite` serves, read by core
  * - WordPress-compatible asset URLs
  */
 export function strataWP(options: StrataWPPluginOptions = {}): Plugin[] {
@@ -38,6 +40,7 @@ export function strataWP(options: StrataWPPluginOptions = {}): Plugin[] {
       images: true,
     },
     tokens = false,
+    devServer = {},
   } = options
 
   const plugins: Plugin[] = [
@@ -45,6 +48,7 @@ export function strataWP(options: StrataWPPluginOptions = {}): Plugin[] {
     strataWPBlocks(blocks),
     strataWPPhpHmr(phpHmr),
     strataWPAssets(assets),
+    strataWPHotFile(devServer),
   ]
 
   // Add design system plugin if enabled
@@ -151,7 +155,9 @@ export {
   strataWPDesignSystem,
   strataWPPerformance,
   strataWPTokens,
+  strataWPHotFile,
 }
+export { resolveDevServerUrl } from './plugins/hot-file'
 export { themeJsonToTokens, tokensToCss } from './plugins/tokens'
 export type { DesignTokens } from './plugins/tokens'
 export { strataWPTailwindPreset } from './integrations/tailwind-preset'

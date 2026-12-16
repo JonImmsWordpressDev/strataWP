@@ -28,6 +28,13 @@ class Assets implements ComponentInterface {
 	protected array $google_fonts = array();
 
 	/**
+	 * Dev-server URL read from dist/hot, cached per request (false: not read yet)
+	 *
+	 * @var string|null|false
+	 */
+	protected $dev_server_url = false;
+
+	/**
 	 * {@inheritdoc}
 	 */
 	public function get_slug(): string {
@@ -78,8 +85,26 @@ class Assets implements ComponentInterface {
 
 	/**
 	 * Enqueue front-end assets
+	 *
+	 * While the Vite dev server runs (see dev_server_url()), the theme's
+	 * main entry and the Vite client load from the dev server instead, and
+	 * no built entry script or CSS is enqueued, so stale built CSS never
+	 * loads next to the CSS Vite serves.
 	 */
 	public function enqueue_assets(): void {
+		$dev_server = $this->dev_server_url();
+
+		if ( null !== $dev_server ) {
+			wp_enqueue_script_module( 'stratawp-vite-client', $dev_server . '/@vite/client', array(), null );
+			wp_enqueue_script_module(
+				'stratawp-main',
+				$dev_server . '/src/js/main.ts',
+				array( array( 'id' => 'stratawp-vite-client' ) ),
+				null
+			);
+			return;
+		}
+
 		$manifest = $this->get_manifest();
 
 		if ( ! $manifest ) {
@@ -95,6 +120,46 @@ class Assets implements ComponentInterface {
 		if ( isset( $manifest['src/css/main.css'] ) ) {
 			$this->enqueue_from_manifest( 'stratawp-styles', 'src/css/main.css', 'style' );
 		}
+	}
+
+	/**
+	 * URL of the running Vite dev server, or null when it is not running
+	 *
+	 * The StrataWP Vite plugin writes the URL the browser should use to
+	 * dist/hot while `vite` serves, and deletes the file when it stops. Only
+	 * a `local` environment (WP_ENVIRONMENT_TYPE) reads it, so a hot file
+	 * deployed by mistake is ignored. No HTTP request is made.
+	 *
+	 * @return string|null Dev-server URL without a trailing slash.
+	 */
+	public function dev_server_url(): ?string {
+		if ( false !== $this->dev_server_url ) {
+			return $this->dev_server_url;
+		}
+
+		$this->dev_server_url = null;
+
+		if ( 'local' !== wp_get_environment_type() ) {
+			return null;
+		}
+
+		$hot_file = get_template_directory() . '/dist/hot';
+
+		if ( ! is_file( $hot_file ) || ! is_readable( $hot_file ) ) {
+			return null;
+		}
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reads the theme's local hot file, not a URL.
+		$contents = file_get_contents( $hot_file );
+		$url      = rtrim( trim( (string) $contents ), '/' );
+
+		if ( ! preg_match( '#^https?://[^\s/]+#i', $url ) ) {
+			return null;
+		}
+
+		$this->dev_server_url = $url;
+
+		return $url;
 	}
 
 	/**
