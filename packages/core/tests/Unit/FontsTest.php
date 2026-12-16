@@ -11,6 +11,7 @@ use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
 use StrataWP\Components\Fonts;
+use StrataWP\Components\Fonts\GoogleFonts;
 
 final class FontsTest extends TestCase {
 
@@ -542,6 +543,98 @@ CSS;
         $this->mock_options(array());
 
         $this->assertSame(Fonts::MODE_DISABLED, (new Fonts())->sanitize_font_loading_mode('garbage'));
+    }
+
+    public function test_google_fonts_api_key_is_url_encoded(): void {
+        Filters\expectApplied('stratawp_google_fonts_api_key')->once()->andReturn('a&b c/d');
+        Functions\expect('wp_remote_get')
+            ->once()
+            ->with('https://www.googleapis.com/webfonts/v1/webfonts?key=a%26b%20c%2Fd&sort=popularity', Mockery::type('array'))
+            ->andReturn(new \WP_Error());
+        Functions\when('is_wp_error')->alias(static fn ($thing): bool => $thing instanceof \WP_Error);
+
+        $fonts = (new GoogleFonts())->fetch_google_fonts_from_api();
+
+        // The request failed, so the curated fallback list is used.
+        $this->assertArrayHasKey('Inter', $fonts);
+    }
+
+    public function test_admin_page_renders_the_settings_form_from_the_view(): void {
+        $this->mock_options(array('stratawp_font_loading_mode' => Fonts::MODE_GOOGLE_API));
+        Functions\stubEscapeFunctions();
+        Functions\stubTranslationFunctions();
+        // The cached Google font list, so the page makes no request.
+        Functions\when('get_transient')->justReturn(
+            array('Inter' => array('category' => 'sans-serif', 'variants' => array('regular'), 'subsets' => array('latin')))
+        );
+        Functions\when('current_user_can')->justReturn(true);
+        Functions\when('get_admin_page_title')->justReturn('StrataWP Typography');
+        Functions\when('settings_fields')->justReturn(null);
+        Functions\when('do_settings_sections')->justReturn(null);
+        Functions\when('submit_button')->justReturn(null);
+        // Like WordPress, checked() and selected() print the attribute.
+        foreach (array('checked', 'selected') as $helper) {
+            Functions\when($helper)->alias(
+                static function ($a, $b = true) use ($helper): void {
+                    echo $a == $b ? " {$helper}='{$helper}'" : '';
+                }
+            );
+        }
+
+        ob_start();
+        try {
+            (new Fonts())->render_admin_page();
+        } finally {
+            $html = (string) ob_get_clean();
+        }
+
+        $this->assertStringContainsString('<form method="post" action="options.php">', $html);
+        $this->assertStringContainsString('value="google-api"  checked=\'checked\'', $html);
+        $this->assertStringContainsString('<option value="playfair-source"  selected=\'selected\'>', $html);
+        $this->assertStringContainsString('id="font-selection-section" style="display: block;"', $html);
+        $this->assertStringContainsString('<option value="Inter"', $html);
+        // The page script is enqueued, not printed with the markup.
+        $this->assertStringNotContainsString('<script', $html);
+    }
+
+    public function test_admin_assets_are_inline_on_source_less_handles(): void {
+        $this->mock_options(array());
+        Functions\when('wp_enqueue_style')->justReturn(null);
+        Functions\when('wp_enqueue_script')->justReturn(null);
+        Functions\when('wp_json_encode')->alias(static fn ($data): string => (string) json_encode($data));
+        Functions\expect('wp_register_style')->once()->with('stratawp-typography-admin', false);
+        Functions\expect('wp_register_script')->once()->with('stratawp-typography-admin', false, array('jquery', 'select2'), null, true);
+        Functions\expect('wp_add_inline_style')
+            ->once()
+            ->with('stratawp-typography-admin', Mockery::on(static fn (string $css): bool => str_contains($css, '.font-preview-heading {')));
+
+        $scripts = array();
+        Functions\when('wp_add_inline_script')->alias(
+            static function (string $handle, string $code, string $position = 'after') use (&$scripts): bool {
+                $scripts[] = array($handle, $position, $code);
+                return true;
+            }
+        );
+
+        (new Fonts())->enqueue_admin_styles('settings_page_stratawp-typography');
+
+        $this->assertCount(2, $scripts);
+        [$data, $script] = $scripts;
+        $this->assertSame(array('stratawp-typography-admin', 'before'), array($data[0], $data[1]));
+        $this->assertStringStartsWith('window.stratawpTypography = {"pairings":{"playfair-source":', $data[2]);
+        $this->assertStringContainsString('"googleApiMode":"google-api"', $data[2]);
+        $this->assertSame(array('stratawp-typography-admin', 'after'), array($script[0], $script[1]));
+        $this->assertStringContainsString('if (mode === settings.googleApiMode) {', $script[2]);
+        $this->assertStringContainsString('$(".stratawp-font-select").select2({', $script[2]);
+        $this->assertStringContainsString('} )( window.stratawpTypography );', $script[2]);
+    }
+
+    public function test_admin_assets_load_only_on_the_typography_page(): void {
+        Functions\expect('wp_enqueue_style')->never();
+        Functions\expect('wp_enqueue_script')->never();
+
+        (new Fonts())->enqueue_admin_styles('index.php');
+        $this->addToAssertionCount(1);
     }
 
     /**
