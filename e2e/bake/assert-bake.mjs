@@ -35,12 +35,35 @@ const portable = (content) => content.replaceAll('{HOME}', '')
 const index = readText(themeFile('templates', 'index.html'))
 assert.equal(index.trimEnd(), portable(seeded.index).trimEnd(), 'templates/index.html content')
 
-// templates/landing.html is exactly the seeded copy, made portable, and registered in theme.json.
+// templates/landing.html is exactly the seeded copy, made portable, with the synced pattern ref
+// turned into a wp:pattern block, and registered in theme.json.
+const patternSlug = `${seeded.pattern.namespace}/${seeded.pattern.slug}`
 const landing = readText(themeFile('templates', 'landing.html'))
 assert.equal(
   landing.trimEnd(),
-  portable(seeded.landing).trimEnd(),
+  `${portable(seeded.landing)}\n<!-- wp:pattern {"slug":"${patternSlug}"} /-->`,
   'templates/landing.html content'
+)
+assert.ok(!landing.includes('wp:block'), 'landing has no wp:block ref left')
+
+// patterns/<slug>.php holds the synced pattern under a header WordPress and theme review read.
+const patternText = readText(themeFile('patterns', `${seeded.pattern.slug}.php`))
+const bakedFrom = /^ \* Baked from: wp_block (\d+)$/m.exec(patternText)
+assert.ok(bakedFrom, 'the pattern file names the wp_block it was baked from')
+assert.equal(
+  patternText,
+  [
+    '<?php',
+    '/**',
+    ` * Title: ${seeded.pattern.title}`,
+    ` * Slug: ${patternSlug}`,
+    ` * Baked from: wp_block ${bakedFrom[1]}`,
+    ' */',
+    '?>',
+    seeded.pattern.content,
+    '',
+  ].join('\n'),
+  'pattern file content'
 )
 assert.ok(landing.includes('href="/about/"'), 'landing link is root-relative')
 const themeJson = JSON.parse(readText(themeFile('theme.json')))
@@ -68,7 +91,7 @@ const sidebar = readText(themeFile('parts', 'sidebar.html'))
 assert.equal(sidebar.trimEnd(), portable(seeded.sidebar).trimEnd(), 'parts/sidebar.html content')
 
 // No baked file keeps the local site's address.
-for (const [name, content] of Object.entries({ index, landing, header, sidebar })) {
+for (const [name, content] of Object.entries({ index, landing, header, sidebar, patternText })) {
   assert.ok(!content.includes('localhost:8888'), `${name} has no localhost:8888`)
 }
 
@@ -78,7 +101,14 @@ assert.equal(manifest.version, 1, 'manifest version')
 const envs = Object.values(manifest.environments)
 assert.equal(envs.length, 1, 'manifest has one environment')
 const env = envs[0]
-const keys = ['template:index', 'template:landing', 'part:header', 'part:sidebar', 'styles']
+const keys = [
+  'template:index',
+  'template:landing',
+  'part:header',
+  'part:sidebar',
+  `pattern:${seeded.pattern.slug}`,
+  'styles',
+]
 for (const key of keys) {
   assert.ok(env.items[key], `manifest has an entry for ${key}`)
   assert.ok(
@@ -147,8 +177,8 @@ for (const src of fontSrcs) {
 
 // A second plan reports every item in step, styles included, and no font left to copy.
 const plan = JSON.parse(readText(planFile))
-const files = plan.items.filter((item) => item.kind === 'template' || item.kind === 'part')
-assert.ok(files.length >= keys.length - 1, 'plan2 lists the templates and parts')
+const files = plan.items.filter((item) => item.kind !== 'styles')
+assert.ok(files.length >= keys.length - 1, 'plan2 lists the templates, parts and the pattern')
 for (const item of files) {
   assert.equal(item.classification.status, 'in-step', `${item.key} is in step in plan2`)
 }

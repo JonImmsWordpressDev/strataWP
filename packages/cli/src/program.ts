@@ -269,9 +269,9 @@ export function createProgram(): Command {
   program
     .command('bake:plan <environment>')
     .description(
-      'Show how Site Editor templates, parts and Global Styles differ from the theme files'
+      'Show how Site Editor templates, parts, synced patterns and Global Styles differ from the theme files'
     )
-    .option('--only <kinds>', 'Limit to templates, parts and/or styles (comma-separated)')
+    .option('--only <kinds>', 'Limit to templates, parts, patterns and/or styles (comma-separated)')
     .option('--json', 'Print the plan as JSON')
     .option('--theme <slug>', 'Theme slug on the site (default: the directory name)')
     .action((env: string, opts: BakePlanOptions) => bakePlanCommand(env, opts))
@@ -279,9 +279,9 @@ export function createProgram(): Command {
   program
     .command('bake <environment>')
     .description(
-      'Bake Site Editor templates, parts and Global Styles into the theme files, copying the fonts they use (never writes to the site)'
+      'Bake Site Editor templates, parts, synced patterns and Global Styles into the theme files, copying the fonts they use (never writes to the site)'
     )
-    .option('--only <kinds>', 'Limit to templates, parts and/or styles (comma-separated)')
+    .option('--only <kinds>', 'Limit to templates, parts, patterns and/or styles (comma-separated)')
     .option('--dry-run', 'Show what would be written without writing anything')
     .option('--yes-to-safe', 'Apply every safe item without asking')
     .option('--accept-suggested', 'Accept suggested resolutions without asking')
@@ -292,7 +292,7 @@ export function createProgram(): Command {
   program
     .command('bake:clear <environment>')
     .description(
-      'Clear the Site Editor database copies bake queued: templates and parts go to the trash, Global Styles is reset'
+      'Clear the Site Editor database copies bake queued: templates, parts and synced patterns go to the trash, Global Styles is reset'
     )
     .option('--yes', 'Clear without asking')
     .option('--dry-run', 'List what would be cleared without clearing anything')
