@@ -31,6 +31,11 @@ import {
 } from './minimal-files.js'
 import { buildMinimalPackageJson } from './minimal-package-json.js'
 import {
+  designSystemConfigFiles,
+  designSystemEntry,
+  type DesignSystemFramework,
+} from './design-system-files.js'
+import {
   HEADLESS_TEMPLATES,
   enableHeadlessComponent,
   enableTokenExport,
@@ -497,14 +502,19 @@ Built with [StrataWP](https://github.com/JonImmsWordpressDev/StrataWP)
 
   await fs.writeFile(path.join(themePath, 'README.md'), readme)
 
+  const designSystem: DesignSystemFramework | null =
+    config.cssFramework === 'tailwind' || config.cssFramework === 'unocss'
+      ? config.cssFramework
+      : null
+
   // Create vite.config.ts
   const viteConfig = `import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { strataWP } from '@stratawp/vite-plugin'
+${designSystem === 'unocss' ? "import UnoCSS from '@unocss/vite'\n" : ''}import { strataWP } from '@stratawp/vite-plugin'
 
 export default defineConfig({
   plugins: [
-    react(),
+    react(),${designSystem === 'unocss' ? '\n    UnoCSS(),' : ''}
     strataWP({
       blocks: {
         dir: 'src/blocks',
@@ -542,6 +552,17 @@ export default defineConfig({
 
   await fs.writeFile(path.join(themePath, 'vite.config.ts'), viteConfig)
 
+  // The framework's config files, as `stratawp design-system:setup` writes them
+  if (designSystem) {
+    const files = {
+      ...designSystemConfigFiles(designSystem),
+      ...designSystemEntry(designSystem).files,
+    }
+    for (const [file, content] of Object.entries(files)) {
+      await fs.outputFile(path.join(themePath, file), content)
+    }
+  }
+
   // Create functions.php
   const functionsPhp = buildMinimalFunctionsPhp(config.slug)
 
@@ -564,7 +585,7 @@ export default defineConfig({
   // Create main.ts
   await fs.writeFile(
     path.join(themePath, 'src/js/main.ts'),
-    `import '../css/main.css'\n\nconsole.log('${config.name} loaded')\n`
+    `${designSystem ? `${designSystemEntry(designSystem).importLine}\n` : ''}import '../css/main.css'\n\nconsole.log('${config.name} loaded')\n`
   )
 
   // Create editor.ts

@@ -88,16 +88,6 @@ export const strataWPUnoPreset: any = {
       },
     ],
   ],
-
-  safelist: [
-    // Safelist common WordPress block classes
-    /^wp-block-.+/,
-    /^has-.+-color$/,
-    /^has-.+-background-color$/,
-    /^has-.+-border-color$/,
-    /^has-.+-font-size$/,
-    /^has-.+-font-family$/,
-  ],
 }
 
 export default strataWPUnoPreset

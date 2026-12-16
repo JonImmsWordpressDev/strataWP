@@ -7,22 +7,15 @@ import ora from 'ora'
 import { execa } from 'execa'
 import { createFileWithSpinner, readFile, writeFile } from '../utils/filesystem'
 
-type Framework = 'tailwind' | 'unocss'
+import {
+  designSystemConfigFiles,
+  designSystemPackages,
+  type DesignSystemFramework,
+} from '../design-system-files'
 
-// Tailwind 4 moved its PostCSS plugin to @tailwindcss/postcss; pin the major so
-// a future release cannot change the setup under the theme.
-export const TAILWIND_PACKAGES = [
-  'tailwindcss@^4.1.0',
-  '@tailwindcss/postcss@^4.1.0',
-  'postcss@^8.4.0',
-]
+export { TAILWIND_PACKAGES, POSTCSS_CONFIG } from '../design-system-files'
 
-export const POSTCSS_CONFIG = `export default {
-  plugins: {
-    '@tailwindcss/postcss': {},
-  },
-}
-`
+type Framework = DesignSystemFramework
 
 export async function designSystemCommand(framework: Framework): Promise<void> {
   console.log(chalk.cyan('\n⚒️  Setting up Design System\n'))
@@ -77,7 +70,7 @@ async function installDependencies(framework: Framework, pm: string): Promise<vo
   const spinner = ora('Installing dependencies...').start()
 
   try {
-    const packages = framework === 'tailwind' ? TAILWIND_PACKAGES : ['@unocss/vite', 'unocss']
+    const packages = designSystemPackages(framework)
 
     const installCmd = pm === 'yarn' ? 'add' : 'install'
     const devFlag = pm === 'yarn' ? '--dev' : '--save-dev'
@@ -96,47 +89,8 @@ async function installDependencies(framework: Framework, pm: string): Promise<vo
 }
 
 async function createConfigFile(framework: Framework, cwd: string): Promise<void> {
-  if (framework === 'tailwind') {
-    const configContent = `import { strataWPTailwindPreset } from '@stratawp/vite-plugin'
-
-export default {
-  presets: [strataWPTailwindPreset],
-  theme: {
-    extend: {
-      // Add your custom theme extensions here
-    },
-  },
-}
-`
-    await createFileWithSpinner(
-      path.join(cwd, 'tailwind.config.js'),
-      configContent,
-      'Creating tailwind.config.js'
-    )
-    await createFileWithSpinner(
-      path.join(cwd, 'postcss.config.mjs'),
-      POSTCSS_CONFIG,
-      'Creating postcss.config.mjs'
-    )
-  } else {
-    const configContent = `import { defineConfig, presetUno } from 'unocss'
-import { strataWPUnoPreset } from '@stratawp/vite-plugin/integrations/unocss-preset'
-
-export default defineConfig({
-  presets: [
-    presetUno(),
-    strataWPUnoPreset,
-  ],
-  theme: {
-    // Add your custom theme here
-  },
-})
-`
-    await createFileWithSpinner(
-      path.join(cwd, 'uno.config.ts'),
-      configContent,
-      'Creating uno.config.ts'
-    )
+  for (const [file, content] of Object.entries(designSystemConfigFiles(framework))) {
+    await createFileWithSpinner(path.join(cwd, file), content, `Creating ${file}`)
   }
 }
 

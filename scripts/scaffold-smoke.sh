@@ -83,7 +83,11 @@ for t in "${templates[@]}"; do
       (cd "$slug" && composer show stratawp/core)
     fi
   fi
-  (cd "$slug" && pnpm build)
+  (cd "$slug" && pnpm build 2>&1 | tee "$work/build-$t.log"; exit "${PIPESTATUS[0]}")
+  # A scaffold must come with its design system set up (minimal defaults to UnoCSS).
+  if grep -q 'design-system:setup' "$work/build-$t.log"; then
+    echo "::error::$slug: the build asks for stratawp design-system:setup"; exit 1
+  fi
   echo "::endgroup::"
 done
 

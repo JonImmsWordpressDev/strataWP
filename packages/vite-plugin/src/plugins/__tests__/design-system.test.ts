@@ -78,3 +78,12 @@ describe('strataWPDesignSystem Tailwind loading', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 })
+
+describe('strataWPUnoPreset', () => {
+  it('has no RegExp safelist entries, which UnoCSS cannot generate (s.trim is not a function)', async () => {
+    const { strataWPUnoPreset } = await import('../../integrations/unocss-preset')
+    for (const entry of strataWPUnoPreset.safelist ?? []) {
+      expect(entry).not.toBeInstanceOf(RegExp)
+    }
+  })
+})

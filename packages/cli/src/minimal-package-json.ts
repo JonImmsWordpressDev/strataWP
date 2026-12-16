@@ -1,3 +1,5 @@
+import { designSystemDevDependencies } from './design-system-files.js'
+
 /**
  * package.json for the minimal template. Lives outside create.ts (which runs
  * its CLI on import) so it can be tested.
@@ -7,6 +9,8 @@ export interface MinimalPackageConfig {
   description: string
   author: string
   template: string
+  /** vanilla, tailwind or unocss; a framework adds its build dependencies. */
+  cssFramework?: string
 }
 
 export interface MinimalPackageVersions {
@@ -33,11 +37,11 @@ export function buildMinimalPackageJson(
       preview: 'vite preview',
     },
     dependencies: {
-      '@wordpress/block-editor': '^12.19.0',
-      '@wordpress/blocks': '^12.28.0',
-      '@wordpress/components': '^27.0.0',
-      '@wordpress/element': '^5.28.0',
-      '@wordpress/i18n': '^4.51.0',
+      '@wordpress/block-editor': '^20.3.0',
+      '@wordpress/blocks': '^17.4.0',
+      '@wordpress/components': '^45.2.0',
+      '@wordpress/element': '^10.4.0',
+      '@wordpress/i18n': '^7.4.0',
     },
     devDependencies: {
       // Pinned to what this CLI release was built against. A hardcoded 0.x
@@ -48,6 +52,9 @@ export function buildMinimalPackageJson(
       '@vitejs/plugin-react': '^4.7.0',
       vite: '^7.3.0',
       typescript: '^5.3.3',
+      ...(config.cssFramework === 'tailwind' || config.cssFramework === 'unocss'
+        ? designSystemDevDependencies(config.cssFramework)
+        : {}),
     } as Record<string, string>,
     stratawp: {
       createdWith: cliVersion,
