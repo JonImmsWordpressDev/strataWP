@@ -182,7 +182,7 @@ final class AssetsTest extends TestCase {
         );
 
         Functions\expect('wp_enqueue_script_module')->once()
-            ->with('stratawp-main', 'https://example.test/t/dist/js/main.ABC.js', array(), '1.0.0');
+            ->with('stratawp-main', 'https://example.test/t/dist/js/main.ABC.js', array(), null);
         Functions\expect('wp_enqueue_script')->never();
         Functions\expect('wp_register_script_module')->never();
 
@@ -224,7 +224,7 @@ final class AssetsTest extends TestCase {
                 array('id' => 'stratawp-chunk-js/vendor.V1.js'),
                 array('id' => 'stratawp-chunk-js/shared.S1.js'),
             ),
-            '1.0.0'
+            null
         );
         $styles = array();
         Functions\when('wp_enqueue_style')->alias(
@@ -236,20 +236,21 @@ final class AssetsTest extends TestCase {
         $assets->enqueue_assets();
 
         // Depth first, each chunk once; the dynamic import is left to Vite's runtime loader.
+        // No version: the modulepreload URL must equal the URL the entry imports.
         $this->assertSame(
             array(
-                array('stratawp-chunk-js/wordpress.W1.js', 'https://example.test/t/dist/js/wordpress.W1.js', array(), '1.0.0'),
+                array('stratawp-chunk-js/wordpress.W1.js', 'https://example.test/t/dist/js/wordpress.W1.js', array(), null),
                 array(
                     'stratawp-chunk-js/vendor.V1.js',
                     'https://example.test/t/dist/js/vendor.V1.js',
                     array(array('id' => 'stratawp-chunk-js/wordpress.W1.js')),
-                    '1.0.0',
+                    null,
                 ),
                 array(
                     'stratawp-chunk-js/shared.S1.js',
                     'https://example.test/t/dist/js/shared.S1.js',
                     array(array('id' => 'stratawp-chunk-js/wordpress.W1.js')),
-                    '1.0.0',
+                    null,
                 ),
             ),
             $registered
@@ -279,17 +280,49 @@ final class AssetsTest extends TestCase {
         $this->addToAssertionCount(1);
     }
 
-    public function test_main_entry_classic_wordpress_dependencies_enqueued_as_scripts(): void {
+    public function test_module_and_chunk_urls_match_the_relative_imports_in_the_built_files(): void {
+        $dir = sys_get_temp_dir() . '/stratawp-chunks-' . uniqid();
+        mkdir($dir . '/dist/js', 0777, true);
+        file_put_contents($dir . '/dist/js/main.ABC.js', "import{n}from\"./shared.S1.js\";console.log(n);\n");
+        file_put_contents($dir . '/dist/js/shared.S1.js', "export const n=1;\n");
+        // Real files, so entry_version() would have an mtime to append.
+        Functions\when('get_template_directory')->justReturn($dir);
+        Functions\when('get_template_directory_uri')->justReturn('https://example.test/t');
+
+        $assets = new FakeManifestAssets();
+        $assets->fakeManifest = array(
+            '_shared.S1.js'  => array('file' => 'js/shared.S1.js'),
+            'src/js/main.ts' => array('file' => 'js/main.ABC.js', 'imports' => array('_shared.S1.js')),
+        );
+
+        $urls = array();
+        $record = function (string $id, string $src, array $deps, $version) use (&$urls): void {
+            $urls[$id] = null === $version ? $src : $src . '?ver=' . $version;
+        };
+        Functions\when('wp_register_script_module')->alias($record);
+        Functions\when('wp_enqueue_script_module')->alias($record);
+
+        $assets->enqueue_assets();
+
+        // The browser resolves the entry's import against the entry's URL; a
+        // query string on the entry is dropped and none is added to the import.
+        preg_match('#from"(\./[^"]+)"#', (string) file_get_contents($dir . '/dist/js/main.ABC.js'), $m);
+        $import_url = 'https://example.test/t/dist/js/' . substr($m[1], 2);
+
+        $this->assertSame('https://example.test/t/dist/js/main.ABC.js', $urls['stratawp-main']);
+        $this->assertSame($import_url, $urls['stratawp-chunk-js/shared.S1.js']);
+    }
+
+    public function test_manifest_dependencies_key_is_ignored_for_modules(): void {
         $this->stubThemePaths();
         $assets = new FakeManifestAssets();
         $assets->fakeManifest = array(
-            'src/js/main.ts' => array('file' => 'js/main.ABC.js', 'dependencies' => array('wp-element', 'wp-i18n')),
+            'src/js/main.ts' => array('file' => 'js/main.ABC.js', 'dependencies' => array('wp-element')),
         );
 
-        Functions\expect('wp_enqueue_script')->once()->with('wp-element');
-        Functions\expect('wp_enqueue_script')->once()->with('wp-i18n');
+        Functions\expect('wp_enqueue_script')->never();
         Functions\expect('wp_enqueue_script_module')->once()
-            ->with('stratawp-main', 'https://example.test/t/dist/js/main.ABC.js', array(), '1.0.0');
+            ->with('stratawp-main', 'https://example.test/t/dist/js/main.ABC.js', array(), null);
 
         $assets->enqueue_assets();
         $this->addToAssertionCount(1);
@@ -343,7 +376,7 @@ final class AssetsTest extends TestCase {
         $assets = $this->builtMainManifest();
 
         Functions\expect('wp_enqueue_script_module')->once()
-            ->with('stratawp-main', \Mockery::pattern('#/dist/js/main\.ABC\.js$#'), array(), '1.0.0');
+            ->with('stratawp-main', \Mockery::pattern('#/dist/js/main\.ABC\.js$#'), array(), null);
         Functions\expect('wp_enqueue_style')->twice();
         Functions\when('wp_enqueue_script')->justReturn(null);
         Functions\when('wp_script_add_data')->justReturn(true);
