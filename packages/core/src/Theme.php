@@ -186,7 +186,6 @@ class Theme {
 			new Components\BlockStyles(),
 			new Components\Performance(),
 			new Components\Accessibility(),
-			new Components\ConditionalStyles(),
 			new Components\ImageSizes(),
 			new Components\CriticalCss(),
 		);

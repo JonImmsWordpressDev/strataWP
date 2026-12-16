@@ -105,7 +105,6 @@ StrataWP uses a component-based architecture inspired by a prior-art WordPress s
    - **BlockStyles**: The `columns-reverse`, `shadow-light`, `shadow-solid` and `hidden-mobile` block styles, plus per-block core CSS, in both the editor canvas and the front end
    - **Performance**: Resource hints (filter-driven), async/defer scripts, WP bloat removal
    - **Accessibility**: Skip link focus fix, aria-current on nav items, screen-reader styles
-   - **ConditionalStyles**: Non-render-blocking conditional CSS via preload/onload swap
    - **ImageSizes**: Responsive image `sizes` tuning for better LCP/CLS, plus the `strata_picture()` template tag and `<picture>` output for `core/image` blocks pointing at the theme's `dist/images/`, which serve the AVIF/WebP siblings the Vite image step builds from `src/images`
    - **Updates**: GitHub-based theme update notifications in WordPress dashboard
 
@@ -158,34 +157,6 @@ Features:
 - **Screen reader styles**: Inlined `.screen-reader-text` CSS utility (available before stylesheets load)
 
 Front-end accessibility is enforced in CI: the `a11y.yml` workflow runs axe-core via Playwright against each built example theme (basic, advanced and store, one matrix job per theme) on wp-env and fails on any WCAG 2.1 A/AA violation (run locally with `pnpm test:e2e`).
-
-### Conditional Styles Component
-
-Located in `packages/core/src/Components/ConditionalStyles.php`. Implements `TemplatingComponentInterface`.
-
-Per-page CSS loading with preload callbacks. Non-global sheets are registered (not enqueued) and injected via `<link rel="preload" as="style" onload="this.rel='stylesheet'">` with a `<noscript>` fallback, so they load without blocking render.
-
-Default conditional styles:
-
-- `stratawp-comments`: Loads when `is_singular() && comments_open()`
-- `stratawp-sidebar`: Loads when `is_active_sidebar('sidebar-1')`
-- `stratawp-widgets`: Loads when `is_active_sidebar('sidebar-1')`
-
-Register custom conditional styles:
-
-```php
-add_filter('stratawp_conditional_css_files', function(array $files): array {
-    $files['my-theme-archive'] = [
-        'file'             => 'archive.css',
-        'preload_callback' => fn() => is_archive(),
-    ];
-    return $files;
-});
-```
-
-Disable preloading: `add_filter('stratawp_preloading_styles_enabled', '__return_false');`
-
-The preload links print on `wp_head` at priority 10, after `wp_print_styles` (8), so conditional sheets come after the enqueued global sheets in the cascade and win ties with them. `stratawp_conditional_styles_preload_priority` changes the priority; it is read when the component initializes, so add the filter before the theme boots (a child theme's `functions.php` loads first).
 
 ### Updates Component (GitHub-Based Theme Updates)
 

@@ -30,7 +30,7 @@ globs: src/**/*, inc/**/*, templates/**/*, parts/**/*, patterns/**/*, theme.json
 
 - Every component implements `ComponentInterface`: `get_slug(): string` + `initialize(): void` (hook registrations go in `initialize()`, constructors stay side-effect free).
 - Components are registered in `functions.php` via the `Theme` class, and the `stratawp_theme_components` filter can add/remove/replace them.
-- Framework extension points are `stratawp_*` filters — e.g. `stratawp_conditional_css_files`, `stratawp_preconnect_hints`, `stratawp_defer_scripts`. Prefer filters over hardcoding.
+- Framework extension points are `stratawp_*` filters — e.g. `stratawp_block_styles`, `stratawp_preconnect_hints`, `stratawp_defer_scripts`. Prefer filters over hardcoding.
 
 ## Build Pipeline
 

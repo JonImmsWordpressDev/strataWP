@@ -10,7 +10,7 @@ _One or two sentences describing the goal and the problem it solves._
 
 - **Packages involved:** _(e.g., `packages/core`, `packages/vite-plugin`, `examples/basic-theme`)_
 - **Components / modules touched:** _(e.g., new `ComponentInterface` implementation, CLI command, Vite plugin hook)_
-- **Hooks & filters used:** _(e.g., `stratawp_theme_components`, `stratawp_conditional_css_files`)_
+- **Hooks & filters used:** _(e.g., `stratawp_theme_components`, `stratawp_block_styles`)_
 - **Skills referenced:** _(link the `.ai/skills/` and `.claude/skills/` recipes this plan relies on)_
 
 ## User Stories

@@ -37,7 +37,6 @@ use StrataWP\Components\Blocks;
 use StrataWP\Components\BlockStyles;
 use StrataWP\Components\Performance;
 use StrataWP\Components\Accessibility;
-use StrataWP\Components\ConditionalStyles;
 use StrataWP\Components\CriticalCss;
 use StrataWP\Components\Fonts;
 use StrataWP\Components\Icons;
@@ -56,7 +55,6 @@ function strata_basic_init(): void {
 			new BlockStyles(),
 			new Performance(),
 			new Accessibility(),
-			new ConditionalStyles(),
 			new CriticalCss(),
 			new Fonts(),
 			new Icons(),

@@ -87,15 +87,15 @@ export const FIXES = {
   },
   'render-blocking-resources': {
     owner: 'stratawp/core',
-    fix: 'Inline critical CSS (CriticalCss component) and load the rest non-blocking (ConditionalStyles); defer scripts via `stratawp_defer_scripts`.',
+    fix: 'Inline critical CSS (CriticalCss component), move block-specific rules into per-block CSS (BlockStyles, assets/css/blocks/core/<block>.css) so they load only with the block, and defer scripts via `stratawp_defer_scripts`.',
   },
   'render-blocking-insight': {
     owner: 'stratawp/core',
-    fix: 'Inline critical CSS (CriticalCss component) and load the rest non-blocking (ConditionalStyles); defer scripts via `stratawp_defer_scripts`.',
+    fix: 'Inline critical CSS (CriticalCss component), move block-specific rules into per-block CSS (BlockStyles, assets/css/blocks/core/<block>.css) so they load only with the block, and defer scripts via `stratawp_defer_scripts`.',
   },
   'unused-css-rules': {
     owner: 'theme',
-    fix: 'Drop unused rules from the theme SCSS, or move page-specific rules into a conditional stylesheet.',
+    fix: 'Drop unused rules from the theme SCSS, or move block-specific rules into per-block CSS (assets/css/blocks/core/<block>.css), which loads only with the block.',
   },
   'unused-javascript': {
     owner: 'vite-plugin',
