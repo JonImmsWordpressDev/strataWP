@@ -50,17 +50,17 @@
     "@playwright/test": "^1.61.1",
     "@stratawp/stylelint-config": "workspace:*",
     "@stratawp/testing": "workspace:*",
-    "@types/node": "^20.10.5",
+    "@types/node": "^22.19.0",
     "@wordpress/env": "^10",
     "ajv": "^8.17.1",
     "eslint": "^9.39.0",
     "globals": "^17.6.0",
     "prettier": "^3.1.1",
     "stylelint": "^16.0.0",
-    "turbo": "^1.11.2",
+    "turbo": "^2.11.0",
     "typescript": "^5.3.3",
     "typescript-eslint": "^8.18.0",
-    "vitest": "^1.0.4"
+    "vitest": "^3.2.6"
   },
   "engines": {
     "node": ">=22.12",

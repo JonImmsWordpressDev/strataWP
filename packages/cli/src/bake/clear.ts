@@ -76,8 +76,7 @@ export const skipPatternUsed = (uses: string[]): string =>
   '(replace them with the theme pattern, or keep the synced pattern with stratawp bake and skip)'
 
 type Target =
-  | { kind: FileKind; slug: string; file: string }
-  | { kind: 'styles'; file: 'theme.json' }
+  { kind: FileKind; slug: string; file: string } | { kind: 'styles'; file: 'theme.json' }
 
 /** The item and theme file of a pendingClear key, or null for a key bake never queues. */
 function targetOf(key: string): Target | null {

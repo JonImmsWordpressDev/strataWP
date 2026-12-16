@@ -27,6 +27,7 @@ import {
   buildMinimalIndexTemplate,
   buildMinimalSingleTemplate,
   buildMinimalPageTemplate,
+  buildPnpmWorkspaceYaml,
 } from './minimal-files.js'
 import { buildMinimalPackageJson } from './minimal-package-json.js'
 import {
@@ -457,6 +458,7 @@ async function createBasicStructure(themePath: string, config: ThemeConfig) {
   })
 
   await fs.writeJson(path.join(themePath, 'package.json'), packageJson, { spaces: 2 })
+  await fs.writeFile(path.join(themePath, 'pnpm-workspace.yaml'), buildPnpmWorkspaceYaml())
 
   // Create style.css
   const styleCSS = `/*

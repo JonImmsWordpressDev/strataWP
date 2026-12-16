@@ -275,6 +275,7 @@ tsconfig.json
 vite.config.ts
 package.json
 pnpm-lock.yaml
+pnpm-workspace.yaml
 composer.json
 composer.lock
 
