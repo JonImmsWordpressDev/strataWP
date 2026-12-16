@@ -52,7 +52,7 @@ Make sure the following are installed before you begin.
 | Requirement                       | Version         | Notes                                                                                   |
 | --------------------------------- | --------------- | --------------------------------------------------------------------------------------- |
 | **Node.js**                       | 22.12 or higher | `engines` requires `node >=22.12`.                                                      |
-| **pnpm**                          | 8 or higher     | Recommended package manager (`npm` also works).                                         |
+| **pnpm**                          | 12 or higher    | Recommended package manager (`npm` also works).                                         |
 | **PHP**                           | 8.1 or higher   |                                                                                         |
 | **WordPress**                     | 6.7 or higher   | What StrataWP is developed against.                                                     |
 | **A local WordPress environment** | —               | [Local by Flywheel](https://localwp.com/), [MAMP](https://www.mamp.info/), Docker, etc. |
@@ -79,7 +79,7 @@ Open a terminal and run:
 
 ```bash
 node -v    # should print v22.12 or higher
-pnpm -v    # should print 8 or higher
+pnpm -v    # should print 12 or higher
 ```
 
 - No Node.js? Install the LTS version from [nodejs.org](https://nodejs.org/), then open a new terminal.
