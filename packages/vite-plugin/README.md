@@ -78,7 +78,18 @@ export default defineConfig({
 }
 ```
 
-Both are optional. `url` defaults to Vite's `server.origin`, then `localhost` and the port the server listens on. Set it when the browser reaches Vite at a different address than Vite reports, for example under Docker.
+Both are optional. `url` defaults to Vite's `server.origin` when your config sets one, then `localhost` and the port the server listens on, so `stratawp dev --port 4000` and Vite's move to the next free port both work. When the config sets no `server.origin`, the plugin sets it to that same URL, so `url()` assets in CSS load from the dev server rather than the WordPress site. Leave `server.origin` out of `vite.config.ts` unless you need it: a fixed `origin` such as `http://localhost:3000` pins the port, and the plugin warns when the server ends up on another one.
+
+Under Docker, the hot file only carries a URL for the browser: WordPress in a container (wp-env, for example) with Vite on your machine needs nothing extra, since the browser on your machine reaches `localhost`. Set `url` when the browser reaches Vite by another name than `localhost`, for example Vite running in a container or a VM:
+
+```typescript
+strataWP({
+  devServer: { url: 'http://host.docker.internal:3000' },
+})
+// and in the Vite config: server: { host: '0.0.0.0', port: 3000, strictPort: true }
+```
+
+Keep `strictPort: true` with a fixed `url`, so Vite fails instead of moving to a port the URL does not name.
 
 #### Design Token Options
 

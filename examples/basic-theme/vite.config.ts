@@ -42,6 +42,5 @@ export default defineConfig({
       host: 'localhost',
       protocol: 'ws',
     },
-    origin: 'http://localhost:3000',
   },
 })
