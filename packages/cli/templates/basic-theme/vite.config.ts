@@ -10,11 +10,15 @@ export default defineConfig({
         dir: 'src/blocks',
         autoRegister: true,
         namespace: 'strata-basic',
+        exportTypes: true,
       },
       phpHmr: {
         enabled: true,
         watch: ['**/*.php', 'theme.json', 'templates/**/*', 'parts/**/*'],
       },
+      // tokens/*.json (W3C DTCG) generate theme.json's palette, font sizes, font
+      // families and spacing sizes; the build also writes dist/tokens.json and tokens.css.
+      tokens: { source: true },
     }),
   ],
 

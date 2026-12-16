@@ -36,7 +36,12 @@ use StrataWP\Components\Assets;
 use StrataWP\Components\Blocks;
 use StrataWP\Components\BlockStyles;
 use StrataWP\Components\Performance;
+use StrataWP\Components\Accessibility;
+use StrataWP\Components\ConditionalStyles;
+use StrataWP\Components\CriticalCss;
 use StrataWP\Components\Fonts;
+use StrataWP\Components\Icons;
+use StrataWP\Components\Updates;
 
 /**
  * Initialize the theme
@@ -50,7 +55,15 @@ function strata_basic_init(): void {
 			new Blocks(),
 			new BlockStyles(),
 			new Performance(),
+			new Accessibility(),
+			new ConditionalStyles(),
+			new CriticalCss(),
 			new Fonts(),
+			new Icons(),
+			// GitHub release updates are off until you name your theme's own
+			// repository, e.g. new Updates( 'your-org/your-theme', 'your-theme.zip' ).
+			// Each release needs the zip and a <zip>.sha256 asset next to it.
+			new Updates(),
 		)
 	);
 
@@ -62,6 +75,24 @@ function strata_basic_init(): void {
 }
 
 add_action( 'after_setup_theme', 'strata_basic_init', 1 );
+
+/**
+ * Preload the self-hosted Outfit font.
+ *
+ * Outfit is the heading and body font (theme.json). Preloading starts the
+ * download with the HTML, so it is usually ready within font-display:
+ * optional's short block period. If it is not, the page keeps the fallback
+ * font instead of swapping late, which would re-wrap the hero heading and
+ * shift the layout (#84).
+ */
+function strata_basic_preload_font(): void {
+	printf(
+		'<link rel="preload" href="%s" as="font" type="font/woff2" crossorigin>' . "\n",
+		esc_url( get_theme_file_uri( 'assets/fonts/outfit.woff2' ) )
+	);
+}
+
+add_action( 'wp_head', 'strata_basic_preload_font', 1 );
 
 /**
  * Get theme instance

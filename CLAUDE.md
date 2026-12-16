@@ -82,7 +82,7 @@ pnpm dev           # Start Vite dev server on port 3000
 - **packages/create-stratawp**: Theme creation CLI (bundled templates)
 - **packages/mcp**: MCP server exposing generators, the component catalog and read-only review, screenshot and `bake_plan` tools (`bake_plan` reads local sites only; it never opens an SSH session)
 - **plugins/strata-advanced-content**: Companion plugin that registers the advanced theme's portfolio, team, testimonial and case-study content types (themes must not register content types; the review's THEME-010 flags it). A byte-identical copy is bundled at `packages/cli/templates/plugins/strata-advanced-content`, and `create-stratawp` offers to copy it into a linked WordPress site. Edit the `plugins/` copy and mirror it to the bundled one (a test enforces they match)
-- **examples/**: Production-ready theme examples (basic, advanced, store)
+- **examples/**: Production-ready theme examples (basic, advanced, store). They are the source of the CLI's bundled templates: `packages/cli/scripts/sync-templates.mjs` (`pnpm --filter @stratawp/cli sync:templates`, also run on `prepack`) generates `packages/cli/templates/{basic,advanced,store}-theme` from them, keeping only the templates' own AI protocol files and pnpm settings. Edit the example, then run the sync; CI fails when a template differs from what the sync writes
 
 ### PHP Component Architecture
 
