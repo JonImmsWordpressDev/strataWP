@@ -23,6 +23,12 @@ jobs:
       fail-fast: false
       matrix:
         theme: [basic-theme, advanced-theme, store-theme]
+        include:
+          # A theme scaffolded from the packed CLI (what `npx create-stratawp`
+          # gives a user). `source` is where the gap report points its fixes.
+          - theme: scaffold-basic
+            template: basic
+            source: packages/cli/templates/basic-theme
     steps:
       - uses: actions/checkout@v4
 
@@ -45,9 +51,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Build the Vite plugin (the theme's framework build dependency)
+        if: ${{ !startsWith(matrix.theme, 'scaffold-') }}
         run: pnpm --filter '@stratawp/vite-plugin...' build
 
       - name: Prepare the theme (copy core into vendor, build assets)
+        if: ${{ !startsWith(matrix.theme, 'scaffold-') }}
         working-directory: examples/${{ matrix.theme }}
         env:
           # Copy the path-repo `stratawp/core` into vendor/ instead of
@@ -58,10 +66,12 @@ jobs:
           pnpm build
 
       - name: Start WordPress (wp-env)
+        if: ${{ !startsWith(matrix.theme, 'scaffold-') }}
         run: pnpm exec wp-env start
 
       # Default content, no extra setup, logged out: the theme as a user gets it.
       - name: Activate the theme
+        if: ${{ !startsWith(matrix.theme, 'scaffold-') }}
         run: pnpm exec wp-env run cli wp theme activate ${{ matrix.theme }}
 
       # A normal install turns pretty permalinks on; wp-env stays on plain
@@ -70,9 +80,16 @@ jobs:
       # .htaccess, and wp-cli only writes one on a hard flush when it is told
       # mod_rewrite is loaded (it can't detect Apache modules from the CLI).
       - name: Use pretty permalinks
+        if: ${{ !startsWith(matrix.theme, 'scaffold-') }}
         run: |
           pnpm exec wp-env run cli wp rewrite structure '/%postname%/'
           pnpm exec wp-env run cli bash -c 'printf "apache_modules:\n  - mod_rewrite\n" > wp-cli.yml && wp rewrite flush --hard && rm wp-cli.yml && test -f .htaccess'
+
+      - name: Scaffold the theme from the packed CLI and serve it
+        if: ${{ startsWith(matrix.theme, 'scaffold-') }}
+        uses: ./.github/actions/scaffold-site
+        with:
+          template: ${{ matrix.template }}
 
       - name: Wait for WordPress to be ready
         run: node scripts/wait-for-http.mjs http://localhost:8888/ 120000
@@ -111,7 +128,7 @@ jobs:
 
       - name: Gap report (job summary)
         if: ${{ !cancelled() }}
-        run: node scripts/lighthouse-report.mjs --theme ${{ matrix.theme }} --dir lighthouse-reports
+        run: node scripts/lighthouse-report.mjs --theme ${{ matrix.theme }} --path ${{ matrix.source || format('examples/{0}', matrix.theme) }} --dir lighthouse-reports
 
       - name: Upload Lighthouse reports
         if: ${{ !cancelled() }}

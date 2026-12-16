@@ -20,6 +20,12 @@ jobs:
       fail-fast: false
       matrix:
         theme: [basic-theme, advanced-theme, store-theme]
+        include:
+          # A theme scaffolded from the packed CLI (what `npx create-stratawp`
+          # gives a user), checked with the specs of the example it mirrors.
+          - theme: scaffold-basic
+            template: basic
+            specs: basic-theme
     steps:
       - uses: actions/checkout@v4
 
@@ -42,12 +48,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Build the Vite plugin (theme build dependency)
+        if: ${{ !startsWith(matrix.theme, 'scaffold-') }}
         run: pnpm --filter '@stratawp/vite-plugin...' build
 
       - name: Build the testing package (smoke preset)
+        if: ${{ !startsWith(matrix.theme, 'scaffold-') }}
         run: pnpm --filter @stratawp/testing build
 
       - name: Prepare the theme (copy core into vendor, build assets)
+        if: ${{ !startsWith(matrix.theme, 'scaffold-') }}
         working-directory: examples/${{ matrix.theme }}
         env:
           # Copy the path-repo core into vendor/ so it resolves in the container.
@@ -57,27 +66,35 @@ jobs:
           pnpm build
 
       - name: Start WordPress (wp-env)
+        if: ${{ !startsWith(matrix.theme, 'scaffold-') }}
         run: pnpm exec wp-env start
 
       - name: Activate theme + enable pretty permalinks
+        if: ${{ !startsWith(matrix.theme, 'scaffold-') }}
         run: |
           pnpm exec wp-env run cli wp theme activate ${{ matrix.theme }}
           pnpm exec wp-env run cli wp rewrite structure '/%postname%/' --hard
           pnpm exec wp-env run cli wp rewrite flush --hard
 
       - name: Install Playwright browsers
-        working-directory: examples/${{ matrix.theme }}
+        working-directory: examples/${{ matrix.specs || matrix.theme }}
         run: pnpm exec playwright install --with-deps chromium firefox webkit
+
+      - name: Scaffold the theme from the packed CLI and serve it
+        if: ${{ startsWith(matrix.theme, 'scaffold-') }}
+        uses: ./.github/actions/scaffold-site
+        with:
+          template: ${{ matrix.template }}
 
       - name: Wait for WordPress to be ready
         run: node scripts/wait-for-http.mjs http://localhost:8888/ 120000
 
       - name: Run smoke tests on all three engines
-        working-directory: examples/${{ matrix.theme }}
+        working-directory: examples/${{ matrix.specs || matrix.theme }}
         run: pnpm exec playwright test --config playwright.smoke.config.ts
 
       - name: Capture screenshots (home and 404, desktop and mobile)
-        working-directory: examples/${{ matrix.theme }}
+        working-directory: examples/${{ matrix.specs || matrix.theme }}
         run: node ../../packages/testing/dist/screenshots-cli.js capture --out .stratawp/screenshots
 
       - name: Upload screenshots
@@ -85,7 +102,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: smoke-screenshots-${{ matrix.theme }}
-          path: examples/${{ matrix.theme }}/.stratawp/screenshots
+          path: examples/${{ matrix.specs || matrix.theme }}/.stratawp/screenshots
           retention-days: 7
           if-no-files-found: ignore
 
@@ -94,5 +111,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: playwright-smoke-report-${{ matrix.theme }}
-          path: examples/${{ matrix.theme }}/playwright-report
+          path: examples/${{ matrix.specs || matrix.theme }}/playwright-report
           retention-days: 7
