@@ -1,15 +1,14 @@
 # @stratawp/explorer
 
-> **Experimental.** Discovery, filtering, the source viewer and the live-updating component list work. The preview area is a placeholder: blocks, components and patterns are not rendered yet, and the attribute inputs do not drive a preview.
+> **Experimental.** A browser for a theme's blocks, components, patterns, templates and parts: their metadata, attributes, examples and source. It does not render previews.
 
-Interactive component explorer and documentation browser for StrataWP themes. Similar to Storybook, but specifically designed for WordPress Block Themes, with automatic component discovery. Live previews are not built yet (see the note above).
+Block and pattern browser for StrataWP themes. It discovers a block theme's components automatically and keeps the list up to date while you edit.
 
 ## Features
 
 - **Auto-Discovery**: Automatically discovers all blocks, components, patterns, templates, and template parts
-- **Preview area (placeholder)**: Viewport switcher (Mobile, Tablet, Desktop); rendering is not built yet
 - **Hot Reload**: The component list updates when you add, change or remove components
-- **Attribute inputs (placeholder)**: Editable attribute fields, not yet connected to a preview
+- **Attributes and Examples**: Each block's attributes (type and default) and its `block.json` examples
 - **Source Code Viewer**: View component source code directly in the browser
 - **Component Filtering**: Search and filter by type, name, or tags
 - **Multiple Component Types**: Supports blocks, React components, patterns, templates, and parts
@@ -29,18 +28,12 @@ Launch the component explorer from your theme directory:
 stratawp explorer
 ```
 
-Or use the alias:
-
-```bash
-stratawp storybook
-```
-
 The explorer will automatically:
 
 1. Discover all components in your theme
 2. Start a dev server on `http://localhost:3000`
 3. Open your browser
-4. Watch for file changes and hot-reload
+4. Watch for file changes and update the component list
 
 ## CLI Options
 
@@ -74,29 +67,24 @@ The explorer automatically discovers components from these locations:
 
 - **Location**: `src/blocks/**/block.json`
 - **Metadata**: Reads from `block.json`
-- **Preview**: Not rendered yet (placeholder); attribute fields are shown but drive nothing
 
 ### React Components
 
 - **Location**: `src/components/**/*.tsx`
 - **Metadata**: Extracted from JSDoc comments
-- **Preview**: Not rendered yet (placeholder)
 
 ### Block Patterns
 
 - **Location**: `patterns/**/*.php`
 - **Metadata**: Extracted from PHP comments
-- **Preview**: Not rendered yet (placeholder); the source viewer shows the markup
 
 ### FSE Templates
 
 - **Location**: `templates/**/*.html`
-- **Preview**: Not rendered yet (placeholder)
 
 ### Template Parts
 
 - **Location**: `parts/**/*.html`
-- **Preview**: Not rendered yet (placeholder)
 
 ## Component Metadata
 
@@ -163,14 +151,6 @@ Add metadata in PHP comment block:
 - **Tags**: Component keywords/categories
 - **Active Selection**: Highlights currently selected component
 
-### Preview Area
-
-- **Viewport Controls**: Switch between Mobile, Tablet, Desktop, and Full width
-- **Preview**: Placeholder; components are not rendered yet
-- **Attribute Panel**: Edit attribute values (not yet connected to a preview)
-- **Refresh Button**: Manually refresh preview
-- **Open in Tab**: Open preview in new browser tab
-
 ### Details Panel
 
 Three tabs:
@@ -183,14 +163,10 @@ Three tabs:
    - Tags/keywords
 
 2. **Source Tab**
-   - Full source code display
-   - Syntax highlighting
-   - Copy button
+   - Full source code display (plain text)
 
-3. **Examples Tab**
-   - Pre-configured examples
-   - Example attributes
-   - Usage code
+3. **Examples Tab** (when the component has examples)
+   - Each example's name, description and attributes
 
 ## Programmatic Usage
 
@@ -311,24 +287,6 @@ GET /api/health
 
 Returns server status.
 
-## Viewport Sizes
-
-Pre-configured viewport sizes:
-
-| Name    | Width  | Height |
-| ------- | ------ | ------ |
-| Mobile  | 375px  | 667px  |
-| Tablet  | 768px  | 1024px |
-| Desktop | 1440px | 900px  |
-| Full    | 100%   | 100%   |
-
-## Keyboard Shortcuts
-
-- `Ctrl/Cmd + K`: Focus search
-- `Esc`: Clear selection
-- `↑/↓`: Navigate components
-- `Enter`: Select component
-
 ## Development Workflow
 
 1. **Start Explorer**
@@ -340,22 +298,14 @@ Pre-configured viewport sizes:
 2. **Browse Components**
    - View all components in the sidebar
    - Filter by type or search by name
-   - Click to preview
+   - Click one to see its metadata, attributes and examples
 
-3. **Test Components**
-   - Change viewport size
-   - Edit attributes in real-time
-   - View different examples
+3. **Modify Code**
+   - Add, edit or remove component files
+   - The component list updates automatically
 
-4. **Modify Code**
-   - Edit component files
-   - Explorer auto-updates
-   - See changes instantly
-
-5. **View Source**
-   - Click "Source" tab
-   - Copy code snippets
-   - Understand implementation
+4. **View Source**
+   - Click the "Source" tab
 
 ## Best Practices
 
@@ -498,8 +448,7 @@ Add to `package.json`:
 ```json
 {
   "scripts": {
-    "explorer": "stratawp explorer",
-    "storybook": "stratawp storybook"
+    "explorer": "stratawp explorer"
   }
 }
 ```

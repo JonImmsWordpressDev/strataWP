@@ -39,7 +39,7 @@ Scaffold a full theme with one command, edit PHP/SCSS/TypeScript and see changes
 - **Quality Gates** — a shared Stylelint preset, axe accessibility checks, cross-browser smoke tests (Chromium, Firefox, WebKit), and Lighthouse budgets in CI.
 - **Theme Review** — `pnpm review` checks a theme against an approximation of the WordPress.org theme guidelines and detects block, classic, or hybrid themes.
 - **Screenshots & Visual Checks** — capture screenshots of a running theme from the CLI or an AI agent, plus an opt-in visual compare gate.
-- **Component Explorer (experimental)** — browse a theme's blocks, components and patterns, with their source and metadata. Live previews are not built yet.
+- **Component Explorer (experimental)** — browse a theme's blocks, components, patterns, templates and parts, with their source and metadata.
 - **Headless WordPress** — typed REST API client, React hooks, and Next.js integration.
 - **Production Deployment** — SFTP/FTP/SSH deployment with change detection.
 - **Environment Sync & Snapshots** — database pull and push with URL replacement, a local snapshot of the theme files before each deploy, and `stratawp rollback` to restore the server's pre-deploy copy of the theme on SSH hosts.

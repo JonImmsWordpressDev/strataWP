@@ -14,7 +14,7 @@ A modern, type-safe scaffolding + dev server + deploy pipeline for WordPress blo
 
 ## Still under review
 
-- **`@stratawp/explorer`** is experimental. Discovery, filtering and the source viewer work, but the preview area is a placeholder. If it is not finished, recommending Storybook in its place removes a package we would otherwise have to keep building. The decision (finish the previews, or remove them and the `storybook` alias) is tracked in issue #225.
+- **`@stratawp/explorer`** is experimental: a browser for a theme's blocks, components, patterns, templates and parts, with their metadata and source. The placeholder preview pane and the `storybook` alias were removed (#225); it does not render previews.
 
 `@stratawp/headless` was under review for v2.1. It stayed: `create-stratawp` now scaffolds headless sites (the theme as CMS plus a Next.js frontend).
 

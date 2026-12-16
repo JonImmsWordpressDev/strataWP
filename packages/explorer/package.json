@@ -1,7 +1,7 @@
 {
   "name": "@stratawp/explorer",
   "version": "0.8.0",
-  "description": "Interactive component explorer and documentation browser for StrataWP themes",
+  "description": "Block, pattern and template browser for StrataWP themes",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -28,7 +28,6 @@
     "wordpress",
     "gutenberg",
     "components",
-    "storybook",
     "documentation",
     "explorer",
     "stratawp"

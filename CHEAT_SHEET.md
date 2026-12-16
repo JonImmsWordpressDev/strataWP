@@ -161,8 +161,6 @@ stratawp explorer [options]
   -p, --port <port>          # Port (default: 3000)
   -H, --host <host>          # Host (default: localhost)
   --no-open                  # Don't open browser
-
-stratawp storybook           # Alias for explorer
 ```
 
 ### Deployment
