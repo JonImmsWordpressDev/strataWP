@@ -30,8 +30,12 @@ describe.each(TEMPLATES)('%s quality gates', (templateName) => {
     expect(fs.existsSync(path.join(templatePath, file))).toBe(true)
   })
 
-  it('ships the same visual spec and config as the example theme', () => {
-    const exampleDir = path.join(__dirname, '..', '..', '..', 'examples', 'basic-theme')
+  it('ships the same visual spec and config as its example theme', () => {
+    const exampleDir = path.join(__dirname, '..', '..', '..', 'examples', templateName)
+    const examplePkg = fs.readJsonSync(path.join(exampleDir, 'package.json'))
+    expect(examplePkg.scripts['test:visual']).toBe(
+      'playwright test --config playwright.visual.config.ts'
+    )
     for (const file of ['playwright.visual.config.ts', 'e2e/visual/layout.visual.spec.ts']) {
       expect(fs.readFileSync(path.join(templatePath, file), 'utf8')).toBe(
         fs.readFileSync(path.join(exampleDir, file), 'utf8')
