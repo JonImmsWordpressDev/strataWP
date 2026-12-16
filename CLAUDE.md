@@ -184,6 +184,8 @@ add_filter('stratawp_conditional_css_files', function(array $files): array {
 
 Disable preloading: `add_filter('stratawp_preloading_styles_enabled', '__return_false');`
 
+The preload links print on `wp_head` at priority 10, after `wp_print_styles` (8), so conditional sheets come after the enqueued global sheets in the cascade and win ties with them. `stratawp_conditional_styles_preload_priority` changes the priority; it is read when the component initializes, so add the filter before the theme boots (a child theme's `functions.php` loads first).
+
 ### Updates Component (GitHub-Based Theme Updates)
 
 Located in `packages/core/src/Components/Updates.php`.
