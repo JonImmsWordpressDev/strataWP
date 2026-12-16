@@ -12,19 +12,6 @@ namespace {
             public function get_registered(string $name) { return self::$types[$name] ?? null; }
         }
     }
-    if (!class_exists('WP_Post')) {
-        // Plain property bag, like WordPress's final WP_Post.
-        final class WP_Post {
-            public int $ID = 0;
-            public string $post_type = 'post';
-            public string $post_status = 'publish';
-            public string $post_name = '';
-            public string $post_title = '';
-            public function __construct(array $props = []) {
-                foreach ($props as $key => $value) { $this->$key = $value; }
-            }
-        }
-    }
 }
 
 namespace StrataWP\Tests\Unit {
