@@ -16,6 +16,11 @@ use InvalidArgumentException;
  */
 class Theme {
 	/**
+	 * StrataWP framework version, kept equal to the @stratawp/cli package version.
+	 */
+	public const VERSION = '2.5.0';
+
+	/**
 	 * Theme components
 	 *
 	 * @var ComponentInterface[]
@@ -103,12 +108,34 @@ class Theme {
 			$component->initialize();
 		}
 
+		add_action( 'wp_print_footer_scripts', array( $this, 'print_console_credit' ) );
+
 		/**
 		 * Fires after theme initialization
 		 *
 		 * @param Theme $theme Theme instance
 		 */
 		do_action( 'stratawp_initialized', $this );
+	}
+
+	/**
+	 * Print the framework credit to the browser console on the front end.
+	 *
+	 * Return false from `stratawp_console_credit` to turn it off.
+	 */
+	public function print_console_credit(): void {
+		/**
+		 * Filter whether the front end logs the StrataWP credit to the browser console.
+		 *
+		 * @param bool $enabled Whether to print the credit. Default true.
+		 */
+		if ( ! apply_filters( 'stratawp_console_credit', true ) ) {
+			return;
+		}
+
+		$message = sprintf( 'This site proudly runs on the StrataWP theme framework, version %s', self::VERSION );
+
+		wp_print_inline_script_tag( 'console.info(' . wp_json_encode( $message ) . ');' );
 	}
 
 	/**
