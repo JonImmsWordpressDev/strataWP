@@ -156,7 +156,7 @@ Features:
 - **aria-current="page"**: Added to current items in classic `wp_nav_menu`/`page_menu` navigation via `nav_menu_link_attributes` and `page_menu_link_attributes` filters (the `core/navigation` block sets `aria-current` on the active item itself)
 - **Screen reader styles**: Inlined `.screen-reader-text` CSS utility (available before stylesheets load)
 
-Front-end accessibility is enforced in CI: the `a11y.yml` workflow runs axe-core via Playwright against each built example theme (basic, advanced and store, one matrix job per theme) on wp-env and fails on any WCAG 2.1 A/AA violation (run locally with `pnpm test:e2e`).
+Front-end accessibility is enforced in CI: the `a11y.yml` workflow runs axe-core via Playwright against each built example theme (basic, advanced and store, one matrix job per theme), plus a basic theme scaffolded from the packed CLI and checked with basic-theme's specs (`scaffold-basic`, set up by `.github/actions/scaffold-site`), on wp-env and fails on any WCAG 2.1 A/AA violation (run locally with `pnpm test:e2e`).
 
 ### Updates Component (GitHub-Based Theme Updates)
 

@@ -8,12 +8,15 @@
 #
 # Needs: pnpm, npm, composer, Docker. Build the workspace packages first
 # (`pnpm build`). Usage: scripts/scaffold-smoke.sh [work-dir]
-# Leaves wp-env running; stop it with `npx wp-env stop` in the work dir.
+# SCAFFOLD_TEMPLATES (space-separated, default "basic advanced store minimal")
+# limits the templates; the e2e and Lighthouse scaffold legs pass "basic".
+# Leaves wp-env running in <work-dir>/sites with the last theme booted active;
+# stop it with `npx wp-env stop` there.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 work="${1:-$(mktemp -d "${TMPDIR:-/tmp}/stratawp-scaffold.XXXXXX")}"
-templates=(basic advanced store minimal)
+read -r -a templates <<< "${SCAFFOLD_TEMPLATES:-basic advanced store minimal}"
 wp_env="$repo_root/node_modules/.bin/wp-env"
 port="${WP_ENV_PORT:-8888}"
 
@@ -98,19 +101,21 @@ done
 # Composer (vendor/autoload.php is never bundled), so booting it checks the
 # Composer-free fallback, and that bundle writes core's autoloader when the
 # installed release has none.
-echo "::group::Bundle scaffold-basic"
-# Run bundle from the workspace build: the packed CLI's `stratawp` entry
-# imports @stratawp/sync from npm, which can lag the workspace between releases.
-(cd scaffold-basic && node "$repo_root/packages/cli/dist/index.js" bundle --no-build --out "$work/bundle")
-rm -rf scaffold-basic-bundled
-cp -R "$work/bundle/scaffold-basic" scaffold-basic-bundled
-test -f scaffold-basic-bundled/vendor/stratawp/core/autoload.php
-test ! -e scaffold-basic-bundled/vendor/autoload.php
-echo "::endgroup::"
-
 themes=()
 for t in "${templates[@]}"; do themes+=("scaffold-$t"); done
-themes+=(scaffold-basic-bundled)
+
+if [[ " ${templates[*]} " == *" basic "* ]]; then
+  echo "::group::Bundle scaffold-basic"
+  # Run bundle from the workspace build: the packed CLI's `stratawp` entry
+  # imports @stratawp/sync from npm, which can lag the workspace between releases.
+  (cd scaffold-basic && node "$repo_root/packages/cli/dist/index.js" bundle --no-build --out "$work/bundle")
+  rm -rf scaffold-basic-bundled
+  cp -R "$work/bundle/scaffold-basic" scaffold-basic-bundled
+  test -f scaffold-basic-bundled/vendor/stratawp/core/autoload.php
+  test ! -e scaffold-basic-bundled/vendor/autoload.php
+  echo "::endgroup::"
+  themes+=(scaffold-basic-bundled)
+fi
 
 themes_json="$(printf '"./%s",' "${themes[@]}")"
 cat > .wp-env.json <<JSON

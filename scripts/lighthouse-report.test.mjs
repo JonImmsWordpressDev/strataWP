@@ -219,6 +219,37 @@ test('loadRuns reads the representative run from each preset manifest', () => {
   assert.equal(runs[1].lhr.configSettings.formFactor, 'desktop')
 })
 
+test('loadRuns reads one representative run per URL and labels it by path', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'lh-urls-'))
+  mkdirSync(path.join(dir, 'mobile'))
+  const manifest = []
+  for (const [name, url] of [
+    ['home', 'http://localhost:8888/'],
+    ['post', 'http://localhost:8888/hello-world/'],
+  ]) {
+    const lhr = fixture('mobile')
+    lhr.requestedUrl = url
+    writeFileSync(path.join(dir, 'mobile', `${name}.report.json`), JSON.stringify(lhr))
+    manifest.push(
+      { url, isRepresentativeRun: false, jsonPath: `/ci/${name}-other.report.json` },
+      { url, isRepresentativeRun: true, jsonPath: `/ci/${name}.report.json` }
+    )
+  }
+  writeFileSync(path.join(dir, 'mobile', 'manifest.json'), JSON.stringify(manifest))
+  const runs = loadRuns(dir)
+  assert.deepEqual(
+    runs.map((run) => [run.preset, run.page, run.lhr.requestedUrl]),
+    [
+      ['mobile', '/', 'http://localhost:8888/'],
+      ['mobile', '/hello-world/', 'http://localhost:8888/hello-world/'],
+    ]
+  )
+  const report = renderReport({ theme: 't', runs })
+  assert.match(report, /\| mobile \/ \| 100 \|/)
+  assert.match(report, /\| mobile \/hello-world\/ \| 100 \|/)
+  assert.match(report, /### mobile \/hello-world\//)
+})
+
 test('renderReport names every failing audit with evidence and a fix', () => {
   const report = renderReport({
     theme: 'basic-theme',

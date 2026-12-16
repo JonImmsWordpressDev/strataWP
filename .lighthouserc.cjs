@@ -6,7 +6,8 @@
  * LCP/CLS/TBT budgets stay on top of the category scores.
  *
  * The CI workflow (.github/workflows/perf.yml) boots wp-env, activates one
- * theme per matrix job and runs this config once per preset:
+ * theme per matrix job (the three examples, plus a theme scaffolded from the
+ * packed CLI) and runs this config once per preset:
  *
  *   STRATAWP_LH_PRESET=mobile  pnpm test:perf
  *   STRATAWP_LH_PRESET=desktop pnpm test:perf
@@ -63,13 +64,15 @@ function categoryFloor(category) {
 }
 
 /**
- * Transferred bytes per resource type on the front page, for every theme and
- * preset (the largest theme sets the budget, plus a small margin). The gap
+ * Transferred bytes per resource type on every measured page, for every theme
+ * and preset (the largest page sets the budget, plus a small margin). The gap
  * report prints the measured sizes next to these budgets.
  */
 const BYTE_BUDGETS = {
-  // Measured 2026-12-15: 34279 B on all three themes, mobile and desktop.
-  script: 38000,
+  // Measured 2026-12-15: 34279 B on the front page of all three themes, mobile
+  // and desktop. 2026-12-16: 38392 B on the single post of all three themes,
+  // which also loads core's comment-reply script.
+  script: 42000,
   // Measured 2026-12-15: 8884 B (basic), 9251 B (advanced), 9687 B (store).
   stylesheet: 11000,
 }
@@ -95,7 +98,10 @@ for (const entry of activeAllowlist) assertions[entry.audit] = 'off'
 module.exports = {
   ci: {
     collect: {
-      url: ['http://localhost:8888/'],
+      // The front page, and a single post: basic-theme's critical CSS is
+      // generated from the front page only, so the post shows what it costs
+      // on a page it was not generated from.
+      url: ['http://localhost:8888/', 'http://localhost:8888/hello-world/'],
       numberOfRuns: 3,
       // Lighthouse defaults to mobile emulation and throttling.
       settings: preset === 'desktop' ? { preset: 'desktop' } : {},
