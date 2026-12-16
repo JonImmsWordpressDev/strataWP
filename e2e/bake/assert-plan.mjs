@@ -14,7 +14,7 @@ if (!planFile || !seededFile || !afterFile) {
 const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'))
 const item = (key) => plan.items.find((candidate) => candidate.key === key)
 
-assert.equal(plan.driftCount, 5, 'driftCount')
+assert.equal(plan.driftCount, 6, 'driftCount')
 
 const index = item('template:index')
 assert.ok(index, 'template:index is in the plan')
@@ -25,6 +25,28 @@ assert.ok(landing, 'template:landing is in the plan')
 assert.equal(landing.classification.status, 'bake', 'template:landing status')
 assert.equal(landing.classification.suggested, true, 'template:landing suggested')
 assert.equal(landing.classification.reason, 'new in the Site Editor', 'template:landing reason')
+
+assert.ok(
+  landing.references.some((reference) => reference.kind === 'synced-pattern'),
+  'template:landing uses the synced pattern by ref'
+)
+
+// The synced pattern is new to the theme: bake it into patterns/<slug>.php.
+const shared = JSON.parse(
+  fs.readFileSync(path.join(import.meta.dirname, 'seed-content.json'), 'utf8')
+)
+const pattern = item(`pattern:${shared.pattern.slug}`)
+assert.ok(pattern, 'the synced pattern is in the plan')
+assert.equal(pattern.kind, 'pattern', 'pattern kind')
+assert.equal(pattern.file, `patterns/${shared.pattern.slug}.php`, 'pattern file')
+assert.equal(pattern.classification.status, 'bake', 'pattern status')
+assert.equal(pattern.classification.reason, 'new in the Site Editor', 'pattern reason')
+assert.deepEqual(plan.notBaked, [], 'every synced pattern can be baked')
+assert.deepEqual(
+  plan.patterns.map((p) => [p.key, p.slug]),
+  [[`pattern:${shared.pattern.slug}`, `${shared.pattern.namespace}/${shared.pattern.slug}`]],
+  'the pattern slug uses the theme text domain'
+)
 
 const header = item('part:header')
 assert.ok(header, 'part:header is in the plan')
@@ -50,9 +72,7 @@ assert.notEqual(styles.classification.status, 'in-step', 'styles drifted')
 assert.equal(plan.styleVariation, null, 'styleVariation is null for the default record')
 
 // The seeded Library font is used by the record's typography, so a bake would copy its file.
-const seededFont = JSON.parse(
-  fs.readFileSync(path.join(import.meta.dirname, 'seed-content.json'), 'utf8')
-).font
+const seededFont = shared.font
 assert.deepEqual(
   plan.fonts.needed,
   [`assets/fonts/${seededFont.file}`],

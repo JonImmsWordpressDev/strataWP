@@ -102,14 +102,16 @@ describe('bakePlanCommand', () => {
     capture()
     await bakePlanCommand('local', { only: 'fonts' }, { readSite, committedAt, cwd: theme() })
     expect(process.exitCode).toBe(1)
-    expect(out()).toMatch(/fonts are baked with the styles, templates and parts that use them/)
+    expect(out()).toMatch(
+      /fonts are baked with the styles, templates, parts and patterns that use them/
+    )
   })
 
   it('rejects unknown --only values and lists the valid ones', async () => {
     capture()
     await bakePlanCommand('local', { only: 'parts,bogus' }, { readSite, committedAt, cwd: theme() })
     expect(process.exitCode).toBe(1)
-    expect(out()).toMatch(/templates, parts, styles/)
+    expect(out()).toMatch(/templates, parts, patterns, styles/)
   })
 
   it('limits the plan with --only', async () => {
@@ -345,7 +347,9 @@ describe('bakeCommand', () => {
   it('--only fonts says fonts are baked with what uses them and exits 1', async () => {
     capture()
     await bakeCommand('local', { only: 'fonts' }, deps(gitTheme()))
-    expect(out()).toMatch(/fonts are baked with the styles, templates and parts that use them/)
+    expect(out()).toMatch(
+      /fonts are baked with the styles, templates, parts and patterns that use them/
+    )
     expect(process.exitCode).toBe(1)
     expect(readSite).not.toHaveBeenCalled()
   })
@@ -789,15 +793,13 @@ describe('bakeClearCommand', () => {
   it('keeps a failed item queued, reports it, and exits 1', async () => {
     capture()
     const cwd = clearTheme()
-    const someFail = vi.fn(
-      async (): Promise<ClearResult> => ({
-        cleared: [{ key: 'template:single', postId: 41, action: 'trashed' }],
-        failed: [
-          { key: 'part:footer', reason: 'edited on the site since the check' },
-          { key: 'styles', reason: 'other theme' },
-        ],
-      })
-    )
+    const someFail = vi.fn(async (): Promise<ClearResult> => ({
+      cleared: [{ key: 'template:single', postId: 41, action: 'trashed' }],
+      failed: [
+        { key: 'part:footer', reason: 'edited on the site since the check' },
+        { key: 'styles', reason: 'other theme' },
+      ],
+    }))
     await bakeClearCommand('local', { yes: true }, deps(cwd, { runClear: someFail }))
     expect(process.exitCode).toBe(1)
     expect(out()).toContain('failed part:footer: edited on the site since the check')

@@ -31,7 +31,20 @@ class ConditionalStyles implements ComponentInterface, TemplatingComponentInterf
 	 */
 	public function initialize(): void {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_styles' ) );
-		add_action( 'wp_head', array( $this, 'preload_styles' ), 2 );
+
+		/**
+		 * Filters the wp_head priority of the preload links.
+		 *
+		 * A preloaded sheet applies where its <link> sits. The default, 10, prints
+		 * the links after wp_print_styles (wp_head at 8), so conditional sheets
+		 * come after the enqueued global sheets in the cascade and win ties with
+		 * them. Below 8 they come first and lose those ties.
+		 *
+		 * @param int $priority wp_head priority. Default 10.
+		 */
+		$priority = (int) apply_filters( 'stratawp_conditional_styles_preload_priority', 10 );
+
+		add_action( 'wp_head', array( $this, 'preload_styles' ), $priority );
 	}
 
 	/**

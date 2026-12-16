@@ -16,6 +16,11 @@ import { serializeBlockAttributes } from './serialize'
 export interface TransformContext {
   homeUrl: string
   navigation: Map<number, { content: string }>
+  /**
+   * Synced patterns the theme holds after this bake, by wp_block ID: the namespaced pattern slug.
+   * A `wp:block` ref to one of them becomes a `wp:pattern` block.
+   */
+  patterns?: Map<number, string>
 }
 
 export interface TransformResult {
@@ -249,8 +254,32 @@ function lineAt(content: string, index: number): number {
   return content.slice(0, index).split('\n').length
 }
 
-export function makePortable(content: string, ctx: TransformContext): TransformResult {
+/**
+ * Stage 0: each self-closing `wp:block` whose only attribute is a `ref` to a pattern in
+ * `patterns` becomes `<!-- wp:pattern {"slug":"..."} /-->`. One comment replaces another on the
+ * same line, so line numbers do not move. A ref with other attributes (pattern overrides) is
+ * kept: a `wp:pattern` block cannot carry them.
+ */
+function patternRefs(content: string, patterns: Map<number, string> | undefined): string {
+  if (!patterns || patterns.size === 0) return content
+  let out = ''
+  let last = 0
+  for (const c of parseComments(content)) {
+    if (c.closing || !c.selfClosing || (c.name !== 'block' && c.name !== 'core/block')) continue
+    const keys = c.attrs ? Object.keys(c.attrs) : []
+    const ref = c.attrs?.ref
+    if (keys.length !== 1 || typeof ref !== 'number') continue
+    const slug = patterns.get(ref)
+    if (!slug) continue
+    out += content.slice(last, c.index) + opener('pattern', { slug }, true)
+    last = c.index + c.length
+  }
+  return out + content.slice(last)
+}
+
+export function makePortable(input: string, ctx: TransformContext): TransformResult {
   const site = parseSite(ctx.homeUrl)
+  const content = patternRefs(input, ctx.patterns)
   const menuFlags: Reference[] = []
   const inlined: number[] = []
 
@@ -346,8 +375,11 @@ export function makePortable(content: string, ctx: TransformContext): TransformR
       : r.detail
   const leftovers = scanReferences(result, ctx.homeUrl)
     .filter((r) => r.kind !== 'menu')
-    .map(
-      (r): Reference => ({ ...r, line: lineMap[r.line] ?? r.line, detail: why(r), fixable: false })
-    )
+    .map((r): Reference => ({
+      ...r,
+      line: lineMap[r.line] ?? r.line,
+      detail: why(r),
+      fixable: false,
+    }))
   return { content: result, inlinedMenus: inlined, flags: [...leftovers, ...menuFlags] }
 }

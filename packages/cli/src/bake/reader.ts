@@ -38,6 +38,26 @@ export interface SiteFont {
   faces: SiteFontFace[]
 }
 
+/** A post that uses a synced pattern through a `core/block` ref. */
+export interface PatternUse {
+  id: number
+  type: string
+  slug: string
+  /** True only for this theme's templates and parts. */
+  ownTheme: boolean
+}
+
+/** A published synced pattern (`wp_block`). */
+export interface SyncedPattern {
+  id: number
+  slug: string
+  title: string
+  content: string
+  modifiedGmt: string // ISO 8601 UTC
+  /** Posts that use it, the pattern itself excluded. Trashed posts, auto-drafts and revisions are left out. */
+  usedBy: PatternUse[]
+}
+
 export interface SiteSnapshot {
   readerVersion: 2
   site: { homeUrl: string; wpVersion: string; activeStylesheet: string }
@@ -48,7 +68,7 @@ export interface SiteSnapshot {
   styleVariation: string | null
   fonts: SiteFont[]
   navigation: Array<{ id: number; title: string; content: string; modifiedGmt: string }>
-  syncedPatterns: Array<{ id: number; title: string }>
+  syncedPatterns: SyncedPattern[]
   otherThemes: Array<{ type: string; slug: string; theme: string }>
 }
 

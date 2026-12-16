@@ -1,0 +1,511 @@
+/**
+ * Read W3C Design Tokens (DTCG) files into theme.json presets. Pure: no fs or console.
+ *
+ * Top-level groups map to theme.json sections, whichever file holds them:
+ *   color      -> settings.color.palette        ($type color)
+ *   fontSize   -> settings.typography.fontSizes ($type dimension)
+ *   fontFamily -> settings.typography.fontFamilies ($type fontFamily)
+ *   spacing    -> settings.spacing.spacingSizes ($type dimension)
+ * A token's key is the preset slug (nested groups join with "-"), its `$description` the
+ * name. WordPress-only data sits in `$extensions["org.wordpress"]`: `fluid` and `size` on
+ * sizes, `fontFace` on font families, and `contrastPairs` on the color group. Other
+ * top-level groups are not presets, but tokens may alias them (`"{base.blue}"`).
+ */
+import { isOrderedObject, parseOrderedJson, toPlain } from './ordered-json'
+import type { OrderedJson, OrderedObject } from './ordered-json'
+
+export const WP_EXTENSION = 'org.wordpress'
+
+export interface TokenFile {
+  /** Path shown in messages, such as tokens/color.json. */
+  path: string
+  text: string
+}
+
+export interface TokenDiagnostic {
+  level: 'error' | 'warning'
+  code: string
+  message: string
+  file?: string
+}
+
+export interface ColorPreset {
+  slug: string
+  name: string
+  color: string
+}
+
+export interface FontSizePreset {
+  slug: string
+  name: string
+  size: string
+  fluid?: false | Record<string, unknown>
+}
+
+export interface FontFamilyPreset {
+  slug: string
+  name: string
+  fontFamily: string
+  fontFace?: unknown[]
+}
+
+export interface SpacingPreset {
+  slug: string
+  name: string
+  size: string
+}
+
+/** `text` needs 4.5:1; `large` (large text) and `ui` (components, graphics) need 3:1. */
+export type ContrastLevel = 'text' | 'large' | 'ui'
+
+export interface ContrastPair {
+  foreground: string
+  background: string
+  level: ContrastLevel
+}
+
+export interface TokenSections {
+  palette?: ColorPreset[]
+  fontSizes?: FontSizePreset[]
+  fontFamilies?: FontFamilyPreset[]
+  spacingSizes?: SpacingPreset[]
+  contrastPairs: ContrastPair[]
+}
+
+export interface ParsedTokens {
+  sections: TokenSections
+  diagnostics: TokenDiagnostic[]
+}
+
+type SectionKey = 'color' | 'fontSize' | 'fontFamily' | 'spacing'
+
+const SECTION_TYPES: Record<SectionKey, string> = {
+  color: 'color',
+  fontSize: 'dimension',
+  fontFamily: 'fontFamily',
+  spacing: 'dimension',
+}
+
+const CONTRAST_LEVELS: ContrastLevel[] = ['text', 'large', 'ui']
+
+const GENERIC_FAMILIES = new Set([
+  'serif',
+  'sans-serif',
+  'monospace',
+  'cursive',
+  'fantasy',
+  'system-ui',
+  'ui-serif',
+  'ui-sans-serif',
+  'ui-monospace',
+  'ui-rounded',
+  'emoji',
+  'math',
+  'fangsong',
+])
+
+interface Token {
+  /** Dotted path, such as color.base. */
+  path: string
+  slug: string
+  node: OrderedObject
+  type: string | undefined
+  file: string | undefined
+}
+
+function isToken(node: OrderedJson | undefined): node is OrderedObject {
+  return isOrderedObject(node) && node.has('$value')
+}
+
+function stringAt(node: OrderedObject, key: string): string | undefined {
+  const value = node.get(key)
+  return typeof value === 'string' ? value : undefined
+}
+
+function wpExtension(node: OrderedObject): OrderedObject | undefined {
+  const extensions = node.get('$extensions')
+  if (!isOrderedObject(extensions)) return undefined
+  const wp = extensions.get(WP_EXTENSION)
+  return isOrderedObject(wp) ? wp : undefined
+}
+
+/** Quote a font family name for a CSS font stack when it is not a bare identifier. */
+function cssFamilyName(name: string): string {
+  const trimmed = name.trim()
+  if (GENERIC_FAMILIES.has(trimmed) || /^["']/.test(trimmed)) return trimmed
+  if (/^-?[A-Za-z_][A-Za-z0-9_-]*$/.test(trimmed)) return trimmed
+  return `'${trimmed.replace(/'/g, "\\'")}'`
+}
+
+function hexByte(channel: number): string {
+  const byte = Math.round(Math.min(1, Math.max(0, channel)) * 255)
+  return byte.toString(16).padStart(2, '0')
+}
+
+class TokenReader {
+  readonly diagnostics: TokenDiagnostic[] = []
+  private readonly tree: OrderedObject = new Map()
+  private readonly sources = new Map<string, string>()
+
+  error(code: string, message: string, file?: string): void {
+    this.diagnostics.push({ level: 'error', code, message, file })
+  }
+
+  /** Merge one file's groups into the combined tree. */
+  add(file: TokenFile): void {
+    let root: OrderedJson
+    try {
+      root = parseOrderedJson(file.text)
+    } catch (error) {
+      this.error('invalid-json', `not valid JSON: ${(error as Error).message}`, file.path)
+      return
+    }
+    if (!isOrderedObject(root)) {
+      this.error('invalid-file', 'a token file must contain a JSON object', file.path)
+      return
+    }
+    for (const [key, node] of root) {
+      // Tokens Studio keeps $themes and $metadata at the top level of its own files.
+      if (key.startsWith('$')) continue
+      this.mergeInto(this.tree, key, node, key, file.path)
+    }
+  }
+
+  private mergeInto(
+    target: OrderedObject,
+    key: string,
+    node: OrderedJson,
+    path: string,
+    file: string
+  ): void {
+    const existing = target.get(key)
+    // Group properties ($type, $description, $extensions): a later file's value wins.
+    if (key.startsWith('$')) {
+      target.set(key, node)
+      return
+    }
+    if (isToken(node) || !isOrderedObject(node)) {
+      if (existing !== undefined) {
+        this.error(
+          'duplicate-token',
+          `${path} is defined in both ${this.sources.get(path) ?? 'another file'} and ${file}`,
+          file
+        )
+        return
+      }
+      target.set(key, node)
+      this.sources.set(path, file)
+      return
+    }
+    if (existing === undefined) {
+      target.set(key, new Map())
+    } else if (!isOrderedObject(existing) || isToken(existing)) {
+      this.error('duplicate-token', `${path} is both a token and a group`, file)
+      return
+    }
+    this.sources.set(path, this.sources.get(path) ?? file)
+    const group = target.get(key) as OrderedObject
+    for (const [childKey, child] of node) {
+      this.mergeInto(group, childKey, child, `${path}.${childKey}`, file)
+    }
+  }
+
+  /** The tokens of one top-level group, nested groups flattened into "-"-joined slugs. */
+  private tokens(section: SectionKey): Token[] | undefined {
+    const group = this.tree.get(section)
+    if (group === undefined) return undefined
+    if (!isOrderedObject(group) || isToken(group)) {
+      this.error(
+        'invalid-group',
+        `"${section}" must be a group of tokens`,
+        this.sources.get(section)
+      )
+      return []
+    }
+    const out: Token[] = []
+    const walk = (node: OrderedObject, path: string[], inherited: string | undefined) => {
+      const type = stringAt(node, '$type') ?? inherited
+      for (const [key, child] of node) {
+        if (key.startsWith('$')) continue
+        const childPath = [...path, key]
+        if (isToken(child)) {
+          const dotted = [section, ...childPath].join('.')
+          out.push({
+            path: dotted,
+            slug: childPath.join('-'),
+            node: child,
+            type: stringAt(child, '$type') ?? type,
+            file: this.sources.get(dotted),
+          })
+        } else if (isOrderedObject(child)) {
+          walk(child, childPath, type)
+        }
+      }
+    }
+    walk(group, [], undefined)
+
+    const seen = new Set<string>()
+    for (const token of out) {
+      if (seen.has(token.slug)) {
+        this.error(
+          'duplicate-slug',
+          `${section} has two tokens with the slug "${token.slug}"`,
+          token.file
+        )
+      }
+      seen.add(token.slug)
+    }
+    return out
+  }
+
+  /** Follow `{group.token}` references to a final `$value`. */
+  private resolve(token: Token): OrderedJson | undefined {
+    let value = token.node.get('$value') as OrderedJson
+    const seen = new Set([token.path])
+    for (;;) {
+      if (typeof value !== 'string') return value
+      const match = /^\{([^{}]+)\}$/.exec(value.trim())
+      if (!match) return value
+      const target = match[1]
+      if (seen.has(target)) {
+        this.error(
+          'alias-cycle',
+          `${token.path} has a circular reference through {${target}}`,
+          token.file
+        )
+        return undefined
+      }
+      seen.add(target)
+      let node: OrderedJson | undefined = this.tree
+      for (const part of target.split('.')) {
+        node = isOrderedObject(node) ? node.get(part) : undefined
+      }
+      if (!isToken(node)) {
+        this.error(
+          'unresolved-alias',
+          `${token.path} refers to {${target}}, which is not a token`,
+          token.file
+        )
+        return undefined
+      }
+      value = node.get('$value') as OrderedJson
+    }
+  }
+
+  private checkType(token: Token, expected: string): boolean {
+    if (token.type === undefined || token.type === expected) return true
+    this.error(
+      'type-mismatch',
+      `${token.path} has $type "${token.type}", but this group needs "${expected}"`,
+      token.file
+    )
+    return false
+  }
+
+  private name(token: Token): string {
+    return stringAt(token.node, '$description') ?? token.slug
+  }
+
+  private colorValue(token: Token, value: OrderedJson): string | undefined {
+    if (typeof value === 'string' && value.trim() !== '') return value.trim()
+    if (isOrderedObject(value)) {
+      const hex = value.get('hex')
+      const components = value.get('components')
+      const alpha = value.get('alpha')
+      const translucent = typeof alpha === 'number' && alpha < 1
+      if (typeof hex === 'string') return translucent ? `${hex}${hexByte(alpha)}` : hex
+      if (
+        value.get('colorSpace') === 'srgb' &&
+        Array.isArray(components) &&
+        components.length === 3 &&
+        components.every((c) => typeof c === 'number')
+      ) {
+        const rgb = (components as number[]).map(hexByte).join('')
+        return `#${rgb}${translucent ? hexByte(alpha) : ''}`
+      }
+    }
+    this.error(
+      'invalid-value',
+      `${token.path} needs a color string, or an sRGB color object with hex or components`,
+      token.file
+    )
+    return undefined
+  }
+
+  /** A dimension: `org.wordpress.size` (any CSS length, such as a clamp()) wins over `$value`. */
+  private dimensionValue(token: Token): string | undefined {
+    const wp = wpExtension(token.node)
+    if (wp?.has('size')) {
+      const size = wp.get('size')
+      if (typeof size === 'string' && size.trim() !== '') return size.trim()
+      this.error(
+        'invalid-extension',
+        `${token.path}: org.wordpress.size must be a CSS value string`,
+        token.file
+      )
+      return undefined
+    }
+    const value = this.resolve(token)
+    if (value === undefined) return undefined
+    if (typeof value === 'string' && value.trim() !== '') return value.trim()
+    if (isOrderedObject(value)) {
+      const amount = value.get('value')
+      const unit = value.get('unit')
+      if (typeof amount === 'number' && typeof unit === 'string') return `${amount}${unit}`
+    }
+    this.error(
+      'invalid-value',
+      `${token.path} needs a dimension such as "20px" or {"value": 20, "unit": "px"}`,
+      token.file
+    )
+    return undefined
+  }
+
+  private fontFamilyValue(token: Token, value: OrderedJson): string | undefined {
+    if (typeof value === 'string' && value.trim() !== '') return value.trim()
+    if (Array.isArray(value) && value.length > 0 && value.every((v) => typeof v === 'string')) {
+      return (value as string[]).map(cssFamilyName).join(', ')
+    }
+    this.error(
+      'invalid-value',
+      `${token.path} needs a font family string or a list of family names`,
+      token.file
+    )
+    return undefined
+  }
+
+  palette(): ColorPreset[] | undefined {
+    const tokens = this.tokens('color')
+    if (!tokens) return undefined
+    const out: ColorPreset[] = []
+    for (const token of tokens) {
+      if (!this.checkType(token, SECTION_TYPES.color)) continue
+      const value = this.resolve(token)
+      const color = value === undefined ? undefined : this.colorValue(token, value)
+      if (color !== undefined) out.push({ slug: token.slug, name: this.name(token), color })
+    }
+    return out
+  }
+
+  fontSizes(): FontSizePreset[] | undefined {
+    const tokens = this.tokens('fontSize')
+    if (!tokens) return undefined
+    const out: FontSizePreset[] = []
+    for (const token of tokens) {
+      if (!this.checkType(token, SECTION_TYPES.fontSize)) continue
+      const size = this.dimensionValue(token)
+      if (size === undefined) continue
+      const preset: FontSizePreset = { slug: token.slug, name: this.name(token), size }
+      const fluid = wpExtension(token.node)?.get('fluid')
+      if (fluid === false) {
+        preset.fluid = false
+      } else if (isOrderedObject(fluid)) {
+        preset.fluid = toPlain(fluid) as Record<string, unknown>
+      } else if (fluid !== undefined) {
+        this.error(
+          'invalid-extension',
+          `${token.path}: org.wordpress.fluid must be false or an object`,
+          token.file
+        )
+        continue
+      }
+      out.push(preset)
+    }
+    return out
+  }
+
+  fontFamilies(): FontFamilyPreset[] | undefined {
+    const tokens = this.tokens('fontFamily')
+    if (!tokens) return undefined
+    const out: FontFamilyPreset[] = []
+    for (const token of tokens) {
+      if (!this.checkType(token, SECTION_TYPES.fontFamily)) continue
+      const value = this.resolve(token)
+      const fontFamily = value === undefined ? undefined : this.fontFamilyValue(token, value)
+      if (fontFamily === undefined) continue
+      const preset: FontFamilyPreset = { slug: token.slug, name: this.name(token), fontFamily }
+      const fontFace = wpExtension(token.node)?.get('fontFace')
+      if (Array.isArray(fontFace)) {
+        preset.fontFace = toPlain(fontFace) as unknown[]
+      } else if (fontFace !== undefined) {
+        this.error(
+          'invalid-extension',
+          `${token.path}: org.wordpress.fontFace must be a list`,
+          token.file
+        )
+        continue
+      }
+      out.push(preset)
+    }
+    return out
+  }
+
+  spacingSizes(): SpacingPreset[] | undefined {
+    const tokens = this.tokens('spacing')
+    if (!tokens) return undefined
+    const out: SpacingPreset[] = []
+    for (const token of tokens) {
+      if (!this.checkType(token, SECTION_TYPES.spacing)) continue
+      const size = this.dimensionValue(token)
+      if (size !== undefined) out.push({ slug: token.slug, name: this.name(token), size })
+    }
+    return out
+  }
+
+  contrastPairs(): ContrastPair[] {
+    const group = this.tree.get('color')
+    if (!isOrderedObject(group)) return []
+    const raw = wpExtension(group)?.get('contrastPairs')
+    if (raw === undefined) return []
+    const file = this.sources.get('color')
+    if (!Array.isArray(raw)) {
+      this.error(
+        'invalid-extension',
+        'color: org.wordpress.contrastPairs must be a list of pairs',
+        file
+      )
+      return []
+    }
+    const out: ContrastPair[] = []
+    for (const pair of raw) {
+      const [foreground, background, level = 'text'] = Array.isArray(pair) ? pair : []
+      if (
+        !Array.isArray(pair) ||
+        pair.length > 3 ||
+        typeof foreground !== 'string' ||
+        typeof background !== 'string' ||
+        !CONTRAST_LEVELS.includes(level as ContrastLevel)
+      ) {
+        this.error(
+          'invalid-extension',
+          `color: a contrast pair must be ["foreground", "background"] with an optional "text", "large" or "ui", not ${JSON.stringify(toPlain(pair))}`,
+          file
+        )
+        continue
+      }
+      out.push({ foreground, background, level: level as ContrastLevel })
+    }
+    return out
+  }
+}
+
+/**
+ * Read DTCG token files into the theme.json presets they define. A section is present only
+ * when its group exists in some file, so callers leave the other sections alone. Files
+ * are read in path order, so messages and duplicate reports are the same on every run.
+ */
+export function parseTokenFiles(files: TokenFile[]): ParsedTokens {
+  const reader = new TokenReader()
+  for (const file of [...files].sort((a, b) => a.path.localeCompare(b.path))) reader.add(file)
+
+  const sections: TokenSections = { contrastPairs: reader.contrastPairs() }
+  const palette = reader.palette()
+  const fontSizes = reader.fontSizes()
+  const fontFamilies = reader.fontFamilies()
+  const spacingSizes = reader.spacingSizes()
+  if (palette) sections.palette = palette
+  if (fontSizes) sections.fontSizes = fontSizes
+  if (fontFamilies) sections.fontFamilies = fontFamilies
+  if (spacingSizes) sections.spacingSizes = spacingSizes
+  return { sections, diagnostics: reader.diagnostics }
+}
