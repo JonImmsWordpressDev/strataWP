@@ -1,5 +1,62 @@
 import { describe, expect, it } from 'vitest'
-import { registerCustomTemplate, setTopLevelValue } from '../theme-json-edit'
+import { registerCustomTemplate, setTopLevelValue, setValueAtPath } from '../theme-json-edit'
+
+describe('setValueAtPath', () => {
+  const NESTED = `{
+  "version": 3,
+  "settings": {
+    "color": {
+      "palette": [],
+      "custom": false
+    },
+    "empty": {}
+  }
+}
+`
+
+  it('replaces a nested value at its own indentation and keeps every other byte', () => {
+    const out = setValueAtPath(NESTED, ['settings', 'color', 'palette'], [{ slug: 'a' }])
+    expect(out).toBe(
+      NESTED.replace(
+        '"palette": []',
+        '"palette": [\n        {\n          "slug": "a"\n        }\n      ]'
+      )
+    )
+  })
+
+  it('appends a missing key as the last member of its parent', () => {
+    const out = setValueAtPath(NESTED, ['settings', 'color', 'gradients'], [])
+    expect(out).toContain('"custom": false,\n      "gradients": []\n    },')
+    expect(JSON.parse(out).settings.color).toEqual({ palette: [], custom: false, gradients: [] })
+  })
+
+  it('creates missing objects along the path', () => {
+    const out = setValueAtPath(NESTED, ['settings', 'spacing', 'spacingSizes'], [])
+    expect(out).toContain('"empty": {},\n    "spacing": {\n      "spacingSizes": []\n    }\n  }')
+  })
+
+  it('fills an empty object', () => {
+    const out = setValueAtPath(NESTED, ['settings', 'empty', 'a'], 1)
+    expect(out).toContain('"empty": {\n      "a": 1\n    }')
+  })
+
+  it('replaces a non-object in the middle of the path', () => {
+    const out = setValueAtPath(NESTED, ['settings', 'color', 'custom', 'x'], 1)
+    expect(JSON.parse(out).settings.color.custom).toEqual({ x: 1 })
+  })
+
+  it('keeps tabs and CRLF line endings', () => {
+    const text = '{\r\n\t"settings": {\r\n\t\t"a": 1\r\n\t}\r\n}\r\n'
+    expect(setValueAtPath(text, ['settings', 'b'], [1])).toBe(
+      '{\r\n\t"settings": {\r\n\t\t"a": 1,\r\n\t\t"b": [\r\n\t\t\t1\r\n\t\t]\r\n\t}\r\n}\r\n'
+    )
+  })
+
+  it('throws on non-object JSON or an empty path', () => {
+    expect(() => setValueAtPath('[]', ['a'], 1)).toThrow('theme.json must contain a JSON object')
+    expect(() => setValueAtPath('{}', [], 1)).toThrow()
+  })
+})
 
 const FIXTURE = `{
     "version": 3,

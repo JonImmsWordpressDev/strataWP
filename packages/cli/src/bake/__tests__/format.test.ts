@@ -60,6 +60,7 @@ const plan: BakePlan = {
     },
   ],
   notBaked: [],
+  patterns: [],
   otherThemes: [],
   openMenus: [],
   openFlags: [],
@@ -225,7 +226,13 @@ describe('formatPlanComment', () => {
         },
         ...rest,
       ],
-      notBaked: [{ kind: 'synced-pattern', title: 'Call to action' }],
+      notBaked: [
+        {
+          kind: 'synced-pattern',
+          reason: 'its content holds "<?", which PHP would run in a pattern file',
+          title: 'Call to action',
+        },
+      ],
       openMenus: [{ id: 6, title: 'Main menu', inlinedInto: ['parts/header.html'] }],
       openFlags: [
         {
@@ -240,7 +247,9 @@ describe('formatPlanComment', () => {
       warnings: ['git is not available'],
     })
     expect(text).toContain('database changed since last bake (suggested), 1 site-specific')
-    expect(text).toContain('- Synced pattern "Call to action" is not baked.')
+    expect(text).toContain(
+      '- Synced pattern "Call to action" is not baked: its content holds "<?", which PHP would run in a pattern file.'
+    )
     expect(text).toContain('- Menu 6 "Main menu" was edited since it was inlined.')
     expect(text).toContain('- Open flag in `parts/footer.html` line 4: image image 9')
     expect(text).toContain('- 1 font file(s) to copy into the theme.')

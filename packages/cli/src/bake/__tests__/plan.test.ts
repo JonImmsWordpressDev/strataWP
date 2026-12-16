@@ -5,7 +5,13 @@ import { buildPlan } from '../plan'
 import { formatPlanText } from '../format'
 import { normalise, sha256 } from '../hash'
 import { stylesDbHash, stylesFileHash } from '../styles'
-import { committedAt, item, snapshot, themeDir as makeThemeDir } from './fixtures/snapshot'
+import {
+  SAMPLE_PATTERN,
+  committedAt,
+  item,
+  snapshot,
+  themeDir as makeThemeDir,
+} from './fixtures/snapshot'
 import type { SiteSnapshot } from '../reader'
 import type { BakeManifest } from '../manifest'
 
@@ -18,11 +24,11 @@ describe('buildPlan', () => {
     const plan = await buildPlan({
       environment: 'local',
       themeDir: themeDir(),
-      snapshot,
+      snapshot: { ...snapshot, syncedPatterns: [SAMPLE_PATTERN] },
       manifest: null,
       committedAt,
     })
-    expect(plan.driftCount).toBe(6)
+    expect(plan.driftCount).toBe(7)
     const by = (key: string) => plan.items.find((i) => i.key === key)
     for (const k of ['template:page', 'part:header', 'part:footer']) {
       expect(by(k)?.classification).toMatchObject({ status: 'bake', suggested: true })
@@ -33,7 +39,21 @@ describe('buildPlan', () => {
     expect(by('part:header')?.references.map((r) => r.kind)).toContain('menu')
     expect(by('part:header')?.file).toBe('parts/header.html')
     expect(plan.items.find((i) => i.kind === 'styles')).toBeUndefined()
-    expect(plan.notBaked).toEqual([{ kind: 'synced-pattern', title: 'Sample home page copy' }])
+    // The synced pattern is new to the theme: bake it into patterns/<slug>.php.
+    expect(by('pattern:sample-home-page-copy')).toMatchObject({
+      kind: 'pattern',
+      file: 'patterns/sample-home-page-copy.php',
+      classification: { status: 'bake', suggested: true, reason: 'new in the Site Editor' },
+    })
+    expect(plan.patterns).toEqual([
+      {
+        id: 9,
+        key: 'pattern:sample-home-page-copy',
+        slug: 'example-theme/sample-home-page-copy',
+        status: 'bake',
+      },
+    ])
+    expect(plan.notBaked).toEqual([])
     expect(plan.otherThemes).toEqual(snapshot.otherThemes)
     expect(plan.warnings).toEqual([])
     expect(formatPlanText(plan)).toMatchSnapshot()

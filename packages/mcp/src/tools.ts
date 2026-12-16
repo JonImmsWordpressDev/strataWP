@@ -328,7 +328,7 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
     {
       title: 'Review a theme against the WordPress.org theme guidelines',
       description:
-        'Runs the StrataWP theme review (read-only) on a theme directory and returns structured findings. It approximates the WordPress.org theme guidelines with static checks and is not a certification. `passed` is false when there are errors, or warnings when `strict` is true.',
+        'Runs the StrataWP theme review (read-only) on a theme directory and returns structured findings. It approximates the WordPress.org theme guidelines with static checks and is not a certification. `coreBlocks` names the @wordpress/block-library version whose block definitions the markup was checked against. `passed` is false when there are errors, or warnings when `strict` is true.',
       inputSchema: {
         themeDir: z.string().describe('Absolute path to the theme directory to review'),
         type: themeTypeSchema
@@ -350,6 +350,9 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
             line: z.number().optional(),
           })
         ),
+        coreBlocks: z
+          .object({ source: z.string(), version: z.string() })
+          .describe('The core block snapshot THEME-015 checks markup against'),
         disclaimer: z.string(),
       },
     },
@@ -366,6 +369,7 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
             passed,
             summary: report.summary,
             findings: report.findings,
+            coreBlocks: report.coreBlocks,
             disclaimer: report.disclaimer,
           },
           content: [{ type: 'text' as const, text: formatReport(report) }],
@@ -415,7 +419,7 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
 
   const planItemSchema = z.object({
     key: z.string(),
-    kind: z.enum(['template', 'part', 'styles']),
+    kind: z.enum(['template', 'part', 'pattern', 'styles']),
     slug: z.string().nullable(),
     file: z.string(),
     classification: z.object({
@@ -437,12 +441,12 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
     {
       title: "Plan a bake: compare a local site's Site Editor edits with the theme files",
       description:
-        'Read-only. Reads Site Editor templates, template parts and Global Styles from a LOCAL environment (type "local" in the theme\'s deploy config, read through WP-CLI) and reports how they differ from the theme files. It only reads local environments: for remote sites run `stratawp bake:plan <env>` yourself. It runs the `wpCli` command configured in that theme\'s `.stratawp-deploy.json` (a read-only `wp eval`) only when that command is exactly `wp` (found on PATH) or is listed in the comma-separated STRATAWP_MCP_ALLOWED_WP_CLI environment variable of the MCP server; otherwise it returns an error. It writes nothing to the site or the theme.',
+        'Read-only. Reads Site Editor templates, template parts, synced patterns and Global Styles from a LOCAL environment (type "local" in the theme\'s deploy config, read through WP-CLI) and reports how they differ from the theme files. It only reads local environments: for remote sites run `stratawp bake:plan <env>` yourself. It runs the `wpCli` command configured in that theme\'s `.stratawp-deploy.json` (a read-only `wp eval`) only when that command is exactly `wp` (found on PATH) or is listed in the comma-separated STRATAWP_MCP_ALLOWED_WP_CLI environment variable of the MCP server; otherwise it returns an error. It writes nothing to the site or the theme.',
       inputSchema: {
         themeDir: z.string().describe('Absolute path to the theme directory'),
         environment: z.string().describe('Name of a deploy environment of type "local"'),
         only: z
-          .array(z.enum(['templates', 'parts', 'styles']))
+          .array(z.enum(['templates', 'parts', 'patterns', 'styles']))
           .optional()
           .describe('Limit the plan to these kinds; defaults to all'),
       },
@@ -455,7 +459,12 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
           activeStylesheet: z.string(),
         }),
         items: z.array(planItemSchema),
-        notBaked: z.array(z.object({ kind: z.literal('synced-pattern'), title: z.string() })),
+        notBaked: z.array(
+          z.object({ kind: z.literal('synced-pattern'), title: z.string(), reason: z.string() })
+        ),
+        patterns: z.array(
+          z.object({ id: z.number(), key: z.string(), slug: z.string(), status: z.string() })
+        ),
         otherThemes: z.array(z.object({ type: z.string(), slug: z.string(), theme: z.string() })),
         openMenus: z.array(
           z.object({ id: z.number(), title: z.string(), inlinedInto: z.array(z.string()) })

@@ -9,6 +9,7 @@ import { partCommand } from './commands/part'
 import { themeReviewCommand } from './commands/theme-review'
 import { screenshotsCommand } from './commands/screenshots'
 import { criticalCommand } from './commands/critical'
+import { tokensCommand } from './commands/tokens'
 import { doctorCommand } from './commands/doctor'
 import { startExplorer } from './commands/explorer'
 import { designSystemCommand } from './commands/design-system'
@@ -146,6 +147,20 @@ export function createProgram(): Command {
     .option('--out <file>', 'Output file (default <dist>/critical/critical.css)')
     .action((options) => criticalCommand(options))
 
+  // Design tokens (W3C DTCG) -> theme.json presets and CSS custom properties
+  program
+    .command('tokens')
+    .description(
+      'Generate theme.json presets and CSS custom properties from tokens/*.json (W3C DTCG), with contrast checks'
+    )
+    .option('--tokens <dir>', 'Token folder (default tokens)')
+    .option('--theme-json <file>', 'theme.json to update (default theme.json)')
+    .option('--css <file>', 'CSS custom properties file (default dist/tokens.css)')
+    .option('--no-css', 'Do not write the CSS file')
+    .option('--check', 'Write nothing; exit 1 when theme.json is out of date with the tokens')
+    .option('--strict', 'Exit 1 on warnings (contrast, WordPress default slugs) as well')
+    .action((options) => tokensCommand(options))
+
   // Design system setup
   program
     .command('design-system:setup <framework>')
@@ -269,9 +284,9 @@ export function createProgram(): Command {
   program
     .command('bake:plan <environment>')
     .description(
-      'Show how Site Editor templates, parts and Global Styles differ from the theme files'
+      'Show how Site Editor templates, parts, synced patterns and Global Styles differ from the theme files'
     )
-    .option('--only <kinds>', 'Limit to templates, parts and/or styles (comma-separated)')
+    .option('--only <kinds>', 'Limit to templates, parts, patterns and/or styles (comma-separated)')
     .option('--json', 'Print the plan as JSON')
     .option('--theme <slug>', 'Theme slug on the site (default: the directory name)')
     .action((env: string, opts: BakePlanOptions) => bakePlanCommand(env, opts))
@@ -279,9 +294,9 @@ export function createProgram(): Command {
   program
     .command('bake <environment>')
     .description(
-      'Bake Site Editor templates, parts and Global Styles into the theme files, copying the fonts they use (never writes to the site)'
+      'Bake Site Editor templates, parts, synced patterns and Global Styles into the theme files, copying the fonts they use (never writes to the site)'
     )
-    .option('--only <kinds>', 'Limit to templates, parts and/or styles (comma-separated)')
+    .option('--only <kinds>', 'Limit to templates, parts, patterns and/or styles (comma-separated)')
     .option('--dry-run', 'Show what would be written without writing anything')
     .option('--yes-to-safe', 'Apply every safe item without asking')
     .option('--accept-suggested', 'Accept suggested resolutions without asking')
@@ -292,7 +307,7 @@ export function createProgram(): Command {
   program
     .command('bake:clear <environment>')
     .description(
-      'Clear the Site Editor database copies bake queued: templates and parts go to the trash, Global Styles is reset'
+      'Clear the Site Editor database copies bake queued: templates, parts and synced patterns go to the trash, Global Styles is reset'
     )
     .option('--yes', 'Clear without asking')
     .option('--dry-run', 'List what would be cleared without clearing anything')

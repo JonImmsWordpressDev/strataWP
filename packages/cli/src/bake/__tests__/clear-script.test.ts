@@ -92,6 +92,21 @@ describe('buildClearCode', () => {
     expect(calls(code)).toEqual(
       [
         'array',
+        // Read-only, for the synced pattern checks (#183): the posts that still use it.
+        'array_diff',
+        'array_keys',
+        'array_values',
+        'get_post_meta',
+        'get_post_stati',
+        'get_post_types',
+        'implode',
+        'is_numeric',
+        'ksort',
+        'parse_blocks',
+        'use',
+        // After a synced pattern is trashed: the theme's pattern file cache is dropped.
+        'wp_get_theme',
+        'method_exists',
         'count',
         'defined',
         'empty',
@@ -229,6 +244,35 @@ describe('buildClearCode', () => {
       BakeError
     )
     expect(() => buildClearCode('example-theme', [single, { ...single }])).toThrow(BakeError)
+  })
+
+  it('clears a synced pattern by slug, last, only while nothing uses it', () => {
+    const pattern: ClearCandidate = {
+      key: 'pattern:call-to-action',
+      type: 'wp_block',
+      slug: 'call-to-action',
+      modifiedGmt: '2026-12-01T09:00:00Z',
+      contentHash: 'd'.repeat(64),
+      title: 'Call to action',
+    }
+    const code = buildClearCode('example-theme', [pattern, single])
+    expect(code).toContain(
+      '"key":"pattern:call-to-action","type":"wp_block","slug":"call-to-action"'
+    )
+    // PHP maps the type to its key prefix and orders patterns after everything else.
+    expect(code).toContain("'wp_block'         => 'pattern:',")
+    expect(code).toContain('foreach ( array( false, true ) as $stratawp_blocks_now )')
+    // A synced pattern has no theme term; it must still be synced and used by nothing.
+    expect(code).toContain('if ( $stratawp_block ) {\n\t\t\t$stratawp_mine[] = $stratawp_found;')
+    expect(code).toContain(
+      "'unsynced' === get_post_meta( $stratawp_id, 'wp_pattern_sync_status', true )"
+    )
+    expect(code).toContain("'reason' => 'still used by post ' . implode( ', ', $stratawp_used )")
+    // A pattern key must match its slug, and the slug must be plain.
+    expect(() =>
+      buildClearCode('example-theme', [{ ...pattern, key: 'template:call-to-action' }])
+    ).toThrow(BakeError)
+    expect(() => buildClearCode('example-theme', [{ ...pattern, slug: '../x' }])).toThrow(BakeError)
   })
 
   it('accepts an empty modified time (a zero date reads as empty)', () => {

@@ -1,0 +1,29 @@
+{
+  "spacing": {
+    "$type": "dimension",
+    "x-small": {
+      "$value": "20px",
+      "$description": "xSmall"
+    },
+    "small": {
+      "$value": "40px",
+      "$description": "Small",
+      "$extensions": { "org.wordpress": { "size": "clamp(30px, 4vw, 40px)" } }
+    },
+    "medium": {
+      "$value": "60px",
+      "$description": "Medium",
+      "$extensions": { "org.wordpress": { "size": "clamp(40px, 6vw, 60px)" } }
+    },
+    "large": {
+      "$value": "80px",
+      "$description": "Large",
+      "$extensions": { "org.wordpress": { "size": "clamp(50px, 8vw, 80px)" } }
+    },
+    "x-large": {
+      "$value": "100px",
+      "$description": "xLarge",
+      "$extensions": { "org.wordpress": { "size": "clamp(60px, 10vw, 100px)" } }
+    }
+  }
+}

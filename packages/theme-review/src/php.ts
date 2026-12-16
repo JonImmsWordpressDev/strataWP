@@ -226,3 +226,75 @@ export function extractCalls(code: string, names: readonly string[]): Call[] {
 
   return calls
 }
+
+/** The character `maskPhp` writes over PHP code. */
+export const PHP_MASK = '\u0001'
+
+/** Index just past the `?>` that closes the PHP code starting at `i`, or the end of input. */
+function phpEnd(source: string, i: number): number {
+  const n = source.length
+  while (i < n) {
+    const c = source.charAt(i)
+    const next = source.charAt(i + 1)
+    if (c === '?' && next === '>') return i + 2
+    if ((c === '/' && next === '/') || (c === '#' && next !== '[')) {
+      while (i < n && source.charAt(i) !== '\n') {
+        if (source.charAt(i) === '?' && source.charAt(i + 1) === '>') return i + 2
+        i++
+      }
+      continue
+    }
+    if (c === '/' && next === '*') {
+      const end = source.indexOf('*/', i + 2)
+      i = end === -1 ? n : end + 2
+      continue
+    }
+    if (c === '<') {
+      const heredoc = heredocAt(source, i)
+      if (heredoc) {
+        i = heredoc.bodyEnd
+        continue
+      }
+    }
+    if (c === "'" || c === '"') {
+      let j = i + 1
+      while (j < n && source.charAt(j) !== c) {
+        if (source.charAt(j) === '\\') j++
+        j++
+      }
+      i = j + 1
+      continue
+    }
+    i++
+  }
+  return n
+}
+
+/**
+ * Returns `source` with every PHP region (`<?php … ?>` or `<?= … ?>`, tags included) replaced
+ * by `PHP_MASK` characters, keeping the length so indexes still map to the original. The
+ * inverse of `phpOnly`: what is left is the markup PHP would print around its own output.
+ */
+export function maskPhp(source: string): string {
+  let out = ''
+  let i = 0
+  const n = source.length
+
+  while (i < n) {
+    const start = source.indexOf('<?', i)
+    if (start === -1) {
+      out += source.slice(i)
+      break
+    }
+    const tag = /^<\?(?:php\b|=)/i.exec(source.slice(start, start + 6))
+    if (!tag) {
+      out += source.slice(i, start + 2)
+      i = start + 2
+      continue
+    }
+    const end = phpEnd(source, start + tag[0].length)
+    out += source.slice(i, start) + PHP_MASK.repeat(end - start)
+    i = end
+  }
+  return out
+}

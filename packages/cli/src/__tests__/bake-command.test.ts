@@ -102,14 +102,16 @@ describe('bakePlanCommand', () => {
     capture()
     await bakePlanCommand('local', { only: 'fonts' }, { readSite, committedAt, cwd: theme() })
     expect(process.exitCode).toBe(1)
-    expect(out()).toMatch(/fonts are baked with the styles, templates and parts that use them/)
+    expect(out()).toMatch(
+      /fonts are baked with the styles, templates, parts and patterns that use them/
+    )
   })
 
   it('rejects unknown --only values and lists the valid ones', async () => {
     capture()
     await bakePlanCommand('local', { only: 'parts,bogus' }, { readSite, committedAt, cwd: theme() })
     expect(process.exitCode).toBe(1)
-    expect(out()).toMatch(/templates, parts, styles/)
+    expect(out()).toMatch(/templates, parts, patterns, styles/)
   })
 
   it('limits the plan with --only', async () => {
@@ -345,7 +347,9 @@ describe('bakeCommand', () => {
   it('--only fonts says fonts are baked with what uses them and exits 1', async () => {
     capture()
     await bakeCommand('local', { only: 'fonts' }, deps(gitTheme()))
-    expect(out()).toMatch(/fonts are baked with the styles, templates and parts that use them/)
+    expect(out()).toMatch(
+      /fonts are baked with the styles, templates, parts and patterns that use them/
+    )
     expect(process.exitCode).toBe(1)
     expect(readSite).not.toHaveBeenCalled()
   })

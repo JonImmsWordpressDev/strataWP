@@ -6,6 +6,7 @@ export default defineConfig({
     create: 'src/create.ts',
     'generators/index': 'src/generators/index.ts',
     'bake/index': 'src/bake/index.ts',
+    'tokens/index': 'src/tokens/index.ts',
   },
   format: ['esm'],
   dts: true,
