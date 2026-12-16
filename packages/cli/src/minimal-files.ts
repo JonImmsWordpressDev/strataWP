@@ -156,11 +156,11 @@ onlyBuiltDependencies:
 export function buildMinimalViteConfig(slug: string, cssFramework: string): string {
   return `import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { strataWP } from '@stratawp/vite-plugin'
+${cssFramework === 'unocss' ? "import UnoCSS from '@unocss/vite'\n" : ''}import { strataWP } from '@stratawp/vite-plugin'
 
 export default defineConfig({
   plugins: [
-    react(),
+    react(),${cssFramework === 'unocss' ? '\n    UnoCSS(),' : ''}
     strataWP({
       blocks: {
         dir: 'src/blocks',

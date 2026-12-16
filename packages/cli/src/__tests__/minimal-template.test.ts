@@ -105,6 +105,27 @@ describe('minimal template package.json', () => {
     const pkg = buildMinimalPackageJson(config, { cliVersion: '2.4.2', templateDependencies: {} })
     expect(pkg.devDependencies['@stratawp/vite-plugin']).toBe('latest')
   })
+
+  it('adds the UnoCSS or Tailwind build dependencies for that --css choice', () => {
+    const versions = { cliVersion: '2.4.2', templateDependencies: {} }
+    const uno = buildMinimalPackageJson({ ...config, cssFramework: 'unocss' }, versions)
+    expect(uno.devDependencies).toMatchObject({ unocss: '^66.0.0', '@unocss/vite': '^66.0.0' })
+    const tw = buildMinimalPackageJson({ ...config, cssFramework: 'tailwind' }, versions)
+    expect(tw.devDependencies).toMatchObject({
+      tailwindcss: '^4.1.0',
+      '@tailwindcss/postcss': '^4.1.0',
+      postcss: '^8.4.0',
+    })
+    const vanilla = buildMinimalPackageJson({ ...config, cssFramework: 'vanilla' }, versions)
+    expect(Object.keys(vanilla.devDependencies)).not.toContain('unocss')
+    expect(Object.keys(vanilla.devDependencies)).not.toContain('tailwindcss')
+  })
+
+  it('pins current @wordpress majors', () => {
+    const pkg = buildMinimalPackageJson(config, { cliVersion: '2.4.2', templateDependencies: {} })
+    expect(pkg.dependencies['@wordpress/block-editor']).toBe('^20.3.0')
+    expect(pkg.dependencies['@wordpress/components']).toBe('^45.2.0')
+  })
 })
 
 describe('pnpm-workspace.yaml for scaffolded themes', () => {

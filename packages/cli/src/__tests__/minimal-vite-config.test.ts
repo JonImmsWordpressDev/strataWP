@@ -16,17 +16,22 @@ const viteDir = path.dirname(
 /**
  * Type-checks a scaffolded vite.config.ts against the vite-plugin's source
  * types, so an option the plugin no longer accepts fails here.
- * `@vitejs/plugin-react` is stubbed: only the StrataWP options are under test.
+ * `@vitejs/plugin-react` and `@unocss/vite` are stubbed: only the StrataWP options are under test.
  */
 function diagnosticsFor(source: string): string[] {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'minimal-vite-config-'))
   try {
     const file = path.join(dir, 'vite.config.ts')
     const reactStub = path.join(dir, 'plugin-react.d.ts')
+    const unoStub = path.join(dir, 'unocss-vite.d.ts')
     fs.writeFileSync(file, source)
     fs.writeFileSync(
       reactStub,
       "import type { Plugin } from 'vite'\nexport default function react(): Plugin[]\n"
+    )
+    fs.writeFileSync(
+      unoStub,
+      "import type { Plugin } from 'vite'\nexport default function UnoCSS(): Plugin[]\n"
     )
     const program = ts.createProgram([file], {
       noEmit: true,
@@ -40,6 +45,7 @@ function diagnosticsFor(source: string): string[] {
       paths: {
         vite: [viteDir],
         '@vitejs/plugin-react': [reactStub],
+        '@unocss/vite': [unoStub],
         '@stratawp/vite-plugin': [path.join(pluginDir, 'src/index.ts')],
       },
     })
@@ -62,6 +68,12 @@ describe('minimal template vite.config.ts', () => {
       'performance: { lazyLoading: { enabled: true } },\n      phpHmr: {'
     )
     expect(diagnosticsFor(config).join('\n')).toContain('lazyLoading')
+  })
+
+  it('adds the UnoCSS Vite plugin only for unocss', () => {
+    expect(buildMinimalViteConfig('my-theme', 'unocss')).toContain('UnoCSS(),')
+    expect(buildMinimalViteConfig('my-theme', 'tailwind')).not.toContain('UnoCSS')
+    expect(buildMinimalViteConfig('my-theme', 'vanilla')).not.toContain('UnoCSS')
   })
 
   it('sets the block namespace to the theme slug', () => {
