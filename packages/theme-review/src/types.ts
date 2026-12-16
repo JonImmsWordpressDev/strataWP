@@ -47,5 +47,7 @@ export interface Report {
   typeSource: 'detected' | 'override'
   summary: { errors: number; warnings: number; infos: number }
   findings: Finding[]
+  /** The core block snapshot THEME-015 checks against (npm package and version). */
+  coreBlocks: { source: string; version: string }
   disclaimer: string
 }

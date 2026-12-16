@@ -68,6 +68,15 @@ export interface TokensOptions {
    * @default '' (the build output root, e.g. dist/)
    */
   outDir?: string
+
+  /**
+   * Generate theme.json's palette, font sizes, font families and spacing sizes from
+   * W3C DTCG token files before each build and dev start (and on change in dev).
+   * `true` reads `tokens/`; a string names the folder, relative to the Vite root.
+   * Runs whether or not `enabled` is false, which only turns off tokens.json/tokens.css.
+   * @default false
+   */
+  source?: boolean | string
 }
 
 /**

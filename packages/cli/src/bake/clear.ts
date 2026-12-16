@@ -22,6 +22,8 @@ import {
   themeJsonObject,
 } from './font-needs'
 import { normalise, sha256 } from './hash'
+import { fileBody } from './patterns'
+import type { FileKind } from './types'
 import type { BakeManifest } from './manifest'
 import { carriesMenuRef } from './plan'
 import type { BakePlan } from './plan'
@@ -69,15 +71,19 @@ export const skipStylesReported = (paths: string[]): string =>
   `the site's Global Styles change ${paths.join(', ')}, which theme.json cannot hold; ` +
   'resetting would lose them (remove them in the Site Editor if they are no longer wanted, then run stratawp bake)'
 
+export const skipPatternUsed = (uses: string[]): string =>
+  `still used by ${uses.join(', ')}; trashing the synced pattern would break ${uses.length === 1 ? 'that use' : 'those uses'} ` +
+  '(replace them with the theme pattern, or keep the synced pattern with stratawp bake and skip)'
+
 type Target =
-  { kind: 'template' | 'part'; slug: string; file: string } | { kind: 'styles'; file: 'theme.json' }
+  { kind: FileKind; slug: string; file: string } | { kind: 'styles'; file: 'theme.json' }
 
 /** The item and theme file of a pendingClear key, or null for a key bake never queues. */
 function targetOf(key: string): Target | null {
   if (key === 'styles') return { kind: 'styles', file: 'theme.json' }
-  const m = /^(template|part):(.+)$/.exec(key)
+  const m = /^(template|part|pattern):(.+)$/.exec(key)
   if (!m) return null
-  const kind = m[1] as 'template' | 'part'
+  const kind = m[1] as FileKind
   try {
     return { kind, slug: m[2], file: themeFilePath(kind, m[2]) }
   } catch {
@@ -125,6 +131,17 @@ export async function checkPendingClears(input: CheckPendingClearsInput): Promis
         // The raw content: the PHP hashes post_content as it is.
         contentHash: record ? sha256(record.content) : '',
         title: 'Global Styles',
+      }
+    } else if (target.kind === 'pattern') {
+      const site = snapshot.syncedPatterns.find((p) => p.slug === target.slug)
+      if (site) dbHash = sha256(normalise(site.content))
+      candidate = {
+        key,
+        type: 'wp_block',
+        slug: target.slug,
+        modifiedGmt: site?.modifiedGmt ?? '',
+        contentHash: site ? sha256(site.content) : '',
+        title: site?.title || target.slug,
       }
     } else {
       const type = target.kind === 'template' ? 'wp_template' : 'wp_template_part'
@@ -180,7 +197,7 @@ export async function checkPendingClears(input: CheckPendingClearsInput): Promis
     if (
       target.kind !== 'styles' &&
       typeof recorded === 'string' &&
-      sha256(normalise(await fs.readFile(filePath, 'utf8'))) !== recorded
+      sha256(normalise(fileBody(target, await fs.readFile(filePath, 'utf8')))) !== recorded
     ) {
       skip(SKIP_FILE_CHANGED)
       continue
@@ -197,7 +214,39 @@ export async function checkPendingClears(input: CheckPendingClearsInput): Promis
     }
     result.ready.push(candidate)
   }
-  return result
+  return usedPatternsHeldBack(result, snapshot)
+}
+
+/**
+ * Moves each ready synced pattern that something on the site still uses back to `skipped`. The
+ * only uses that do not hold it back are this theme's templates and parts that clear in the same
+ * run (the clear script trashes those first). The PHP checks the uses again before it trashes.
+ */
+function usedPatternsHeldBack(result: ClearCheck, snapshot: SiteSnapshot): ClearCheck {
+  const clearing = new Set(result.ready.map((c) => c.key))
+  const ready: ClearCandidate[] = []
+  const skipped = [...result.skipped]
+  for (const c of result.ready) {
+    const pattern = c.type === 'wp_block' && snapshot.syncedPatterns.find((p) => p.slug === c.slug)
+    const uses = pattern
+      ? pattern.usedBy.filter((u) => {
+          const kind =
+            u.type === 'wp_template' ? 'template' : u.type === 'wp_template_part' ? 'part' : null
+          return !(u.ownTheme && kind && clearing.has(`${kind}:${u.slug}`))
+        })
+      : []
+    if (uses.length === 0) {
+      ready.push(c)
+      continue
+    }
+    const named = uses.map((u) => {
+      const kind =
+        u.type === 'wp_template' ? 'template' : u.type === 'wp_template_part' ? 'part' : null
+      return u.ownTheme && kind ? `${kind}:${u.slug} (its database copy)` : `${u.type} ${u.id}`
+    })
+    skipped.push({ key: c.key, reason: skipPatternUsed(named) })
+  }
+  return { ...result, ready, skipped }
 }
 
 /**

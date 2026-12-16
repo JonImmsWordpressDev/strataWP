@@ -31,6 +31,7 @@ describe('reviewTheme', () => {
     const files = { ...without(goodHybridFiles(), 'readme.txt') }
     const report = reviewTheme(makeTheme(files))
     expect(Object.keys(report).sort()).toEqual([
+      'coreBlocks',
       'disclaimer',
       'findings',
       'summary',
