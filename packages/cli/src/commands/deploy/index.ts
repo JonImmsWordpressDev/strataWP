@@ -11,6 +11,7 @@ import { DeployConfigManager } from '../../utils/deploy-config'
 import type { EnvironmentConfig } from '../../utils/deploy-config'
 import { FileFilter } from '../../utils/file-filter'
 import { ManifestManager } from '../../utils/manifest'
+import { computeBuildHash } from '../../utils/build-hash'
 import { FTPDeployer } from '../../deployers/ftp'
 import { SSHDeployer } from '../../deployers/ssh'
 import type { BaseDeployer, PostDeployResult, ValidationCheck } from '../../deployers/base'
@@ -446,7 +447,7 @@ export async function deployCommand(
       const manifest = await manifestManager.create(
         environment,
         files,
-        'build-hash', // TODO: Calculate actual build hash
+        await computeBuildHash(themeDir),
         {
           addedFiles: changes.added.length,
           modifiedFiles: changes.modified.length,
@@ -516,11 +517,16 @@ export async function deployCommand(
       console.log(chalk.red(`\n✖ ${result.errorMessage}\n`))
 
       // Update manifest status
-      const failedManifest = await manifestManager.create(environment, files, 'build-hash', {
-        addedFiles: changes.added.length,
-        modifiedFiles: changes.modified.length,
-        deletedFiles: changes.deleted.length,
-      })
+      const failedManifest = await manifestManager.create(
+        environment,
+        files,
+        await computeBuildHash(themeDir),
+        {
+          addedFiles: changes.added.length,
+          modifiedFiles: changes.modified.length,
+          deletedFiles: changes.deleted.length,
+        }
+      )
       failedManifest.status = 'failed'
       failedManifest.metadata.errorMessage = result.errorMessage
       await manifestManager.save(failedManifest)
