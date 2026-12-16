@@ -1,5 +1,6 @@
 import { resolve } from 'node:path'
 import { readConfig } from './config'
+import { CORE_BLOCKS } from './blocks'
 import { buildContext } from './context'
 import { assertDirectory, detectTheme } from './detect'
 import { RULES } from './rules'
@@ -72,6 +73,7 @@ export function reviewTheme(themeDir: string, options: ReviewOptions = {}): Repo
       infos: findings.filter((f) => f.severity === 'info').length,
     },
     findings,
+    coreBlocks: { source: CORE_BLOCKS.source, version: CORE_BLOCKS.version },
     disclaimer: DISCLAIMER,
   }
 }

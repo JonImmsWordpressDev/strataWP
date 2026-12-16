@@ -6,6 +6,7 @@ export function formatReport(report: Report): string {
   const lines = [
     `StrataWP theme review: ${report.themeDir}`,
     `Theme type: ${report.themeType} (${report.typeSource})`,
+    `Core blocks: ${report.coreBlocks.source} ${report.coreBlocks.version} (snapshot)`,
     '',
   ]
 

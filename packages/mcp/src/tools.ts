@@ -328,7 +328,7 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
     {
       title: 'Review a theme against the WordPress.org theme guidelines',
       description:
-        'Runs the StrataWP theme review (read-only) on a theme directory and returns structured findings. It approximates the WordPress.org theme guidelines with static checks and is not a certification. `passed` is false when there are errors, or warnings when `strict` is true.',
+        'Runs the StrataWP theme review (read-only) on a theme directory and returns structured findings. It approximates the WordPress.org theme guidelines with static checks and is not a certification. `coreBlocks` names the @wordpress/block-library version whose block definitions the markup was checked against. `passed` is false when there are errors, or warnings when `strict` is true.',
       inputSchema: {
         themeDir: z.string().describe('Absolute path to the theme directory to review'),
         type: themeTypeSchema
@@ -350,6 +350,9 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
             line: z.number().optional(),
           })
         ),
+        coreBlocks: z
+          .object({ source: z.string(), version: z.string() })
+          .describe('The core block snapshot THEME-015 checks markup against'),
         disclaimer: z.string(),
       },
     },
@@ -366,6 +369,7 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
             passed,
             summary: report.summary,
             findings: report.findings,
+            coreBlocks: report.coreBlocks,
             disclaimer: report.disclaimer,
           },
           content: [{ type: 'text' as const, text: formatReport(report) }],
