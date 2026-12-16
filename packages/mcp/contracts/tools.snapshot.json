@@ -14,16 +14,15 @@
           "description": "Name of a deploy environment of type \"local\""
         },
         "only": {
+          "description": "Limit the plan to these kinds; defaults to all",
           "type": "array",
           "items": {
             "type": "string",
             "enum": ["templates", "parts", "styles"]
-          },
-          "description": "Limit the plan to these kinds; defaults to all"
+          }
         }
       },
       "required": ["themeDir", "environment"],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "outputSchema": {
@@ -97,7 +96,8 @@
                 "type": ["string", "null"]
               },
               "references": {
-                "type": "array"
+                "type": "array",
+                "items": {}
               },
               "origin": {
                 "type": ["string", "null"]
@@ -256,8 +256,8 @@
         "fonts",
         "styleVariation"
       ],
-      "additionalProperties": false,
-      "$schema": "http://json-schema.org/draft-07/schema#"
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
     }
   },
   {
@@ -271,22 +271,23 @@
           "description": "Base URL of the running site, http or https, e.g. http://localhost:8888"
         },
         "routes": {
+          "description": "Site paths that start with \"/\"; defaults to \"/\" and a 404 route",
           "type": "array",
           "items": {
             "type": "string"
-          },
-          "description": "Site paths that start with \"/\"; defaults to \"/\" and a 404 route"
+          }
         },
         "widths": {
+          "description": "Viewport widths in pixels, at most 2; defaults to 1280 and 390",
           "type": "array",
           "items": {
-            "type": "integer"
-          },
-          "description": "Viewport widths in pixels, at most 2; defaults to 1280 and 390"
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
         }
       },
       "required": ["baseUrl"],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "outputSchema": {
@@ -335,8 +336,8 @@
         }
       },
       "required": ["captured", "failures"],
-      "additionalProperties": false,
-      "$schema": "http://json-schema.org/draft-07/schema#"
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
     }
   },
   {
@@ -351,7 +352,6 @@
         }
       },
       "required": ["themeDir"],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "outputSchema": {
@@ -367,8 +367,8 @@
         }
       },
       "required": ["themeType", "typeSource"],
-      "additionalProperties": false,
-      "$schema": "http://json-schema.org/draft-07/schema#"
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
     }
   },
   {
@@ -382,17 +382,16 @@
           "description": "Absolute path to the theme directory to review"
         },
         "type": {
+          "description": "Override the detected theme type: block, classic or hybrid",
           "type": "string",
-          "enum": ["block", "classic", "hybrid"],
-          "description": "Override the detected theme type: block, classic or hybrid"
+          "enum": ["block", "classic", "hybrid"]
         },
         "strict": {
-          "type": "boolean",
-          "description": "Treat warnings as failures in `passed`"
+          "description": "Treat warnings as failures in `passed`",
+          "type": "boolean"
         }
       },
       "required": ["themeDir"],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "outputSchema": {
@@ -456,8 +455,8 @@
         }
       },
       "required": ["themeType", "typeSource", "passed", "summary", "findings", "disclaimer"],
-      "additionalProperties": false,
-      "$schema": "http://json-schema.org/draft-07/schema#"
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
     }
   },
   {
@@ -471,8 +470,8 @@
           "description": "Absolute path to the theme directory to write files into. It must be inside the workspace root: STRATAWP_MCP_ROOT, or the MCP server working directory"
         },
         "force": {
-          "type": "boolean",
-          "description": "Overwrite files that already exist; without it the call writes nothing if any exist"
+          "description": "Overwrite files that already exist; without it the call writes nothing if any exist",
+          "type": "boolean"
         },
         "name": {
           "type": "string",
@@ -483,19 +482,18 @@
           "description": "Block namespace, usually the theme slug, e.g. \"strata-basic\""
         },
         "category": {
-          "type": "string",
           "default": "common",
-          "description": "Block category, e.g. \"common\", \"media\""
+          "description": "Block category, e.g. \"common\", \"media\"",
+          "type": "string"
         },
         "styleFramework": {
-          "type": "string",
-          "enum": ["none", "tailwind", "unocss"],
           "default": "none",
-          "description": "CSS utility framework to scaffold against"
+          "description": "CSS utility framework to scaffold against",
+          "type": "string",
+          "enum": ["none", "tailwind", "unocss"]
         }
       },
       "required": ["targetDir", "name", "namespace"],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "outputSchema": {
@@ -515,8 +513,8 @@
         }
       },
       "required": ["written", "messages"],
-      "additionalProperties": false,
-      "$schema": "http://json-schema.org/draft-07/schema#"
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
     }
   },
   {
@@ -530,8 +528,8 @@
           "description": "Absolute path to the theme directory to write files into. It must be inside the workspace root: STRATAWP_MCP_ROOT, or the MCP server working directory"
         },
         "force": {
-          "type": "boolean",
-          "description": "Overwrite files that already exist; without it the call writes nothing if any exist"
+          "description": "Overwrite files that already exist; without it the call writes nothing if any exist",
+          "type": "boolean"
         },
         "name": {
           "type": "string",
@@ -548,7 +546,6 @@
         }
       },
       "required": ["targetDir", "name", "type", "namespace"],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "outputSchema": {
@@ -568,8 +565,8 @@
         }
       },
       "required": ["written", "messages"],
-      "additionalProperties": false,
-      "$schema": "http://json-schema.org/draft-07/schema#"
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
     }
   },
   {
@@ -583,8 +580,8 @@
           "description": "Absolute path to the theme directory to write files into. It must be inside the workspace root: STRATAWP_MCP_ROOT, or the MCP server working directory"
         },
         "force": {
-          "type": "boolean",
-          "description": "Overwrite files that already exist; without it the call writes nothing if any exist"
+          "description": "Overwrite files that already exist; without it the call writes nothing if any exist",
+          "type": "boolean"
         },
         "name": {
           "type": "string",
@@ -597,7 +594,6 @@
         }
       },
       "required": ["targetDir", "name", "type"],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "outputSchema": {
@@ -617,8 +613,8 @@
         }
       },
       "required": ["written", "messages"],
-      "additionalProperties": false,
-      "$schema": "http://json-schema.org/draft-07/schema#"
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
     }
   },
   {
@@ -632,8 +628,8 @@
           "description": "Absolute path to the theme directory to write files into. It must be inside the workspace root: STRATAWP_MCP_ROOT, or the MCP server working directory"
         },
         "force": {
-          "type": "boolean",
-          "description": "Overwrite files that already exist; without it the call writes nothing if any exist"
+          "description": "Overwrite files that already exist; without it the call writes nothing if any exist",
+          "type": "boolean"
         },
         "name": {
           "type": "string",
@@ -641,7 +637,7 @@
         },
         "type": {
           "type": "string",
-          "enum": ["page", "single", "archive", "404", "home", "search", "custom"],
+          "enum": ["404", "page", "single", "archive", "home", "search", "custom"],
           "description": "WordPress template type"
         },
         "themeSlug": {
@@ -649,12 +645,11 @@
           "description": "Theme slug used for text-domain annotations"
         },
         "description": {
-          "type": "string",
-          "description": "Optional template description"
+          "description": "Optional template description",
+          "type": "string"
         }
       },
       "required": ["targetDir", "name", "type", "themeSlug"],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "outputSchema": {
@@ -674,8 +669,8 @@
         }
       },
       "required": ["written", "messages"],
-      "additionalProperties": false,
-      "$schema": "http://json-schema.org/draft-07/schema#"
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
     }
   }
 ]

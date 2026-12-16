@@ -35,7 +35,7 @@ on:
       node-version:
         required: false
         type: string
-        default: '20'
+        default: '22'
     secrets:
       deploy-config:
         description: Contents of ~/.stratawp/deploy-config.json, when the repo has no .stratawp-deploy.json

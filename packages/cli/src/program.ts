@@ -10,8 +10,8 @@ import { themeReviewCommand } from './commands/theme-review'
 import { screenshotsCommand } from './commands/screenshots'
 import { criticalCommand } from './commands/critical'
 import { doctorCommand } from './commands/doctor'
+import { startExplorer } from './commands/explorer'
 import { designSystemCommand } from './commands/design-system'
-import { startCommand as explorerStartCommand } from '@stratawp/explorer'
 import { setupCommand as deploySetupCommand } from './commands/deploy/setup'
 import {
   deployCommand,
@@ -159,13 +159,7 @@ export function createProgram(): Command {
     .option('-p, --port <port>', 'Port number', '3000')
     .option('-H, --host <host>', 'Host address', 'localhost')
     .option('--no-open', 'Do not open browser automatically')
-    .action((options: any) => {
-      explorerStartCommand({
-        port: options.port ? parseInt(options.port, 10) : 3000,
-        host: options.host,
-        open: options.open !== false,
-      })
-    })
+    .action((options: any) => startExplorer(options))
 
   // Storybook alias
   program
@@ -174,13 +168,7 @@ export function createProgram(): Command {
     .option('-p, --port <port>', 'Port number', '3000')
     .option('-H, --host <host>', 'Host address', 'localhost')
     .option('--no-open', 'Do not open browser automatically')
-    .action((options: any) => {
-      explorerStartCommand({
-        port: options.port ? parseInt(options.port, 10) : 3000,
-        host: options.host,
-        open: options.open !== false,
-      })
-    })
+    .action((options: any) => startExplorer(options))
 
   // Deployment commands
   program

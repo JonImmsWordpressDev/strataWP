@@ -51,7 +51,7 @@ Make sure the following are installed before you begin.
 
 | Requirement                       | Version         | Notes                                                                                   |
 | --------------------------------- | --------------- | --------------------------------------------------------------------------------------- |
-| **Node.js**                       | 18.18 or higher | `engines` requires `node >=18.18`.                                                      |
+| **Node.js**                       | 22.12 or higher | `engines` requires `node >=22.12`.                                                      |
 | **pnpm**                          | 8 or higher     | Recommended package manager (`npm` also works).                                         |
 | **PHP**                           | 8.1 or higher   |                                                                                         |
 | **WordPress**                     | 6.7 or higher   | What StrataWP is developed against.                                                     |
@@ -78,7 +78,7 @@ New to all this? Follow these steps in order, copy-pasting each command. Every s
 Open a terminal and run:
 
 ```bash
-node -v    # should print v18.18 or higher
+node -v    # should print v22.12 or higher
 pnpm -v    # should print 8 or higher
 ```
 

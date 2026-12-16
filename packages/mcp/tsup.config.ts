@@ -12,5 +12,10 @@ export default defineConfig({
   banner: {
     js: '#!/usr/bin/env node',
   },
-  external: ['@modelcontextprotocol/sdk'],
+  // Only StrataWP's own code is bundled. Playwright (screenshots) and chokidar
+  // (ComponentDiscovery.watch, which the server never calls) load on demand.
+  external: ['@modelcontextprotocol/sdk', '@playwright/test', 'chokidar'],
+  // Bundled at build time, so installing the server does not pull in the
+  // explorer's dev server (Express, Vite) or the testing package's test runners.
+  noExternal: ['@stratawp/explorer', '@stratawp/testing'],
 })

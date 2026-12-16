@@ -21,19 +21,21 @@
     "snapshot": "node ./dist/snapshot.js && prettier --write contracts/tools.snapshot.json"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@stratawp/cli": "workspace:*",
-    "@stratawp/explorer": "workspace:*",
-    "@stratawp/testing": "workspace:*",
     "@stratawp/theme-review": "workspace:*",
-    "zod": "^3.25"
+    "fast-glob": "^3.3.2",
+    "fs-extra": "^11.2.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@stratawp/explorer": "workspace:*",
+    "@stratawp/testing": "workspace:*",
     "tsup": "^8.0.1",
     "typescript": "^5.3.3",
     "vitest": "^1.0.4"
   },
   "engines": {
-    "node": ">=18.18"
+    "node": ">=22.12"
   }
 }
