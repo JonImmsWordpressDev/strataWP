@@ -20,6 +20,10 @@ const file = (name) => {
 
 const RESET = '{"version":3,"isGlobalStylesUserThemeJSON":true}'
 const THEME = 'basic-theme'
+// The synced pattern the seed adds and the landing template uses.
+const PATTERN = JSON.parse(fs.readFileSync(new URL('./seed-content.json', import.meta.url), 'utf8'))
+  .pattern.slug
+const PATTERN_KEY = `pattern:${PATTERN}`
 
 const readText = (name) => fs.readFileSync(file(name), 'utf8')
 const readJson = (name) => JSON.parse(readText(name))
@@ -167,7 +171,7 @@ if (stage === 'edited') {
     'database changed since last bake',
     'template:index reason'
   )
-  for (const key of ['template:landing', 'part:sidebar', 'styles']) {
+  for (const key of ['template:landing', 'part:sidebar', PATTERN_KEY, 'styles']) {
     assert.equal(item(key).classification.status, 'in-step', `${key} is in step`)
   }
   assert.equal(plan.driftCount, 2, 'driftCount counts the header refresh and the edited index')
@@ -186,6 +190,7 @@ if (stage === 'edited') {
     for (const line of [
       '  template:landing (move to the trash)',
       '  part:sidebar (move to the trash)',
+      `  ${PATTERN_KEY} (move to the trash)`,
       '  styles (reset Global Styles)',
       'Skipped:',
       `  part:header: menu ${menu.id} was edited after it was inlined; run stratawp bake to refresh it first`,
@@ -224,6 +229,7 @@ if (stage === 'edited') {
   const menu = one(before, 'wp_navigation', 'bake-test-menu')
   const landing = one(before, 'wp_template', 'landing', THEME)
   const sidebar = one(before, 'wp_template_part', 'sidebar', THEME)
+  const pattern = one(before, 'wp_block', PATTERN)
   const styles = before.find((row) => row.type === 'wp_global_styles' && row.themes.includes(THEME))
   assert.ok(styles, 'the site has a Global Styles record for the theme')
 
@@ -231,6 +237,7 @@ if (stage === 'edited') {
     'Ready to clear on ci:',
     '  template:landing (move to the trash)',
     '  part:sidebar (move to the trash)',
+    `  ${PATTERN_KEY} (move to the trash)`,
     '  styles (reset Global Styles)',
     'Skipped:',
     `  part:header: menu ${menu.id} was edited after it was inlined; run stratawp bake to refresh it first`,
@@ -243,6 +250,13 @@ if (stage === 'edited') {
   notLine(log, 'failed ', 'nothing failed')
   assert.equal(restoreLine(log, 'template:landing'), landing.id, 'the printed landing id')
   assert.equal(restoreLine(log, 'part:sidebar'), sidebar.id, 'the printed sidebar id')
+  // The synced pattern goes after the landing template that used it, so nothing breaks.
+  assert.equal(restoreLine(log, PATTERN_KEY), pattern.id, 'the printed pattern id')
+  const at = (prefix) => log.findIndex((line) => line.startsWith(prefix))
+  assert.ok(
+    at(`trashed ${PATTERN_KEY} `) > at('trashed template:landing '),
+    'the pattern was trashed after the template that used it'
+  )
 
   // The trash holds exactly the two printed posts.
   assert.deepEqual(
@@ -256,6 +270,7 @@ if (stage === 'edited') {
     new Map([
       [landing.id, (b, n) => trashed(b, n, 'template:landing')],
       [sidebar.id, (b, n) => trashed(b, n, 'part:sidebar')],
+      [pattern.id, (b, n) => trashed(b, n, PATTERN_KEY)],
       [styles.id, reset],
     ]),
     'after the first clear'
@@ -375,6 +390,7 @@ if (stage === 'edited') {
   const landing = one(b, 'wp_template', 'landing', THEME)
   const sidebar = one(b, 'wp_template_part', 'sidebar', THEME)
   const header = one(b, 'wp_template_part', 'header', THEME)
+  const pattern = one(b, 'wp_block', PATTERN)
   const index = one(f, 'wp_template', 'index', THEME)
   const styles = e.find((row) => row.type === 'wp_global_styles' && row.themes.includes(THEME))
 
@@ -387,6 +403,7 @@ if (stage === 'edited') {
       [landing.id, (before, now) => assert.equal(now.status, 'trash', 'landing is trashed again')],
       [sidebar.id, (before, now) => trashed(before, now, 'part:sidebar')],
       [header.id, (before, now) => trashed(before, now, 'part:header')],
+      [pattern.id, (before, now) => trashed(before, now, PATTERN_KEY)],
       [styles.id, reset],
     ]),
     'at the end'
