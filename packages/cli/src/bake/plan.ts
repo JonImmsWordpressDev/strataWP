@@ -11,6 +11,8 @@ import {
 import { normalise, sha256, stableStringify } from './hash'
 import type { BakeManifest } from './manifest'
 import { themeFilePath } from './write'
+import { tokenTargets } from './tokens'
+import { readTokenFiles } from '../tokens'
 import { scanReferences, scanStyleReferences } from './references'
 import type { Reference } from './references'
 import type { SiteItem, SiteSnapshot } from './reader'
@@ -31,6 +33,10 @@ export interface PlanItem {
   plugin: string | null
   /** Navigation menu IDs edited on the site since they were inlined into this file; a bake refreshes them. */
   refreshMenus?: number[]
+  /** Styles only: design token files a bake writes the token-owned preset changes to. */
+  tokenFiles?: string[]
+  /** Styles only: preset changes a bake would not write back to the tokens, with the reason. */
+  tokenConflicts?: Array<{ path: string; file: string; reason: string }>
 }
 
 export interface BakePlan {
@@ -103,6 +109,23 @@ async function readThemeJson(themeDir: string): Promise<Record<string, unknown>>
     // falls through to the error below
   }
   throw new BakeError(`theme.json in ${themeDir} is not a valid JSON object.`)
+}
+
+/** Where a styles bake would send the token-owned preset changes, when the theme has tokens. */
+async function tokenPlan(
+  themeDir: string,
+  user: NonNullable<ReturnType<typeof userStyles>>,
+  status: Classification['status']
+): Promise<Pick<PlanItem, 'tokenFiles' | 'tokenConflicts'>> {
+  if (status === 'in-step') return {}
+  const files = readTokenFiles(themeDir)
+  if (files.length === 0) return {}
+  const text = await fs.readFile(path.join(themeDir, 'theme.json'), 'utf8')
+  const targets = tokenTargets(text, user, files)
+  return {
+    ...(targets.files.length > 0 ? { tokenFiles: targets.files } : {}),
+    ...(targets.conflicts.length > 0 ? { tokenConflicts: targets.conflicts } : {}),
+  }
 }
 
 /** True when the item's database copy still carries a `core/navigation` ref to menu `id`. */
@@ -295,6 +318,7 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
           ),
           origin: null,
           plugin: null,
+          ...(await tokenPlan(themeDir, user, classification.status)),
         },
         true
       )
