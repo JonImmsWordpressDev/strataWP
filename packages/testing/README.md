@@ -16,7 +16,11 @@ Comprehensive testing utilities for StrataWP WordPress themes. Includes unit tes
 
 ```bash
 pnpm add -D @stratawp/testing
+# For the Vitest helpers, also install the test runner and a DOM environment:
+pnpm add -D vitest jsdom   # or happy-dom
 ```
+
+`vitest`, `jsdom`, `happy-dom` and `@vitest/ui` are peer dependencies, so your project picks their versions. `vitest` is needed for the main entry and `@stratawp/testing/vitest`; the Playwright entries (`/playwright`, `/config`, `/parity`, `/screenshots`) need none of them.
 
 ## Quick Start
 
