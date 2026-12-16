@@ -1,0 +1,4 @@
+{
+  "$comment": "Advisories accepted on purpose by scripts/audit-prod.mjs. Each entry: GHSA id, why it is safe to accept, and an expiry date (YYYY-MM-DD) after which it stops counting.",
+  "advisories": []
+}
