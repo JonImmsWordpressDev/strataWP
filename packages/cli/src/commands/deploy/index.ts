@@ -240,6 +240,7 @@ export async function deployCommand(
         `\n✖ Environment "${environment}" not found. Run ${chalk.cyan('stratawp deploy:setup')} first.\n`
       )
     )
+    process.exitCode = 1
     return
   }
 
@@ -250,6 +251,7 @@ export async function deployCommand(
         `\n✖ Environment "${environment}" is a local environment. local environments are for bake, not deploy.\n`
       )
     )
+    process.exitCode = 1
     return
   }
 
@@ -279,6 +281,7 @@ export async function deployCommand(
     } catch (error) {
       spinner.fail(chalk.red('Build failed'))
       console.log(chalk.red(`\n✖ ${error instanceof Error ? error.message : 'Unknown error'}\n`))
+      process.exitCode = 1
       return
     }
   }
@@ -432,7 +435,12 @@ export async function deployCommand(
     })
 
     if (result.success) {
-      progressSpinner.succeed(chalk.green('Deployment complete!'))
+      const validationFailed = result.validation?.success === false
+      if (validationFailed) {
+        progressSpinner.warn(chalk.yellow('Files uploaded, but validation failed'))
+      } else {
+        progressSpinner.succeed(chalk.green('Deployment complete!'))
+      }
 
       // Save manifest
       const manifest = await manifestManager.create(
@@ -485,10 +493,12 @@ export async function deployCommand(
         )
       }
 
-      console.log(chalk.green('\n✓ Deployment successful!\n'))
-
       // Clear the database copies bake queued, only once the files are up and validated.
-      if (result.validation?.success === false) {
+      if (validationFailed) {
+        console.log(
+          chalk.red('\n✖ Deployment failed validation: the files are uploaded, check the site.\n')
+        )
+        process.exitCode = 1
         if ((await queuedClears(themeDir, environment)) > 0) {
           console.log(
             chalk.yellow(
@@ -497,9 +507,11 @@ export async function deployCommand(
           )
         }
       } else {
+        console.log(chalk.green('\n✓ Deployment successful!\n'))
         await clearQueuedCopies(environment, envConfig, themeDir, options, deps)
       }
     } else {
+      process.exitCode = 1
       progressSpinner.fail(chalk.red('Deployment failed'))
       console.log(chalk.red(`\n✖ ${result.errorMessage}\n`))
 
@@ -514,6 +526,7 @@ export async function deployCommand(
       await manifestManager.save(failedManifest)
     }
   } catch (error) {
+    process.exitCode = 1
     spinner.fail(chalk.red('Deployment failed'))
     console.log(chalk.red(`\n✖ ${error instanceof Error ? error.message : 'Unknown error'}\n`))
   }

@@ -151,6 +151,17 @@ After a successful SSH deployment, you'll see:
 ✓ Deployment successful!
 ```
 
+### Exit codes
+
+`stratawp deploy` exits with code 0 when the deploy succeeded (or was a dry run, or you answered no at the confirmation), and 1 when it failed, so CI can rely on it:
+
+- the environment is not configured, or is a `local` environment,
+- the build before the deploy failed,
+- the upload failed or the deploy threw an error,
+- the files were uploaded but post-deploy validation failed. The output then ends with "Deployment failed validation" instead of "Deployment successful!", and the baked database copies are not cleared.
+
+A failed clear of the baked database copies does not change the exit code: the deploy itself succeeded, and the output says how to retry the clear.
+
 ---
 
 ## Rollback
