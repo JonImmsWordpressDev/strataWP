@@ -38,7 +38,7 @@ final class ConsoleCreditTest extends TestCase {
         $this->assertNotFalse(has_action('wp_print_footer_scripts', array($theme, 'print_console_credit')));
     }
 
-    public function test_prints_the_credit_with_the_version(): void {
+    public function test_prints_the_credit_without_the_version(): void {
         $theme = $this->theme();
         Functions\when('wp_json_encode')->alias('json_encode');
         $printed = null;
@@ -47,9 +47,10 @@ final class ConsoleCreditTest extends TestCase {
         });
         $theme->print_console_credit();
         $this->assertSame(
-            'console.info("This site proudly runs on the StrataWP theme framework, version ' . Theme::VERSION . '");',
+            'console.info("This site proudly runs on the StrataWP theme framework");',
             $printed
         );
+        $this->assertStringNotContainsString(Theme::VERSION, (string) $printed);
     }
 
     public function test_filter_turns_the_credit_off(): void {
