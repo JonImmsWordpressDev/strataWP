@@ -31,7 +31,7 @@ describe('doctorCommand', () => {
     }
     await doctorCommand({ json: true }, env)
     const output = JSON.parse(log.mock.calls[0][0] as string)
-    expect(output.checks).toHaveLength(9)
+    expect(output.checks).toHaveLength(10)
     expect(output.checks.find((c: { id: string }) => c.id === 'core').status).toBe('fail')
     expect(process.exitCode).toBe(1)
   })

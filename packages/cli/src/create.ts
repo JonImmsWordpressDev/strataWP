@@ -12,6 +12,7 @@ import { getCliVersion, getTemplateDependencies } from './version.js'
 import { setupCompanionPlugin } from './utils/companion-plugin.js'
 import { buildMinimalFunctionsPhp } from './minimal-functions.js'
 import { validateThemeSlug } from './utils/validation.js'
+import { writeThemeGitignore } from './utils/theme-gitignore.js'
 import {
   CREATE_USAGE,
   DEFAULTS,
@@ -238,6 +239,8 @@ async function createTheme(
         await setupHeadless(themePath, frontendPath, config, templatesDir)
       }
     }
+
+    await writeThemeGitignore(themePath)
 
     if (!options.skipInstall) {
       spinner.text = 'Installing dependencies...'

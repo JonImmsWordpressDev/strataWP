@@ -35,6 +35,16 @@ export const DEFAULT_ENGINES = { node: '>=22.12', pnpm: '>=8.0.0' }
 const GLOBAL_DEPLOY_CONFIG = ['.stratawp', 'deploy-config.json']
 const PROJECT_DEPLOY_CONFIG = '.stratawp-deploy.json'
 const SECRET_KEYS = ['password', 'passphrase'] as const
+const SYNC_CONFIG = '.stratawp-sync.json'
+/** Where .stratawp-sync.json keeps secrets: [section, key] inside each environment. */
+const SYNC_SECRET_KEYS = [
+  ['database', 'password'],
+  ['ssh', 'passphrase'],
+] as const
+
+function isLiteralSecret(value: unknown): boolean {
+  return typeof value === 'string' && value !== '' && !/^\$\{[^}]+\}$/.test(value)
+}
 
 function readJson(file: string): { value?: unknown; error?: string } {
   try {
@@ -208,10 +218,7 @@ export function plaintextSecrets(config: unknown): string[] {
   for (const [name, env] of Object.entries(environments)) {
     if (!env || typeof env !== 'object') continue
     for (const key of SECRET_KEYS) {
-      const value = (env as Record<string, unknown>)[key]
-      if (typeof value === 'string' && value !== '' && !/^\$\{[^}]+\}$/.test(value)) {
-        found.push(`${name}.${key}`)
-      }
+      if (isLiteralSecret((env as Record<string, unknown>)[key])) found.push(`${name}.${key}`)
     }
   }
   return found
@@ -253,6 +260,47 @@ export async function checkDeployConfig(env: DoctorEnv): Promise<DoctorResult> {
   return result('deploy-config', title, 'pass', `${files.map((f) => f.label).join(', ')} readable`)
 }
 
+/** Environments in .stratawp-sync.json whose database password or SSH passphrase is stored as text. */
+export function syncPlaintextSecrets(config: unknown): string[] {
+  const environments = (config as { environments?: Record<string, unknown> } | null)?.environments
+  if (!environments || typeof environments !== 'object') return []
+  const found: string[] = []
+  for (const [name, env] of Object.entries(environments)) {
+    if (!env || typeof env !== 'object') continue
+    for (const [section, key] of SYNC_SECRET_KEYS) {
+      const block = (env as Record<string, unknown>)[section]
+      if (
+        block &&
+        typeof block === 'object' &&
+        isLiteralSecret((block as Record<string, unknown>)[key])
+      ) {
+        found.push(`${name}.${section}.${key}`)
+      }
+    }
+  }
+  return found
+}
+
+export async function checkSyncConfig(env: DoctorEnv): Promise<DoctorResult> {
+  const title = 'Sync config'
+  const file = join(env.themeDir, SYNC_CONFIG)
+  if (!existsSync(file)) return result('sync-config', title, 'pass', `no ${SYNC_CONFIG}`)
+  const { value, error } = readJson(file)
+  if (error !== undefined) {
+    return result('sync-config', title, 'fail', `${SYNC_CONFIG} cannot be read: ${error}`)
+  }
+  const plaintext = syncPlaintextSecrets(value)
+  if (plaintext.length > 0) {
+    return result(
+      'sync-config',
+      title,
+      'warn',
+      `plaintext secrets (use \${VAR} and .env): ${plaintext.join(', ')}`
+    )
+  }
+  return result('sync-config', title, 'pass', `${SYNC_CONFIG} readable`)
+}
+
 export async function checkDeployConfigMode(env: DoctorEnv): Promise<DoctorResult> {
   const title = 'Deploy config permissions'
   const label = '~/' + GLOBAL_DEPLOY_CONFIG.join('/')
@@ -285,6 +333,7 @@ export const CHECKS = [
   checkWpCli,
   checkDeployConfig,
   checkDeployConfigMode,
+  checkSyncConfig,
 ]
 
 export async function runDoctor(env: DoctorEnv): Promise<DoctorResult[]> {
