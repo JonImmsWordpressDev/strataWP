@@ -2,7 +2,7 @@
 
 > **Experimental.** Discovery, filtering, the source viewer and the live-updating component list work. The preview area is a placeholder: blocks, components and patterns are not rendered yet, and the attribute inputs do not drive a preview.
 
-Interactive component explorer and documentation browser for StrataWP themes. Similar to Storybook, but specifically designed for WordPress Block Themes with automatic component discovery and live preview.
+Interactive component explorer and documentation browser for StrataWP themes. Similar to Storybook, but specifically designed for WordPress Block Themes, with automatic component discovery. Live previews are not built yet (see the note above).
 
 ## Features
 
@@ -74,29 +74,29 @@ The explorer automatically discovers components from these locations:
 
 - **Location**: `src/blocks/**/block.json`
 - **Metadata**: Reads from `block.json`
-- **Preview**: Shows block with editable attributes
+- **Preview**: Not rendered yet (placeholder); attribute fields are shown but drive nothing
 
 ### React Components
 
 - **Location**: `src/components/**/*.tsx`
 - **Metadata**: Extracted from JSDoc comments
-- **Preview**: Renders React component
+- **Preview**: Not rendered yet (placeholder)
 
 ### Block Patterns
 
 - **Location**: `patterns/**/*.php`
 - **Metadata**: Extracted from PHP comments
-- **Preview**: Shows pattern markup
+- **Preview**: Not rendered yet (placeholder); the source viewer shows the markup
 
 ### FSE Templates
 
 - **Location**: `templates/**/*.html`
-- **Preview**: Renders full template
+- **Preview**: Not rendered yet (placeholder)
 
 ### Template Parts
 
 - **Location**: `parts/**/*.html`
-- **Preview**: Renders template part
+- **Preview**: Not rendered yet (placeholder)
 
 ## Component Metadata
 

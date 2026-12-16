@@ -1,11 +1,12 @@
 # StrataWP Basic Theme
 
-A professional Block Theme (FSE) showcasing the StrataWP framework with modern development tools. Perfect for blogs, business sites, and learning StrataWP.
+A professional Block Theme (FSE) built on the StrataWP design system, showcasing the StrataWP framework with modern development tools. Perfect for blogs, business sites, and learning StrataWP.
 
 ## Features
 
-### Design System Integration
+### StrataWP Design System
 
+- Built on the theme's design system
 - 50 professional patterns (headers, footers, heroes, CTAs, testimonials, pricing tables)
 - Light and dark mode variants
 - Responsive design system with fluid typography
@@ -53,7 +54,7 @@ A professional Block Theme (FSE) showcasing the StrataWP framework with modern d
 
 ### Patterns (50)
 
-Included block patterns:
+The bundled patterns:
 
 - **Headers**: default, notification bar (+ dark variants)
 - **Footers**: default, mega, stacked, three-columns (+ dark variants)
@@ -139,11 +140,23 @@ pnpm dev    # Start dev server with HMR
 pnpm build  # Build for production
 ```
 
+### Critical CSS
+
+The theme loads the core `CriticalCss` component. When `dist/critical/critical.css` exists, it inlines that file in `<head>` and loads the main stylesheet without blocking render; without the file, the stylesheet loads as usual. Generate the file after each build, against a site running this theme (local or staging):
+
+```bash
+pnpm build
+stratawp critical --url http://localhost:8888/ --url http://localhost:8888/blog/
+```
+
+`stratawp critical` fetches each page, keeps the rules of the built stylesheet that the page uses (with [beasties](https://github.com/danielroe/beasties), no browser needed), merges them in source order and writes the minified result to `dist/critical/critical.css`. Pass the pages people land on most; with no `--url` it uses `WP_BASE_URL`, then `http://localhost:8888/`. Rebuild the file whenever the CSS or the templates change, so it does not go stale.
+
 ### File Structure
 
 ```
 basic-theme/
 ├── theme.json              # Design system v3
+├── tokens/                 # Design tokens (DTCG): palette, type and spacing presets
 ├── style.css               # Theme metadata
 ├── functions.php           # Theme setup + Vite integration
 ├── templates/              # Block templates (9 HTML files)
@@ -193,15 +206,17 @@ basic-theme/
 3. Select font weights (100-900) for performance
 4. See live preview and save
 
-### Colors
+### Colors, Font Sizes, Font Families and Spacing
 
-Edit `theme.json` to customize the color palette:
+These presets come from the design token files in `tokens/` (W3C DTCG, so Tokens Studio can open them), not from hand edits to `theme.json`. Edit the tokens, and `pnpm dev` / `pnpm build` regenerate those lists in `theme.json` (or run `stratawp tokens`); every other part of `theme.json` stays as you wrote it. The palette:
 
 - Base (background)
 - Contrast (text)
 - Primary (brand color)
 - Secondary (accent)
 - Neutral (borders, backgrounds)
+
+`tokens/color.json` also lists the foreground/background pairs the theme uses, and generation warns when one falls below WCAG AA contrast. See [docs/design-tokens.md](https://github.com/JonImmsWordpressDev/strataWP/blob/main/docs/design-tokens.md).
 
 ### Patterns
 
@@ -233,6 +248,7 @@ This theme currently reports **0 errors and 0 warnings** in the StrataWP theme r
 
 ## Credits
 
+- **Design System**: StrataWP
 - **Framework**: StrataWP by Jon Imms
 - **Inspired by**: a prior-art WordPress starter theme (GPL), Next.js, Vite
 

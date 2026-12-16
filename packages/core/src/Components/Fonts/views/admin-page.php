@@ -158,6 +158,8 @@ use StrataWP\Components\Fonts;
 						<label for="stratawp_custom_heading_font"><?php esc_html_e( 'Heading Font', 'stratawp' ); ?></label>
 					</th>
 					<td>
+						<label for="stratawp_custom_heading_font_filter" class="screen-reader-text"><?php esc_html_e( 'Filter heading fonts', 'stratawp' ); ?></label>
+						<input type="search" id="stratawp_custom_heading_font_filter" class="stratawp-font-filter" aria-controls="stratawp_custom_heading_font" placeholder="<?php esc_attr_e( 'Filter fonts', 'stratawp' ); ?>" autocomplete="off" hidden>
 						<select name="stratawp_custom_heading_font" id="stratawp_custom_heading_font" class="stratawp-font-select">
 							<?php foreach ( $available_fonts as $font => $category ) : ?>
 								<option value="<?php echo esc_attr( $font ); ?>" <?php selected( $custom_heading_font, $font ); ?>>
@@ -189,6 +191,8 @@ use StrataWP\Components\Fonts;
 						<label for="stratawp_custom_body_font"><?php esc_html_e( 'Body Font', 'stratawp' ); ?></label>
 					</th>
 					<td>
+						<label for="stratawp_custom_body_font_filter" class="screen-reader-text"><?php esc_html_e( 'Filter body fonts', 'stratawp' ); ?></label>
+						<input type="search" id="stratawp_custom_body_font_filter" class="stratawp-font-filter" aria-controls="stratawp_custom_body_font" placeholder="<?php esc_attr_e( 'Filter fonts', 'stratawp' ); ?>" autocomplete="off" hidden>
 						<select name="stratawp_custom_body_font" id="stratawp_custom_body_font" class="stratawp-font-select">
 							<?php foreach ( $available_fonts as $font => $category ) : ?>
 								<option value="<?php echo esc_attr( $font ); ?>" <?php selected( $custom_body_font, $font ); ?>>

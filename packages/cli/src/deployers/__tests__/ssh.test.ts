@@ -39,7 +39,20 @@ vi.mock('fs-extra', () => ({
 }))
 
 // Import after mocks
-import { SSHDeployer, shellQuote } from '../ssh.js'
+import { execFileSync } from 'child_process'
+import fs from 'fs-extra'
+import { SSHDeployer, shellQuote, phpQuote, REMOTE_MKTEMP } from '../ssh.js'
+
+/** A hostile file name: command substitution, a backtick, a quote and a space. */
+const HOSTILE = "/var/www/a$(touch pwned) `id` it's.css"
+
+/** The words a POSIX shell makes of `command` after its first `skip` words, without running it. */
+function shellArgs(command: string, skip: number): string[] {
+  const rest = command.split(' ').slice(skip).join(' ')
+  return execFileSync('sh', ['-c', `printf '%s\\0' ${rest}`], { encoding: 'utf8' })
+    .split('\0')
+    .slice(0, -1)
+}
 
 describe('SSHDeployer', () => {
   let deployer: SSHDeployer
@@ -161,7 +174,7 @@ describe('SSHDeployer', () => {
       )
 
       expect(mockExecCommand).toHaveBeenCalledWith(
-        'mkdir -p "/var/www/html/wp-content/themes/my-theme"'
+        "mkdir -p -- '/var/www/html/wp-content/themes/my-theme'"
       )
       expect(mockPutFile).toHaveBeenCalledWith(
         '/local/file.php',
@@ -211,7 +224,7 @@ describe('SSHDeployer', () => {
       await deployer.connect()
       await deployer.deleteFile('/remote/file.php')
 
-      expect(mockExecCommand).toHaveBeenCalledWith('rm -f "/remote/file.php"')
+      expect(mockExecCommand).toHaveBeenCalledWith("rm -f -- '/remote/file.php'")
     })
   })
 
@@ -220,7 +233,9 @@ describe('SSHDeployer', () => {
       await deployer.connect()
       await deployer.deleteFiles(['/remote/file1.php', '/remote/file2.php'])
 
-      expect(mockExecCommand).toHaveBeenCalledWith('rm -f "/remote/file1.php" "/remote/file2.php"')
+      expect(mockExecCommand).toHaveBeenCalledWith(
+        "rm -f -- '/remote/file1.php' '/remote/file2.php'"
+      )
     })
 
     it('should handle empty file list', async () => {
@@ -238,7 +253,7 @@ describe('SSHDeployer', () => {
       await deployer.connect()
       await deployer.createDirectory('/var/www/new/dir')
 
-      expect(mockExecCommand).toHaveBeenCalledWith('mkdir -p "/var/www/new/dir"')
+      expect(mockExecCommand).toHaveBeenCalledWith("mkdir -p -- '/var/www/new/dir'")
     })
   })
 
@@ -250,7 +265,7 @@ describe('SSHDeployer', () => {
       const exists = await deployer.pathExists('/var/www/html')
 
       expect(exists).toBe(true)
-      expect(mockExecCommand).toHaveBeenCalledWith('test -e "/var/www/html"')
+      expect(mockExecCommand).toHaveBeenCalledWith("test -e '/var/www/html'")
     })
 
     it('should return false when path does not exist', async () => {
@@ -293,7 +308,7 @@ describe('SSHDeployer', () => {
         /^\/var\/www\/html\/wp-content\/themes\/\.stratawp-backups\/my-theme\/backup-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}$/
       )
       expect(mockExecCommand).toHaveBeenLastCalledWith(
-        `mkdir -p "/var/www/html/wp-content/themes/.stratawp-backups/my-theme" && cp -r "/var/www/html/wp-content/themes/my-theme" "${backupPath}"`,
+        `mkdir -p -- '/var/www/html/wp-content/themes/.stratawp-backups/my-theme' && cp -r -- '/var/www/html/wp-content/themes/my-theme' '${backupPath}'`,
         expect.any(Object)
       )
     })
@@ -418,8 +433,8 @@ describe('SSHDeployer', () => {
       await deployer.listBackups()
 
       const command = mockExecCommand.mock.calls.at(-1)?.[0] as string
-      expect(command).toContain('find "/var/www/html/wp-content/themes/.stratawp-backups/my-theme"')
-      expect(command).not.toContain('find "/var/www/html/wp-content/themes" ')
+      expect(command).toContain("find '/var/www/html/wp-content/themes/.stratawp-backups/my-theme'")
+      expect(command).not.toContain("find '/var/www/html/wp-content/themes' ")
     })
   })
 
@@ -440,7 +455,7 @@ describe('SSHDeployer', () => {
       const rmCalls = mockExecCommand.mock.calls
         .map((call) => call[0] as string)
         .filter((cmd) => cmd.startsWith('rm -rf'))
-      expect(rmCalls).toEqual([`rm -rf "${dir}/backup-2024-01-01"`])
+      expect(rmCalls).toEqual([`rm -rf -- '${dir}/backup-2024-01-01'`])
     })
   })
 
@@ -475,6 +490,101 @@ describe('SSHDeployer', () => {
       })
 
       await expect(deployer.executeCommand('invalid-cmd')).rejects.toThrow('Command not found')
+    })
+  })
+
+  describe('remote command quoting', () => {
+    beforeEach(async () => {
+      await deployer.connect()
+      mockExecCommand.mockClear()
+      mockExecCommand.mockResolvedValue({ code: 0, stdout: '', stderr: '' })
+      vi.mocked(fs.writeFile).mockResolvedValue(undefined as never)
+      vi.mocked(fs.remove).mockResolvedValue(undefined as never)
+      mockPutFile.mockResolvedValue(undefined)
+    })
+
+    const lastCommand = () => mockExecCommand.mock.calls.at(-1)?.[0] as string
+
+    it('passes a hostile path to rm as one literal argument after --', async () => {
+      await deployer.deleteFile(HOSTILE)
+      expect(shellArgs(lastCommand(), 2)).toEqual(['--', HOSTILE])
+    })
+
+    it('passes every hostile path in a batch delete literally', async () => {
+      await deployer.deleteFiles([HOSTILE, '/var/www/plain.css'])
+      expect(shellArgs(lastCommand(), 2)).toEqual(['--', HOSTILE, '/var/www/plain.css'])
+    })
+
+    it('passes a hostile directory to mkdir and test literally', async () => {
+      await deployer.createDirectory(HOSTILE)
+      expect(shellArgs(lastCommand(), 2)).toEqual(['--', HOSTILE])
+      await deployer.pathExists(HOSTILE)
+      expect(shellArgs(lastCommand(), 2)).toEqual([HOSTILE])
+    })
+
+    it('quotes the WordPress root in the cache flush', async () => {
+      config.postDeploy = { wpRootPath: HOSTILE }
+      deployer = new SSHDeployer(config)
+      await deployer.connect()
+      await deployer.flushWordPressCache()
+      const command = lastCommand()
+      expect(command.startsWith(`cd -- ${shellQuote(HOSTILE)} && `)).toBe(true)
+      expect(shellArgs(command.split(' && ')[0], 1)).toEqual(['--', HOSTILE])
+    })
+
+    it('runs the OPcache reset from a mktemp file in the home directory, never /tmp', async () => {
+      await deployer.postDeploy({ postDeploy: { clearCache: false }, keepBackups: 0 } as never)
+      const command = mockExecCommand.mock.calls
+        .map((call) => call[0] as string)
+        .find((cmd) => cmd.includes('opcache_reset'))
+      expect(command).toContain(`f=$(${REMOTE_MKTEMP})`)
+      expect(command).toContain('rm -f -- "$f"')
+      expect(command).not.toContain('/tmp/')
+    })
+
+    it('uploads template sync files to mktemp paths and removes them', async () => {
+      mockExecCommand.mockImplementation(async (cmd: string) => {
+        if (cmd === REMOTE_MKTEMP) {
+          const n = mockExecCommand.mock.calls.filter((c) => c[0] === REMOTE_MKTEMP).length
+          return { code: 0, stdout: `/home/deploy/.stratawp-tmp.${n}\n`, stderr: '' }
+        }
+        if (cmd.includes('wp post list')) {
+          return { code: 0, stdout: 'ID,post_name\n12,home\n', stderr: '' }
+        }
+        return { code: 0, stdout: 'OK: Updated template ID 12', stderr: '' }
+      })
+
+      const result = await deployer.syncTemplate('<p>hi</p>', 'home', HOSTILE)
+
+      expect(result.success).toBe(true)
+      expect(mockPutFile.mock.calls.map((call) => call[1])).toEqual([
+        '/home/deploy/.stratawp-tmp.1',
+        '/home/deploy/.stratawp-tmp.2',
+      ])
+      const commands = mockExecCommand.mock.calls.map((call) => call[0] as string)
+      expect(commands).toContain(
+        `cd -- ${shellQuote(HOSTILE)} && wp eval-file '/home/deploy/.stratawp-tmp.2'`
+      )
+      expect(commands.at(-1)).toBe(
+        "rm -f -- '/home/deploy/.stratawp-tmp.1' '/home/deploy/.stratawp-tmp.2'"
+      )
+      expect(commands.some((cmd) => cmd.includes('/tmp/'))).toBe(false)
+    })
+
+    it('refuses a template ID that is not a number', async () => {
+      mockExecCommand.mockImplementation(async (cmd: string) => {
+        if (cmd === REMOTE_MKTEMP) return { code: 0, stdout: '/home/deploy/.t\n', stderr: '' }
+        return { code: 0, stdout: 'ID,post_name\n1);evil(,home\n', stderr: '' }
+      })
+      const result = await deployer.syncTemplate('<p>hi</p>', 'home', '/var/www')
+      expect(result.success).toBe(false)
+      expect(mockPutFile).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('phpQuote', () => {
+    it('escapes backslashes and single quotes', () => {
+      expect(phpQuote("a\\b'c")).toBe("'a\\\\b\\'c'")
     })
   })
 

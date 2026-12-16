@@ -11,14 +11,14 @@
  * The review tools (`review_theme`, `detect_theme_type`) are read-only wrappers over
  * `@stratawp/theme-review`.
  *
- * The `bake_plan` tool reads a local site's Site Editor items through WP-CLI and reports drift against the theme files; it refuses non-local environments so an agent never opens an SSH session. It only runs a `wpCli` command of exactly `wp`, or one listed in `STRATAWP_MCP_ALLOWED_WP_CLI`, so a repository's config cannot pick the binary an agent executes.
+ * The `bake_plan` tool reads a local site's Site Editor items through WP-CLI and reports drift against the theme files; it refuses non-local environments so an agent never opens an SSH session. It only runs a `wpCli` command of exactly `wp`, or one listed in `STRATAWP_MCP_ALLOWED_WP_CLI`, so a repository's config cannot pick the binary an agent executes. Its `themeDir` must sit inside the workspace root, and the config's `wpPath` (which WP-CLI loads `wp-config.php` and the theme from) inside the workspace root or a directory listed in `STRATAWP_MCP_ALLOWED_WP_PATHS`, both after resolving symlinks.
  *
  * The `capture_screenshots` tool drives headless Chromium over the given site and returns images in memory; it writes no files.
  *
  * Tools never call process.exit and never write to stdout (the JSON-RPC
  * channel) — diagnostics, if any, go to stderr.
  */
-import { access, mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
+import { access, lstat, mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
@@ -111,6 +111,80 @@ async function assertInsideWorkspace(targetDir: string): Promise<string> {
   return target
 }
 
+/**
+ * Refuses `path` (inside the resolved `base` directory) when it, or any directory between `base`
+ * and it, is a symlink that resolves outside the workspace root or does not resolve at all. Run
+ * before any read or write, so a symlink committed inside a theme can't redirect a scaffold write
+ * (or the theme.json read) out of the workspace.
+ */
+async function assertNoSymlinkEscape(base: string, path: string): Promise<void> {
+  const root = await realpathLoose(workspaceRoot())
+  const parts = relative(base, path).split(sep).filter(Boolean)
+  let current = base
+  for (const part of parts) {
+    current = join(current, part)
+    let stats
+    try {
+      stats = await lstat(current)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
+      throw error
+    }
+    if (!stats.isSymbolicLink()) continue
+    const target = await realpath(current).catch(() => undefined)
+    if (target === undefined || !isInside(root, target)) {
+      throw new ScaffoldRefused(
+        `Refusing to follow the symlink "${relative(base, current)}": it ${target === undefined ? 'does not resolve' : `points outside the workspace root "${root}", to "${target}"`}. Nothing was written.`
+      )
+    }
+  }
+}
+
+/**
+ * Directories a `bake_plan` environment's `wpPath` may point into besides the workspace root:
+ * each comma-separated path in `STRATAWP_MCP_ALLOWED_WP_PATHS`.
+ */
+export function allowedWpPaths(): string[] {
+  return (process.env['STRATAWP_MCP_ALLOWED_WP_PATHS'] ?? '')
+    .split(',')
+    .map((path) => path.trim())
+    .filter((path) => path !== '' && isAbsolute(path))
+}
+
+/** Resolves `themeDir` through symlinks and refuses it unless it sits inside the workspace root. */
+async function confineThemeDir(themeDir: string): Promise<void> {
+  const root = await realpathLoose(workspaceRoot())
+  const real = await realpath(themeDir).catch(() => undefined)
+  if (real === undefined) {
+    throw new BakeError(`themeDir "${themeDir}" does not exist.`)
+  }
+  if (!isInside(root, real)) {
+    throw new BakeError(
+      `themeDir "${themeDir}" is outside the workspace root "${root}". Start the MCP server in the project directory, or set STRATAWP_MCP_ROOT to a directory that contains the theme.`
+    )
+  }
+}
+
+/**
+ * Resolves a local environment's `wpPath` the way WP-CLI would (relative to the server's working
+ * directory), through symlinks, and refuses it unless it sits inside the workspace root or a
+ * `STRATAWP_MCP_ALLOWED_WP_PATHS` directory. WP-CLI loads `wp-config.php`, plugins and the theme
+ * from it, so a repository's config must not choose it freely.
+ */
+async function confineWpPath(wpPath: string, environment: string): Promise<string> {
+  const real = await realpath(resolve(process.cwd(), wpPath)).catch(() => undefined)
+  if (real === undefined) {
+    throw new BakeError(`wpPath "${wpPath}" of environment "${environment}" does not exist.`)
+  }
+  const allowed = [workspaceRoot(), ...allowedWpPaths()]
+  for (const dir of allowed) {
+    if (isInside(await realpathLoose(dir), real)) return real
+  }
+  throw new BakeError(
+    `bake_plan will not run WP-CLI with wpPath "${wpPath}" from environment "${environment}": it resolves to "${real}", outside the workspace root. To allow it, add the WordPress directory to the STRATAWP_MCP_ALLOWED_WP_PATHS environment variable of the MCP server (comma-separated absolute paths, for example STRATAWP_MCP_ALLOWED_WP_PATHS="${real}").`
+  )
+}
+
 async function exists(path: string): Promise<boolean> {
   return access(path).then(
     () => true,
@@ -142,6 +216,7 @@ async function writeAndReport(
       }
       return { ...file, absolutePath }
     })
+    for (const file of planned) await assertNoSymlinkEscape(root, file.absolutePath)
 
     if (!options.force) {
       const edits = new Set(options.edits ?? [])
@@ -162,6 +237,8 @@ async function writeAndReport(
     const written: string[] = []
     for (const file of planned) {
       await mkdir(dirname(file.absolutePath), { recursive: true })
+      // Again after mkdir, right before the write, in case a link appeared since the plan.
+      await assertNoSymlinkEscape(root, file.absolutePath)
       await writeFile(file.absolutePath, file.content, 'utf8')
       written.push(file.path)
     }
@@ -307,12 +384,19 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
       outputSchema,
     },
     async ({ targetDir, force, name, type }) => {
-      const themeJson = await readFile(join(targetDir, 'theme.json'), 'utf8').catch(
-        (error: NodeJS.ErrnoException) => {
+      let themeJson: string | undefined
+      try {
+        const root = await assertInsideWorkspace(targetDir)
+        const themeJsonPath = join(root, 'theme.json')
+        await assertNoSymlinkEscape(root, themeJsonPath)
+        themeJson = await readFile(themeJsonPath, 'utf8').catch((error: NodeJS.ErrnoException) => {
           if (error.code === 'ENOENT') return undefined
           throw error
-        }
-      )
+        })
+      } catch (error) {
+        if (!(error instanceof ScaffoldRefused)) throw error
+        return { isError: true, content: [{ type: 'text' as const, text: error.message }] }
+      }
       const generated = generatePart({ name, type, themeJson })
       return writeAndReport(targetDir, generated, {
         force,
@@ -441,7 +525,7 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
     {
       title: "Plan a bake: compare a local site's Site Editor edits with the theme files",
       description:
-        'Read-only. Reads Site Editor templates, template parts, synced patterns and Global Styles from a LOCAL environment (type "local" in the theme\'s deploy config, read through WP-CLI) and reports how they differ from the theme files. It only reads local environments: for remote sites run `stratawp bake:plan <env>` yourself. It runs the `wpCli` command configured in that theme\'s `.stratawp-deploy.json` (a read-only `wp eval`) only when that command is exactly `wp` (found on PATH) or is listed in the comma-separated STRATAWP_MCP_ALLOWED_WP_CLI environment variable of the MCP server; otherwise it returns an error. It writes nothing to the site or the theme.',
+        "Read-only. Reads Site Editor templates, template parts, synced patterns and Global Styles from a LOCAL environment (type \"local\" in the theme's deploy config, read through WP-CLI) and reports how they differ from the theme files. It only reads local environments: for remote sites run `stratawp bake:plan <env>` yourself. It runs the `wpCli` command configured in that theme's `.stratawp-deploy.json` (a read-only `wp eval`) only when that command is exactly `wp` (found on PATH) or is listed in the comma-separated STRATAWP_MCP_ALLOWED_WP_CLI environment variable of the MCP server; otherwise it returns an error. themeDir must be inside the workspace root (STRATAWP_MCP_ROOT, or the server working directory), and the environment's wpPath inside the workspace root or a directory listed in the comma-separated STRATAWP_MCP_ALLOWED_WP_PATHS environment variable, after resolving symlinks; otherwise it returns an error. It writes nothing to the site or the theme.",
       inputSchema: {
         themeDir: z.string().describe('Absolute path to the theme directory'),
         environment: z.string().describe('Name of a deploy environment of type "local"'),
@@ -489,8 +573,9 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
         if (!isAbsolute(themeDir)) {
           throw new BakeError(`themeDir must be an absolute path (got "${themeDir}").`)
         }
+        await confineThemeDir(themeDir)
         await assertThemeDir(themeDir)
-        const env = await loadBakeEnvironment(themeDir, environment, { loadDotEnv: false })
+        let env = await loadBakeEnvironment(themeDir, environment, { loadDotEnv: false })
         if (env.kind !== 'local') {
           return {
             isError: true,
@@ -513,6 +598,9 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
               },
             ],
           }
+        }
+        if (env.wpPath !== undefined) {
+          env = { ...env, wpPath: await confineWpPath(env.wpPath, environment) }
         }
         const manifest = await readManifest(themeDir)
         const snapshot = await (deps.readSite ?? readSite)(env, basename(themeDir))

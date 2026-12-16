@@ -10,7 +10,10 @@
  *
  * Usage:
  *   node scripts/lighthouse-report.mjs --theme basic-theme \
- *     [--dir lighthouse-reports] [--out lighthouse-reports/report.md]
+ *     [--path examples/basic-theme] [--dir lighthouse-reports] [--out lighthouse-reports/report.md]
+ *
+ * `--theme` is the slug WordPress serves the theme under; `--path` is the
+ * theme's source folder, relative to the repo root (default `examples/<theme>`).
  *
  * `--dir` holds one folder per preset (mobile/, desktop/), each with the
  * manifest.json that `lhci upload --target=filesystem` writes. The report is
@@ -87,15 +90,15 @@ export const FIXES = {
   },
   'render-blocking-resources': {
     owner: 'stratawp/core',
-    fix: 'Inline critical CSS (CriticalCss component) and load the rest non-blocking (ConditionalStyles); defer scripts via `stratawp_defer_scripts`.',
+    fix: 'Inline critical CSS (CriticalCss component), move block-specific rules into per-block CSS (BlockStyles, assets/css/blocks/core/<block>.css) so they load only with the block, and defer scripts via `stratawp_defer_scripts`.',
   },
   'render-blocking-insight': {
     owner: 'stratawp/core',
-    fix: 'Inline critical CSS (CriticalCss component) and load the rest non-blocking (ConditionalStyles); defer scripts via `stratawp_defer_scripts`.',
+    fix: 'Inline critical CSS (CriticalCss component), move block-specific rules into per-block CSS (BlockStyles, assets/css/blocks/core/<block>.css) so they load only with the block, and defer scripts via `stratawp_defer_scripts`.',
   },
   'unused-css-rules': {
     owner: 'theme',
-    fix: 'Drop unused rules from the theme SCSS, or move page-specific rules into a conditional stylesheet.',
+    fix: 'Drop unused rules from the theme SCSS, or move block-specific rules into per-block CSS (assets/css/blocks/core/<block>.css), which loads only with the block.',
   },
   'unused-javascript': {
     owner: 'vite-plugin',
@@ -474,7 +477,7 @@ function renderAudit(row, ctx) {
 
 /**
  * The markdown report for one theme.
- * @param {{theme: string, themePath?: string, runs: {preset: string, lhr: object}[],
+ * @param {{theme: string, themePath?: string, runs: {preset: string, page?: string, lhr: object}[],
  *   assertions?: object, allowlist?: object[], sources?: Map<string,string>}} input
  */
 export function renderReport({
@@ -496,10 +499,10 @@ export function renderReport({
     '| Preset | Performance | Accessibility | Best Practices | SEO |',
     '| --- | --- | --- | --- | --- |'
   )
-  for (const { preset, lhr } of runs) {
-    const c = lhr.categories ?? {}
+  for (const run of runs) {
+    const c = run.lhr.categories ?? {}
     out.push(
-      `| ${preset} | ${score100(c.performance?.score)} | ${score100(c.accessibility?.score)} | ${score100(c['best-practices']?.score)} | ${score100(c.seo?.score)} |`
+      `| ${runLabel(run)} | ${score100(c.performance?.score)} | ${score100(c.accessibility?.score)} | ${score100(c['best-practices']?.score)} | ${score100(c.seo?.score)} |`
     )
   }
   out.push('')
@@ -510,16 +513,17 @@ export function renderReport({
     '| Preset | JS | CSS | Total |',
     '| --- | --- | --- | --- |'
   )
-  for (const { preset, lhr } of runs) {
-    const weight = pageWeight(lhr)
+  for (const run of runs) {
+    const weight = pageWeight(run.lhr)
     out.push(
-      `| ${preset} | ${weightCell(weight.script, budgetFor(assertions, 'script'))} | ${weightCell(weight.stylesheet, budgetFor(assertions, 'stylesheet'))} | ${weightCell(weight.total, budgetFor(assertions, 'total'))} |`
+      `| ${runLabel(run)} | ${weightCell(weight.script, budgetFor(assertions, 'script'))} | ${weightCell(weight.stylesheet, budgetFor(assertions, 'stylesheet'))} | ${weightCell(weight.total, budgetFor(assertions, 'total'))} |`
     )
   }
   out.push('')
 
   let clean = true
-  for (const { preset, lhr } of runs) {
+  for (const run of runs) {
+    const { preset, lhr } = run
     const presetAllowlist = allowlist.filter(
       (entry) => !entry.presets || entry.presets.includes(preset)
     )
@@ -528,7 +532,7 @@ export function renderReport({
     const weighted = rows.filter((row) => row.weighted)
     if (!weighted.length && !breaches.length) continue
     clean = false
-    out.push(`### ${preset}`, '')
+    out.push(`### ${runLabel(run)}`, '')
     if (breaches.length) {
       out.push('Budget breaches:', '')
       for (const b of breaches) {
@@ -544,19 +548,31 @@ export function renderReport({
   return out.join('\n')
 }
 
-/** Representative (median) LHR per preset folder under `dir`. */
+/** "mobile", or "mobile /hello-world/" when the preset measured several pages. */
+function runLabel(run) {
+  return run.page ? `${run.preset} ${run.page}` : run.preset
+}
+
+/**
+ * Representative (median) LHR per preset folder under `dir`, one per measured
+ * URL. `page` (the URL path) is set when a preset measured more than one URL.
+ */
 export function loadRuns(dir, presets = ['mobile', 'desktop']) {
   const runs = []
   for (const preset of presets) {
     const manifestPath = path.join(dir, preset, 'manifest.json')
     if (!existsSync(manifestPath)) continue
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    const entry = manifest.find((run) => run.isRepresentativeRun) ?? manifest[0]
-    if (!entry) continue
-    const jsonPath = existsSync(entry.jsonPath)
-      ? entry.jsonPath
-      : path.join(dir, preset, path.basename(entry.jsonPath))
-    runs.push({ preset, lhr: JSON.parse(readFileSync(jsonPath, 'utf8')) })
+    const representative = manifest.filter((run) => run.isRepresentativeRun)
+    const entries = representative.length ? representative : manifest.slice(0, 1)
+    for (const entry of entries) {
+      const jsonPath = existsSync(entry.jsonPath)
+        ? entry.jsonPath
+        : path.join(dir, preset, path.basename(entry.jsonPath))
+      const run = { preset, lhr: JSON.parse(readFileSync(jsonPath, 'utf8')) }
+      if (entries.length > 1 && entry.url) run.page = new URL(entry.url).pathname
+      runs.push(run)
+    }
   }
   return runs
 }
@@ -576,7 +592,7 @@ function main() {
   const theme = args.theme
   if (!theme) {
     console.error(
-      'usage: lighthouse-report.mjs --theme <slug> [--dir lighthouse-reports] [--out file.md]'
+      'usage: lighthouse-report.mjs --theme <slug> [--path <theme source dir>] [--dir lighthouse-reports] [--out file.md]'
     )
     process.exit(2)
   }
@@ -584,7 +600,7 @@ function main() {
   const dir = path.resolve(args.dir ?? 'lighthouse-reports')
   const outFile = path.resolve(args.out ?? path.join(dir, 'report.md'))
   const rc = createRequire(import.meta.url)(path.join(root, '.lighthouserc.cjs'))
-  const themePath = `examples/${theme}`
+  const themePath = args.path ?? `examples/${theme}`
 
   const report = renderReport({
     theme,

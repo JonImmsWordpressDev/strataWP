@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -53,12 +53,17 @@ async function connect(
 }
 
 let client: Client
-const ENV_KEYS = ['STRATAWP_MCP_ROOT', 'STRATAWP_MCP_ALLOWED_WP_CLI'] as const
+const ENV_KEYS = [
+  'STRATAWP_MCP_ROOT',
+  'STRATAWP_MCP_ALLOWED_WP_CLI',
+  'STRATAWP_MCP_ALLOWED_WP_PATHS',
+] as const
 let savedEnv: Record<string, string | undefined> = {}
 
 beforeEach(async () => {
   savedEnv = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]))
   delete process.env['STRATAWP_MCP_ALLOWED_WP_CLI']
+  delete process.env['STRATAWP_MCP_ALLOWED_WP_PATHS']
   // Scaffold tests write into temp dirs, so the workspace root is the temp dir.
   process.env['STRATAWP_MCP_ROOT'] = tmpdir()
   // Default server: tools only tests use process.cwd() for discovery (empty dir is fine).
@@ -235,6 +240,96 @@ describe('@stratawp/mcp server tools', () => {
     const text = (result.content as Array<{ text: string }>)[0]?.text ?? ''
     expect(text).toMatch(/outside the workspace root/)
     await expect(readFile(join(targetDir, 'templates/about.html'), 'utf8')).rejects.toThrow()
+  })
+
+  describe('symlinks inside targetDir', () => {
+    let root: string
+    let outside: string
+    beforeEach(async () => {
+      root = await tempDir()
+      outside = await tempDir()
+      process.env['STRATAWP_MCP_ROOT'] = root
+    })
+
+    it('refuses a directory symlink that leaves the root and writes nothing', async () => {
+      const targetDir = join(root, 'theme')
+      await mkdir(targetDir)
+      await symlink(outside, join(targetDir, 'src'))
+      const result = await client.callTool({
+        name: 'scaffold_block',
+        arguments: { targetDir, name: 'hero', namespace: 'strata-basic' },
+      })
+      expect(result.isError).toBe(true)
+      expect((result.content as Array<{ text: string }>)[0]?.text).toContain(
+        'Refusing to follow the symlink "src"'
+      )
+      await expect(readFile(join(outside, 'blocks/hero/block.json'), 'utf8')).rejects.toThrow()
+    })
+
+    it('refuses a dangling symlink at the file path', async () => {
+      const targetDir = join(root, 'theme')
+      await mkdir(join(targetDir, 'templates'), { recursive: true })
+      await symlink(join(outside, 'about.html'), join(targetDir, 'templates/about.html'))
+      const result = await client.callTool({
+        name: 'scaffold_template',
+        arguments: {
+          targetDir,
+          name: 'About',
+          type: 'page',
+          themeSlug: 'strata-basic',
+          force: true,
+        },
+      })
+      expect(result.isError).toBe(true)
+      expect(JSON.stringify(result.content)).toMatch(/does not resolve/)
+      await expect(readFile(join(outside, 'about.html'), 'utf8')).rejects.toThrow()
+    })
+
+    it('follows a symlink that stays inside the root', async () => {
+      const targetDir = join(root, 'theme')
+      await mkdir(join(root, 'shared-src'), { recursive: true })
+      await mkdir(targetDir)
+      await symlink(join(root, 'shared-src'), join(targetDir, 'src'))
+      const result = await client.callTool({
+        name: 'scaffold_block',
+        arguments: { targetDir, name: 'hero', namespace: 'strata-basic' },
+      })
+      expect(result.isError).toBeFalsy()
+      await expect(
+        readFile(join(root, 'shared-src/blocks/hero/block.json'), 'utf8')
+      ).resolves.toContain('hero')
+    })
+
+    it('scaffold_part refuses a theme.json symlink that leaves the root, before reading it', async () => {
+      const targetDir = join(root, 'theme')
+      await mkdir(targetDir)
+      await writeFile(join(outside, 'theme.json'), '{\n  "version": 3\n}\n', 'utf8')
+      await symlink(join(outside, 'theme.json'), join(targetDir, 'theme.json'))
+      const result = await client.callTool({
+        name: 'scaffold_part',
+        arguments: { targetDir, name: 'Sidebar', type: 'sidebar' },
+      })
+      expect(result.isError).toBe(true)
+      expect((result.content as Array<{ text: string }>)[0]?.text).toContain(
+        'Refusing to follow the symlink "theme.json"'
+      )
+      await expect(readFile(join(outside, 'theme.json'), 'utf8')).resolves.toBe(
+        '{\n  "version": 3\n}\n'
+      )
+      await expect(readFile(join(targetDir, 'parts/sidebar.html'), 'utf8')).rejects.toThrow()
+    })
+
+    it('scaffold_part checks the root before reading theme.json', async () => {
+      // A directory named theme.json makes any read fail with EISDIR, so the
+      // refusal below proves the confinement check came first.
+      await mkdir(join(outside, 'theme.json'))
+      const result = await client.callTool({
+        name: 'scaffold_part',
+        arguments: { targetDir: outside, name: 'Sidebar', type: 'sidebar' },
+      })
+      expect(result.isError).toBe(true)
+      expect(JSON.stringify(result.content)).toMatch(/outside the workspace root/)
+    })
   })
 
   it('refuses a targetDir that climbs out of the root with ..', async () => {
@@ -849,6 +944,118 @@ describe('@stratawp/mcp bake_plan tool', () => {
       const { res, called } = await planWith('npx wp-env run cli wp')
       expect(res.isError).toBeFalsy()
       expect(called).toBe(1)
+    })
+  })
+
+  describe('workspace confinement', () => {
+    let root: string
+    let outside: string
+    beforeEach(async () => {
+      root = await tempDir()
+      outside = await tempDir()
+      process.env['STRATAWP_MCP_ROOT'] = root
+    })
+
+    async function themeIn(dir: string, environments: Record<string, unknown>): Promise<string> {
+      const themeDir = join(dir, 'demo')
+      await mkdir(themeDir, { recursive: true })
+      await writeFile(
+        join(themeDir, '.stratawp-deploy.json'),
+        JSON.stringify({ version: '1.0', environments, defaults: {} })
+      )
+      await writeFile(join(themeDir, 'style.css'), '/*\nTheme Name: Demo\n*/\n')
+      return themeDir
+    }
+
+    async function plan(themeDir: string) {
+      const paths: Array<string | undefined> = []
+      const { client } = await connect(undefined, {
+        readSite: async (env) => {
+          paths.push(env.wpPath)
+          return snapshot
+        },
+      })
+      const res = await client.callTool({
+        name: 'bake_plan',
+        arguments: { themeDir, environment: 'local' },
+      })
+      return { res, paths, text: (res.content as Array<{ text: string }>)[0]?.text ?? '' }
+    }
+
+    it('refuses a themeDir outside the workspace root', async () => {
+      const themeDir = await themeIn(outside, { local: { type: 'local', wpCli: 'wp' } })
+      const { res, paths, text } = await plan(themeDir)
+      expect(res.isError).toBe(true)
+      expect(text).toMatch(/outside the workspace root/)
+      expect(paths).toEqual([])
+    })
+
+    it('refuses a themeDir symlink inside the root that points outside it', async () => {
+      const real = await themeIn(outside, { local: { type: 'local', wpCli: 'wp' } })
+      const link = join(root, 'demo')
+      await symlink(real, link)
+      const { res, paths, text } = await plan(link)
+      expect(res.isError).toBe(true)
+      expect(text).toMatch(/outside the workspace root/)
+      expect(paths).toEqual([])
+    })
+
+    it('refuses a wpPath outside the workspace root', async () => {
+      const themeDir = await themeIn(root, {
+        local: { type: 'local', wpCli: 'wp', wpPath: outside },
+      })
+      const { res, paths, text } = await plan(themeDir)
+      expect(res.isError).toBe(true)
+      expect(text).toContain('STRATAWP_MCP_ALLOWED_WP_PATHS')
+      expect(paths).toEqual([])
+    })
+
+    it('refuses a wpPath that climbs out with ..', async () => {
+      const themeDir = await themeIn(root, {
+        local: { type: 'local', wpCli: 'wp', wpPath: join(root, '..') },
+      })
+      const { res, paths } = await plan(themeDir)
+      expect(res.isError).toBe(true)
+      expect(paths).toEqual([])
+    })
+
+    it('refuses a wpPath symlink inside the root that points outside it', async () => {
+      const link = join(root, 'site')
+      await symlink(outside, link)
+      const themeDir = await themeIn(root, { local: { type: 'local', wpCli: 'wp', wpPath: link } })
+      const { res, paths } = await plan(themeDir)
+      expect(res.isError).toBe(true)
+      expect(paths).toEqual([])
+    })
+
+    it('refuses a wpPath that does not exist', async () => {
+      const themeDir = await themeIn(root, {
+        local: { type: 'local', wpCli: 'wp', wpPath: join(root, 'missing') },
+      })
+      const { res, text, paths } = await plan(themeDir)
+      expect(res.isError).toBe(true)
+      expect(text).toMatch(/does not exist/)
+      expect(paths).toEqual([])
+    })
+
+    it('runs with a wpPath inside the root, passing the resolved path', async () => {
+      const site = join(root, 'site')
+      await mkdir(site)
+      const themeDir = await themeIn(root, { local: { type: 'local', wpCli: 'wp', wpPath: site } })
+      const { res, paths } = await plan(themeDir)
+      expect(res.isError).toBeFalsy()
+      expect(paths).toHaveLength(1)
+      expect(paths[0]).toMatch(/[\\/]site$/)
+    })
+
+    it('runs with a wpPath listed in STRATAWP_MCP_ALLOWED_WP_PATHS', async () => {
+      process.env['STRATAWP_MCP_ALLOWED_WP_PATHS'] = ` /nowhere , ${outside}`
+      const site = join(outside, 'app/public')
+      await mkdir(site, { recursive: true })
+      const themeDir = await themeIn(root, { local: { type: 'local', wpCli: 'wp', wpPath: site } })
+      const { res, paths } = await plan(themeDir)
+      expect(res.isError).toBeFalsy()
+      expect(paths).toHaveLength(1)
     })
   })
 

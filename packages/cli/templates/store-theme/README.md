@@ -1,6 +1,6 @@
 # StrataWP Store Theme
 
-An e-commerce Block Theme (FSE) with WooCommerce integration, showcasing the StrataWP framework optimized for online stores. Perfect for product-based businesses, digital goods, and WooCommerce sites.
+An e-commerce Block Theme (FSE) built on the StrataWP design system with WooCommerce integration, showcasing the StrataWP framework optimized for online stores. Perfect for product-based businesses, digital goods, and WooCommerce sites.
 
 ## Features
 
@@ -15,7 +15,7 @@ An e-commerce Block Theme (FSE) with WooCommerce integration, showcasing the Str
 
 ### E-Commerce Patterns
 
-Included block patterns, plus store-specific patterns:
+All StrataWP patterns, plus store-specific patterns:
 
 - **Product Grids**: Showcase products in modern grid layouts
 - **Featured Products**: Highlight bestsellers and promotions
@@ -26,8 +26,9 @@ Included block patterns, plus store-specific patterns:
 - **Pricing Tables**: Compare plans and product tiers
 - **Testimonials**: Customer reviews and social proof
 
-### Design System Integration
+### StrataWP Design System
 
+- Built on the theme's design system
 - 50 professional patterns (headers, footers, heroes, CTAs)
 - Light and dark mode variants
 - Responsive design system with fluid typography
@@ -331,6 +332,7 @@ This theme currently reports **0 errors and 0 warnings** in the StrataWP theme r
 
 ## Credits
 
+- **Design System**: StrataWP
 - **Framework**: StrataWP by Jon Imms
 - **E-Commerce**: WooCommerce
 - **Inspired by**: a prior-art WordPress starter theme (GPL), Next.js, Vite, Shopify themes

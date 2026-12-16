@@ -2,6 +2,7 @@
 <ruleset name="StrataWP Basic Theme">
   <description>WordPress coding standards for the StrataWP basic theme.</description>
 
+  <!-- Run from this directory: <file>.</file> resolves against phpcs's working dir (the lint:php orchestrator cd's into each location). -->
   <file>.</file>
 
   <arg name="extensions" value="php"/>

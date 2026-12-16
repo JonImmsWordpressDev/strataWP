@@ -1,22 +1,3 @@
 /**
- * Utility Classes & Components
- *
- * Button hover effects live in assets/css/blocks/core/button.css, which
- * loads in the editor too.
+ * Utility Classes
  */
-
-// Gradient text effect
-.gradient-text {
-  background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-// Responsive utility adjustments
-@media (max-width: 768px) {
-  :root {
-    --spacing-lg: 1rem;
-    --spacing-xl: 2rem;
-  }
-}

@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  DEFAULT_ENGINES,
   checkBuild,
   checkCore,
   checkDeployConfig,
@@ -11,11 +12,13 @@ import {
   checkNode,
   checkPnpm,
   checkStyleHeaders,
+  checkSyncConfig,
   checkThemeJson,
   checkWpCli,
   plaintextSecrets,
   readStyleHeader,
   runDoctor,
+  syncPlaintextSecrets,
 } from '../checks'
 import type { CommandResult, DoctorEnv } from '../checks'
 
@@ -42,7 +45,7 @@ beforeEach(() => {
     homeDir: join(root, 'home'),
     nodeVersion: '20.11.0',
     platform: 'linux',
-    run: commands({ pnpm: { ok: true, stdout: '9.1.0\n' }, wp: { ok: true, stdout: '' } }),
+    run: commands({ pnpm: { ok: true, stdout: '12.29.0\n' }, wp: { ok: true, stdout: '' } }),
   }
 })
 
@@ -64,11 +67,23 @@ describe('checkNode', () => {
   })
 })
 
+describe('DEFAULT_ENGINES', () => {
+  it('matches the engines in the StrataWP root package.json', () => {
+    const rootPkg = JSON.parse(
+      readFileSync(
+        join(dirname(fileURLToPath(import.meta.url)), '../../../../../package.json'),
+        'utf-8'
+      )
+    ) as { engines: Record<string, string> }
+    expect(DEFAULT_ENGINES).toEqual({ node: rootPkg.engines.node, pnpm: rootPkg.engines.pnpm })
+  })
+})
+
 describe('checkPnpm', () => {
   it('passes, fails on a too-old version, and fails when pnpm is missing', async () => {
     expect(await checkPnpm(env)).toMatchObject({ status: 'pass' })
     expect(
-      await checkPnpm({ ...env, run: commands({ pnpm: { ok: true, stdout: '7.0.0' } }) })
+      await checkPnpm({ ...env, run: commands({ pnpm: { ok: true, stdout: '9.1.0' } }) })
     ).toMatchObject({ status: 'fail' })
     expect(await checkPnpm({ ...env, run: commands({}) })).toMatchObject({
       status: 'fail',
@@ -205,6 +220,40 @@ describe('deploy config', () => {
   })
 })
 
+describe('sync config', () => {
+  it('finds literal database passwords and SSH passphrases but not ${VAR} references', () => {
+    expect(
+      syncPlaintextSecrets({
+        environments: {
+          local: { database: { password: '' } },
+          staging: { database: { password: '${STAGING_DB_PASS}' }, ssh: { passphrase: 'pp' } },
+          production: { database: { password: 'hunter2' } },
+        },
+      })
+    ).toEqual(['staging.ssh.passphrase', 'production.database.password'])
+    expect(syncPlaintextSecrets(null)).toEqual([])
+  })
+
+  it('passes with no config, fails on unreadable JSON, warns on a literal password', async () => {
+    expect(await checkSyncConfig(env)).toMatchObject({ status: 'pass' })
+    write('theme/.stratawp-sync.json', '{')
+    expect(await checkSyncConfig(env)).toMatchObject({ status: 'fail' })
+    write(
+      'theme/.stratawp-sync.json',
+      JSON.stringify({ environments: { production: { database: { password: 'x' } } } })
+    )
+    expect(await checkSyncConfig(env)).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining('production.database.password'),
+    })
+    write(
+      'theme/.stratawp-sync.json',
+      JSON.stringify({ environments: { production: { database: { password: '${DB_PASS}' } } } })
+    )
+    expect(await checkSyncConfig(env)).toMatchObject({ status: 'pass' })
+  })
+})
+
 describe('runDoctor', () => {
   it('runs every check in order', async () => {
     const ids = (await runDoctor(env)).map((r) => r.id)
@@ -218,6 +267,7 @@ describe('runDoctor', () => {
       'wp-cli',
       'deploy-config',
       'deploy-config-mode',
+      'sync-config',
     ])
   })
 })

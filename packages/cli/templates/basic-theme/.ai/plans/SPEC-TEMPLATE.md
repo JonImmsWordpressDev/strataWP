@@ -9,7 +9,7 @@ _One or two sentences describing the goal and the problem it solves._
 ## Architectural Fit
 
 - **Areas touched:** _(e.g., new block in `src/blocks/`, component in `inc/Components/`, template in `templates/`)_
-- **Hooks & filters used:** _(e.g., `stratawp_theme_components`, `stratawp_conditional_css_files`)_
+- **Hooks & filters used:** _(e.g., `stratawp_theme_components`, `stratawp_block_styles`)_
 - **Design tokens:** _(which `theme.json` tokens apply)_
 
 ## User Stories

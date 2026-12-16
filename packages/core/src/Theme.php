@@ -121,7 +121,9 @@ class Theme {
 	/**
 	 * Print the framework credit to the browser console on the front end.
 	 *
-	 * Return false from `stratawp_console_credit` to turn it off.
+	 * The credit names no version, so it does not tell visitors which release
+	 * a site runs. It prints through wp_print_inline_script_tag(), so CSP nonce
+	 * filters apply. Return false from `stratawp_console_credit` to turn it off.
 	 */
 	public function print_console_credit(): void {
 		/**
@@ -133,7 +135,7 @@ class Theme {
 			return;
 		}
 
-		$message = sprintf( 'This site proudly runs on the StrataWP theme framework, version %s', self::VERSION );
+		$message = 'This site proudly runs on the StrataWP theme framework';
 
 		wp_print_inline_script_tag( 'console.info(' . wp_json_encode( $message ) . ');' );
 	}
@@ -186,7 +188,6 @@ class Theme {
 			new Components\BlockStyles(),
 			new Components\Performance(),
 			new Components\Accessibility(),
-			new Components\ConditionalStyles(),
 			new Components\ImageSizes(),
 			new Components\CriticalCss(),
 		);

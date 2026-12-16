@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
   createBackup: vi.fn(),
   restoreFromSQL: vi.fn(),
   generateDumpSQL: vi.fn(),
+  restorerConfigs: [] as unknown[],
 }))
 
 vi.mock('ora', () => ({
@@ -33,12 +34,15 @@ vi.mock('@stratawp/sync', () => ({
     static detectUrls = () => []
   },
   DatabaseRestorer: class {
+    constructor(config: unknown) {
+      m.restorerConfigs.push(config)
+    }
     createBackup = m.createBackup
     restoreFromSQL = m.restoreFromSQL
   },
 }))
 
-import { syncDbPullCommand, syncDbPushCommand } from '../commands/sync'
+import { resolveSyncEnv, syncDbPullCommand, syncDbPushCommand } from '../commands/sync'
 
 const db = (database: string) => ({ host: 'db.example.com', user: 'u', password: 'p', database })
 
@@ -71,6 +75,7 @@ describe('sync:db safety', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     m.calls.length = 0
+    m.restorerConfigs.length = 0
     process.exitCode = undefined
     vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -201,5 +206,66 @@ describe('sync:db safety', () => {
 
       expect(process.exitCode).toBe(1)
     })
+  })
+
+  describe('${VAR} references', () => {
+    afterEach(() => {
+      delete process.env.STRATAWP_TEST_STAGING_PASS
+    })
+
+    it('resolves a ${VAR} password before connecting', async () => {
+      process.env.STRATAWP_TEST_STAGING_PASS = 's3cret'
+      useConfig({
+        staging: {
+          name: 'staging',
+          url: 'https://staging.example.com',
+          database: { ...db('staging_wp'), password: '${STRATAWP_TEST_STAGING_PASS}' },
+        },
+      })
+
+      await syncDbPushCommand('staging', { force: true })
+
+      expect(m.restorerConfigs).toEqual([expect.objectContaining({ password: 's3cret' })])
+      expect(process.exitCode).toBeUndefined()
+    })
+
+    it('touches no database and exits non-zero when a referenced variable is unset', async () => {
+      useConfig({
+        staging: {
+          name: 'staging',
+          url: 'https://staging.example.com',
+          database: { ...db('staging_wp'), password: '${STRATAWP_TEST_STAGING_PASS}' },
+        },
+      })
+
+      await syncDbPushCommand('staging', { force: true })
+
+      expect(m.calls).toEqual([])
+      expect(process.exitCode).toBe(1)
+      expect(output()).toContain('STRATAWP_TEST_STAGING_PASS')
+    })
+  })
+})
+
+describe('resolveSyncEnv', () => {
+  it('replaces whole-value ${VAR} strings at any depth and lists unset ones', () => {
+    const { config, missing } = resolveSyncEnv(
+      {
+        environments: {
+          production: {
+            url: 'https://example.com/${NOT_A_REFERENCE}',
+            database: { host: '${DB_HOST}', password: '${DB_PASS}', port: 3306 },
+            ssh: { passphrase: '${SSH_PASS}' },
+          },
+        },
+      },
+      { DB_HOST: 'db.internal', DB_PASS: 'pw' }
+    )
+    expect(config.environments.production).toEqual({
+      url: 'https://example.com/${NOT_A_REFERENCE}',
+      database: { host: 'db.internal', password: 'pw', port: 3306 },
+      ssh: { passphrase: '${SSH_PASS}' },
+    })
+    expect(missing).toEqual(['SSH_PASS'])
   })
 })

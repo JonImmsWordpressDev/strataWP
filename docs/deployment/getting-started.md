@@ -16,7 +16,7 @@ pnpm stratawp deploy:setup
 The wizard will guide you through:
 
 - Choosing an environment name (production, staging, etc.)
-- Selecting deployment type (FTP, SFTP, SSH, or Git)
+- Selecting deployment type (FTP, SFTP or SSH; Git is not available yet)
 - Entering connection details (host, port, username, password)
 - Configuring build and database migration settings
 
@@ -354,13 +354,15 @@ Most production databases only allow local connections (`127.0.0.1`). StrataWP h
       "database": {
         "host": "127.0.0.1",
         "user": "prod_user",
-        "password": "prod_pass",
+        "password": "${STRATAWP_SYNC_PROD_DB_PASSWORD}",
         "database": "wp_production"
       }
     }
   }
 }
 ```
+
+Any value that is exactly `${VAR}` is read from the environment or from `.env` in the theme directory, as in the deploy config. A sync stops before connecting when a referenced variable is unset, and `stratawp doctor` warns when `.stratawp-sync.json` holds a literal database password or SSH passphrase. Scaffolded themes ship a `.gitignore` that keeps `.env`, `.stratawp-sync.json` and `.stratawp-snapshots/` out of git.
 
 **For encrypted SSH keys:**
 

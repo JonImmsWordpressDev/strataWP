@@ -593,6 +593,9 @@ CSS;
         $this->assertStringContainsString('<option value="playfair-source"  selected=\'selected\'>', $html);
         $this->assertStringContainsString('id="font-selection-section" style="display: block;"', $html);
         $this->assertStringContainsString('<option value="Inter"', $html);
+        // Each font list gets a filter input, shown by the page script.
+        $this->assertStringContainsString('<input type="search" id="stratawp_custom_heading_font_filter" class="stratawp-font-filter" aria-controls="stratawp_custom_heading_font"', $html);
+        $this->assertStringContainsString('<input type="search" id="stratawp_custom_body_font_filter" class="stratawp-font-filter" aria-controls="stratawp_custom_body_font"', $html);
         // The page script is enqueued, not printed with the markup.
         $this->assertStringNotContainsString('<script', $html);
     }
@@ -603,7 +606,7 @@ CSS;
         Functions\when('wp_enqueue_script')->justReturn(null);
         Functions\when('wp_json_encode')->alias(static fn ($data): string => (string) json_encode($data));
         Functions\expect('wp_register_style')->once()->with('stratawp-typography-admin', false);
-        Functions\expect('wp_register_script')->once()->with('stratawp-typography-admin', false, array('jquery', 'select2'), null, true);
+        Functions\expect('wp_register_script')->once()->with('stratawp-typography-admin', false, array('jquery'), null, true);
         Functions\expect('wp_add_inline_style')
             ->once()
             ->with('stratawp-typography-admin', Mockery::on(static fn (string $css): bool => str_contains($css, '.font-preview-heading {')));
@@ -625,8 +628,33 @@ CSS;
         $this->assertStringContainsString('"googleApiMode":"google-api"', $data[2]);
         $this->assertSame(array('stratawp-typography-admin', 'after'), array($script[0], $script[1]));
         $this->assertStringContainsString('if (mode === settings.googleApiMode) {', $script[2]);
-        $this->assertStringContainsString('$(".stratawp-font-select").select2({', $script[2]);
+        $this->assertStringContainsString('$(".stratawp-font-filter").each(function() {', $script[2]);
+        $this->assertStringNotContainsString('select2', $script[2]);
         $this->assertStringContainsString('} )( window.stratawpTypography );', $script[2]);
+    }
+
+    public function test_admin_page_loads_no_third_party_script_or_style(): void {
+        $this->mock_options(array());
+        Functions\when('wp_json_encode')->alias(static fn ($data): string => (string) json_encode($data));
+        Functions\when('wp_add_inline_style')->justReturn(true);
+        Functions\when('wp_add_inline_script')->justReturn(true);
+
+        $urls = array();
+        $record = static function (string $handle, $src = '') use (&$urls): void {
+            if (is_string($src) && '' !== $src) {
+                $urls[$handle] = $src;
+            }
+        };
+        foreach (array('wp_enqueue_style', 'wp_enqueue_script', 'wp_register_style', 'wp_register_script') as $function) {
+            Functions\when($function)->alias($record);
+        }
+
+        (new Fonts())->enqueue_admin_styles('settings_page_stratawp-typography');
+
+        // Only the Google Fonts preview stylesheet has a URL: no script loads from
+        // anywhere, and Select2 is gone.
+        $this->assertSame(array('stratawp-google-fonts-preview'), array_keys($urls));
+        $this->assertStringStartsWith('https://fonts.googleapis.com/css2?family=', $urls['stratawp-google-fonts-preview']);
     }
 
     public function test_admin_assets_load_only_on_the_typography_page(): void {

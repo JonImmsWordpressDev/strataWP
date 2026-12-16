@@ -22,6 +22,8 @@ import type { EnvironmentConfig } from '../utils/deploy-config'
 export function rsyncSshCommand(
   config: Pick<EnvironmentConfig, 'port' | 'privateKey' | 'knownHostsPath' | 'hostKeyChecking'>
 ): string {
+  // rsync splits this string itself and runs ssh without a shell, so nothing in
+  // it expands; double quotes only keep a path with spaces in one argument.
   let command = `ssh -p ${config.port || 22}`
 
   if (config.privateKey) {
@@ -42,6 +44,18 @@ export function rsyncSshCommand(
 export function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`
 }
+
+/** Quote a value as a PHP single-quoted string literal. */
+export function phpQuote(value: string): string {
+  return `'${value.replace(/[\\']/g, (char) => `\\${char}`)}'`
+}
+
+/**
+ * Shell code that creates a private temp file (mode 600) under the remote
+ * user's home and prints its path, so remote scripts never sit at a
+ * predictable path in a shared /tmp.
+ */
+export const REMOTE_MKTEMP = 'mktemp "$HOME/.stratawp-tmp.XXXXXXXXXX"'
 
 export class SSHDeployer extends BaseDeployer {
   private ssh: NodeSSH
@@ -148,7 +162,7 @@ export class SSHDeployer extends BaseDeployer {
 
       // Test we can execute a command and access the remote path
       const result = await this.ssh.execCommand(
-        `test -d "${this.config.remotePath}" && echo "exists"`
+        `test -d ${shellQuote(this.config.remotePath)} && echo "exists"`
       )
 
       await this.disconnect()
@@ -270,7 +284,7 @@ export class SSHDeployer extends BaseDeployer {
    */
   async deleteFile(remotePath: string): Promise<void> {
     try {
-      await this.ssh.execCommand(`rm -f "${remotePath}"`)
+      await this.ssh.execCommand(`rm -f -- ${shellQuote(remotePath)}`)
     } catch (error) {
       // Ignore if file doesn't exist
     }
@@ -286,8 +300,8 @@ export class SSHDeployer extends BaseDeployer {
     const chunkSize = 100
     for (let i = 0; i < remotePaths.length; i += chunkSize) {
       const chunk = remotePaths.slice(i, i + chunkSize)
-      const quotedPaths = chunk.map((p) => `"${p}"`).join(' ')
-      await this.ssh.execCommand(`rm -f ${quotedPaths}`)
+      const quotedPaths = chunk.map(shellQuote).join(' ')
+      await this.ssh.execCommand(`rm -f -- ${quotedPaths}`)
     }
   }
 
@@ -307,7 +321,7 @@ export class SSHDeployer extends BaseDeployer {
       if (exists) {
         // Use cp -r to create a backup
         const result = await this.ssh.execCommand(
-          `mkdir -p "${backupDir}" && cp -r "${this.config.remotePath}" "${backupPath}"`,
+          `mkdir -p -- ${shellQuote(backupDir)} && cp -r -- ${shellQuote(this.config.remotePath)} ${shellQuote(backupPath)}`,
           { cwd: parentDir }
         )
 
@@ -384,7 +398,7 @@ export class SSHDeployer extends BaseDeployer {
     try {
       // List directories that start with 'backup-'
       const result = await this.ssh.execCommand(
-        `find "${backupDir}" -maxdepth 1 -type d -name 'backup-*' -printf '%T@ %p\\n' 2>/dev/null || ls -d "${backupDir}"/backup-* 2>/dev/null`
+        `find ${shellQuote(backupDir)} -maxdepth 1 -type d -name 'backup-*' -printf '%T@ %p\\n' 2>/dev/null || ls -d -- ${shellQuote(backupDir)}/backup-* 2>/dev/null`
       )
 
       if (result.stdout) {
@@ -431,7 +445,7 @@ export class SSHDeployer extends BaseDeployer {
 
     for (const backup of toDelete) {
       try {
-        await this.ssh.execCommand(`rm -rf "${backup.path}"`)
+        await this.ssh.execCommand(`rm -rf -- ${shellQuote(backup.path)}`)
       } catch {
         // Continue cleanup even if individual deletion fails
       }
@@ -445,7 +459,7 @@ export class SSHDeployer extends BaseDeployer {
    */
   async pathExists(remotePath: string): Promise<boolean> {
     try {
-      const result = await this.ssh.execCommand(`test -e "${remotePath}"`)
+      const result = await this.ssh.execCommand(`test -e ${shellQuote(remotePath)}`)
       return result.code === 0
     } catch (error) {
       return false
@@ -457,7 +471,7 @@ export class SSHDeployer extends BaseDeployer {
    */
   async createDirectory(remotePath: string): Promise<void> {
     try {
-      await this.ssh.execCommand(`mkdir -p "${remotePath}"`)
+      await this.ssh.execCommand(`mkdir -p -- ${shellQuote(remotePath)}`)
     } catch (error) {
       // Ignore if directory already exists
     }
@@ -524,7 +538,7 @@ export class SSHDeployer extends BaseDeployer {
   async flushWordPressCache(): Promise<boolean> {
     if (!(await this.isWpCliAvailable())) return false
     const flushResult = await this.execCommandSafe(
-      `cd "${this.getWpRootPath()}" && wp cache flush && wp transient delete --all`
+      `cd -- ${shellQuote(this.getWpRootPath())} && wp cache flush && wp transient delete --all`
     )
     return flushResult.success
   }
@@ -551,11 +565,11 @@ export class SSHDeployer extends BaseDeployer {
 
     // 2. Reset PHP OPcache (default: true)
     if (postDeployConfig.resetOpcache !== false) {
-      // Create a temporary PHP script to reset OPcache
-      // Use heredoc-style to avoid shell escaping issues
-      const tmpPath = '/tmp/stratawp-opcache-reset.php'
-      const writeResult = await this.execCommandSafe(
-        `cat > ${tmpPath} << 'STRATAWP_EOF'
+      // Write the reset script to a private temp file (quoted heredoc, so
+      // nothing in it expands), run it from the WordPress root, remove it.
+      const execResult = await this.execCommandSafe(
+        `f=$(${REMOTE_MKTEMP}) || exit 1
+cat > "$f" << 'STRATAWP_EOF'
 <?php
 if (function_exists('opcache_reset')) {
   opcache_reset();
@@ -563,15 +577,12 @@ if (function_exists('opcache_reset')) {
 } else {
   echo 'OPcache not available';
 }
-STRATAWP_EOF`
+STRATAWP_EOF
+(cd -- ${shellQuote(wpRootPath)} && php "$f" 2>/dev/null); status=$?
+rm -f -- "$f"
+exit $status`
       )
-
-      if (writeResult.success) {
-        const execResult = await this.execCommandSafe(
-          `cd "${wpRootPath}" && php ${tmpPath} 2>/dev/null; rm -f ${tmpPath}`
-        )
-        result.opcacheReset = execResult.success && execResult.stdout.includes('reset successfully')
-      }
+      result.opcacheReset = execResult.success && execResult.stdout.includes('reset successfully')
     }
 
     // 3. Cleanup old backups
@@ -585,7 +596,9 @@ STRATAWP_EOF`
       const hasWpCli = await this.isWpCliAvailable()
       if (hasWpCli) {
         for (const command of postDeployConfig.wpCliCommands) {
-          const cmdResult = await this.execCommandSafe(`cd "${wpRootPath}" && ${command}`)
+          const cmdResult = await this.execCommandSafe(
+            `cd -- ${shellQuote(wpRootPath)} && ${command}`
+          )
           result.customCommands.push({
             command,
             success: cmdResult.success,
@@ -636,7 +649,9 @@ STRATAWP_EOF`
     // 3. WordPress health check via WP-CLI
     const hasWpCli = await this.isWpCliAvailable()
     if (hasWpCli) {
-      const wpCheck = await this.execCommandSafe(`cd "${wpRootPath}" && wp eval "echo 'OK';"`)
+      const wpCheck = await this.execCommandSafe(
+        `cd -- ${shellQuote(wpRootPath)} && wp eval "echo 'OK';"`
+      )
       checks.push({
         name: 'WordPress loads',
         passed: wpCheck.success && wpCheck.stdout.includes('OK'),
@@ -647,7 +662,7 @@ STRATAWP_EOF`
     // 4. HTTP health check if remote URL configured
     if (this.config.database?.remoteUrl) {
       const urlCheck = await this.execCommandSafe(
-        `curl -sL -o /dev/null -w "%{http_code}" "${this.config.database.remoteUrl}" 2>/dev/null`
+        `curl -sL -o /dev/null -w "%{http_code}" -- ${shellQuote(this.config.database.remoteUrl)} 2>/dev/null`
       )
       const statusCode = urlCheck.stdout.trim()
       const isHealthy = statusCode === '200' || statusCode === '301' || statusCode === '302'
@@ -662,6 +677,16 @@ STRATAWP_EOF`
       success: checks.every((c) => c.passed),
       checks,
     }
+  }
+
+  /** Create a private remote temp file with mktemp and return its path. */
+  private async remoteTempFile(): Promise<string> {
+    const result = await this.execCommandSafe(REMOTE_MKTEMP)
+    const tmpPath = result.stdout.trim()
+    if (!result.success || !tmpPath.startsWith('/') || tmpPath.includes('\n')) {
+      throw new Error(`Could not create a remote temp file: ${result.stderr || 'mktemp failed'}`)
+    }
+    return tmpPath
   }
 
   /**
@@ -682,14 +707,20 @@ STRATAWP_EOF`
       process.env.TMPDIR || '/tmp',
       `stratawp-template-${timestamp}.html`
     )
-    const remoteTmpPath = `/tmp/stratawp-template-${timestamp}.html`
     const localPhpPath = path.join(
       process.env.TMPDIR || '/tmp',
       `stratawp-template-update-${timestamp}.php`
     )
-    const remotePhpPath = `/tmp/stratawp-template-update-${timestamp}.php`
+    // Private remote temp files (mode 600 under the deploy user's home), so
+    // another user on the server cannot predict, read or replace them.
+    const remoteTmpPaths: string[] = []
 
     try {
+      const remoteTmpPath = await this.remoteTempFile()
+      remoteTmpPaths.push(remoteTmpPath)
+      const remotePhpPath = await this.remoteTempFile()
+      remoteTmpPaths.push(remotePhpPath)
+
       // 1. Write content to local temp file
       await fs.writeFile(localTmpPath, templateContent)
 
@@ -698,7 +729,7 @@ STRATAWP_EOF`
 
       // 3. Find the remote template ID for this slug
       const listResult = await this.execCommandSafe(
-        `cd "${wpRootPath}" && wp post list --post_type=wp_template --fields=ID,post_name --format=csv 2>/dev/null`
+        `cd -- ${shellQuote(wpRootPath)} && wp post list --post_type=wp_template --fields=ID,post_name --format=csv 2>/dev/null`
       )
 
       if (!listResult.success) {
@@ -721,7 +752,7 @@ STRATAWP_EOF`
         }
       }
 
-      if (!remoteId) {
+      if (!remoteId || !/^\d+$/.test(remoteId)) {
         return {
           success: false,
           message: `Template '${templateSlug}' not found on remote`,
@@ -730,7 +761,7 @@ STRATAWP_EOF`
 
       // 4. Create PHP updater script and upload it
       const phpScript = `<?php
-$content = file_get_contents('${remoteTmpPath}');
+$content = file_get_contents(${phpQuote(remoteTmpPath)});
 if ($content === false) {
   echo 'ERROR: Could not read template file';
   exit(1);
@@ -750,11 +781,8 @@ echo 'OK: Updated template ID ' . $result;
 
       // 5. Execute the updater via wp eval-file
       const updateResult = await this.execCommandSafe(
-        `cd "${wpRootPath}" && wp eval-file "${remotePhpPath}"`
+        `cd -- ${shellQuote(wpRootPath)} && wp eval-file ${shellQuote(remotePhpPath)}`
       )
-
-      // 6. Cleanup remote temp files
-      await this.execCommandSafe(`rm -f "${remoteTmpPath}" "${remotePhpPath}"`)
 
       if (updateResult.success && updateResult.stdout.includes('OK')) {
         return { success: true, message: updateResult.stdout.trim() }
@@ -773,8 +801,12 @@ echo 'OK: Updated template ID ' . $result;
       // Always cleanup local temp files
       await fs.remove(localTmpPath).catch(() => {})
       await fs.remove(localPhpPath).catch(() => {})
-      // Attempt remote cleanup
-      await this.execCommandSafe(`rm -f "${remoteTmpPath}" "${remotePhpPath}"`).catch(() => {})
+      // Remove the remote temp files
+      if (remoteTmpPaths.length > 0) {
+        await this.execCommandSafe(`rm -f -- ${remoteTmpPaths.map(shellQuote).join(' ')}`).catch(
+          () => {}
+        )
+      }
     }
   }
 
@@ -783,7 +815,7 @@ echo 'OK: Updated template ID ' . $result;
    */
   async listRemoteTemplates(wpRootPath: string): Promise<Array<{ id: string; slug: string }>> {
     const result = await this.execCommandSafe(
-      `cd "${wpRootPath}" && wp post list --post_type=wp_template --fields=ID,post_name --format=csv 2>/dev/null`
+      `cd -- ${shellQuote(wpRootPath)} && wp post list --post_type=wp_template --fields=ID,post_name --format=csv 2>/dev/null`
     )
 
     if (!result.success) return []

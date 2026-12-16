@@ -82,7 +82,7 @@ pnpm dev           # Start Vite dev server on port 3000
 - **packages/create-stratawp**: Theme creation CLI (bundled templates)
 - **packages/mcp**: MCP server exposing generators, the component catalog and read-only review, screenshot and `bake_plan` tools (`bake_plan` reads local sites only; it never opens an SSH session)
 - **plugins/strata-advanced-content**: Companion plugin that registers the advanced theme's portfolio, team, testimonial and case-study content types (themes must not register content types; the review's THEME-010 flags it). A byte-identical copy is bundled at `packages/cli/templates/plugins/strata-advanced-content`, and `create-stratawp` offers to copy it into a linked WordPress site. Edit the `plugins/` copy and mirror it to the bundled one (a test enforces they match)
-- **examples/**: Production-ready theme examples (basic, advanced, store)
+- **examples/**: Production-ready theme examples (basic, advanced, store). They are the source of the CLI's bundled templates: `packages/cli/scripts/sync-templates.mjs` (`pnpm --filter @stratawp/cli sync:templates`, also run on `prepack`) generates `packages/cli/templates/{basic,advanced,store}-theme` from them, keeping only the templates' own AI protocol files and pnpm settings. Edit the example, then run the sync; CI fails when a template differs from what the sync writes
 
 ### PHP Component Architecture
 
@@ -105,7 +105,6 @@ StrataWP uses a component-based architecture inspired by a prior-art WordPress s
    - **BlockStyles**: The `columns-reverse`, `shadow-light`, `shadow-solid` and `hidden-mobile` block styles, plus per-block core CSS, in both the editor canvas and the front end
    - **Performance**: Resource hints (filter-driven), async/defer scripts, WP bloat removal
    - **Accessibility**: Skip link focus fix, aria-current on nav items, screen-reader styles
-   - **ConditionalStyles**: Non-render-blocking conditional CSS via preload/onload swap
    - **ImageSizes**: Responsive image `sizes` tuning for better LCP/CLS, plus the `strata_picture()` template tag and `<picture>` output for `core/image` blocks pointing at the theme's `dist/images/`, which serve the AVIF/WebP siblings the Vite image step builds from `src/images`
    - **Updates**: GitHub-based theme update notifications in WordPress dashboard
 
@@ -128,7 +127,7 @@ StrataWP uses a component-based architecture inspired by a prior-art WordPress s
 
 - `stratawp_theme_patterns_only` (default `true`): editors see only the theme's patterns. Return `false` to bring back core and Pattern Directory patterns.
 - `$content_width` comes from `theme.json` `contentSize` when it is in pixels (640px in the bundled themes), and falls back to 1200 otherwise. It is still filterable with `stratawp_content_width`.
-- `stratawp_console_credit` (default `true`): `Theme::initialize()` prints "This site proudly runs on the StrataWP theme framework, version <x>" to the browser console on the front end, whatever components the theme lists. Return `false` to turn it off. The version is `StrataWP\Theme::VERSION`, which a test keeps equal to the `@stratawp/cli` package version, so bump both together.
+- `stratawp_console_credit` (default `true`): `Theme::initialize()` prints "This site proudly runs on the StrataWP theme framework" to the browser console on the front end (through `wp_print_inline_script_tag`, so CSP nonce filters apply), whatever components the theme lists. It names no version, so visitors cannot match a site to a release. Return `false` to turn it off. `StrataWP\Theme::VERSION` is kept equal to the `@stratawp/cli` package version by a test, so bump both together.
 
 ### Component Extensibility
 
@@ -157,35 +156,7 @@ Features:
 - **aria-current="page"**: Added to current items in classic `wp_nav_menu`/`page_menu` navigation via `nav_menu_link_attributes` and `page_menu_link_attributes` filters (the `core/navigation` block sets `aria-current` on the active item itself)
 - **Screen reader styles**: Inlined `.screen-reader-text` CSS utility (available before stylesheets load)
 
-Front-end accessibility is enforced in CI: the `a11y.yml` workflow runs axe-core via Playwright against each built example theme (basic, advanced and store, one matrix job per theme) on wp-env and fails on any WCAG 2.1 A/AA violation (run locally with `pnpm test:e2e`).
-
-### Conditional Styles Component
-
-Located in `packages/core/src/Components/ConditionalStyles.php`. Implements `TemplatingComponentInterface`.
-
-Per-page CSS loading with preload callbacks. Non-global sheets are registered (not enqueued) and injected via `<link rel="preload" as="style" onload="this.rel='stylesheet'">` with a `<noscript>` fallback, so they load without blocking render.
-
-Default conditional styles:
-
-- `stratawp-comments`: Loads when `is_singular() && comments_open()`
-- `stratawp-sidebar`: Loads when `is_active_sidebar('sidebar-1')`
-- `stratawp-widgets`: Loads when `is_active_sidebar('sidebar-1')`
-
-Register custom conditional styles:
-
-```php
-add_filter('stratawp_conditional_css_files', function(array $files): array {
-    $files['my-theme-archive'] = [
-        'file'             => 'archive.css',
-        'preload_callback' => fn() => is_archive(),
-    ];
-    return $files;
-});
-```
-
-Disable preloading: `add_filter('stratawp_preloading_styles_enabled', '__return_false');`
-
-The preload links print on `wp_head` at priority 10, after `wp_print_styles` (8), so conditional sheets come after the enqueued global sheets in the cascade and win ties with them. `stratawp_conditional_styles_preload_priority` changes the priority; it is read when the component initializes, so add the filter before the theme boots (a child theme's `functions.php` loads first).
+Front-end accessibility is enforced in CI: the `a11y.yml` workflow runs axe-core via Playwright against each built example theme (basic, advanced and store, one matrix job per theme), plus a basic theme scaffolded from the packed CLI and checked with basic-theme's specs (`scaffold-basic`, set up by `.github/actions/scaffold-site`), on wp-env and fails on any WCAG 2.1 A/AA violation (run locally with `pnpm test:e2e`).
 
 ### Updates Component (GitHub-Based Theme Updates)
 

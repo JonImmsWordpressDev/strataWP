@@ -12,6 +12,7 @@ import { getCliVersion, getTemplateDependencies } from './version.js'
 import { setupCompanionPlugin } from './utils/companion-plugin.js'
 import { buildMinimalFunctionsPhp } from './minimal-functions.js'
 import { validateThemeSlug } from './utils/validation.js'
+import { writeThemeGitignore } from './utils/theme-gitignore.js'
 import {
   CREATE_USAGE,
   DEFAULTS,
@@ -28,6 +29,7 @@ import {
   buildMinimalSingleTemplate,
   buildMinimalPageTemplate,
   buildPnpmWorkspaceYaml,
+  buildMinimalViteConfig,
 } from './minimal-files.js'
 import { buildMinimalPackageJson } from './minimal-package-json.js'
 import {
@@ -243,6 +245,8 @@ async function createTheme(
         await setupHeadless(themePath, frontendPath, config, templatesDir)
       }
     }
+
+    await writeThemeGitignore(themePath)
 
     if (!options.skipInstall) {
       spinner.text = 'Installing dependencies...'
@@ -508,47 +512,7 @@ Built with [StrataWP](https://github.com/JonImmsWordpressDev/StrataWP)
       : null
 
   // Create vite.config.ts
-  const viteConfig = `import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-${designSystem === 'unocss' ? "import UnoCSS from '@unocss/vite'\n" : ''}import { strataWP } from '@stratawp/vite-plugin'
-
-export default defineConfig({
-  plugins: [
-    react(),${designSystem === 'unocss' ? '\n    UnoCSS(),' : ''}
-    strataWP({
-      blocks: {
-        dir: 'src/blocks',
-        autoRegister: true,
-        namespace: '${config.slug}',
-      },
-      ${
-        config.cssFramework !== 'vanilla'
-          ? `designSystem: {
-        enabled: true,
-        framework: '${config.cssFramework}',
-        wordpressPresets: true,
-      },`
-          : ''
-      }
-      performance: {
-        lazyLoading: { enabled: true },
-        preload: { enabled: true },
-      },
-      phpHmr: {
-        enabled: true,
-        watch: ['**/*.php', 'theme.json', 'templates/**/*'],
-      },
-    }),
-  ],
-  build: {
-    rollupOptions: {
-      input: {
-        main: './src/js/main.ts',
-        editor: './src/js/editor.ts',
-      },
-    },
-  },
-})`
+  const viteConfig = buildMinimalViteConfig(config.slug, config.cssFramework)
 
   await fs.writeFile(path.join(themePath, 'vite.config.ts'), viteConfig)
 

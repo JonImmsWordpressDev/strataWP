@@ -40,7 +40,7 @@ Agent: Document the custom architectural habits and patterns established in this
 -->
 
 - **PHP Components:** Implement `ComponentInterface` (`get_slug()` + `initialize()`); register through the `Theme` class constructor. The `stratawp_theme_components` filter is the extension point.
-- **Filter Naming:** Framework filters are prefixed `stratawp_` (e.g., `stratawp_conditional_css_files`, `stratawp_preconnect_hints`, `stratawp_defer_scripts`).
+- **Filter Naming:** Framework filters are prefixed `stratawp_` (e.g., `stratawp_block_styles`, `stratawp_preconnect_hints`, `stratawp_defer_scripts`).
 - **Block Patterns:** Follow the pattern-authoring rules in `CLAUDE.md` — native blocks first, `wp:html` only when it earns its keep, no bare HTML comments between blocks.
 - **TypeScript:** Strict mode across packages; file names kebab-case for TS, PascalCase for PHP classes.
 

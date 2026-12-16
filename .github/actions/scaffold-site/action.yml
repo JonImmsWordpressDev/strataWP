@@ -1,0 +1,38 @@
+name: Scaffold and serve a theme from the packed CLI
+description: >-
+  Builds the workspace packages, scaffolds one template with
+  scripts/scaffold-smoke.sh (packed CLI, outside the monorepo, booted in
+  wp-env on port 8888), then leaves that theme active with pretty permalinks,
+  so the e2e and Lighthouse jobs can test what `npx create-stratawp` gives a
+  user. Needs pnpm, Node, PHP and Composer set up and `pnpm install` run.
+
+inputs:
+  template:
+    description: Template to scaffold (basic, advanced, store or minimal)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Build the workspace packages
+      shell: bash
+      run: pnpm --filter "./packages/**" build
+
+    - name: Pack the CLI and scaffold, build and boot the theme
+      shell: bash
+      env:
+        SCAFFOLD_TEMPLATES: ${{ inputs.template }}
+      run: scripts/scaffold-smoke.sh "$RUNNER_TEMP/scaffold"
+
+    # Same as the example jobs: pretty permalinks, and an .htaccess, which
+    # wp-cli only writes on a hard flush when told mod_rewrite is loaded.
+    - name: Activate the scaffolded theme and use pretty permalinks
+      shell: bash
+      working-directory: ${{ runner.temp }}/scaffold/sites
+      env:
+        THEME: scaffold-${{ inputs.template }}
+      run: |
+        wp_env="$GITHUB_WORKSPACE/node_modules/.bin/wp-env"
+        "$wp_env" run cli wp theme activate "$THEME"
+        "$wp_env" run cli wp rewrite structure '/%postname%/'
+        "$wp_env" run cli bash -c 'printf "apache_modules:\n  - mod_rewrite\n" > wp-cli.yml && wp rewrite flush --hard && rm wp-cli.yml && test -f .htaccess'
