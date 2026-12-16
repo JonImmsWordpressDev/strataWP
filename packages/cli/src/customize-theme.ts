@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url'
 import { dirname } from 'path'
 import { TEMPLATE_TOKENS, replaceThemeTokens } from './utils/theme-tokens.js'
 import type { SiteType } from './utils/headless.js'
+import { requireCore } from './utils/core-package.js'
 
 export interface ThemeConfig {
   name: string
@@ -119,21 +120,17 @@ export async function customizeTheme(themePath: string, config: ThemeConfig) {
   }
 
   // Update composer.json. The theme ships StrataWP core in
-  // vendor/stratawp/core and loads it without Composer, so composer.json only
-  // names the theme. A path repository or a stratawp/core requirement would
-  // point back into the StrataWP monorepo and break `composer install`.
+  // vendor/stratawp/core and boots without Composer, and composer.json
+  // requires the published stratawp/core so `composer install` and
+  // `composer update stratawp/core` replace that copy with a release. Path
+  // repositories point back into the StrataWP monorepo, so they are dropped;
+  // requireCore adds the mirror's vcs repository while Packagist does not
+  // serve the package.
   const composerJsonPath = path.join(themePath, 'composer.json')
   if (await fs.pathExists(composerJsonPath)) {
-    const composerJson = await fs.readJson(composerJsonPath)
+    const composerJson = requireCore(await fs.readJson(composerJsonPath))
     composerJson.name = composerPackageName(config.slug)
     composerJson.description = config.description
-    if (Array.isArray(composerJson.repositories)) {
-      composerJson.repositories = composerJson.repositories.filter(
-        (repo: { type?: string }) => repo?.type !== 'path'
-      )
-      if (composerJson.repositories.length === 0) delete composerJson.repositories
-    }
-    if (composerJson.require) delete composerJson.require['stratawp/core']
     await fs.writeJson(composerJsonPath, composerJson, { spaces: 2 })
   }
 

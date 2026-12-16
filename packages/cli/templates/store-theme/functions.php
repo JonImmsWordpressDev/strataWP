@@ -15,14 +15,19 @@ if ( version_compare( PHP_VERSION, '8.1', '<' ) ) {
 	);
 }
 
-// StrataWP core ships inside the theme at vendor/stratawp/core. Its own
-// autoloader needs no Composer, so a freshly scaffolded theme boots as is.
-require_once __DIR__ . '/vendor/stratawp/core/autoload.php';
-stratawp_autoload_psr4( 'StrataStore\\', __DIR__ . '/inc/' );
-
-// Composer's autoloader, once you run `composer install`, adds any packages you require.
+// Composer's autoloader, once you run `composer install`: StrataWP core from
+// the stratawp/core package, this theme's inc/ classes and anything else you require.
 if ( is_readable( __DIR__ . '/vendor/autoload.php' ) ) {
 	require_once __DIR__ . '/vendor/autoload.php';
+}
+
+// StrataWP core also ships inside the theme at vendor/stratawp/core with its own
+// autoloader, so the theme boots without Composer: a fresh scaffold, or a build
+// from `stratawp bundle`. Composer installs of core v2.5.0 and earlier have no
+// autoload.php; Composer's autoloader above loads those instead.
+if ( is_readable( __DIR__ . '/vendor/stratawp/core/autoload.php' ) ) {
+	require_once __DIR__ . '/vendor/stratawp/core/autoload.php';
+	stratawp_autoload_psr4( 'StrataStore\\', __DIR__ . '/inc/' );
 }
 
 use StrataWP\Theme;

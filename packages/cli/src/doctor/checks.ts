@@ -127,6 +127,20 @@ export async function checkCore(env: DoctorEnv): Promise<DoctorResult> {
     return result('core', title, 'fail', 'vendor/stratawp/core is missing')
   }
   if (!existsSync(join(coreDir, 'autoload.php'))) {
+    // Composer installs of core v2.5.0 and earlier have no autoload.php. The
+    // theme loads them through vendor/autoload.php, and `stratawp bundle`
+    // writes the Composer-free autoloader into the production bundle.
+    if (
+      existsSync(join(env.themeDir, 'vendor', 'autoload.php')) &&
+      existsSync(join(coreDir, 'src', 'Theme.php'))
+    ) {
+      return result(
+        'core',
+        title,
+        'pass',
+        'vendor/stratawp/core installed by Composer (loaded through vendor/autoload.php)'
+      )
+    }
     return result('core', title, 'fail', 'vendor/stratawp/core/autoload.php is missing')
   }
   return result('core', title, 'pass', 'vendor/stratawp/core/autoload.php found')

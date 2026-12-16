@@ -4,9 +4,11 @@ import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import AdmZip from 'adm-zip'
+import { CORE_AUTOLOADER_PHP } from '../utils/core-package'
 import {
   buildManifest,
   collectBundleFiles,
+  coreInstallNeeded,
   createBundle,
   shouldBundle,
   themeSlug,
@@ -243,6 +245,32 @@ describe('createBundle', () => {
     await expect(createBundle(theme, path.join(theme, 'dist', 'bundle'))).rejects.toThrow(/--out/)
   })
 
+  it('keeps the vendored core autoloader as it is', async () => {
+    const out = path.join(root, 'out')
+    await createBundle(theme, out)
+    expect(
+      await fs.readFile(path.join(out, 'strata-basic', 'vendor/stratawp/core/autoload.php'), 'utf8')
+    ).toBe('<?php // core autoload')
+  })
+
+  it('writes the Composer-free autoloader when Composer installed a core without one', async () => {
+    // Composer installs of core v2.5.0 and earlier have src/ but no autoload.php.
+    await fs.remove(path.join(core, 'autoload.php'))
+    const out = path.join(root, 'out')
+    const result = await createBundle(theme, out)
+
+    const autoloader = path.join(out, 'strata-basic', 'vendor/stratawp/core/autoload.php')
+    expect(await fs.readFile(autoloader, 'utf8')).toBe(CORE_AUTOLOADER_PHP)
+    const entry = result.files.find((f) => f.path === 'vendor/stratawp/core/autoload.php')
+    expect(entry).toEqual({
+      path: 'vendor/stratawp/core/autoload.php',
+      size: Buffer.byteLength(CORE_AUTOLOADER_PHP),
+      sha256: crypto.createHash('sha256').update(CORE_AUTOLOADER_PHP).digest('hex'),
+    })
+    const manifest = await fs.readJson(result.manifestPath)
+    expect(manifest.files).toContainEqual(entry)
+  })
+
   it('refuses a theme without a build or without vendored core', async () => {
     await fs.remove(path.join(theme, 'dist', '.vite'))
     await expect(createBundle(theme, path.join(root, 'out'))).rejects.toThrow(
@@ -253,5 +281,33 @@ describe('createBundle', () => {
     await expect(createBundle(theme, path.join(root, 'out'))).rejects.toThrow(
       /vendor\/stratawp\/core/
     )
+  })
+})
+
+describe('coreInstallNeeded', () => {
+  let theme: string
+
+  beforeEach(async () => {
+    theme = await fs.mkdtemp(path.join(os.tmpdir(), 'stratawp-core-install-'))
+  })
+
+  afterEach(async () => {
+    await fs.remove(theme)
+  })
+
+  it('is needed when composer.json requires stratawp/core and vendor/ has no core', async () => {
+    await fs.writeJson(path.join(theme, 'composer.json'), {
+      require: { php: '>=8.1', 'stratawp/core': '^2.5' },
+    })
+    expect(await coreInstallNeeded(theme)).toBe(true)
+
+    await fs.outputFile(path.join(theme, 'vendor/stratawp/core/src/Theme.php'), '<?php')
+    expect(await coreInstallNeeded(theme)).toBe(false)
+  })
+
+  it('is not needed when composer.json does not require core, or is missing', async () => {
+    expect(await coreInstallNeeded(theme)).toBe(false)
+    await fs.writeJson(path.join(theme, 'composer.json'), { require: { php: '>=8.1' } })
+    expect(await coreInstallNeeded(theme)).toBe(false)
   })
 })

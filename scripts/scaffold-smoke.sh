@@ -35,13 +35,37 @@ for t in "${templates[@]}"; do
   rm -rf "$slug"
   ./node_modules/.bin/create-stratawp --yes --template "$t" --slug "$slug" --name "Scaffold $t" --author "StrataWP CI"
   if [ -f "$slug/composer.json" ]; then
+    # composer install replaces the vendored core with the stratawp/core
+    # release composer.json requires (from the stratawp-core mirror until
+    # Packagist serves it), so the boot below runs on Composer's copy.
     (cd "$slug" && composer validate --no-check-publish && composer install --no-interaction --no-progress)
+    if grep -q '"stratawp/core"' "$slug/composer.json"; then
+      (cd "$slug" && composer show stratawp/core)
+    fi
   fi
   (cd "$slug" && pnpm build)
   echo "::endgroup::"
 done
 
-themes_json="$(printf '"./scaffold-%s",' "${templates[@]}")"
+# The production bundle of a Composer-installed theme loads core without
+# Composer (vendor/autoload.php is never bundled), so booting it checks the
+# Composer-free fallback, and that bundle writes core's autoloader when the
+# installed release has none.
+echo "::group::Bundle scaffold-basic"
+# Run bundle from the workspace build: the packed CLI's `stratawp` entry
+# imports @stratawp/sync from npm, which can lag the workspace between releases.
+(cd scaffold-basic && node "$repo_root/packages/cli/dist/index.js" bundle --no-build --out "$work/bundle")
+rm -rf scaffold-basic-bundled
+cp -R "$work/bundle/scaffold-basic" scaffold-basic-bundled
+test -f scaffold-basic-bundled/vendor/stratawp/core/autoload.php
+test ! -e scaffold-basic-bundled/vendor/autoload.php
+echo "::endgroup::"
+
+themes=()
+for t in "${templates[@]}"; do themes+=("scaffold-$t"); done
+themes+=(scaffold-basic-bundled)
+
+themes_json="$(printf '"./%s",' "${themes[@]}")"
 cat > .wp-env.json <<JSON
 {
   "themes": [${themes_json%,}],
@@ -56,14 +80,13 @@ echo "::group::Start WordPress"
 echo "::endgroup::"
 
 failed=0
-for t in "${templates[@]}"; do
-  slug="scaffold-$t"
+for slug in "${themes[@]}"; do
   echo "::group::Boot $slug"
   # A fatal error in functions.php makes this or the next wp-cli call fail.
   if ! "$wp_env" run cli wp theme activate "$slug"; then
     echo "::error::$slug: theme activation failed"; failed=1; echo "::endgroup::"; continue
   fi
-  if [ "$t" != minimal ]; then
+  if [ "$slug" != scaffold-minimal ]; then
     # wp-env prints its own "✔ Ran ..." status (which repeats the command) on the
     # same stream, so read a marker rather than the last line of output.
     output="$("$wp_env" run cli wp eval 'echo PHP_EOL . "STRATAWP_CORE=" . (class_exists("StrataWP\\Theme") ? "yes" : "no") . PHP_EOL;' 2>&1)"

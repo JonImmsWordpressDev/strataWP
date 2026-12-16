@@ -8,6 +8,12 @@ import stylelintConfig from '@stratawp/stylelint-config'
 import { execFileSync } from 'child_process'
 import { composerPackageName, customizeTheme, type ThemeConfig } from '../customize-theme.js'
 import { SKIP_DIRS } from '../utils/theme-tokens.js'
+import {
+  CORE_CONSTRAINT,
+  CORE_ON_PACKAGIST,
+  CORE_PACKAGE,
+  CORE_VCS_REPOSITORY,
+} from '../utils/core-package.js'
 
 /**
  * End-to-end regression test for issue #31: a scaffolded theme must use the
@@ -18,6 +24,24 @@ import { SKIP_DIRS } from '../utils/theme-tokens.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const templatePath = path.join(__dirname, '..', '..', 'templates', 'basic-theme')
+const corePackagePath = path.join(__dirname, '..', '..', '..', 'core')
+
+const hasPhp = (() => {
+  try {
+    execFileSync('php', ['-v'], { stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
+})()
+
+/** A PHP array literal of single-quoted strings. */
+function phpArray(map: Record<string, string>): string {
+  const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
+  return `[ ${Object.entries(map)
+    .map(([k, v]) => `${quote(k)} => ${quote(v)}`)
+    .join(', ')} ]`
+}
 
 async function collectFilesContaining(dir: string, tokens: string[]): Promise<string[]> {
   const offenders: string[] = []
@@ -380,9 +404,14 @@ describe.each(['basic', 'advanced', 'store'] as const)(
       const composer = JSON.parse(raw)
       expect(composer.name).toBe('acme-studio/acme-studio')
       expect(composer.description).toBe('Composer test theme')
-      expect(composer.repositories).toBeUndefined()
-      expect(composer.require).not.toHaveProperty('stratawp/core')
       expect(raw).not.toContain('packages/core')
+      expect(raw).not.toContain('"path"')
+    })
+
+    it('requires the published stratawp/core, from the mirror until Packagist serves it', async () => {
+      const composer = await fs.readJson(path.join(themePath, 'composer.json'))
+      expect(composer.require).toEqual({ php: '>=8.1', [CORE_PACKAGE]: CORE_CONSTRAINT })
+      expect(composer.repositories).toEqual(CORE_ON_PACKAGIST ? undefined : [CORE_VCS_REPOSITORY])
     })
 
     it('ships no lock file that pins a monorepo path', async () => {
@@ -400,6 +429,87 @@ describe.each(['basic', 'advanced', 'store'] as const)(
         )
       }
     })
+
+    /**
+     * Run the part of the scaffolded functions.php that loads core and the
+     * theme's inc/ classes, in a theme folder whose vendor/ is laid out the
+     * way each source of core leaves it, and report whether both load.
+     */
+    async function bootLoader(layout: {
+      composer: boolean
+      coreAutoloader: boolean
+    }): Promise<string> {
+      const functionsPhp = await fs.readFile(path.join(themePath, 'functions.php'), 'utf-8')
+      const loader = functionsPhp.slice(
+        functionsPhp.indexOf("// Composer's autoloader"),
+        functionsPhp.indexOf('use StrataWP\\Theme;')
+      )
+      expect(loader).toContain('vendor/stratawp/core/autoload.php')
+
+      const composer = await fs.readJson(path.join(themePath, 'composer.json'))
+      const [prefix] = Object.keys(composer.autoload['psr-4'])
+      const dir = await fs.mkdtemp(path.join(parent, 'loader-'))
+      const coreDir = path.join(dir, 'vendor', 'stratawp', 'core')
+      await fs.copy(path.join(corePackagePath, 'src'), path.join(coreDir, 'src'))
+      if (layout.coreAutoloader) {
+        await fs.copy(
+          path.join(corePackagePath, 'autoload.php'),
+          path.join(coreDir, 'autoload.php')
+        )
+      }
+      if (layout.composer) {
+        // Stands in for Composer's generated autoloader: PSR-4 for core and the
+        // theme's own prefix, as composer.json declares.
+        const map = { 'StrataWP\\': coreDir + '/src/', [prefix]: path.join(dir, 'inc') + '/' }
+        await fs.outputFile(
+          path.join(dir, 'vendor', 'autoload.php'),
+          `<?php
+spl_autoload_register( static function ( $class ) {
+  foreach ( ${phpArray(map)} as $prefix => $base ) {
+    if ( 0 === strncmp( $class, $prefix, strlen( $prefix ) ) ) {
+      $file = $base . str_replace( '\\\\', '/', substr( $class, strlen( $prefix ) ) ) . '.php';
+      if ( is_readable( $file ) ) { require_once $file; }
+    }
+  }
+} );
+`
+        )
+      }
+      const ns = prefix.replace(/\\+$/, '')
+      await fs.outputFile(
+        path.join(dir, 'inc', 'Components', 'LoaderProbe.php'),
+        `<?php
+namespace ${ns}\\Components;
+class LoaderProbe implements \\StrataWP\\ComponentInterface {
+  public function get_slug(): string { return 'loader-probe'; }
+  public function initialize(): void {}
+}
+`
+      )
+      await fs.outputFile(
+        path.join(dir, 'boot.php'),
+        `<?php\n${loader}\necho class_exists( 'StrataWP\\\\Theme' ) && class_exists( '${ns}\\\\Components\\\\LoaderProbe' ) ? 'ok' : 'missing';\n`
+      )
+      return execFileSync('php', [path.join(dir, 'boot.php')], { encoding: 'utf-8' })
+    }
+
+    it.skipIf(!hasPhp)('boots on the vendored copy without Composer (the fallback)', async () => {
+      expect(await bootLoader({ composer: false, coreAutoloader: true })).toBe('ok')
+    })
+
+    it.skipIf(!hasPhp)(
+      'boots after composer install of core v2.5.0, which has no autoload.php',
+      async () => {
+        expect(await bootLoader({ composer: true, coreAutoloader: false })).toBe('ok')
+      }
+    )
+
+    it.skipIf(!hasPhp)(
+      'boots after composer install of a core with autoload.php (both loaders)',
+      async () => {
+        expect(await bootLoader({ composer: true, coreAutoloader: true })).toBe('ok')
+      }
+    )
   }
 )
 
@@ -415,19 +525,9 @@ describe('composerPackageName', () => {
 })
 
 describe('core autoload.php', () => {
-  const corePath = path.join(__dirname, '..', '..', '..', 'core')
-  const hasPhp = (() => {
-    try {
-      execFileSync('php', ['-v'], { stdio: 'ignore' })
-      return true
-    } catch {
-      return false
-    }
-  })()
-
   it.skipIf(!hasPhp)('loads StrataWP classes with no Composer autoloader', () => {
     const script = [
-      `require ${JSON.stringify(path.join(corePath, 'autoload.php'))};`,
+      `require ${JSON.stringify(path.join(corePackagePath, 'autoload.php'))};`,
       "echo class_exists('StrataWP\\\\Theme') && interface_exists('StrataWP\\\\ComponentInterface') && class_exists('StrataWP\\\\Components\\\\Setup') ? 'ok' : 'missing';",
     ].join(' ')
     expect(execFileSync('php', ['-r', script], { encoding: 'utf-8' })).toBe('ok')

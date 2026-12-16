@@ -143,7 +143,7 @@ stratawp bundle --out release   # output somewhere else
 stratawp bundle --no-build      # reuse the dist/ you already built
 ```
 
-The slug is the `Text Domain` in `style.css` (the folder name when there is none). The bundle holds only what WordPress needs: `style.css`, `theme.json`, root `*.php` files, `screenshot.*`, `readme.txt`, `inc/`, `templates/`, `parts/`, `patterns/`, `styles/`, `assets/`, `languages/`, `dist/` (with `dist/.vite/manifest.json`, without `*.map` files), and `vendor/stratawp/core` (its `src/` and the Composer-free `autoload.php`). It never includes `src/`, `node_modules/`, tests, build configs or dotfiles. Other Composer packages in `vendor/` are not bundled, and the command warns when it finds any.
+The slug is the `Text Domain` in `style.css` (the folder name when there is none). The bundle holds only what WordPress needs: `style.css`, `theme.json`, root `*.php` files, `screenshot.*`, `readme.txt`, `inc/`, `templates/`, `parts/`, `patterns/`, `styles/`, `assets/`, `languages/`, `dist/` (with `dist/.vite/manifest.json`, without `*.map` files), and `vendor/stratawp/core` (its `src/` and the Composer-free `autoload.php`, which bundle writes itself when the installed core has none: Composer installs of `stratawp/core` v2.5.0 and earlier). When `composer.json` requires `stratawp/core` and `vendor/` has no core yet (a fresh clone), bundle runs `composer install` first. It never includes `src/`, `node_modules/`, tests, build configs or dotfiles. Other Composer packages in `vendor/` are not bundled, and the command warns when it finds any.
 
 Next to the theme folder it writes `bundle-manifest.json`, listing every bundled file with its size and SHA-256, so you can check what shipped. Add `bundle/` to your `.gitignore`.
 

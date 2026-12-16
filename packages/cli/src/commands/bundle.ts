@@ -5,6 +5,7 @@ import fs from 'fs-extra'
 import path from 'path'
 import crypto from 'crypto'
 import AdmZip from 'adm-zip'
+import { CORE_AUTOLOADER_PHP, CORE_PACKAGE, requiresCore } from '../utils/core-package.js'
 
 export interface BundleOptions {
   out?: string
@@ -186,6 +187,17 @@ function mayContainBundled(relDir: string): boolean {
   return shouldBundle(`${relDir}/index.php`)
 }
 
+/**
+ * Whether the theme requires stratawp/core in composer.json but core is not
+ * in vendor/ yet (a fresh clone: vendor/ is not committed). `stratawp bundle`
+ * then runs `composer install` before bundling.
+ */
+export async function coreInstallNeeded(themeDir: string): Promise<boolean> {
+  if (await fs.pathExists(path.join(themeDir, CORE_PREFIX, 'src', 'Theme.php'))) return false
+  const composerJson = await fs.readJson(path.join(themeDir, 'composer.json')).catch(() => null)
+  return requiresCore(composerJson)
+}
+
 /** Copy the bundled files to `<outDir>/<slug>/`, write the manifest and optionally zip. */
 export async function createBundle(
   themeDir: string,
@@ -213,9 +225,10 @@ export async function createBundle(
   if (!(await fs.pathExists(path.join(themeRoot, 'dist', '.vite', 'manifest.json')))) {
     throw new Error('dist/.vite/manifest.json is missing: build the theme first')
   }
-  if (!(await fs.pathExists(path.join(themeRoot, CORE_PREFIX, 'autoload.php')))) {
+  const coreDir = path.join(themeRoot, CORE_PREFIX)
+  if (!(await fs.pathExists(path.join(coreDir, 'src', 'Theme.php')))) {
     throw new Error(
-      `${CORE_PREFIX}autoload.php is missing: the theme needs StrataWP core vendored (run composer install, or copy packages/core)`
+      `${CORE_PREFIX} is missing: the theme needs StrataWP core vendored (run composer install, or copy packages/core)`
     )
   }
 
@@ -224,12 +237,22 @@ export async function createBundle(
   await fs.remove(themeOut)
 
   const files: BundleFile[] = []
-  for (const rel of relPaths) {
-    const content = await fs.readFile(path.join(themeRoot, rel))
+  const addFile = async (rel: string, content: Buffer) => {
     const dest = path.join(themeOut, rel)
     await fs.ensureDir(path.dirname(dest))
     await fs.writeFile(dest, content)
     files.push({ path: rel, size: content.length, sha256: sha256(content) })
+  }
+  for (const rel of relPaths) {
+    await addFile(rel, await fs.readFile(path.join(themeRoot, rel)))
+  }
+
+  // The bundle loads core without Composer (vendor/autoload.php is never
+  // bundled), so it needs core's own autoloader. Composer installs of core
+  // v2.5.0 and earlier have none: write the one this CLI carries.
+  const coreAutoloader = `${CORE_PREFIX}autoload.php`
+  if (!relPaths.includes(coreAutoloader)) {
+    await addFile(coreAutoloader, Buffer.from(CORE_AUTOLOADER_PHP))
   }
 
   const manifest = buildManifest(slug, themeVersion(styleCss), files)
@@ -268,6 +291,21 @@ export async function bundleCommand(options: BundleOptions): Promise<void> {
       spinner.succeed(chalk.green('Build complete'))
     } catch (error) {
       spinner.fail(chalk.red('Build failed'))
+      console.error(error instanceof Error ? error.message : error)
+      process.exit(1)
+    }
+  }
+
+  if (await coreInstallNeeded(themeDir)) {
+    const spinner = ora(`Installing ${CORE_PACKAGE} with composer install`).start()
+    try {
+      await execa('composer', ['install', '--no-interaction', '--no-progress'], {
+        cwd: themeDir,
+        stdio: 'inherit',
+      })
+      spinner.succeed(chalk.green(`${CORE_PACKAGE} installed`))
+    } catch (error) {
+      spinner.fail(chalk.red(`composer install failed: ${CORE_PACKAGE} is not in vendor/`))
       console.error(error instanceof Error ? error.message : error)
       process.exit(1)
     }

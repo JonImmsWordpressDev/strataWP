@@ -104,6 +104,16 @@ describe('checkCore', () => {
     write('theme/vendor/stratawp/core/autoload.php', '<?php')
     expect(await checkCore(env)).toMatchObject({ status: 'pass' })
   })
+
+  it('passes a core Composer installed without autoload.php (v2.5.0 and earlier)', async () => {
+    write('theme/vendor/stratawp/core/src/Theme.php', '<?php')
+    expect((await checkCore(env)).message).toBe('vendor/stratawp/core/autoload.php is missing')
+    write('theme/vendor/autoload.php', '<?php')
+    expect(await checkCore(env)).toMatchObject({
+      status: 'pass',
+      message: 'vendor/stratawp/core installed by Composer (loaded through vendor/autoload.php)',
+    })
+  })
 })
 
 describe('checkThemeJson', () => {
