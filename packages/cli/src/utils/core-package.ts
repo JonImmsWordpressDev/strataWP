@@ -10,8 +10,8 @@
 /** Composer package name of StrataWP core. */
 export const CORE_PACKAGE = 'stratawp/core'
 
-/** Version constraint scaffolded themes require: the 2.x line from the first mirrored release on. */
-export const CORE_CONSTRAINT = '^2.5'
+/** Version constraint scaffolded themes require: the core line this CLI vendors (core and the CLI share a version). */
+export const CORE_CONSTRAINT = '^3.0'
 
 /** Read-only mirror of packages/core that release-core.yml publishes to. */
 export const CORE_MIRROR_URL = 'https://github.com/JonImmsWordpressDev/stratawp-core'

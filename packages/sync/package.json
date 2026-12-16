@@ -1,6 +1,6 @@
 {
   "name": "@stratawp/sync",
-  "version": "0.1.3",
+  "version": "1.0.0",
   "description": "Environment sync, snapshots, and rollback for StrataWP",
   "author": "Jon Imms",
   "type": "module",

@@ -1,5 +1,40 @@
 # @stratawp/sync
 
+## 1.0.0
+
+### Major Changes
+
+- f49b790: **Breaking:** Node.js 22.12 or later is required (`engines.node` is `>=22.12`). Node 18 and 20 are end of life, and `tar` 8, which fixes the path-traversal advisories in snapshots, needs Node 22.
+
+  `pnpm audit --prod --audit-level high` now reports no high or critical advisories for `@stratawp/cli`, `@stratawp/sync` and `@stratawp/mcp`:
+
+  - `@stratawp/sync` uses `tar` 8.
+  - `@stratawp/explorer` is now an optional peer dependency of `@stratawp/cli`, loaded only when `stratawp explorer` runs, so the CLI no longer installs Express and Vite. Install it with `pnpm add -D @stratawp/explorer` to use the explorer; without it the command says how to install it.
+  - `@stratawp/explorer` exports `ComponentDiscovery` on its own from `@stratawp/explorer/discovery`, without the dev server. Its Express and `ws` ranges move to patched versions.
+  - `@stratawp/mcp` no longer depends on `@stratawp/testing` (Vitest, happy-dom, jsdom) or `@stratawp/explorer` at runtime: component discovery and the screenshot helper are bundled into the server at build time. It moves to `zod` 4 and `@modelcontextprotocol/sdk` 1.32. Tool input schemas no longer advertise `additionalProperties: false` (zod 4's JSON Schema output); unknown arguments are still stripped as before.
+  - `@stratawp/cli` raises `minimatch` and `postcss` to patched versions.
+
+### Minor Changes
+
+- 7250e84: `sync:db:push` can no longer leave a remote database half-written or unbacked-up.
+
+  - **Backup first:** the remote database is backed up to `.stratawp-snapshots/` before anything is written. If the backup fails, the push stops with nothing changed.
+  - **Atomic restore:** every table loads into a staging copy, and the copies are swapped in with one `RENAME TABLE`. Before, each table was dropped and refilled in place, so a failure midway left the remote half-restored. If anything fails before the swap, the staging copies are dropped and the remote is unchanged. `sync:db:pull` restores locally the same way.
+  - **Confirmation:** every push asks first, not only pushes to an environment named `production`. `--force` skips the question. An environment with `"protected": true` must have its name typed, and `--force` cannot skip that.
+  - **Exit codes:** push and pull exit with code 1 when they do not complete. Before, failures exited 0.
+
+  `@stratawp/sync`: `DatabaseRestorer.restoreFromSQL()` takes `atomic: true` and now returns `{ statements, leftoverTables }`. `createBackup()` takes an optional label.
+
+- 3e4318d: SSH and SFTP connections now verify the server's host key against `~/.ssh/known_hosts`, the way OpenSSH does. Before this, `deploy`, `deploy:test`, `sync:templates`, bake over SSH and `sync:db:pull` accepted any host key, and rsync ran with `StrictHostKeyChecking=no`, so a man-in-the-middle could take the deploy credentials and the upload.
+
+  **Unknown hosts are now refused** with the key's SHA256 fingerprint and the command to trust it. `deploy:setup` shows the fingerprint and offers to add the key. A host whose key has changed is always refused. To record new hosts on first connect instead, set `"hostKeyChecking": "accept-new"` on the environment; set `"knownHostsPath"` to use another known_hosts file. rsync now runs with `StrictHostKeyChecking=yes` (or `accept-new`).
+
+  `@stratawp/sync` exports the verifier: `verifyHostKey`, `createHostVerifier`, `trustHostKey`, `fingerprintSha256` and `HostKeyError`.
+
+### Patch Changes
+
+- 9452bef: `SSHDatabaseDumper` (used by `stratawp sync:db:pull` over SSH) now exports to a private `mktemp` file in the remote user's home directory (mode 0600) instead of a predictable file in `/tmp`, and removes it even when the export or download fails. The WordPress path, the dump file and the `--tables` / `--exclude_tables` values are shell-quoted, and table names that are not plain MySQL identifiers are rejected before anything runs.
+
 ## 0.1.3
 
 ### Patch Changes

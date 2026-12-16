@@ -57,6 +57,13 @@ jobs:
         run: |
           set -euo pipefail
           git rev-parse -q --verify "refs/tags/$TAG^{commit}" >/dev/null || { echo "::error::tag $TAG not found"; exit 1; }
+          # The mirror tag is core's version: Theme::VERSION at the tag must match it
+          # (tags from before Theme::VERSION existed are not checked).
+          CORE_VERSION=$(git show "$TAG:packages/core/src/Theme.php" | sed -n "s/.*const VERSION = '\\([^']*\\)'.*/\\1/p")
+          if [ -n "$CORE_VERSION" ] && [ "v$CORE_VERSION" != "$TAG" ]; then
+            echo "::error::Theme::VERSION at $TAG is '$CORE_VERSION', not ${TAG#v}. Bump packages/core/src/Theme.php with @stratawp/cli before tagging."
+            exit 1
+          fi
           TREE=$(git rev-parse "$TAG:packages/core")
           SRC=$(git rev-parse --short "$TAG^{commit}")
           git remote add core git@github.com:JonImmsWordpressDev/stratawp-core.git

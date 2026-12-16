@@ -1,9 +1,14 @@
 {
   "name": "@stratawp/mcp",
-  "version": "0.1.11",
-  "private": true,
+  "version": "1.0.0",
   "description": "StrataWP MCP server — exposes the framework's generators and component catalog to AI agents",
   "license": "GPL-3.0-or-later",
+  "author": "Jon Imms",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JonImmsWordpressDev/StrataWP.git",
+    "directory": "packages/mcp"
+  },
   "type": "module",
   "bin": {
     "stratawp-mcp": "./dist/index.js"
@@ -37,5 +42,14 @@
   },
   "engines": {
     "node": ">=22.12"
+  },
+  "keywords": [
+    "stratawp",
+    "wordpress",
+    "mcp",
+    "model-context-protocol"
+  ],
+  "publishConfig": {
+    "access": "public"
   }
 }

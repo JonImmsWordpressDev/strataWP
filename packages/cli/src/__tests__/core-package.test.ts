@@ -65,8 +65,8 @@ describe('requireCore', () => {
     expect(input).toEqual(template)
   })
 
-  it('requires a 2.x release from the first one on the mirror', () => {
-    expect(CORE_CONSTRAINT).toBe('^2.5')
+  it('requires the core line the CLI vendors', () => {
+    expect(CORE_CONSTRAINT).toBe('^3.0')
   })
 })
 
