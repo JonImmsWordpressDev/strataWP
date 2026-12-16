@@ -70,8 +70,7 @@ export const skipStylesReported = (paths: string[]): string =>
   'resetting would lose them (remove them in the Site Editor if they are no longer wanted, then run stratawp bake)'
 
 type Target =
-  | { kind: 'template' | 'part'; slug: string; file: string }
-  | { kind: 'styles'; file: 'theme.json' }
+  { kind: 'template' | 'part'; slug: string; file: string } | { kind: 'styles'; file: 'theme.json' }
 
 /** The item and theme file of a pendingClear key, or null for a key bake never queues. */
 function targetOf(key: string): Target | null {

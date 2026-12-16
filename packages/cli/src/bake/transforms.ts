@@ -346,8 +346,11 @@ export function makePortable(content: string, ctx: TransformContext): TransformR
       : r.detail
   const leftovers = scanReferences(result, ctx.homeUrl)
     .filter((r) => r.kind !== 'menu')
-    .map(
-      (r): Reference => ({ ...r, line: lineMap[r.line] ?? r.line, detail: why(r), fixable: false })
-    )
+    .map((r): Reference => ({
+      ...r,
+      line: lineMap[r.line] ?? r.line,
+      detail: why(r),
+      fixable: false,
+    }))
   return { content: result, inlinedMenus: inlined, flags: [...leftovers, ...menuFlags] }
 }
