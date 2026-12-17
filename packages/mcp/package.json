@@ -1,6 +1,6 @@
 {
   "name": "@stratawp/mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "StrataWP MCP server — exposes the framework's generators and component catalog to AI agents",
   "license": "GPL-3.0-or-later",
   "author": "Jon Imms",
