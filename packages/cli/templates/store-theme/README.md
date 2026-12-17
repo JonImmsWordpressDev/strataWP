@@ -197,7 +197,7 @@ store-theme/
 ├── functions.php           # Theme setup + WooCommerce integration
 ├── woocommerce.php         # WooCommerce template override
 ├── templates/              # Block templates ((13 HTML files))
-│   ├── home.html           # Store homepage
+│   ├── front-page.html     # Store homepage
 │   ├── index.html          # Blog listing
 │   ├── single.html         # Blog post
 │   ├── page.html           # Static pages
