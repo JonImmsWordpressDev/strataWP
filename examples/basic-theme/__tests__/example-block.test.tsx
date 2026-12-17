@@ -1,88 +1,90 @@
 /**
- * Example Block Unit Test
- * Demonstrates how to test Gutenberg blocks with StrataWP testing utilities
+ * Block unit tests
+ *
+ * Run with `pnpm test`. vitest.config.ts sets up happy-dom, the jest-dom matchers and the
+ * WordPress mocks from @stratawp/testing. Add a test file per block next to this one.
  */
 
-import { describe, it, expect, beforeAll } from 'vitest'
+import { readdirSync, readFileSync, existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, it, expect, beforeAll, vi } from 'vitest'
 import {
+  fireEvent,
   renderBlockEdit,
-  testBlockRegistration,
-  setupWordPressMocks,
+  renderBlockSave,
   setupCustomMatchers,
 } from '@stratawp/testing/vitest'
 
-// Setup
 beforeAll(() => {
-  setupWordPressMocks()
   setupCustomMatchers()
 })
 
-describe('Example Block', () => {
-  it('should register correctly', () => {
-    testBlockRegistration('stratawp/example', {
-      title: 'Example Block',
-      category: 'common',
-      attributes: {
-        content: {
-          type: 'string',
-          default: '',
-        },
-      },
-    })
+const blocksDir = join(__dirname, '..', 'src', 'blocks')
+const blocks = readdirSync(blocksDir, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && existsSync(join(blocksDir, entry.name, 'block.json')))
+  .map((entry) => ({
+    dir: join(blocksDir, entry.name),
+    meta: JSON.parse(readFileSync(join(blocksDir, entry.name, 'block.json'), 'utf8')),
+  }))
+
+describe('block.json', () => {
+  it('finds the theme blocks', () => {
+    expect(blocks.length).toBeGreaterThan(0)
   })
 
-  it('should render edit component', () => {
-    // Mock edit component
-    const EditComponent = ({ attributes, setAttributes }: any) => {
-      return (
-        <div className="wp-block-stratawp-example">
-          <p>{attributes.content || 'Enter content...'}</p>
-        </div>
-      )
-    }
+  for (const { dir, meta } of blocks) {
+    describe(meta.name, () => {
+      it('uses apiVersion 3 and a namespaced name', () => {
+        expect(meta.apiVersion).toBe(3)
+        expect(meta.name).toMatch(/^[a-z0-9-]+\/[a-z0-9-]+$/)
+      })
 
-    const { getByText } = renderBlockEdit(EditComponent, {
-      attributes: { content: 'Test content' },
+      it('renders on the server or has a save component', () => {
+        const render = typeof meta.render === 'string' ? meta.render.replace(/^file:\.\//, '') : ''
+        const hasRender = render !== '' && existsSync(join(dir, render))
+        const hasSave = ['save.tsx', 'save.jsx', 'save.js'].some((f) => existsSync(join(dir, f)))
+        expect(hasRender || hasSave).toBe(true)
+      })
     })
+  }
+})
+
+describe('edit and save components', () => {
+  it('renders an edit component with its attributes', () => {
+    const Edit = ({ attributes }: { attributes: { content?: string } }) => (
+      <div className="wp-block-strata-basic-example">
+        <p>{attributes.content || 'Enter content...'}</p>
+      </div>
+    )
+
+    const { getByText } = renderBlockEdit(Edit, { attributes: { content: 'Test content' } })
 
     expect(getByText('Test content')).toBeInTheDocument()
   })
 
-  it('should update attributes', () => {
+  it('calls setAttributes when the content changes', () => {
     const setAttributes = vi.fn()
+    const Edit = ({
+      attributes,
+      setAttributes: set,
+    }: {
+      attributes: { content: string }
+      setAttributes: (next: { content: string }) => void
+    }) => <input value={attributes.content} onChange={(e) => set({ content: e.target.value })} />
 
-    const EditComponent = ({ attributes, setAttributes }: any) => {
-      return (
-        <div>
-          <input
-            value={attributes.content}
-            onChange={(e) => setAttributes({ content: e.target.value })}
-          />
-        </div>
-      )
-    }
+    const { getByRole } = renderBlockEdit(Edit, { attributes: { content: 'Test' }, setAttributes })
+    fireEvent.change(getByRole('textbox'), { target: { value: 'Test content' } })
 
-    const { getByRole } = renderBlockEdit(EditComponent, {
-      attributes: { content: 'Test' },
-      setAttributes,
-    })
-
-    const input = getByRole('textbox')
-    userEvent.type(input, ' content')
-
-    expect(setAttributes).toHaveBeenCalled()
+    expect(setAttributes).toHaveBeenCalledWith({ content: 'Test content' })
   })
 
-  it('should have correct block classes', () => {
-    const SaveComponent = ({ attributes }: any) => {
-      return <div className="wp-block-stratawp-example">{attributes.content}</div>
-    }
+  it('gives saved markup the block class', () => {
+    const Save = ({ attributes }: { attributes: { content: string } }) => (
+      <div className="wp-block-strata-basic-example">{attributes.content}</div>
+    )
 
-    const { container } = renderBlockSave(SaveComponent, {
-      attributes: { content: 'Test' },
-    })
+    const { container } = renderBlockSave(Save, { attributes: { content: 'Test' } })
 
-    const blockElement = container.firstChild as HTMLElement
-    expect(blockElement).toHaveBlockClass('stratawp/example')
+    expect(container.firstChild as HTMLElement).toHaveBlockClass('strata-basic/example')
   })
 })

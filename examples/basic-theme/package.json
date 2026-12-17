@@ -11,6 +11,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
+    "test": "vitest run",
     "test:smoke": "playwright test --config playwright.smoke.config.ts",
     "test:visual": "playwright test --config playwright.visual.config.ts",
     "lint:css": "stylelint \"src/**/*.{css,scss}\""
@@ -28,6 +29,9 @@
     "@stratawp/testing": "workspace:*",
     "@stratawp/vite-plugin": "workspace:*",
     "@vitejs/plugin-react": "^4.7.0",
+    "happy-dom": "^21.0.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
     "sass": "^1.94.2",
     "stylelint": "^16.0.0",
     "typescript": "^5.3.3",

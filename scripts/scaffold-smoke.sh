@@ -150,6 +150,24 @@ for t in "${templates[@]}"; do
   if grep -q 'design-system:setup' "$work/build-$t.log"; then
     echo "::error::$slug: the build asks for stratawp design-system:setup"; exit 1
   fi
+  # Test what users get, from the scaffold folder: its unit tests, its a11y
+  # specs (loaded, not run: there is no browser here) and bake's theme check.
+  if node -e 'process.exit(require(process.argv[1]).scripts?.test ? 0 : 1)' "$PWD/$slug/package.json"; then
+    (cd "$slug" && pnpm test)
+  fi
+  if [ -f "$slug/playwright.a11y.config.ts" ]; then
+    (cd "$slug" && pnpm exec playwright test --config playwright.a11y.config.ts --list >/dev/null)
+  fi
+  if [ -d "$slug/templates" ]; then
+    # With no WordPress here, bake:plan must accept the scaffold as a theme
+    # folder and stop at the deliberately missing WP-CLI command.
+    printf '{"version":"1.0","environments":{"ci":{"type":"local","wpCli":"stratawp-ci-no-wp-cli"}}}' > "$slug/.stratawp-deploy.json"
+    bake_out="$(cd "$slug" && node "$repo_root/packages/cli/dist/index.js" bake:plan ci 2>&1 || true)"
+    rm -f "$slug/.stratawp-deploy.json"
+    if ! grep -q 'stratawp-ci-no-wp-cli' <<< "$bake_out"; then
+      echo "::error::$slug: bake:plan did not accept the scaffold as a theme folder: $bake_out"; exit 1
+    fi
+  fi
   if [ -f "$slug/composer.json" ]; then
     # Boot 1: the theme as scaffolded, on the vendored core and its
     # Composer-free autoloader, before Composer has run.

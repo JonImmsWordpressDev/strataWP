@@ -4,6 +4,7 @@ export default defineConfig({
   entry: {
     index: 'src/index.ts',
     vitest: 'src/vitest.ts',
+    setup: 'src/setup.ts',
     playwright: 'src/playwright.ts',
     config: 'src/config.ts',
     'global-setup': 'src/global-setup.ts',
