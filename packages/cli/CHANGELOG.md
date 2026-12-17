@@ -1,5 +1,49 @@
 # @stratawp/cli
 
+## 3.0.1
+
+### Patch Changes
+
+- 863fb10: `stratawp bake`, `bake:plan` and `bake:clear` work in themes scaffolded by `create-stratawp` 3.0.0 again. Those themes ship a `pnpm-workspace.yaml` for pnpm's build settings, and bake refused any folder with one as "a monorepo root". Now only a `pnpm-workspace.yaml` whose `packages` list names folders other than the theme itself (`.`) counts as a monorepo root.
+- b0252d3: `stratawp block:new <name>` no longer overwrites a block that already exists. When `src/blocks/<slug>` is there it writes nothing and exits with code 1; pass `--force` to replace the block.
+- 41312d5: The basic, advanced and store themes no longer hide the blog, and every page has one skip link and one h1.
+
+  - **The landing page is `templates/front-page.html`** (it was `home.html`). WordPress uses `home.html` for the posts page, so a site with a separate Posts page showed the landing page there instead of its posts. The posts page now falls back to `index.html`, which lists posts. The front page looks the same.
+  - **One skip link.** The basic theme's header part added its own skip link next to the one WordPress adds to block themes; it is removed.
+  - **One h1 per page.** The site title renders as a paragraph (`level: 0` in `header-default`) with the same font, size, weight and line height, set on `core/site-title` in `theme.json`. The front page's hero heading is the h1, so a post or page keeps its own title as its only h1.
+
+  Existing themes made from these templates can apply the same changes: rename `templates/home.html` to `templates/front-page.html`, give the site title block `"level":0`, and make the hero heading level 1.
+
+- 7994960: `stratawp deploy` no longer skips files, uploads secrets or crashes on the documented config.
+
+  - **Per-project state.** The record of what was last deployed is now kept per theme folder and remote (`~/.stratawp/deployments/<environment>--<hash>.json`), not per environment name. Before, every project on a machine shared one record per environment name, so a second theme deploying to "production" compared against the first theme's files and could skip most of its own, including `vendor/stratawp/core`. The first deploy after updating uploads every file once.
+  - **Failed deploys are not a baseline.** A failed deploy is kept in the history but no longer becomes the record the next deploy compares against, so the next deploy uploads everything the failed one did not.
+  - **Secrets never deploy.** `.env` files, StrataWP's config and state files (`.stratawp-*.json`), `.stratawp-snapshots/`, `.stratawp-backups/`, SQL dumps and `auth.json` are refused at any depth, whatever the include patterns say.
+  - **A config without a `defaults` block works.** Missing `buildCommand`, `deployInclude` and `deployIgnore` now come from the defaults `deploy:setup` writes, instead of crashing (no `defaults` block) or uploading every file (a `defaults` block without `deployInclude`).
+  - **FTP and SFTP say they take no backup.** They created an empty folder that `deploy` reported as a backup; they now report no backup and say to redeploy an earlier commit to roll back.
+
+- f335855: The dev server no longer lets other websites read theme files. With `server.cors: true`, which every scaffolded and example theme set, any page open in the browser while `pnpm dev` ran could read files from the theme folder, including `.stratawp-deploy.json` and `.stratawp-sync.json`.
+
+  - `@stratawp/vite-plugin` sets `server.cors` to local WordPress origins (`localhost`, `*.localhost`, `*.local`, `*.test`, `*.ddev.site`, `*.lndo.site` and loopback addresses) when the theme sets none, exported as `LOCAL_DEV_ORIGIN`. A site on another local domain sets `server.cors: { origin: [LOCAL_DEV_ORIGIN, 'https://my-site.dev'] }`.
+  - It never serves StrataWP's config files (`.stratawp-*.json`), `.env` files, `auth.json` or SQL dumps, even with `server.cors: true`, and warns when `server.cors` is `true`.
+  - The templates no longer set `server.cors: true`. Existing themes should remove that line from `vite.config.ts`.
+
+- c0eec7d: Cleaner scaffold defaults.
+
+  - **Pinned CLI.** Themes created with `create-stratawp` have `@stratawp/cli` in their dev dependencies at the exact version that created them, so `pnpm stratawp` (and `npx stratawp`) runs the same CLI on every machine and in CI. The README and getting-started guide no longer tell you to install it globally.
+  - **No stale build files.** A Vite build removes the hashed files in `dist/js`, `dist/css` and `dist/fonts` that it no longer emits, so `stratawp bundle` stops shipping every earlier build. `dist/blocks`, images, icons, `dist/hot` and unhashed files are untouched.
+  - **Valid block names.** `block:new` (and the MCP block tool) refuse a name or namespace WordPress would silently skip, and `block:new` takes the namespace from the theme's `Text Domain`, then its package name without an npm scope, then its folder name. A scoped package name (`@acme/theme`) no longer produces an invalid block namespace.
+  - **`@stratawp/sync` drops five dependencies it never used**, including the native `better-sqlite3` every theme installed through the CLI, and `chalk`, `ora`, `php-serialize` and `ssh2`.
+
+- 5f3448a: A scaffolded theme's own tests run.
+
+  - `@stratawp/testing` lists `@axe-core/playwright` as a dependency (it was a dev dependency, so a theme's a11y specs could not load `@stratawp/testing/playwright`), and exports its Vitest setup as `@stratawp/testing/setup` (jest-dom matchers, WordPress mocks).
+  - The basic template has a `test` script and a `vitest.config.ts` (happy-dom, JSX compiled against React for tests, the setup above), and its example unit test now tests the theme's real blocks: every `block.json` uses apiVersion 3 and a valid name and has a render or save. Before, the test could not load (`@wordpress/element/jsx-dev-runtime`) and targeted a block that did not exist.
+  - CI now runs, from each scaffolded theme, `pnpm test`, the a11y specs (loaded) and bake's theme check, so a template that breaks for users fails the build.
+
+- Updated dependencies [c0eec7d]
+  - @stratawp/sync@1.0.1
+
 ## 3.0.0
 
 ### Major Changes

@@ -1,5 +1,24 @@
 # @stratawp/vite-plugin
 
+## 0.7.0
+
+### Minor Changes
+
+- f335855: The dev server no longer lets other websites read theme files. With `server.cors: true`, which every scaffolded and example theme set, any page open in the browser while `pnpm dev` ran could read files from the theme folder, including `.stratawp-deploy.json` and `.stratawp-sync.json`.
+
+  - `@stratawp/vite-plugin` sets `server.cors` to local WordPress origins (`localhost`, `*.localhost`, `*.local`, `*.test`, `*.ddev.site`, `*.lndo.site` and loopback addresses) when the theme sets none, exported as `LOCAL_DEV_ORIGIN`. A site on another local domain sets `server.cors: { origin: [LOCAL_DEV_ORIGIN, 'https://my-site.dev'] }`.
+  - It never serves StrataWP's config files (`.stratawp-*.json`), `.env` files, `auth.json` or SQL dumps, even with `server.cors: true`, and warns when `server.cors` is `true`.
+  - The templates no longer set `server.cors: true`. Existing themes should remove that line from `vite.config.ts`.
+
+### Patch Changes
+
+- c0eec7d: Cleaner scaffold defaults.
+
+  - **Pinned CLI.** Themes created with `create-stratawp` have `@stratawp/cli` in their dev dependencies at the exact version that created them, so `pnpm stratawp` (and `npx stratawp`) runs the same CLI on every machine and in CI. The README and getting-started guide no longer tell you to install it globally.
+  - **No stale build files.** A Vite build removes the hashed files in `dist/js`, `dist/css` and `dist/fonts` that it no longer emits, so `stratawp bundle` stops shipping every earlier build. `dist/blocks`, images, icons, `dist/hot` and unhashed files are untouched.
+  - **Valid block names.** `block:new` (and the MCP block tool) refuse a name or namespace WordPress would silently skip, and `block:new` takes the namespace from the theme's `Text Domain`, then its package name without an npm scope, then its folder name. A scoped package name (`@acme/theme`) no longer produces an invalid block namespace.
+  - **`@stratawp/sync` drops five dependencies it never used**, including the native `better-sqlite3` every theme installed through the CLI, and `chalk`, `ora`, `php-serialize` and `ssh2`.
+
 ## 0.6.0
 
 ### Minor Changes
