@@ -86,6 +86,7 @@ export function createProgram(): Command {
     .option('--js', 'Write plain JavaScript (index.js, edit.jsx) instead of TypeScript')
     .option('--static', 'Static block: save.tsx writes the markup into the post, no render.php')
     .option('--view-script', 'Add a view.ts classic front-end script (viewScript)')
+    .option('--force', 'Replace a block that already exists')
     .action(blockCommand)
 
   // Generate component

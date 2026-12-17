@@ -11,6 +11,8 @@ interface BlockOptions {
   js?: boolean
   static?: boolean
   viewScript?: boolean
+  /** Overwrite a block that already exists. */
+  force?: boolean
 }
 
 export async function blockCommand(name: string, options: BlockOptions) {
@@ -43,6 +45,18 @@ export async function blockCommand(name: string, options: BlockOptions) {
       static: options.static === true,
       viewScript: options.viewScript === true,
     })
+
+    // Never replace an existing block unless asked: the generated stub would
+    // overwrite its edit, render and style files.
+    const blockDir = result.files[0]?.path.split('/').slice(0, 3).join('/')
+    if (!options.force && blockDir && (await fs.pathExists(path.join(cwd, blockDir)))) {
+      spinner.fail(chalk.red(`Block "${name}" already exists in ${blockDir}`))
+      console.error(
+        chalk.dim('Nothing was written. Choose another name, or pass --force to replace it.')
+      )
+      process.exitCode = 1
+      return
+    }
 
     // Write files
     for (const file of result.files) {
