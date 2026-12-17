@@ -7,7 +7,7 @@ import chalk from 'chalk'
 import ora from 'ora'
 import prompts from 'prompts'
 import { execa } from 'execa'
-import { DeployConfigManager } from '../../utils/deploy-config'
+import { DeployConfigManager, resolveDeployDefaults } from '../../utils/deploy-config'
 import type { EnvironmentConfig } from '../../utils/deploy-config'
 import { FileFilter } from '../../utils/file-filter'
 import { ManifestManager } from '../../utils/manifest'
@@ -279,7 +279,7 @@ export async function deployCommand(
     const spinner = ora('Running build').start()
 
     try {
-      const buildCommand = (await configManager.load())?.defaults.buildCommand || 'pnpm build'
+      const buildCommand = resolveDeployDefaults(await configManager.load()).buildCommand
       await execa(buildCommand.split(' ')[0], buildCommand.split(' ').slice(1), {
         stdio: 'inherit',
       })
@@ -328,16 +328,16 @@ export async function deployCommand(
   const spinner = ora('Scanning files').start()
 
   try {
-    const config = await configManager.load()
+    const defaults = resolveDeployDefaults(await configManager.load())
 
     // Verbose: Show working directory and patterns
     log(`Working directory: ${themeDir}`)
-    log(`Include patterns: ${JSON.stringify(config?.defaults.deployInclude || [])}`)
-    log(`Exclude patterns: ${JSON.stringify(config?.defaults.deployIgnore || [])}`)
+    log(`Include patterns: ${JSON.stringify(defaults.deployInclude)}`)
+    log(`Exclude patterns: ${JSON.stringify(defaults.deployIgnore)}`)
 
     const filter = new FileFilter(themeDir, {
-      include: config?.defaults.deployInclude,
-      exclude: config?.defaults.deployIgnore,
+      include: defaults.deployInclude,
+      exclude: defaults.deployIgnore,
       verbose: options.verbose,
     })
 
@@ -358,7 +358,8 @@ export async function deployCommand(
     }
 
     // Load previous deployment for comparison (unless --fresh flag is used)
-    const previousManifest = options.fresh ? null : await manifestManager.loadCurrent(environment)
+    const manifestKey = ManifestManager.keyFor(environment, themeDir, envConfig)
+    const previousManifest = options.fresh ? null : await manifestManager.loadCurrent(manifestKey)
     let changes = {
       added: files,
       modified: [] as any[],
@@ -460,6 +461,7 @@ export async function deployCommand(
           backupPath: result.backupPath,
         }
       )
+      manifest.key = manifestKey
       await manifestManager.save(manifest)
 
       // Display file deployment summary
@@ -534,7 +536,9 @@ export async function deployCommand(
       )
       failedManifest.status = 'failed'
       failedManifest.metadata.errorMessage = result.errorMessage
-      await manifestManager.save(failedManifest)
+      failedManifest.key = manifestKey
+      // History only: a failed deploy must not become the next deploy's baseline.
+      await manifestManager.save(failedManifest, { current: false })
     }
   } catch (error) {
     process.exitCode = 1

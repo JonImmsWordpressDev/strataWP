@@ -150,6 +150,12 @@ export class FileFilter {
       return true
     }
 
+    // Secrets and local state never deploy, whatever the include patterns say.
+    if (isNeverDeployed(filePath)) {
+      this.log(`EXCLUDED (secret or local state): ${filePath}`)
+      return true
+    }
+
     // Check against exclude patterns
     const excluded = this.matchesAnyPattern(filePath, this.excludePatterns)
     if (excluded) {
@@ -306,4 +312,27 @@ coverage/
 `
 
   await fs.writeFile(deployIgnorePath, content)
+}
+
+/**
+ * Files that must never reach a server: environment files, StrataWP's config
+ * and state files (deploy and sync credentials, the bake manifest), snapshot and
+ * backup folders, database dumps and Composer auth. Checked on every path
+ * segment, so a nested `.env` or a dump inside `dist/` is refused too.
+ */
+const NEVER_DEPLOY_SEGMENT = [
+  /^\.env(\..*)?$/,
+  /^\.stratawp-.+\.json$/,
+  /^\.stratawp-(snapshots|backups|bake-staging)$/,
+  /^auth\.json$/,
+]
+const NEVER_DEPLOY_FILE = [/\.sql$/i, /\.sql\.gz$/i]
+
+export function isNeverDeployed(relativePath: string): boolean {
+  const segments = relativePath.split(/[\\/]+/).filter(Boolean)
+  if (segments.some((segment) => NEVER_DEPLOY_SEGMENT.some((re) => re.test(segment)))) {
+    return true
+  }
+  const name = segments[segments.length - 1] ?? ''
+  return NEVER_DEPLOY_FILE.some((re) => re.test(name))
 }

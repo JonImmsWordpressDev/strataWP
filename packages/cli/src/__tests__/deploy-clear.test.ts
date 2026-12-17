@@ -24,7 +24,9 @@ vi.mock('ora', () => ({
 }))
 vi.mock('execa', () => ({ execa: vi.fn() }))
 vi.mock('prompts', () => ({ default: m.prompts }))
-vi.mock('../utils/deploy-config', () => ({
+vi.mock('../utils/deploy-config', async (importOriginal) => ({
+  resolveDeployDefaults: (await importOriginal<typeof import('../utils/deploy-config')>())
+    .resolveDeployDefaults,
   DeployConfigManager: class {
     loadEnvironment = async () => m.envConfig.current
     load = async () => ({ defaults: {} })
@@ -32,6 +34,7 @@ vi.mock('../utils/deploy-config', () => ({
 }))
 vi.mock('../utils/manifest', () => ({
   ManifestManager: class {
+    static keyFor = () => 'production--test'
     loadCurrent = async () => null
     create = async () => ({ metadata: {} })
     save = async () => {}
