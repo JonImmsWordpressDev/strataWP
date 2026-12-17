@@ -116,6 +116,7 @@
 - 1d0cbe5: The minimal template's `vite.config.ts` no longer passes `performance.lazyLoading` and `performance.preload`, which the Vite plugin no longer accepts (a type error, and a no-op). The bundled templates drop the unused `inc/lazy-loading-generated.php` and `inc/preload-generated.php`. `stratawp deploy` records a real build hash in its deployment manifest (the SHA-256 of `dist/.vite/manifest.json`, empty when the theme has no build) instead of the literal `build-hash`.
 
 - 6b62b10: **Breaking:** `@stratawp/testing` no longer installs `vitest`, `happy-dom`, `jsdom` or `@vitest/ui`. They are peer dependencies now, so a project's own test runner versions win: `vitest` is required (`^3.2.6`) when you use the main entry or `@stratawp/testing/vitest`, and `happy-dom`, `jsdom` and `@vitest/ui` are optional. Add the ones you use to your `devDependencies`. The Playwright entries (`/playwright`, `/config`, `/parity`, `/screenshots`) need none of them. Scaffolded themes declare `vitest` in their `devDependencies`.
+- bc2e132: Scaffolded themes get `stratawp/core` from Packagist (https://packagist.org/packages/stratawp/core). Their `composer.json` no longer carries a `vcs` repository entry for the `stratawp-core` mirror; an existing entry still works and can be removed.
 
 ## 2.5.0
 
