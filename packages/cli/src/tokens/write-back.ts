@@ -3,10 +3,10 @@
  * generation keeps them. Pure: callers read and write the files.
  */
 import { removeValueAtPath, setValueAtPath } from '../utils/theme-json-edit'
-import { parseTokenFiles, WP_EXTENSION } from './dtcg'
+import { DEFAULT_GRADIENT_ANGLE, parseTokenFiles, toKebabCase, WP_EXTENSION } from './dtcg'
 import type { TokenFile, TokenSections } from './dtcg'
 import { OWNED_PATHS } from './generate'
-import { isOrderedObject, parseOrderedJson } from './ordered-json'
+import { isOrderedObject, parseOrderedJson, toPlain } from './ordered-json'
 import type { OrderedJson, OrderedObject } from './ordered-json'
 
 type Section = keyof typeof OWNED_PATHS
@@ -18,6 +18,7 @@ export const SECTION_GROUPS: Record<Section, string> = {
   fontSizes: 'fontSize',
   fontFamilies: 'fontFamily',
   spacingSizes: 'spacing',
+  gradients: 'gradient',
 }
 
 const VALUE_KEY: Record<Section, string> = {
@@ -25,6 +26,7 @@ const VALUE_KEY: Record<Section, string> = {
   fontSizes: 'size',
   fontFamilies: 'fontFamily',
   spacingSizes: 'size',
+  gradients: 'gradient',
 }
 
 /** Preset keys a token can hold through `$extensions["org.wordpress"]`. */
@@ -141,6 +143,55 @@ function isReferenced(files: TokenFile[], path: string): boolean {
 
 const DIMENSION = /^(-?\d*\.?\d+)([a-z%]+)$/i
 
+export interface ParsedGradient {
+  angle: string
+  stops: Array<{ color: string; position: number }>
+}
+
+/** Split on commas (or whitespace) that are not inside parentheses. */
+function splitTopLevel(text: string, separator: RegExp): string[] {
+  const parts: string[] = []
+  let depth = 0
+  let current = ''
+  for (const char of text) {
+    if (char === '(') depth++
+    if (char === ')') depth--
+    if (depth === 0 && separator.test(char)) {
+      parts.push(current)
+      current = ''
+    } else current += char
+  }
+  parts.push(current)
+  return parts.map((p) => p.trim()).filter((p) => p !== '')
+}
+
+/**
+ * Read a `linear-gradient(<angle>, <color> <n>%, ...)` value, the only shape a gradient token
+ * generates. Every stop needs a percentage position. Null for anything else (radial, conic,
+ * stops without positions), which write-back reports as a conflict.
+ */
+export function parseLinearGradient(value: string): ParsedGradient | null {
+  const match = /^\s*linear-gradient\(([\s\S]*)\)\s*$/i.exec(value)
+  if (!match) return null
+  const args = splitTopLevel(match[1], /,/)
+  let angle = DEFAULT_GRADIENT_ANGLE
+  if (
+    args[0] &&
+    /^(-?\d*\.?\d+(deg|grad|rad|turn)|0|to(\s+(left|right|top|bottom)){1,2})$/i.test(args[0])
+  ) {
+    angle = args.shift() as string
+  }
+  if (args.length < 2) return null
+  const stops: ParsedGradient['stops'] = []
+  for (const arg of args) {
+    const words = splitTopLevel(arg, /\s/)
+    const position = /^(-?\d*\.?\d+)%$/.exec(words[words.length - 1] ?? '')
+    if (words.length !== 2 || !position) return null
+    stops.push({ color: words[0], position: Number((Number(position[1]) / 100).toFixed(6)) })
+  }
+  return { angle, stops }
+}
+
 /**
  * Write the preset changes between two theme.json roots back to the token files that own the
  * changed lists. Only slugs whose entry differs between `before` and `after` are written: a
@@ -180,6 +231,39 @@ export function writeBackPresets(
     const current = bySlug(presets)
     const valueKey = VALUE_KEY[section]
     const extensionKey = EXTENSION_KEYS[section]
+    const colorTokens = section === 'gradients' ? locateTokens(files, 'color') : undefined
+
+    /** A gradient preset as token stops, or the reason it cannot be one. */
+    const toStops = (
+      gradient: unknown,
+      token?: Located,
+      known?: unknown
+    ): { angle: string; stops: unknown[] } | string => {
+      const parsed = typeof gradient === 'string' ? parseLinearGradient(gradient) : null
+      if (!parsed) {
+        return `only linear-gradient(<angle>, <color> <n>%, ...) can be written to a gradient token, not ${JSON.stringify(gradient)}`
+      }
+      const previous = (token ? token.node.get('$value') : undefined) as OrderedJson | undefined
+      const old = typeof known === 'string' ? parseLinearGradient(known) : null
+      const stops = parsed.stops.map((stop, index) => {
+        const was = old?.stops[index]
+        // An unchanged stop keeps its token value, alias or not.
+        if (Array.isArray(previous) && was && same(was, stop) && previous[index] !== undefined) {
+          return toPlain(previous[index])
+        }
+        const preset = /^var\(--wp--preset--color--([a-z0-9-]+)\)$/.exec(stop.color)?.[1]
+        const alias = preset
+          ? [...(colorTokens?.values() ?? [])].find(
+              (t) => toKebabCase(t.keys.slice(1).join('-')) === preset
+            )
+          : undefined
+        return {
+          color: alias ? `{${alias.keys.join('.')}}` : stop.color,
+          position: stop.position,
+        }
+      })
+      return { angle: parsed.angle, stops }
+    }
 
     for (const [slug, entry] of now) {
       if (same(was.get(slug), entry)) continue
@@ -187,7 +271,18 @@ export function writeBackPresets(
       if (!token) {
         const file = groupFile(files, group)
         if (!file) continue
-        const created: Entry = { $value: entry[valueKey] }
+        let created: Entry = { $value: entry[valueKey] }
+        if (section === 'gradients') {
+          const converted = toStops(entry[valueKey])
+          if (typeof converted === 'string') {
+            conflicts.push({ path: `${group}.${slug}`, file, reason: converted })
+            continue
+          }
+          created = { $value: converted.stops }
+          if (converted.angle !== DEFAULT_GRADIENT_ANGLE) {
+            created.$extensions = { [WP_EXTENSION]: { angle: converted.angle } }
+          }
+        }
         if (typeof entry.name === 'string' && entry.name !== slug) created.$description = entry.name
         if (extensionKey && entry[extensionKey] !== undefined) {
           created.$extensions = { [WP_EXTENSION]: { [extensionKey]: entry[extensionKey] } }
@@ -210,7 +305,24 @@ export function writeBackPresets(
         const wp = isOrderedObject(ext) ? ext.get(WP_EXTENSION) : undefined
         const usesSize = isOrderedObject(wp) && wp.has('size')
         const target = aliasTarget(token.node.get('$value'))
-        if (valueKey === 'size' && usesSize) {
+        if (section === 'gradients' && !target) {
+          const converted = toStops(value, token, known[valueKey])
+          if (typeof converted === 'string') {
+            conflicts.push({ path, file: token.file, reason: converted })
+          } else {
+            edit(token.file, [...token.keys, '$value'], converted.stops)
+            const angleKeys = [...token.keys, '$extensions', WP_EXTENSION, 'angle']
+            const hasAngle = isOrderedObject(wp) && wp.has('angle')
+            if (
+              hasAngle
+                ? wp.get('angle') !== converted.angle
+                : converted.angle !== DEFAULT_GRADIENT_ANGLE
+            ) {
+              edit(token.file, angleKeys, converted.angle)
+            }
+            touched = true
+          }
+        } else if (valueKey === 'size' && usesSize) {
           edit(token.file, [...token.keys, '$extensions', WP_EXTENSION, 'size'], value)
           touched = true
         } else if (target) {

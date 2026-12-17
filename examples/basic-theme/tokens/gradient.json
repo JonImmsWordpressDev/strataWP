@@ -1,0 +1,17 @@
+{
+  "gradient": {
+    "$type": "gradient",
+    "primary-contrast": {
+      "$value": [
+        { "color": "{color.primary}", "position": 0 },
+        { "color": "{color.contrast}", "position": 1 }
+      ],
+      "$description": "Primary to Contrast",
+      "$extensions": {
+        "org.wordpress": {
+          "angle": "0deg"
+        }
+      }
+    }
+  }
+}

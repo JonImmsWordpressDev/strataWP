@@ -323,6 +323,20 @@ export const CORE_DEFAULT_SLUGS = {
   ],
   fontSizes: ['small', 'medium', 'large', 'x-large', 'xx-large'],
   spacingSizes: ['20', '30', '40', '50', '60', '70', '80'],
+  gradients: [
+    'vivid-cyan-blue-to-vivid-purple',
+    'light-green-cyan-to-vivid-green-cyan',
+    'luminous-vivid-amber-to-luminous-vivid-orange',
+    'luminous-vivid-orange-to-vivid-red',
+    'very-light-gray-to-cyan-bluish-gray',
+    'cool-to-warm-spectrum',
+    'blush-light-purple',
+    'blush-bordeaux',
+    'luminous-dusk',
+    'pale-ocean',
+    'electric-grass',
+    'midnight',
+  ],
 } as const
 
 /**
@@ -333,6 +347,7 @@ const DEFAULTS_SETTING = {
   palette: ['color', 'defaultPalette'],
   fontSizes: ['typography', 'defaultFontSizes'],
   spacingSizes: ['spacing', 'defaultSpacingSizes'],
+  gradients: ['color', 'defaultGradients'],
 } as const
 
 function settingAt(settings: unknown, path: readonly string[]): unknown {
