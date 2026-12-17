@@ -621,7 +621,7 @@ stratawp rollback:mark-stable 1
 - **Production files**: Only `dist/`, PHP files, `theme.json`, `style.css`, `vendor/` are deployed
 - **Excluded files**: `node_modules/`, `src/`, `.git/`, development files
 - **Snapshot system**: Pre-deploy snapshots of the local theme files created automatically (theme files only, not a database dump)
-- **Change detection**: Only modified files uploaded (incremental)
+- **Change detection**: Only modified files uploaded (incremental), compared against the last successful deploy of the same theme folder to the same remote (`~/.stratawp/deployments/<environment>--<hash>.json`, `ManifestManager.keyFor`); failed deploys go to history only. `.env*`, `.stratawp-*.json`, `.stratawp-snapshots/`, `.stratawp-backups/`, SQL dumps and `auth.json` are never uploaded (`isNeverDeployed` in `utils/file-filter.ts`), and a config without a `defaults` block gets `DEFAULT_DEPLOY_DEFAULTS` (`resolveDeployDefaults`)
 - **Security**: SSH/rsync or SFTP preferred over FTP, supports environment variables for credentials
 - **SSH deployment**: Use key-based authentication for VPS/cloud servers, rsync enabled for faster transfers
 - **Post-deploy hooks (SSH)**: Automatic cache flush, OPcache reset, backup cleanup, custom WP-CLI commands
