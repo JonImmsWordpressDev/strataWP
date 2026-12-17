@@ -6,9 +6,12 @@
  *   fontSize   -> settings.typography.fontSizes ($type dimension)
  *   fontFamily -> settings.typography.fontFamilies ($type fontFamily)
  *   spacing    -> settings.spacing.spacingSizes ($type dimension)
+ *   gradient   -> settings.color.gradients     ($type gradient, written as linear-gradient())
  * A token's key is the preset slug (nested groups join with "-"), its `$description` the
  * name. WordPress-only data sits in `$extensions["org.wordpress"]`: `fluid` and `size` on
- * sizes, `fontFace` on font families, and `contrastPairs` on the color group. Other
+ * sizes, `fontFace` on font families, `angle` on gradients, and `contrastPairs` on the color
+ * group. A gradient stop that aliases a color token is written as that preset's
+ * `var(--wp--preset--color--<slug>)`, so a palette change reaches the gradient. Other
  * top-level groups are not presets, but tokens may alias them (`"{base.blue}"`).
  */
 import { isOrderedObject, parseOrderedJson, toPlain } from './ordered-json'
@@ -55,6 +58,15 @@ export interface SpacingPreset {
   size: string
 }
 
+export interface GradientPreset {
+  slug: string
+  name: string
+  gradient: string
+}
+
+/** The angle a gradient token without `org.wordpress.angle` gets (CSS's own default). */
+export const DEFAULT_GRADIENT_ANGLE = '180deg'
+
 /** `text` needs 4.5:1; `large` (large text) and `ui` (components, graphics) need 3:1. */
 export type ContrastLevel = 'text' | 'large' | 'ui'
 
@@ -69,6 +81,7 @@ export interface TokenSections {
   fontSizes?: FontSizePreset[]
   fontFamilies?: FontFamilyPreset[]
   spacingSizes?: SpacingPreset[]
+  gradients?: GradientPreset[]
   contrastPairs: ContrastPair[]
 }
 
@@ -77,13 +90,14 @@ export interface ParsedTokens {
   diagnostics: TokenDiagnostic[]
 }
 
-type SectionKey = 'color' | 'fontSize' | 'fontFamily' | 'spacing'
+type SectionKey = 'color' | 'fontSize' | 'fontFamily' | 'spacing' | 'gradient'
 
 const SECTION_TYPES: Record<SectionKey, string> = {
   color: 'color',
   fontSize: 'dimension',
   fontFamily: 'fontFamily',
   spacing: 'dimension',
+  gradient: 'gradient',
 }
 
 const CONTRAST_LEVELS: ContrastLevel[] = ['text', 'large', 'ui']
@@ -135,6 +149,20 @@ function cssFamilyName(name: string): string {
   if (GENERIC_FAMILIES.has(trimmed) || /^["']/.test(trimmed)) return trimmed
   if (/^-?[A-Za-z_][A-Za-z0-9_-]*$/.test(trimmed)) return trimmed
   return `'${trimmed.replace(/'/g, "\\'")}'`
+}
+
+/** WordPress builds preset variable names from the slug in kebab case. */
+export function toKebabCase(slug: string): string {
+  return slug
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .replace(/[^a-zA-Z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase()
+}
+
+/** A gradient stop position (0 to 1) as a CSS percentage. */
+export function stopPercent(position: number): string {
+  return `${Number((position * 100).toFixed(4))}%`
 }
 
 function hexByte(channel: number): string {
@@ -260,7 +288,21 @@ class TokenReader {
 
   /** Follow `{group.token}` references to a final `$value`. */
   private resolve(token: Token): OrderedJson | undefined {
-    let value = token.node.get('$value') as OrderedJson
+    return this.resolveFrom(token.node.get('$value') as OrderedJson, token)
+  }
+
+  /** The token a `{group.token}` reference points at, if any. */
+  private lookup(target: string): OrderedObject | undefined {
+    let node: OrderedJson | undefined = this.tree
+    for (const part of target.split('.')) {
+      node = isOrderedObject(node) ? node.get(part) : undefined
+    }
+    return isToken(node) ? node : undefined
+  }
+
+  /** Follow references from `start`, reporting problems against `token`. */
+  private resolveFrom(start: OrderedJson, token: Token): OrderedJson | undefined {
+    let value = start
     const seen = new Set([token.path])
     for (;;) {
       if (typeof value !== 'string') return value
@@ -276,11 +318,8 @@ class TokenReader {
         return undefined
       }
       seen.add(target)
-      let node: OrderedJson | undefined = this.tree
-      for (const part of target.split('.')) {
-        node = isOrderedObject(node) ? node.get(part) : undefined
-      }
-      if (!isToken(node)) {
+      const node = this.lookup(target)
+      if (!node) {
         this.error(
           'unresolved-alias',
           `${token.path} refers to {${target}}, which is not a token`,
@@ -452,6 +491,70 @@ class TokenReader {
     return out
   }
 
+  /** One stop's color: a palette preset variable when it aliases a color token. */
+  private stopColor(token: Token, color: OrderedJson): string | undefined {
+    const target = typeof color === 'string' ? /^\{([^{}]+)\}$/.exec(color.trim())?.[1] : undefined
+    if (target?.startsWith('color.') && this.lookup(target)) {
+      return `var(--wp--preset--color--${toKebabCase(target.slice('color.'.length).split('.').join('-'))})`
+    }
+    const value = this.resolveFrom(color, token)
+    return value === undefined ? undefined : this.colorValue(token, value)
+  }
+
+  /** A DTCG gradient (a list of color stops) as a linear-gradient() at `org.wordpress.angle`. */
+  private gradientValue(token: Token): string | undefined {
+    const wp = wpExtension(token.node)
+    const angle = wp?.has('angle') ? wp.get('angle') : DEFAULT_GRADIENT_ANGLE
+    if (typeof angle !== 'string' || angle.trim() === '') {
+      this.error(
+        'invalid-extension',
+        `${token.path}: org.wordpress.angle must be a CSS angle string such as "90deg"`,
+        token.file
+      )
+      return undefined
+    }
+    const value = this.resolve(token)
+    if (value === undefined) return undefined
+    const invalid = () => {
+      this.error(
+        'invalid-value',
+        `${token.path} needs a list of at least two stops such as {"color": "{color.primary}", "position": 0}`,
+        token.file
+      )
+      return undefined
+    }
+    if (!Array.isArray(value) || value.length < 2) return invalid()
+    const stops: string[] = []
+    for (const stop of value) {
+      if (!isOrderedObject(stop) || !stop.has('color') || !stop.has('position')) return invalid()
+      const color = this.stopColor(token, stop.get('color') as OrderedJson)
+      if (color === undefined) return undefined
+      const position = this.resolveFrom(stop.get('position') as OrderedJson, token)
+      if (typeof position !== 'number' || position < 0 || position > 1) {
+        this.error(
+          'invalid-value',
+          `${token.path}: a gradient stop position must be a number from 0 to 1`,
+          token.file
+        )
+        return undefined
+      }
+      stops.push(`${color} ${stopPercent(position)}`)
+    }
+    return `linear-gradient(${angle.trim()}, ${stops.join(', ')})`
+  }
+
+  gradients(): GradientPreset[] | undefined {
+    const tokens = this.tokens('gradient')
+    if (!tokens) return undefined
+    const out: GradientPreset[] = []
+    for (const token of tokens) {
+      if (!this.checkType(token, SECTION_TYPES.gradient)) continue
+      const gradient = this.gradientValue(token)
+      if (gradient !== undefined) out.push({ slug: token.slug, name: this.name(token), gradient })
+    }
+    return out
+  }
+
   contrastPairs(): ContrastPair[] {
     const group = this.tree.get('color')
     if (!isOrderedObject(group)) return []
@@ -503,9 +606,11 @@ export function parseTokenFiles(files: TokenFile[]): ParsedTokens {
   const fontSizes = reader.fontSizes()
   const fontFamilies = reader.fontFamilies()
   const spacingSizes = reader.spacingSizes()
+  const gradients = reader.gradients()
   if (palette) sections.palette = palette
   if (fontSizes) sections.fontSizes = fontSizes
   if (fontFamilies) sections.fontFamilies = fontFamilies
   if (spacingSizes) sections.spacingSizes = spacingSizes
+  if (gradients) sections.gradients = gradients
   return { sections, diagnostics: reader.diagnostics }
 }

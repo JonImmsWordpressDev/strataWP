@@ -229,3 +229,92 @@ describe('removeValueAtPath', () => {
     expect(removeValueAtPath(text, ['zzz', 'y'])).toBe(text)
   })
 })
+
+describe('writeBackPresets: gradients', () => {
+  const GRADIENT = {
+    path: 'tokens/gradient.json',
+    text: `{
+  "gradient": {
+    "$type": "gradient",
+    "fade": {
+      "$value": [
+        { "color": "{color.accent}", "position": 0 },
+        { "color": "#ffffff", "position": 1 }
+      ],
+      "$description": "Fade"
+    }
+  }
+}
+`,
+  }
+  const COLORS = palette(
+    ['base', '#ffffff', 'Base'],
+    ['accent', '#ff0000', 'Accent'],
+    ['muted', '#eeeeee', 'Muted']
+  )
+  const withGradients = (...entries: Array<[string, string, string]>) =>
+    theme({
+      color: {
+        ...COLORS.color,
+        gradients: entries.map(([slug, gradient, name]) => ({ slug, gradient, name })),
+      },
+    })
+  const FADE = 'linear-gradient(180deg, var(--wp--preset--color--accent) 0%, #ffffff 100%)'
+
+  it('turns preset variables back into color aliases and keeps unchanged stops', () => {
+    const out = writeBackPresets(
+      [COLOR, GRADIENT],
+      withGradients(['fade', FADE, 'Fade']),
+      withGradients([
+        'fade',
+        'linear-gradient(180deg, var(--wp--preset--color--accent) 0%, var(--wp--preset--color--muted) 80%)',
+        'Fade',
+      ])
+    )
+    expect(out.conflicts).toEqual([])
+    expect(out.changed).toEqual(['gradient.fade'])
+    expect(out.owned).toContain('settings.color.gradients')
+    const token = JSON.parse(out.files[0].text).gradient.fade
+    expect(token.$value).toEqual([
+      { color: '{color.accent}', position: 0 },
+      { color: '{color.muted}', position: 0.8 },
+    ])
+    expect(token.$extensions).toBeUndefined()
+  })
+
+  it('writes a changed angle to org.wordpress.angle and creates new gradient tokens', () => {
+    const out = writeBackPresets(
+      [COLOR, GRADIENT],
+      withGradients(['fade', FADE, 'Fade']),
+      withGradients(
+        ['fade', FADE.replace('180deg', '45deg'), 'Fade'],
+        ['dusk', 'linear-gradient(to right, #000000 0%, rgb(0, 0, 255) 100%)', 'Dusk']
+      )
+    )
+    expect(out.conflicts).toEqual([])
+    expect(out.changed).toEqual(['gradient.fade', 'gradient.dusk'])
+    const group = JSON.parse(out.files[0].text).gradient
+    expect(group.fade.$extensions).toEqual({ 'org.wordpress': { angle: '45deg' } })
+    expect(group.fade.$value[0]).toEqual({ color: '{color.accent}', position: 0 })
+    expect(group.dusk).toEqual({
+      $value: [
+        { color: '#000000', position: 0 },
+        { color: 'rgb(0, 0, 255)', position: 1 },
+      ],
+      $description: 'Dusk',
+      $extensions: { 'org.wordpress': { angle: 'to right' } },
+    })
+  })
+
+  it('reports a gradient a token cannot hold as a conflict', () => {
+    const out = writeBackPresets(
+      [COLOR, GRADIENT],
+      withGradients(['fade', FADE, 'Fade']),
+      withGradients(['fade', 'radial-gradient(#000, #fff)', 'Fade'])
+    )
+    expect(out.files).toEqual([])
+    expect(out.conflicts).toHaveLength(1)
+    expect(out.conflicts[0].path).toBe('gradient.fade')
+    expect(out.conflicts[0].reason).toMatch(/only linear-gradient/)
+  })
+})

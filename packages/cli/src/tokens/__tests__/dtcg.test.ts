@@ -239,3 +239,97 @@ describe('parseTokenFiles', () => {
     expect(one({ color: { $type: 'color', $value: '#000' } })).toEqual(['invalid-group'])
   })
 })
+
+describe('gradient tokens', () => {
+  const COLORS = file('tokens/color.json', {
+    base: { blue: { $value: '#0000ff', $type: 'color' } },
+    color: {
+      $type: 'color',
+      primary: { $value: '#0000ff' },
+      brand: { light: { $value: '{base.blue}' } },
+    },
+  })
+  const gradient = (token: Record<string, unknown>) =>
+    file('tokens/gradient.json', { gradient: { $type: 'gradient', fade: token } })
+
+  it('writes a linear-gradient at org.wordpress.angle, color aliases as preset variables', () => {
+    const { sections, diagnostics } = parseTokenFiles([
+      COLORS,
+      gradient({
+        $value: [
+          { color: '{color.primary}', position: 0 },
+          { color: '{color.brand.light}', position: 0.5 },
+          { color: '#ffffff', position: 1 },
+        ],
+        $description: 'Fade',
+        $extensions: { 'org.wordpress': { angle: '90deg' } },
+      }),
+    ])
+    expect(diagnostics).toEqual([])
+    expect(sections.gradients).toEqual([
+      {
+        slug: 'fade',
+        name: 'Fade',
+        gradient:
+          'linear-gradient(90deg, var(--wp--preset--color--primary) 0%, var(--wp--preset--color--brand-light) 50%, #ffffff 100%)',
+      },
+    ])
+  })
+
+  it('defaults the angle to 180deg and resolves aliases outside the color group to colors', () => {
+    const { sections, diagnostics } = parseTokenFiles([
+      COLORS,
+      gradient({
+        $value: [
+          { color: '{base.blue}', position: 0 },
+          { color: { colorSpace: 'srgb', components: [1, 1, 1] }, position: 0.333 },
+        ],
+      }),
+    ])
+    expect(diagnostics).toEqual([])
+    expect(sections.gradients?.[0].gradient).toBe(
+      'linear-gradient(180deg, #0000ff 0%, #ffffff 33.3%)'
+    )
+  })
+
+  it('reports bad stops, positions and angles', () => {
+    expect(codes([COLORS, gradient({ $value: [{ color: '#fff', position: 0 }] })])).toEqual([
+      'invalid-value',
+    ])
+    expect(
+      codes([
+        COLORS,
+        gradient({
+          $value: [
+            { color: '#fff', position: 0 },
+            { color: '#000', position: 100 },
+          ],
+        }),
+      ])
+    ).toEqual(['invalid-value'])
+    expect(
+      codes([
+        COLORS,
+        gradient({
+          $value: [
+            { color: '{color.missing}', position: 0 },
+            { color: '#000', position: 1 },
+          ],
+        }),
+      ])
+    ).toEqual(['unresolved-alias'])
+    expect(
+      codes([
+        COLORS,
+        gradient({
+          $value: [
+            { color: '#fff', position: 0 },
+            { color: '#000', position: 1 },
+          ],
+          $extensions: { 'org.wordpress': { angle: 90 } },
+        }),
+      ])
+    ).toEqual(['invalid-extension'])
+    expect(codes([COLORS, gradient({ $type: 'color', $value: '#fff' })])).toEqual(['type-mismatch'])
+  })
+})

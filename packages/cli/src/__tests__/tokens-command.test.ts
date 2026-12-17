@@ -125,6 +125,6 @@ describe('stratawp tokens', () => {
     // In CI mode, so the example also proves it passes the contrast gate.
     await tokensCommand({ check: true }, { cwd: basicTheme, env: { CI: 'true' } })
     expect(process.exitCode).toBeUndefined()
-    expect(out).toContain('theme.json matches tokens/ (3 files).')
+    expect(out).toContain('theme.json matches tokens/ (4 files).')
   })
 })

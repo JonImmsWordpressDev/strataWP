@@ -4,7 +4,7 @@
  */
 import { parseThemeJson, setValueAtPath } from '../utils/theme-json-edit'
 import { checkContrast, checkCoreSlugs, checkDerivedContrast, resolveStyleColor } from './checks'
-import { parseTokenFiles } from './dtcg'
+import { parseTokenFiles, toKebabCase } from './dtcg'
 import type { ColorPreset, TokenDiagnostic, TokenFile, TokenSections } from './dtcg'
 
 /** The theme.json settings each token group owns. Every other key is left alone. */
@@ -13,6 +13,7 @@ export const OWNED_PATHS = {
   fontSizes: ['settings', 'typography', 'fontSizes'],
   fontFamilies: ['settings', 'typography', 'fontFamilies'],
   spacingSizes: ['settings', 'spacing', 'spacingSizes'],
+  gradients: ['settings', 'color', 'gradients'],
 } as const
 
 type Section = keyof typeof OWNED_PATHS
@@ -23,6 +24,7 @@ const DEFAULT_KEY_ORDER: Record<Section, string[]> = {
   fontSizes: ['name', 'slug', 'size', 'fluid'],
   fontFamilies: ['name', 'slug', 'fontFamily', 'fontFace'],
   spacingSizes: ['name', 'slug', 'size'],
+  gradients: ['name', 'slug', 'gradient'],
 }
 
 const CSS_PREFIX: Record<Section, string> = {
@@ -30,6 +32,7 @@ const CSS_PREFIX: Record<Section, string> = {
   fontFamilies: 'font-family',
   fontSizes: 'font-size',
   spacingSizes: 'spacing',
+  gradients: 'gradient',
 }
 
 const CSS_VALUE_KEY: Record<Section, string> = {
@@ -37,6 +40,7 @@ const CSS_VALUE_KEY: Record<Section, string> = {
   fontFamilies: 'fontFamily',
   fontSizes: 'size',
   spacingSizes: 'size',
+  gradients: 'gradient',
 }
 
 export interface GenerateResult {
@@ -85,19 +89,16 @@ function orderKeys(entry: Entry, current: unknown[], section: Section): Entry {
   return out
 }
 
-/** WordPress builds preset variable names from the slug in kebab case. */
-export function toKebabCase(slug: string): string {
-  return slug
-    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
-    .replace(/[^a-zA-Z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .toLowerCase()
-}
-
 /** Render presets as WordPress's own `--wp--preset--*` custom properties. */
 export function presetsToCss(sections: TokenSections): string {
   const lines: string[] = []
-  for (const section of ['palette', 'fontFamilies', 'fontSizes', 'spacingSizes'] as Section[]) {
+  for (const section of [
+    'palette',
+    'gradients',
+    'fontFamilies',
+    'fontSizes',
+    'spacingSizes',
+  ] as Section[]) {
     for (const preset of sections[section] ?? []) {
       const value = (preset as unknown as Entry)[CSS_VALUE_KEY[section]]
       lines.push(`  --wp--preset--${CSS_PREFIX[section]}--${toKebabCase(preset.slug)}: ${value};`)

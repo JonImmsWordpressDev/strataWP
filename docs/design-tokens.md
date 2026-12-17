@@ -1,6 +1,6 @@
 # Design Tokens (W3C DTCG) to theme.json
 
-A theme can keep its palette, font sizes, font families and spacing sizes in design token files instead of writing them by hand in `theme.json`. The files use the [W3C Design Tokens (DTCG)](https://www.designtokens.org/) format (`$value`, `$type`), so a design tool such as Tokens Studio can open and edit them. `stratawp tokens` and the Vite plugin's `tokens.source` step generate the matching `theme.json` presets, plus CSS custom properties, and check colour contrast.
+A theme can keep its palette, gradients, font sizes, font families and spacing sizes in design token files instead of writing them by hand in `theme.json`. The files use the [W3C Design Tokens (DTCG)](https://www.designtokens.org/) format (`$value`, `$type`), so a design tool such as Tokens Studio can open and edit them. `stratawp tokens` and the Vite plugin's `tokens.source` step generate the matching `theme.json` presets, plus CSS custom properties, and check colour contrast.
 
 The basic example theme (`examples/basic-theme/tokens/`) is a working example: generating from it reproduces its `theme.json` byte for byte.
 
@@ -14,6 +14,7 @@ Put the token files in `tokens/` at the theme root. Any `*.json` file in the fol
 | `tokens/typography.json` | `fontSize`      | `dimension`  | `settings.typography.fontSizes`    |
 | `tokens/typography.json` | `fontFamily`    | `fontFamily` | `settings.typography.fontFamilies` |
 | `tokens/spacing.json`    | `spacing`       | `dimension`  | `settings.spacing.spacingSizes`    |
+| `tokens/gradient.json`   | `gradient`      | `gradient`   | `settings.color.gradients`         |
 
 The group name decides the section, not the file name. Other top-level groups are not presets, but tokens can alias them, so a primitives set works: `"$value": "{base.blue-600}"`.
 
@@ -27,6 +28,23 @@ Values:
 - **Colours**: a CSS colour string (`"#0000ff"`), or a DTCG colour object (`{"colorSpace": "srgb", "components": [0, 0, 1], "hex": "#0000ff"}`, written to theme.json as hex).
 - **Dimensions**: a CSS string (`"20px"`) or a DTCG dimension object (`{"value": 20, "unit": "px"}`).
 - **Font families**: a CSS font stack string, or a list of family names (`["Outfit", "sans-serif"]`). Names that are not plain identifiers are quoted (`'Segoe UI'`).
+- **Gradients**: a DTCG gradient, a list of at least two stops, each `{"color": ..., "position": 0 to 1}`. It is written as `linear-gradient(<angle>, <color> <position>%, ...)` at the angle in `$extensions["org.wordpress"].angle` (default `180deg`). A stop whose colour aliases a `color` token (`"{color.primary}"`) is written as `var(--wp--preset--color--primary)`, so a palette change reaches the gradient; any other colour (a literal, or an alias to a primitive such as `{base.blue}`) is written as the colour itself. Only `linear-gradient` is generated.
+
+```json
+{
+  "gradient": {
+    "$type": "gradient",
+    "primary-contrast": {
+      "$value": [
+        { "color": "{color.primary}", "position": 0 },
+        { "color": "{color.contrast}", "position": 1 }
+      ],
+      "$description": "Primary to Contrast",
+      "$extensions": { "org.wordpress": { "angle": "0deg" } }
+    }
+  }
+}
+```
 
 ## WordPress-only data: `$extensions["org.wordpress"]`
 
@@ -55,6 +73,7 @@ DTCG has no place for a few things theme.json needs, so they sit in the `org.wor
 | `fluid`         | font size tokens          | the preset's `fluid` (`false` or `{ "min", "max" }`)                                                                      |
 | `size`          | font size, spacing tokens | the preset's `size`, used instead of `$value`; for values that are not a DTCG dimension, such as `clamp(30px, 4vw, 40px)` |
 | `fontFace`      | font family tokens        | the preset's `fontFace` list, as written (`file:./assets/fonts/...` sources)                                              |
+| `angle`         | gradient tokens           | the `linear-gradient()` angle or direction (`90deg`, `to right`); `180deg` when absent                                    |
 | `contrastPairs` | the `color` group         | not written; the pairs to check (below)                                                                                   |
 
 With `size`, keep a plain dimension in `$value` (the clamp's maximum, for example) so design tools still have a value to show.
@@ -99,7 +118,7 @@ While `settings.color.defaultPalette`, `settings.typography.defaultFontSizes` or
 
 ## What is written
 
-Only the four preset lists above are generated, and only for the groups that exist in the token files: a theme with only `tokens/color.json` keeps its hand-written font sizes and spacing. Everything else in theme.json (styles, other settings, gradients, duotone, shadows, the `default*` switches) is never touched and keeps its exact bytes. A list is rewritten only when it differs, in the file's own indentation, and each preset keeps the key order it already had, so regenerating an unchanged theme is a no-op.
+Only the five preset lists above are generated, and only for the groups that exist in the token files: a theme with only `tokens/color.json` keeps its hand-written font sizes and spacing. Everything else in theme.json (styles, other settings, duotone, shadows, the `default*` switches) is never touched and keeps its exact bytes. A list is rewritten only when it differs, in the file's own indentation, and each preset keeps the key order it already had, so regenerating an unchanged theme is a no-op.
 
 A token file with an error (invalid JSON, a wrong `$type`, an unresolved or circular alias, a duplicate token or slug, a malformed extension) stops generation, and nothing is written.
 
@@ -129,9 +148,10 @@ The step runs when the build and the dev server start, and in dev again whenever
 
 ## Bake writes back to the tokens
 
-In a theme with `tokens/`, `stratawp bake --only styles` writes Global Styles changes to the preset lists the tokens own (`color`, `fontSize`, `fontFamily`, `spacing`) back to the token files, then regenerates `theme.json` from them, so the next `stratawp tokens` keeps them. Only the presets the bake changes are written, and each file keeps its formatting and key order:
+In a theme with `tokens/`, `stratawp bake --only styles` writes Global Styles changes to the preset lists the tokens own (`color`, `gradient`, `fontSize`, `fontFamily`, `spacing`) back to the token files, then regenerates `theme.json` from them, so the next `stratawp tokens` keeps them. Only the presets the bake changes are written, and each file keeps its formatting and key order:
 
 - A changed preset updates its token: `$value` (or `$extensions["org.wordpress"].size` when the token already uses it, or when the new size is not a plain dimension such as a `clamp()`), `$description` from the preset name, and `fluid` / `fontFace` in `org.wordpress`.
+- A changed gradient updates its token's stops and `org.wordpress.angle` (added only when the angle is not `180deg`). A stop that is `var(--wp--preset--color--x)` becomes the alias of the colour token with that slug, and a stop that did not change keeps its token value, alias or not. Only `linear-gradient(<angle>, <color> <n>%, ...)` fits a gradient token: anything else (radial, conic, stops without positions) is reported as a token conflict.
 - A new preset becomes a token in the file that holds its group (the first, in path order).
 - A removed preset's token is deleted.
 - An aliased token (`"$value": "{base.blue}"`) is not overwritten: the change is reported as a token conflict, `theme.json` keeps the token's value, and the next `bake:plan` lists the styles item again. A removed token that another token refers to is reported the same way.

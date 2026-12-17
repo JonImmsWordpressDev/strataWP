@@ -389,5 +389,75 @@ describe('the basic example theme', () => {
     expect(result.sections.fontSizes).toHaveLength(9)
     expect(result.sections.fontFamilies).toHaveLength(2)
     expect(result.sections.spacingSizes).toHaveLength(5)
+    expect(result.sections.gradients).toHaveLength(1)
+  })
+})
+
+describe('gradient generation', () => {
+  it('rewrites settings.color.gradients and adds gradient custom properties', () => {
+    const themeJson = `{
+  "version": 3,
+  "settings": {
+    "color": {
+      "gradients": [
+        { "slug": "old", "name": "Old", "gradient": "linear-gradient(red, blue)" }
+      ]
+    }
+  }
+}
+`
+    const result = generateFromTokens(themeJson, [
+      {
+        path: 'tokens/color.json',
+        text: JSON.stringify({ color: { $type: 'color', primary: { $value: '#0000ff' } } }),
+      },
+      {
+        path: 'tokens/gradient.json',
+        text: JSON.stringify({
+          gradient: {
+            $type: 'gradient',
+            fade: {
+              $value: [
+                { color: '{color.primary}', position: 0 },
+                { color: '#ffffff', position: 1 },
+              ],
+              $description: 'Fade',
+            },
+          },
+        }),
+      },
+    ])
+    expect(result.diagnostics).toEqual([])
+    expect(result.changed).toContain('settings.color.gradients')
+    expect(JSON.parse(result.themeJson).settings.color.gradients).toEqual([
+      {
+        slug: 'fade',
+        name: 'Fade',
+        gradient: 'linear-gradient(180deg, var(--wp--preset--color--primary) 0%, #ffffff 100%)',
+      },
+    ])
+    expect(result.css).toContain(
+      '--wp--preset--gradient--fade: linear-gradient(180deg, var(--wp--preset--color--primary) 0%, #ffffff 100%);'
+    )
+  })
+
+  it('warns about a WordPress default gradient slug while defaultGradients is on', () => {
+    const result = generateFromTokens('{"version": 3}', [
+      {
+        path: 'tokens/gradient.json',
+        text: JSON.stringify({
+          gradient: {
+            $type: 'gradient',
+            midnight: {
+              $value: [
+                { color: '#000', position: 0 },
+                { color: '#fff', position: 1 },
+              ],
+            },
+          },
+        }),
+      },
+    ])
+    expect(result.diagnostics.map((d) => d.code)).toEqual(['core-slug'])
   })
 })
