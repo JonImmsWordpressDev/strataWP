@@ -532,6 +532,10 @@ cd examples/basic-theme && pnpm test:visual
 # computed styles between the front end and the block editor. Report-only
 pnpm parity:seed && pnpm test:parity
 
+# Script module chunks (needs a running wp-env): the e2e fixture theme's entry imports one shared chunk;
+# asserts the chunk is requested once and its modulepreload URL equals the import URL (Chromium)
+pnpm exec wp-env run cli wp theme activate stratawp-chunk-fixture && pnpm test:module-chunks
+
 # Theme review of all three examples and all three templates
 pnpm build && pnpm review
 ```

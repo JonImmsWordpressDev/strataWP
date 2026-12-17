@@ -1,0 +1,68 @@
+name: Module chunks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: module-chunks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  module-chunks:
+    name: Module chunk preload (wp-env, Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build the testing package (smoke preset)
+        run: pnpm --filter @stratawp/testing build
+
+      # The fixture theme commits its dist/ and loads core from the
+      # wp-content/stratawp-core mapping, so nothing is built or installed.
+      - name: Start WordPress (wp-env)
+        run: pnpm exec wp-env start
+
+      - name: Activate the fixture theme
+        run: |
+          pnpm exec wp-env run cli wp theme activate stratawp-chunk-fixture
+          active=$(pnpm exec wp-env run cli wp option get stylesheet 2>/dev/null | tr -d '\r' | sed 's/[[:space:]]*$//' | grep -x 'stratawp-chunk-fixture' || true)
+          if [ -z "$active" ]; then
+            echo "::error::Expected stratawp-chunk-fixture to be the active theme"
+            pnpm exec wp-env run cli wp theme list || true
+            exit 1
+          fi
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Wait for WordPress to be ready
+        run: node scripts/wait-for-http.mjs http://localhost:8888/ 120000
+
+      - name: Run the module chunk spec
+        run: pnpm test:module-chunks
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-module-chunks-report
+          path: playwright-report
+          retention-days: 7
+          if-no-files-found: ignore

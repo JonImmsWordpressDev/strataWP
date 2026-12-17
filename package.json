@@ -28,6 +28,7 @@
     "parity:seed": "wp-env run cli wp eval-file wp-content/stratawp-parity/seed.php > e2e/parity/.seeded.txt",
     "test:core:integration": "wp-env run tests-cli --env-cwd=wp-content/stratawp-core/tests/Integration vendor/bin/phpunit",
     "test:parity": "playwright test --config playwright.parity.config.ts",
+    "test:module-chunks": "playwright test --config playwright.module-chunks.config.ts",
     "typecheck": "turbo typecheck",
     "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,md,json}\"",
