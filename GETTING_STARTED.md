@@ -469,7 +469,7 @@ pnpm test:e2e         # Cross-browser smoke tests
 pnpm test:visual      # Opt-in screenshot comparison against recorded baselines
 ```
 
-For the generators, deployment and the component explorer, install the CLI (`npm install -g @stratawp/cli`) and use `stratawp --help`.
+Themes created with `create-stratawp` include the CLI as a dev dependency, pinned to the version that created them. Run it from the theme folder with `pnpm stratawp --help` (or `npx stratawp --help`).
 
 ## Creating Components
 
@@ -481,11 +481,11 @@ StrataWP makes it easy to create different types of components with CLI commands
 # Navigate to your theme directory
 cd ~/Projects/my-first-theme
 
-# Use stratawp commands
-npx stratawp block:new hero --category=design
+# Use stratawp commands (the theme's own pinned CLI)
+pnpm stratawp block:new hero --category=design
 ```
 
-All CLI commands work directly in themes created with `create-stratawp`.
+All CLI commands work directly in themes created with `create-stratawp`: the CLI is in the theme's dev dependencies, so every machine and CI run uses the same version. `npx stratawp` runs that same local copy.
 
 ### Create a Gutenberg Block
 

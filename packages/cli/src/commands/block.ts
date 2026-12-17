@@ -2,7 +2,7 @@ import chalk from 'chalk'
 import ora from 'ora'
 import fs from 'fs-extra'
 import path from 'path'
-import { generateBlock } from '../generators/block'
+import { generateBlock, toBlockNamespace } from '../generators/block'
 
 interface BlockOptions {
   category: string
@@ -25,14 +25,7 @@ export async function blockCommand(name: string, options: BlockOptions) {
   try {
     const cwd = process.cwd()
 
-    // Infer namespace from package.json name or directory basename
-    let namespace: string
-    try {
-      const pkg = await fs.readJson(path.join(cwd, 'package.json'))
-      namespace = (pkg.name as string) || path.basename(cwd)
-    } catch {
-      namespace = path.basename(cwd)
-    }
+    const namespace = await themeBlockNamespace(cwd)
 
     // Generate via pure core
     const result = generateBlock({
@@ -80,4 +73,26 @@ export async function blockCommand(name: string, options: BlockOptions) {
     console.error(error instanceof Error ? error.message : error)
     process.exit(1)
   }
+}
+
+/**
+ * The block namespace for the theme in `cwd`, from one source in this order: the
+ * `Text Domain` in style.css (what the theme's own blocks and translations use),
+ * then the package.json name without its npm scope, then the folder name. Each
+ * is cleaned into a valid namespace; the folder name is the last resort.
+ */
+export async function themeBlockNamespace(cwd: string): Promise<string> {
+  const styleCss = path.join(cwd, 'style.css')
+  if (await fs.pathExists(styleCss)) {
+    const domain = (await fs.readFile(styleCss, 'utf8')).match(/^[ \t/*#@]*Text Domain:\s*(.+)$/im)
+    const fromDomain = toBlockNamespace(domain?.[1].trim())
+    if (fromDomain) return fromDomain
+  }
+  try {
+    const fromPackage = toBlockNamespace((await fs.readJson(path.join(cwd, 'package.json'))).name)
+    if (fromPackage) return fromPackage
+  } catch {
+    // No or unreadable package.json: fall through to the folder name.
+  }
+  return toBlockNamespace(path.basename(cwd)) ?? 'theme'
 }

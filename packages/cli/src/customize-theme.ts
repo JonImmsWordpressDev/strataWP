@@ -115,6 +115,17 @@ export async function customizeTheme(themePath: string, config: ThemeConfig) {
         }
       }
     }
+    // Pin the CLI that made the theme, so `pnpm stratawp` (and `npx stratawp`) runs
+    // the same version on every machine and in CI, not whatever is installed globally.
+    packageJson.devDependencies = {
+      ...packageJson.devDependencies,
+      '@stratawp/cli': cliPackageJson.version,
+    }
+    packageJson.devDependencies = Object.fromEntries(
+      Object.entries(packageJson.devDependencies as Record<string, string>).sort(([a], [b]) =>
+        a.localeCompare(b)
+      )
+    )
     packageJson.stratawp = {
       createdWith: cliPackageJson.version,
       template: config.template,

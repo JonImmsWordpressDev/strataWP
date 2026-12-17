@@ -47,3 +47,30 @@ describe('blockCommand', () => {
     expect(fs.readFileSync(edit, 'utf8')).not.toBe('// my real edit component\n')
   })
 })
+
+describe('block names and namespace', () => {
+  const blockName = (slug: string) =>
+    fs.readJsonSync(path.join(cwd, 'src/blocks', slug, 'block.json')).name
+
+  it("uses the theme's Text Domain as the namespace", async () => {
+    fs.writeFileSync(
+      path.join(cwd, 'style.css'),
+      '/*\nTheme Name: Acme\nText Domain: acme-theme\n*/'
+    )
+    await blockCommand('promo', { category: 'common' })
+    expect(blockName('promo')).toBe('acme-theme/promo')
+  })
+
+  it('drops an npm scope from the package name', async () => {
+    fs.writeJsonSync(path.join(cwd, 'package.json'), { name: '@acme/Shop_Theme' })
+    await blockCommand('promo', { category: 'common' })
+    expect(blockName('promo')).toBe('shop-theme/promo')
+  })
+
+  it('refuses a name WordPress would skip, and writes nothing', async () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never)
+    await blockCommand('2 Column!', { category: 'common' })
+    expect(exit).toHaveBeenCalledWith(1)
+    expect(fs.existsSync(path.join(cwd, 'src/blocks'))).toBe(false)
+  })
+})

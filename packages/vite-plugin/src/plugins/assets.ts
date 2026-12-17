@@ -70,7 +70,11 @@ export function strataWPAssets(options: AssetOptions = {}): Plugin {
       rootDir = resolvedConfig.root
     },
 
-    writeBundle() {
+    writeBundle(_options, bundle) {
+      // The output folder is never emptied (it also holds dist/blocks, dist/hot and
+      // tokens), so drop the hashed files earlier builds wrote and this one did not.
+      pruneStaleAssets(path.resolve(rootDir, publicDir), new Set(Object.keys(bundle)))
+
       const iconsSrc = path.resolve(rootDir, 'src/icons')
       const iconsDest = path.resolve(rootDir, publicDir, 'icons')
 
@@ -103,4 +107,32 @@ export function strataWPAssets(options: AssetOptions = {}): Plugin {
       })
     },
   }
+}
+
+/** Output folders whose files are all hashed build outputs of the main Vite build. */
+const PRUNED_DIRS = ['js', 'css', 'fonts']
+const HASHED_FILE = /^.+\.[A-Za-z0-9_-]{8}\.(js|mjs|css|map|woff2?|ttf|otf|eot)(\.map)?$/
+
+/**
+ * Delete hashed files in dist/js, dist/css and dist/fonts that the current build
+ * did not emit. `emitted` holds the bundle's file names relative to the output
+ * folder (for example `js/main.Ab12Cd34.js`). Files without a hash, other folders
+ * (blocks, images, icons) and anything outside the output folder are left alone.
+ * Returns the paths it removed, relative to the output folder.
+ */
+export function pruneStaleAssets(outDir: string, emitted: Set<string>): string[] {
+  const removed: string[] = []
+  for (const dir of PRUNED_DIRS) {
+    const folder = path.join(outDir, dir)
+    if (!fs.existsSync(folder)) continue
+    for (const name of fs.readdirSync(folder)) {
+      const relative = `${dir}/${name}`
+      if (emitted.has(relative) || !HASHED_FILE.test(name)) continue
+      const file = path.join(folder, name)
+      if (!fs.statSync(file).isFile()) continue
+      fs.rmSync(file)
+      removed.push(relative)
+    }
+  }
+  return removed
 }
