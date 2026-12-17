@@ -93,7 +93,7 @@ check_mirror_core() {
     exit 1
   fi
   installed="$(node -e '
-    const data = require(process.argv[1]);
+    const data = require(require("path").resolve(process.argv[1]));
     const pkg = (Array.isArray(data) ? data : data.packages).find((p) => p.name === "stratawp/core");
     console.log(pkg ? pkg.version.replace(/^v/, "") : "");
   ' "$slug/vendor/composer/installed.json")"

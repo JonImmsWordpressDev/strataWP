@@ -1090,7 +1090,7 @@ describe('@stratawp/mcp bake_plan tool', () => {
     it('refuses a monorepo root', async () =>
       expectRefused(async () => {
         const dir = await themeWith({ local: { type: 'local', wpCli: 'wp' } })
-        await writeFile(join(dir, 'pnpm-workspace.yaml'), 'packages: []')
+        await writeFile(join(dir, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n")
         return dir
       }))
   })
