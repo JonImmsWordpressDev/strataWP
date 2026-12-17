@@ -122,7 +122,7 @@ Only the theme's own presets are included, not WordPress's defaults. Font sizes 
 
 ##### Generating theme.json from design tokens
 
-`tokens.source` goes the other way: W3C Design Tokens (DTCG) files in `tokens/` generate theme.json's palette, gradients, font sizes, font families and spacing sizes before each build and dev start, and again in dev when a token file changes. Only those five preset lists are rewritten; every other theme.json key keeps its exact bytes. Contrast pairs below WCAG AA (declared, or implied by theme.json `styles`) and slugs that WordPress would drop (they match a core default while that section's defaults are on) are printed as warnings, and a broken token file fails the build. In CI (`CI` set), contrast below AA fails the build too, unless `STRATAWP_CONTRAST=warn` is set.
+`tokens.source` goes the other way: W3C Design Tokens (DTCG) files in `tokens/` generate theme.json's palette, gradients, shadows, font sizes, font families and spacing sizes before each build and dev start, and again in dev when a token file changes. Only those six preset lists are rewritten; every other theme.json key keeps its exact bytes. Contrast pairs below WCAG AA (declared, or implied by theme.json `styles`) and slugs that WordPress would drop (they match a core default while that section's defaults are on) are printed as warnings, and a broken token file fails the build. In CI (`CI` set), contrast below AA fails the build too, unless `STRATAWP_CONTRAST=warn` is set.
 
 ```typescript
 {

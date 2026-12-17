@@ -3,8 +3,14 @@
  * generation keeps them. Pure: callers read and write the files.
  */
 import { removeValueAtPath, setValueAtPath } from '../utils/theme-json-edit'
-import { DEFAULT_GRADIENT_ANGLE, parseTokenFiles, toKebabCase, WP_EXTENSION } from './dtcg'
-import type { TokenFile, TokenSections } from './dtcg'
+import {
+  DEFAULT_GRADIENT_ANGLE,
+  parseTokenFiles,
+  shadowCss,
+  toKebabCase,
+  WP_EXTENSION,
+} from './dtcg'
+import type { ShadowLayer, TokenFile, TokenSections } from './dtcg'
 import { OWNED_PATHS } from './generate'
 import { isOrderedObject, parseOrderedJson, toPlain } from './ordered-json'
 import type { OrderedJson, OrderedObject } from './ordered-json'
@@ -19,6 +25,7 @@ export const SECTION_GROUPS: Record<Section, string> = {
   fontFamilies: 'fontFamily',
   spacingSizes: 'spacing',
   gradients: 'gradient',
+  shadows: 'shadow',
 }
 
 const VALUE_KEY: Record<Section, string> = {
@@ -27,6 +34,7 @@ const VALUE_KEY: Record<Section, string> = {
   fontFamilies: 'fontFamily',
   spacingSizes: 'size',
   gradients: 'gradient',
+  shadows: 'shadow',
 }
 
 /** Preset keys a token can hold through `$extensions["org.wordpress"]`. */
@@ -192,6 +200,42 @@ export function parseLinearGradient(value: string): ParsedGradient | null {
   return { angle, stops }
 }
 
+const SHADOW_LENGTH = /^-?(\d*\.?\d+)([a-z]+)?$/i
+
+/**
+ * Read a box-shadow value into layers, the shape a shadow token generates:
+ * `[inset] <x> <y> <blur> [<spread>] <color>` per layer. Null for anything else (no blur,
+ * a color before the lengths, `none`), which write-back reports as a conflict. Writing the
+ * layers back with `shadowCss()` gives the same value, so nothing changes on regeneration.
+ */
+export function parseBoxShadow(value: string): ShadowLayer[] | null {
+  const layers: ShadowLayer[] = []
+  for (const part of splitTopLevel(value, /,/)) {
+    const words = splitTopLevel(part, /\s/)
+    const inset = words[0]?.toLowerCase() === 'inset'
+    if (inset) words.shift()
+    const color = words.pop()
+    if (!color || SHADOW_LENGTH.test(color) || words.length < 3 || words.length > 4) return null
+    if (!words.every((w) => SHADOW_LENGTH.test(w))) return null
+    const [offsetX, offsetY, blur, spread] = words
+    layers.push({
+      offsetX,
+      offsetY,
+      blur,
+      ...(spread !== undefined ? { spread } : {}),
+      color,
+      ...(inset ? { inset: true } : {}),
+    })
+  }
+  if (layers.length === 0) return null
+  return shadowCss(layers) ===
+    splitTopLevel(value, /,/)
+      .map((p) => splitTopLevel(p, /\s/).join(' '))
+      .join(', ')
+    ? layers
+    : null
+}
+
 /**
  * Write the preset changes between two theme.json roots back to the token files that own the
  * changed lists. Only slugs whose entry differs between `before` and `after` are written: a
@@ -231,7 +275,40 @@ export function writeBackPresets(
     const current = bySlug(presets)
     const valueKey = VALUE_KEY[section]
     const extensionKey = EXTENSION_KEYS[section]
-    const colorTokens = section === 'gradients' ? locateTokens(files, 'color') : undefined
+    const colorTokens =
+      section === 'gradients' || section === 'shadows' ? locateTokens(files, 'color') : undefined
+
+    /** A `var(--wp--preset--color--x)` color as the alias of the color token with that slug. */
+    const colorAlias = (color: string): string => {
+      const preset = /^var\(--wp--preset--color--([a-z0-9-]+)\)$/.exec(color)?.[1]
+      const alias = preset
+        ? [...(colorTokens?.values() ?? [])].find(
+            (t) => toKebabCase(t.keys.slice(1).join('-')) === preset
+          )
+        : undefined
+      return alias ? `{${alias.keys.join('.')}}` : color
+    }
+
+    /** A shadow preset as a token value (one layer, or a list), or the reason it cannot be one. */
+    const toShadow = (shadow: unknown, token?: Located, known?: unknown): unknown => {
+      const parsed = typeof shadow === 'string' ? parseBoxShadow(shadow) : null
+      if (!parsed) {
+        return new Error(
+          `only "[inset] <x> <y> <blur> [<spread>] <color>" layers can be written to a shadow token, not ${JSON.stringify(shadow)}`
+        )
+      }
+      const previous = token ? token.node.get('$value') : undefined
+      const previousLayers = Array.isArray(previous) ? previous : previous ? [previous] : []
+      const old = typeof known === 'string' ? parseBoxShadow(known) : null
+      const layers = parsed.map((layer, index) => {
+        // An unchanged layer keeps its token value, aliases and dimension objects included.
+        if (old?.[index] && same(old[index], layer) && previousLayers[index] !== undefined) {
+          return toPlain(previousLayers[index] as OrderedJson)
+        }
+        return { ...layer, color: colorAlias(layer.color) }
+      })
+      return layers.length === 1 && !Array.isArray(previous) ? layers[0] : layers
+    }
 
     /** A gradient preset as token stops, or the reason it cannot be one. */
     const toStops = (
@@ -251,16 +328,7 @@ export function writeBackPresets(
         if (Array.isArray(previous) && was && same(was, stop) && previous[index] !== undefined) {
           return toPlain(previous[index])
         }
-        const preset = /^var\(--wp--preset--color--([a-z0-9-]+)\)$/.exec(stop.color)?.[1]
-        const alias = preset
-          ? [...(colorTokens?.values() ?? [])].find(
-              (t) => toKebabCase(t.keys.slice(1).join('-')) === preset
-            )
-          : undefined
-        return {
-          color: alias ? `{${alias.keys.join('.')}}` : stop.color,
-          position: stop.position,
-        }
+        return { color: colorAlias(stop.color), position: stop.position }
       })
       return { angle: parsed.angle, stops }
     }
@@ -282,6 +350,14 @@ export function writeBackPresets(
           if (converted.angle !== DEFAULT_GRADIENT_ANGLE) {
             created.$extensions = { [WP_EXTENSION]: { angle: converted.angle } }
           }
+        }
+        if (section === 'shadows') {
+          const converted = toShadow(entry[valueKey])
+          if (converted instanceof Error) {
+            conflicts.push({ path: `${group}.${slug}`, file, reason: converted.message })
+            continue
+          }
+          created = { $value: converted }
         }
         if (typeof entry.name === 'string' && entry.name !== slug) created.$description = entry.name
         if (extensionKey && entry[extensionKey] !== undefined) {
@@ -320,6 +396,14 @@ export function writeBackPresets(
             ) {
               edit(token.file, angleKeys, converted.angle)
             }
+            touched = true
+          }
+        } else if (section === 'shadows' && !target) {
+          const converted = toShadow(value, token, known[valueKey])
+          if (converted instanceof Error) {
+            conflicts.push({ path, file: token.file, reason: converted.message })
+          } else {
+            edit(token.file, [...token.keys, '$value'], converted)
             touched = true
           }
         } else if (valueKey === 'size' && usesSize) {
