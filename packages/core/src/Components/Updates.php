@@ -517,6 +517,10 @@ class Updates implements ComponentInterface {
 	 * @return bool
 	 */
 	public static function verify_signature( string $message, string $signature, string $public_key ): bool {
+		if ( '' === $signature || '' === $public_key ) {
+			return false;
+		}
+
 		try {
 			return sodium_crypto_sign_verify_detached( $signature, $message, $public_key );
 		} catch ( \SodiumException $e ) {
