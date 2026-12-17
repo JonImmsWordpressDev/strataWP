@@ -337,6 +337,7 @@ export const CORE_DEFAULT_SLUGS = {
     'electric-grass',
     'midnight',
   ],
+  shadows: ['natural', 'deep', 'sharp', 'outlined', 'crisp'],
 } as const
 
 /**
@@ -348,6 +349,7 @@ const DEFAULTS_SETTING = {
   fontSizes: ['typography', 'defaultFontSizes'],
   spacingSizes: ['spacing', 'defaultSpacingSizes'],
   gradients: ['color', 'defaultGradients'],
+  shadows: ['shadow', 'defaultPresets'],
 } as const
 
 function settingAt(settings: unknown, path: readonly string[]): unknown {

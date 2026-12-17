@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { writeBackPresets } from '../write-back'
+import { parseBoxShadow, writeBackPresets } from '../write-back'
 import { removeValueAtPath } from '../../utils/theme-json-edit'
 
 const theme = (settings: Record<string, unknown>) => ({ version: 3, settings })
@@ -316,5 +316,122 @@ describe('writeBackPresets: gradients', () => {
     expect(out.conflicts).toHaveLength(1)
     expect(out.conflicts[0].path).toBe('gradient.fade')
     expect(out.conflicts[0].reason).toMatch(/only linear-gradient/)
+  })
+})
+
+describe('parseBoxShadow', () => {
+  it('reads the layers a shadow token generates', () => {
+    expect(parseBoxShadow('0 0 50px rgb(10, 10, 10, 0.1)')).toEqual([
+      { offsetX: '0', offsetY: '0', blur: '50px', color: 'rgb(10, 10, 10, 0.1)' },
+    ])
+    expect(
+      parseBoxShadow('1px 2px 3px 4px #000, inset 0 0 0 1px var(--wp--preset--color--base)')
+    ).toEqual([
+      { offsetX: '1px', offsetY: '2px', blur: '3px', spread: '4px', color: '#000' },
+      {
+        offsetX: '0',
+        offsetY: '0',
+        blur: '0',
+        spread: '1px',
+        color: 'var(--wp--preset--color--base)',
+        inset: true,
+      },
+    ])
+  })
+
+  it('rejects shapes a token would not write back the same', () => {
+    expect(parseBoxShadow('none')).toBeNull()
+    expect(parseBoxShadow('2px 2px #000')).toBeNull()
+    expect(parseBoxShadow('#000 2px 2px 4px')).toBeNull()
+    expect(parseBoxShadow('2px 2px 4px #000 inset')).toBeNull()
+  })
+})
+
+describe('writeBackPresets: shadows', () => {
+  const SHADOW = {
+    path: 'tokens/shadow.json',
+    text: `{
+  "shadow": {
+    "$type": "shadow",
+    "soft": {
+      "$value": {
+        "color": "{color.accent}",
+        "offsetX": "0",
+        "offsetY": { "value": 4, "unit": "px" },
+        "blur": "12px"
+      },
+      "$description": "Soft"
+    }
+  }
+}
+`,
+  }
+  const withShadows = (...entries: Array<[string, string, string]>) =>
+    theme({
+      ...palette(
+        ['base', '#ffffff', 'Base'],
+        ['accent', '#ff0000', 'Accent'],
+        ['muted', '#eeeeee', 'Muted']
+      ),
+      shadow: { presets: entries.map(([slug, shadow, name]) => ({ slug, shadow, name })) },
+    })
+  const SOFT = '0 4px 12px var(--wp--preset--color--accent)'
+
+  it('turns preset variables back into color aliases and keeps unchanged layers', () => {
+    const out = writeBackPresets(
+      [COLOR, SHADOW],
+      withShadows(['soft', SOFT, 'Soft']),
+      withShadows(['soft', `${SOFT}, inset 0 0 0 1px var(--wp--preset--color--muted)`, 'Soft'])
+    )
+    expect(out.conflicts).toEqual([])
+    expect(out.changed).toEqual(['shadow.soft'])
+    expect(out.owned).toContain('settings.shadow.presets')
+    expect(JSON.parse(out.files[0].text).shadow.soft.$value).toEqual([
+      { color: '{color.accent}', offsetX: '0', offsetY: { value: 4, unit: 'px' }, blur: '12px' },
+      {
+        offsetX: '0',
+        offsetY: '0',
+        blur: '0',
+        spread: '1px',
+        color: '{color.muted}',
+        inset: true,
+      },
+    ])
+  })
+
+  it('writes a changed single layer as an object and creates new shadow tokens', () => {
+    const out = writeBackPresets(
+      [COLOR, SHADOW],
+      withShadows(['soft', SOFT, 'Soft']),
+      withShadows(
+        ['soft', '0 6px 12px var(--wp--preset--color--accent)', 'Soft'],
+        ['hard', '5px 5px 0 rgb(10, 10, 10, 1)', 'Hard']
+      )
+    )
+    expect(out.conflicts).toEqual([])
+    expect(out.changed).toEqual(['shadow.soft', 'shadow.hard'])
+    const group = JSON.parse(out.files[0].text).shadow
+    expect(group.soft.$value).toEqual({
+      offsetX: '0',
+      offsetY: '6px',
+      blur: '12px',
+      color: '{color.accent}',
+    })
+    expect(group.hard).toEqual({
+      $value: { offsetX: '5px', offsetY: '5px', blur: '0', color: 'rgb(10, 10, 10, 1)' },
+      $description: 'Hard',
+    })
+  })
+
+  it('reports a shadow a token cannot hold as a conflict', () => {
+    const out = writeBackPresets(
+      [COLOR, SHADOW],
+      withShadows(['soft', SOFT, 'Soft']),
+      withShadows(['soft', '2px 2px #000', 'Soft'])
+    )
+    expect(out.files).toEqual([])
+    expect(out.conflicts).toHaveLength(1)
+    expect(out.conflicts[0].path).toBe('shadow.soft')
+    expect(out.conflicts[0].reason).toMatch(/can be written to a shadow token/)
   })
 })

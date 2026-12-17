@@ -333,3 +333,76 @@ describe('gradient tokens', () => {
     expect(codes([COLORS, gradient({ $type: 'color', $value: '#fff' })])).toEqual(['type-mismatch'])
   })
 })
+
+describe('shadow tokens', () => {
+  const COLORS = file('tokens/color.json', {
+    color: { $type: 'color', contrast: { $value: '#111111' } },
+  })
+  const shadow = (token: Record<string, unknown>) =>
+    file('tokens/shadow.json', { shadow: { $type: 'shadow', soft: token } })
+
+  it('writes a box-shadow, color aliases as preset variables and spread only when given', () => {
+    const { sections, diagnostics } = parseTokenFiles([
+      COLORS,
+      shadow({
+        $value: {
+          color: '{color.contrast}',
+          offsetX: '0px',
+          offsetY: { value: 4, unit: 'px' },
+          blur: '12px',
+          spread: '-2px',
+        },
+        $description: 'Soft',
+      }),
+    ])
+    expect(diagnostics).toEqual([])
+    expect(sections.shadows).toEqual([
+      {
+        slug: 'soft',
+        name: 'Soft',
+        shadow: '0px 4px 12px -2px var(--wp--preset--color--contrast)',
+      },
+    ])
+  })
+
+  it('joins layers with commas and writes inset first', () => {
+    const { sections, diagnostics } = parseTokenFiles([
+      COLORS,
+      shadow({
+        $value: [
+          { color: 'rgb(0, 0, 0, 0.2)', offsetX: '0', offsetY: '1px', blur: '2px' },
+          { color: '#ffffff', offsetX: 0, offsetY: '0', blur: '0', spread: '1px', inset: true },
+        ],
+      }),
+    ])
+    expect(diagnostics).toEqual([])
+    expect(sections.shadows?.[0].shadow).toBe(
+      '0 1px 2px rgb(0, 0, 0, 0.2), inset 0 0 0 1px #ffffff'
+    )
+  })
+
+  it('reports missing parts, bad dimensions, bad inset and a wrong type', () => {
+    expect(
+      codes([COLORS, shadow({ $value: { color: '#000', offsetX: '0', offsetY: '0' } })])
+    ).toEqual(['invalid-value'])
+    expect(
+      codes([COLORS, shadow({ $value: { color: '#000', offsetX: '0', offsetY: '0', blur: 4 } })])
+    ).toEqual(['invalid-value'])
+    expect(
+      codes([
+        COLORS,
+        shadow({
+          $value: { color: '#000', offsetX: '0', offsetY: '0', blur: '4px', inset: 'yes' },
+        }),
+      ])
+    ).toEqual(['invalid-value'])
+    expect(codes([COLORS, shadow({ $value: [] })])).toEqual(['invalid-value'])
+    expect(
+      codes([
+        COLORS,
+        shadow({ $value: { color: '{color.missing}', offsetX: '0', offsetY: '0', blur: '4px' } }),
+      ])
+    ).toEqual(['unresolved-alias'])
+    expect(codes([COLORS, shadow({ $type: 'color', $value: '#fff' })])).toEqual(['type-mismatch'])
+  })
+})

@@ -1,0 +1,23 @@
+{
+  "shadow": {
+    "$type": "shadow",
+    "light": {
+      "$value": {
+        "color": "rgb(10, 10, 10, 0.1)",
+        "offsetX": "0",
+        "offsetY": "0",
+        "blur": "50px"
+      },
+      "$description": "Light"
+    },
+    "solid": {
+      "$value": {
+        "color": "rgb(10, 10, 10, 1)",
+        "offsetX": "5px",
+        "offsetY": "5px",
+        "blur": "0"
+      },
+      "$description": "Solid"
+    }
+  }
+}

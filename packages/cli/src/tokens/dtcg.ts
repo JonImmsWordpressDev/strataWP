@@ -7,11 +7,12 @@
  *   fontFamily -> settings.typography.fontFamilies ($type fontFamily)
  *   spacing    -> settings.spacing.spacingSizes ($type dimension)
  *   gradient   -> settings.color.gradients     ($type gradient, written as linear-gradient())
+ *   shadow     -> settings.shadow.presets      ($type shadow, written as a box-shadow value)
  * A token's key is the preset slug (nested groups join with "-"), its `$description` the
  * name. WordPress-only data sits in `$extensions["org.wordpress"]`: `fluid` and `size` on
  * sizes, `fontFace` on font families, `angle` on gradients, and `contrastPairs` on the color
- * group. A gradient stop that aliases a color token is written as that preset's
- * `var(--wp--preset--color--<slug>)`, so a palette change reaches the gradient. Other
+ * group. A gradient stop or shadow color that aliases a color token is written as that
+ * preset's `var(--wp--preset--color--<slug>)`, so a palette change reaches it. Other
  * top-level groups are not presets, but tokens may alias them (`"{base.blue}"`).
  */
 import { isOrderedObject, parseOrderedJson, toPlain } from './ordered-json'
@@ -64,6 +65,41 @@ export interface GradientPreset {
   gradient: string
 }
 
+export interface ShadowPreset {
+  slug: string
+  name: string
+  shadow: string
+}
+
+/** One shadow layer as box-shadow parts: dimensions and color as CSS strings. */
+export interface ShadowLayer {
+  offsetX: string
+  offsetY: string
+  blur: string
+  spread?: string
+  color: string
+  inset?: boolean
+}
+
+/**
+ * A box-shadow value from layers: `[inset] <x> <y> <blur> [<spread>] <color>`, comma
+ * separated. A layer without `spread` leaves it out (CSS reads it as 0).
+ */
+export function shadowCss(layers: ShadowLayer[]): string {
+  return layers
+    .map((layer) =>
+      [
+        ...(layer.inset ? ['inset'] : []),
+        layer.offsetX,
+        layer.offsetY,
+        layer.blur,
+        ...(layer.spread !== undefined ? [layer.spread] : []),
+        layer.color,
+      ].join(' ')
+    )
+    .join(', ')
+}
+
 /** The angle a gradient token without `org.wordpress.angle` gets (CSS's own default). */
 export const DEFAULT_GRADIENT_ANGLE = '180deg'
 
@@ -82,6 +118,7 @@ export interface TokenSections {
   fontFamilies?: FontFamilyPreset[]
   spacingSizes?: SpacingPreset[]
   gradients?: GradientPreset[]
+  shadows?: ShadowPreset[]
   contrastPairs: ContrastPair[]
 }
 
@@ -90,7 +127,7 @@ export interface ParsedTokens {
   diagnostics: TokenDiagnostic[]
 }
 
-type SectionKey = 'color' | 'fontSize' | 'fontFamily' | 'spacing' | 'gradient'
+type SectionKey = 'color' | 'fontSize' | 'fontFamily' | 'spacing' | 'gradient' | 'shadow'
 
 const SECTION_TYPES: Record<SectionKey, string> = {
   color: 'color',
@@ -98,6 +135,7 @@ const SECTION_TYPES: Record<SectionKey, string> = {
   fontFamily: 'fontFamily',
   spacing: 'dimension',
   gradient: 'gradient',
+  shadow: 'shadow',
 }
 
 const CONTRAST_LEVELS: ContrastLevel[] = ['text', 'large', 'ui']
@@ -491,7 +529,7 @@ class TokenReader {
     return out
   }
 
-  /** One stop's color: a palette preset variable when it aliases a color token. */
+  /** A gradient stop's or shadow's color: a palette preset variable when it aliases a color token. */
   private stopColor(token: Token, color: OrderedJson): string | undefined {
     const target = typeof color === 'string' ? /^\{([^{}]+)\}$/.exec(color.trim())?.[1] : undefined
     if (target?.startsWith('color.') && this.lookup(target)) {
@@ -555,6 +593,82 @@ class TokenReader {
     return out
   }
 
+  /** A shadow dimension: a CSS string ("4px", "0") or a DTCG dimension object. */
+  private shadowDimension(token: Token, value: OrderedJson | undefined): string | undefined {
+    const resolved = value === undefined ? undefined : this.resolveFrom(value, token)
+    if (typeof resolved === 'string' && resolved.trim() !== '') return resolved.trim()
+    if (typeof resolved === 'number' && resolved === 0) return '0'
+    if (isOrderedObject(resolved)) {
+      const amount = resolved.get('value')
+      const unit = resolved.get('unit')
+      if (typeof amount === 'number' && typeof unit === 'string') return `${amount}${unit}`
+    }
+    return undefined
+  }
+
+  /** A DTCG shadow (one layer object, or a list of them) as a box-shadow value. */
+  private shadowValue(token: Token): string | undefined {
+    const value = this.resolve(token)
+    if (value === undefined) return undefined
+    const invalid = (detail: string) => {
+      this.error('invalid-value', `${token.path}: ${detail}`, token.file)
+      return undefined
+    }
+    const list = Array.isArray(value) ? value : [value]
+    if (list.length === 0) return invalid('needs at least one shadow layer')
+    const layers: ShadowLayer[] = []
+    for (const item of list) {
+      const layer = isOrderedObject(item) ? item : undefined
+      if (
+        !layer ||
+        !layer.has('color') ||
+        !layer.has('offsetX') ||
+        !layer.has('offsetY') ||
+        !layer.has('blur')
+      ) {
+        return invalid(
+          'a shadow layer needs color, offsetX, offsetY and blur, such as {"color": "{color.contrast}", "offsetX": "0px", "offsetY": "4px", "blur": "12px", "spread": "0px"}'
+        )
+      }
+      const color = this.stopColor(token, layer.get('color') as OrderedJson)
+      if (color === undefined) return undefined
+      const parts: Record<string, string | undefined> = {}
+      for (const key of ['offsetX', 'offsetY', 'blur', 'spread']) {
+        if (!layer.has(key)) continue
+        parts[key] = this.shadowDimension(token, layer.get(key) as OrderedJson)
+        if (parts[key] === undefined) {
+          return invalid(
+            `shadow ${key} needs a dimension such as "4px" or {"value": 4, "unit": "px"}`
+          )
+        }
+      }
+      const inset = layer.get('inset')
+      if (inset !== undefined && typeof inset !== 'boolean')
+        return invalid('shadow inset must be true or false')
+      layers.push({
+        offsetX: parts.offsetX as string,
+        offsetY: parts.offsetY as string,
+        blur: parts.blur as string,
+        ...(parts.spread !== undefined ? { spread: parts.spread } : {}),
+        color,
+        ...(inset ? { inset: true } : {}),
+      })
+    }
+    return shadowCss(layers)
+  }
+
+  shadows(): ShadowPreset[] | undefined {
+    const tokens = this.tokens('shadow')
+    if (!tokens) return undefined
+    const out: ShadowPreset[] = []
+    for (const token of tokens) {
+      if (!this.checkType(token, SECTION_TYPES.shadow)) continue
+      const shadow = this.shadowValue(token)
+      if (shadow !== undefined) out.push({ slug: token.slug, name: this.name(token), shadow })
+    }
+    return out
+  }
+
   contrastPairs(): ContrastPair[] {
     const group = this.tree.get('color')
     if (!isOrderedObject(group)) return []
@@ -607,10 +721,12 @@ export function parseTokenFiles(files: TokenFile[]): ParsedTokens {
   const fontFamilies = reader.fontFamilies()
   const spacingSizes = reader.spacingSizes()
   const gradients = reader.gradients()
+  const shadows = reader.shadows()
   if (palette) sections.palette = palette
   if (fontSizes) sections.fontSizes = fontSizes
   if (fontFamilies) sections.fontFamilies = fontFamilies
   if (spacingSizes) sections.spacingSizes = spacingSizes
   if (gradients) sections.gradients = gradients
+  if (shadows) sections.shadows = shadows
   return { sections, diagnostics: reader.diagnostics }
 }

@@ -14,6 +14,7 @@ export const OWNED_PATHS = {
   fontFamilies: ['settings', 'typography', 'fontFamilies'],
   spacingSizes: ['settings', 'spacing', 'spacingSizes'],
   gradients: ['settings', 'color', 'gradients'],
+  shadows: ['settings', 'shadow', 'presets'],
 } as const
 
 type Section = keyof typeof OWNED_PATHS
@@ -25,6 +26,7 @@ const DEFAULT_KEY_ORDER: Record<Section, string[]> = {
   fontFamilies: ['name', 'slug', 'fontFamily', 'fontFace'],
   spacingSizes: ['name', 'slug', 'size'],
   gradients: ['name', 'slug', 'gradient'],
+  shadows: ['name', 'slug', 'shadow'],
 }
 
 const CSS_PREFIX: Record<Section, string> = {
@@ -33,6 +35,7 @@ const CSS_PREFIX: Record<Section, string> = {
   fontSizes: 'font-size',
   spacingSizes: 'spacing',
   gradients: 'gradient',
+  shadows: 'shadow',
 }
 
 const CSS_VALUE_KEY: Record<Section, string> = {
@@ -41,6 +44,7 @@ const CSS_VALUE_KEY: Record<Section, string> = {
   fontSizes: 'size',
   spacingSizes: 'size',
   gradients: 'gradient',
+  shadows: 'shadow',
 }
 
 export interface GenerateResult {
@@ -98,6 +102,7 @@ export function presetsToCss(sections: TokenSections): string {
     'fontFamilies',
     'fontSizes',
     'spacingSizes',
+    'shadows',
   ] as Section[]) {
     for (const preset of sections[section] ?? []) {
       const value = (preset as unknown as Entry)[CSS_VALUE_KEY[section]]

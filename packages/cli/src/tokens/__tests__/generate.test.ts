@@ -390,6 +390,7 @@ describe('the basic example theme', () => {
     expect(result.sections.fontFamilies).toHaveLength(2)
     expect(result.sections.spacingSizes).toHaveLength(5)
     expect(result.sections.gradients).toHaveLength(1)
+    expect(result.sections.shadows).toHaveLength(2)
   })
 })
 
@@ -459,5 +460,70 @@ describe('gradient generation', () => {
       },
     ])
     expect(result.diagnostics.map((d) => d.code)).toEqual(['core-slug'])
+  })
+})
+
+describe('shadow generation', () => {
+  it('rewrites settings.shadow.presets and adds shadow custom properties', () => {
+    const themeJson = `{
+  "version": 3,
+  "settings": {
+    "shadow": {
+      "defaultPresets": false,
+      "presets": [ { "name": "Old", "shadow": "0 0 1px #000", "slug": "old" } ]
+    }
+  }
+}
+`
+    const result = generateFromTokens(themeJson, [
+      {
+        path: 'tokens/color.json',
+        text: JSON.stringify({ color: { $type: 'color', contrast: { $value: '#111111' } } }),
+      },
+      {
+        path: 'tokens/shadow.json',
+        text: JSON.stringify({
+          shadow: {
+            $type: 'shadow',
+            soft: {
+              $value: { color: '{color.contrast}', offsetX: '0', offsetY: '4px', blur: '12px' },
+              $description: 'Soft',
+            },
+          },
+        }),
+      },
+    ])
+    expect(result.diagnostics).toEqual([])
+    expect(result.changed).toContain('settings.shadow.presets')
+    const shadow = JSON.parse(result.themeJson).settings.shadow
+    expect(shadow.defaultPresets).toBe(false)
+    // New entries copy the key order of the list's first entry.
+    expect(shadow.presets).toEqual([
+      { name: 'Soft', shadow: '0 4px 12px var(--wp--preset--color--contrast)', slug: 'soft' },
+    ])
+    expect(Object.keys(shadow.presets[0])).toEqual(['name', 'shadow', 'slug'])
+    expect(result.css).toContain(
+      '--wp--preset--shadow--soft: 0 4px 12px var(--wp--preset--color--contrast);'
+    )
+  })
+
+  it('warns about a WordPress default shadow slug while defaultPresets is on', () => {
+    const shadowFile = {
+      path: 'tokens/shadow.json',
+      text: JSON.stringify({
+        shadow: {
+          $type: 'shadow',
+          natural: { $value: { color: '#000', offsetX: '0', offsetY: '0', blur: '4px' } },
+        },
+      }),
+    }
+    const on = generateFromTokens('{"version": 3}', [shadowFile])
+    expect(on.diagnostics.map((d) => d.code)).toEqual(['core-slug'])
+    expect(on.diagnostics[0].message).toContain('settings.shadow.defaultPresets')
+    const off = generateFromTokens(
+      '{"version": 3, "settings": {"shadow": {"defaultPresets": false}}}',
+      [shadowFile]
+    )
+    expect(off.diagnostics).toEqual([])
   })
 })
