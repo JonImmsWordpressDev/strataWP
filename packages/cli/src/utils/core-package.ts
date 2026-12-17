@@ -39,12 +39,12 @@ export function coreConstraintFor(version: string): string | null {
 export const CORE_MIRROR_URL = 'https://github.com/JonImmsWordpressDev/stratawp-core'
 
 /**
- * Whether Packagist serves `stratawp/core`. Until the mirror is registered
- * there, `composer require stratawp/core` only resolves through a `vcs`
- * repository entry, so scaffolded themes get one. Set this to true once
- * `composer show stratawp/core --all` lists the releases without that entry.
+ * Whether Packagist serves `stratawp/core`. It does: the mirror is registered
+ * at https://packagist.org/packages/stratawp/core, and a webhook on the mirror
+ * updates it on every tag. While this was false, scaffolded themes got a `vcs`
+ * repository entry for the mirror; requireCore now drops that entry.
  */
-export const CORE_ON_PACKAGIST = false
+export const CORE_ON_PACKAGIST = true
 
 /** The vcs repository entry that points Composer at the mirror. */
 export const CORE_VCS_REPOSITORY = { type: 'vcs', url: CORE_MIRROR_URL } as const
@@ -63,8 +63,8 @@ export interface ComposerJson {
 /**
  * Point a scaffolded theme's composer.json at the published core: require
  * `stratawp/core`, drop path repositories (they point back into the StrataWP
- * monorepo), and add the mirror's vcs repository while Packagist does not
- * serve the package. Returns a new object; the input is not changed.
+ * monorepo), and drop a vcs repository for the mirror, which Packagist makes
+ * unnecessary (with `onPackagist: false`, add it instead). Returns a new object; the input is not changed.
  */
 export function requireCore(
   composerJson: ComposerJson,

@@ -9,18 +9,18 @@ This skill defines the structural rules every change in this repository must res
 
 ## Monorepo Layout
 
-| Path                       | What it is                                                                       |
-| -------------------------- | -------------------------------------------------------------------------------- |
-| `packages/cli`             | `stratawp` / `create-stratawp` CLI (scaffolding, deploy, sync, update)           |
-| `packages/vite-plugin`     | Vite ↔ WordPress integration (block auto-registration, PHP HMR, manifest)        |
-| `packages/core`            | PHP framework (Theme class, components) — vendored into themes, NOT on Packagist |
-| `packages/sync`            | Database sync, snapshots, rollback                                               |
-| `packages/testing`         | Vitest + Playwright utilities                                                    |
-| `packages/explorer`        | Component browser                                                                |
-| `packages/headless`        | REST client, React hooks, Next.js utilities                                      |
-| `packages/mcp`             | MCP server exposing generators + component catalog to AI agents                  |
-| `packages/create-stratawp` | Theme creation CLI with bundled templates                                        |
-| `examples/*`               | Working block themes (basic, advanced, store)                                    |
+| Path                       | What it is                                                                         |
+| -------------------------- | ---------------------------------------------------------------------------------- |
+| `packages/cli`             | `stratawp` / `create-stratawp` CLI (scaffolding, deploy, sync, update)             |
+| `packages/vite-plugin`     | Vite ↔ WordPress integration (block auto-registration, PHP HMR, manifest)          |
+| `packages/core`            | PHP framework (Theme class, components) — Packagist `stratawp/core`, also vendored |
+| `packages/sync`            | Database sync, snapshots, rollback                                                 |
+| `packages/testing`         | Vitest + Playwright utilities                                                      |
+| `packages/explorer`        | Component browser                                                                  |
+| `packages/headless`        | REST client, React hooks, Next.js utilities                                        |
+| `packages/mcp`             | MCP server exposing generators + component catalog to AI agents                    |
+| `packages/create-stratawp` | Theme creation CLI with bundled templates                                          |
+| `examples/*`               | Working block themes (basic, advanced, store)                                      |
 
 Turborepo (`turbo.json`) orchestrates `dev`, `build`, `test`, `typecheck`, `clean` across workspaces. Always run workspace scripts with **pnpm**.
 

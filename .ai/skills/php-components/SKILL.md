@@ -65,7 +65,7 @@ add_filter('stratawp_theme_components', function (array $components): array {
 
 ## Distribution Rules (critical)
 
-- `packages/core` is **not** on Packagist. Editing `packages/core/src/` is the source of truth.
+- `packages/core/src/` is the source of truth. Each `v*` tag publishes it to the `stratawp-core` mirror, which Packagist serves as `stratawp/core`.
 - CLI templates carry a vendored snapshot (`packages/cli/templates/*/vendor/stratawp/core/`) refreshed automatically on `prepack` — **never edit the snapshot directly**.
 - Derived production themes vendor core at `vendor/stratawp/core/src/` and update by copying — document core behavior changes in the changeset so downstream themes know to refresh.
 

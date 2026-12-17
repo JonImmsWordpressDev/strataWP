@@ -128,9 +128,8 @@ export async function customizeTheme(themePath: string, config: ThemeConfig) {
   // vendor/stratawp/core and boots without Composer, and composer.json
   // requires the published stratawp/core so `composer install` and
   // `composer update stratawp/core` replace that copy with a release. Path
-  // repositories point back into the StrataWP monorepo, so they are dropped;
-  // requireCore adds the mirror's vcs repository while Packagist does not
-  // serve the package. The constraint follows the vendored core's minor
+  // repositories point back into the StrataWP monorepo, so they are dropped,
+  // and Composer finds stratawp/core on Packagist. The constraint follows the vendored core's minor
   // (`~X.Y.0`), so `composer install` never swaps in a newer minor than the
   // copy the theme shipped with.
   const composerJsonPath = path.join(themePath, 'composer.json')
