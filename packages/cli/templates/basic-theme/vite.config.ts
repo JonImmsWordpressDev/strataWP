@@ -34,7 +34,6 @@ export default defineConfig({
   server: {
     port: 3000,
     strictPort: true,
-    cors: true,
     // Only this machine can reach the dev server. To reach it from another
     // device or a container, set host: '0.0.0.0' (or run `pnpm dev --host`).
     host: 'localhost',

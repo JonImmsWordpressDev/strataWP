@@ -232,7 +232,7 @@ The `@stratawp/vite-plugin` provides WordPress-specific features:
 
 Commands in `packages/cli/src/commands/`:
 
-- **block.ts**: Generate Gutenberg blocks (`stratawp block:new <name> [--js] [--static] [--interactive | --view-script]`). The default is a dynamic TypeScript block; `--js` writes `index.js`/`edit.jsx` (and `save.jsx`, `view.js`), `--static` writes `save.tsx` and no `render.php`, `--view-script` adds a classic `viewScript` (`view.ts`). `--interactive` cannot be combined with `--static` or `--view-script`. `scripts/scaffold-smoke.sh` builds every variant in a scaffolded theme and checks WordPress registers it
+- **block.ts**: Generate Gutenberg blocks (`stratawp block:new <name> [--js] [--static] [--interactive | --view-script] [--force]`). The default is a dynamic TypeScript block; `--js` writes `index.js`/`edit.jsx` (and `save.jsx`, `view.js`), `--static` writes `save.tsx` and no `render.php`, `--view-script` adds a classic `viewScript` (`view.ts`). `--interactive` cannot be combined with `--static` or `--view-script`. It refuses to write when `src/blocks/<slug>` already exists (exit code 1, nothing written); `--force` replaces the block. `scripts/scaffold-smoke.sh` builds every variant in a scaffolded theme and checks WordPress registers it
 - **component.ts**: Generate PHP components (`stratawp component:new`)
 - **template.ts**: Generate FSE templates (`stratawp template:new`)
 - **part.ts**: Generate block template parts (`stratawp part:new <name> --type=header|footer|sidebar|content|custom`): writes `parts/<slug>.html` in native blocks and registers it in `theme.json` `templateParts` (area `header` or `footer` for those types, `uncategorized` otherwise)
@@ -461,7 +461,7 @@ Themes follow WordPress Block Theme conventions:
 - **Vite dev server**: Runs on `localhost:3000` by default
 - **HMR connection**: while `pnpm dev` runs, the Vite plugin writes the dev-server URL to `dist/hot` (deleted when it stops). Core `Assets` reads it when `WP_ENVIRONMENT_TYPE` is `local` and loads the Vite client and `src/js/main.ts` from the dev server instead of the built entries; no HTTP request is made. The `devServer.url` plugin option sets the URL for Docker setups, and `vite.config.ts` binds the server to `localhost`
 - **Manifest loading**: `functions.php` loads assets from manifest in production
-- **CORS**: Vite server configured with CORS headers for WordPress
+- **CORS**: the Vite plugin (`plugins/dev-server-security.ts`) sets `server.cors` to `LOCAL_DEV_ORIGIN` (localhost, `*.localhost`, `*.local`, `*.test`, `*.ddev.site`, `*.lndo.site`, loopback) when the theme sets none, so a local WordPress site can load the dev server's module scripts and other websites cannot read its responses. It also adds StrataWP's config files (`.stratawp-*.json`), `.env` files, `auth.json` and SQL dumps to `server.fs.deny`, so they are never served, and warns about `server.cors: true`. A site on another local domain sets `server.cors: { origin: [LOCAL_DEV_ORIGIN, 'https://my-site.dev'] }` (import `LOCAL_DEV_ORIGIN` from `@stratawp/vite-plugin`)
 
 ## Package Manager
 

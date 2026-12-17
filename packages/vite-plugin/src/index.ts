@@ -6,6 +6,7 @@ import { strataWPDesignSystem } from './plugins/design-system'
 import { strataWPPerformance } from './plugins/performance'
 import { strataWPTokens } from './plugins/tokens'
 import { strataWPHotFile } from './plugins/hot-file'
+import { strataWPDevServerSecurity } from './plugins/dev-server-security'
 import { strataWPTokenSource } from './plugins/tokens-source'
 import { checkForUpdatesAsync } from './utils/update-checker'
 import type { StrataWPPluginOptions } from './types'
@@ -50,6 +51,7 @@ export function strataWP(options: StrataWPPluginOptions = {}): Plugin[] {
     strataWPPhpHmr(phpHmr),
     strataWPAssets(assets),
     strataWPHotFile(devServer),
+    strataWPDevServerSecurity(),
   ]
 
   // Add design system plugin if enabled
@@ -169,6 +171,7 @@ export {
   strataWPTokenSource,
 }
 export { resolveDevServerUrl } from './plugins/hot-file'
+export { LOCAL_DEV_ORIGIN } from './plugins/dev-server-security'
 export { themeJsonToTokens, tokensToCss } from './plugins/tokens'
 export type { DesignTokens } from './plugins/tokens'
 export { strataWPTailwindPreset } from './integrations/tailwind-preset'
