@@ -184,13 +184,15 @@ How it works:
 3. If newer, injects update data into WordPress transient
 4. WordPress shows standard "Update available" UI
 5. One-click update downloads the zip and its `<zip>.sha256` asset through the WordPress HTTP API (`upgrader_pre_download`), and refuses the update with a `WP_Error` if the SHA-256 does not match or the checksum asset is missing
+6. Signed releases (opt-in): with a base64 Ed25519 public key (third constructor argument, or the `stratawp_update_public_key` filter), the zip must also have a valid `<zip>.sig` (base64 detached signature, `sodium_crypto_sign_verify_detached`), failing closed. Releases missing the checksum, or the signature while a key is set, are not offered. Without a key the update notice says the update is checksum-only. `scripts/release-sign.mjs` (`keygen`, `sign <zip>`) makes keys and signatures
 
-Cache: Results cached for 6 hours via WordPress transients (`stratawp_github_release`).
+Cache: Results cached for 6 hours in one WordPress transient per repository (`Updates::cache_key_for()`, `stratawp_github_release_<md5>`).
 
 Requirements:
 
 - GitHub releases must use semantic version tags (e.g., `v1.0.0` or `1.0.0`)
 - A built theme `.zip` must be attached as a release asset, with its checksum as `<zip name>.sha256` (`sha256sum` output or a bare digest)
+- Themes that configure a public key also need `<zip name>.sig`; `release-theme.yml` signs with the `STRATAWP_RELEASE_SIGNING_KEY` secret and skips signing, with a warning, until it exists
 - Private repositories: define `STRATAWP_GITHUB_TOKEN` (sent to `api.github.com` only)
 - See the GitHub Actions release workflow section below for automating zip creation
 
@@ -679,7 +681,7 @@ Automatically builds and packages the theme when a GitHub Release is published.
 3. Installs Composer dependencies (production only)
 4. Updates `style.css` version from release tag
 5. Packages production files into `strata-basic.zip`
-6. Writes `strata-basic.zip.sha256` and attaches both files to the GitHub release
+6. Writes `strata-basic.zip.sha256`, signs the zip as `strata-basic.zip.sig` when the `STRATAWP_RELEASE_SIGNING_KEY` secret is set (otherwise a warning), and attaches them to the GitHub release
 
 This zip is what the Updates component downloads for one-click theme updates.
 

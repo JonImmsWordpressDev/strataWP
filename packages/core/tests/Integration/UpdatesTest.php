@@ -18,6 +18,8 @@ final class UpdatesTest extends IntegrationTestCase {
 
     private const SUM = self::API . '/releases/assets/102';
 
+    private const SIG = self::API . '/releases/assets/103';
+
     private const ZIP_BODY = 'PK fake theme zip';
 
     /** @var array<string, array{0: int, 1: string, 2?: array<string, string>}> URL => [status, body, headers] */
@@ -29,7 +31,7 @@ final class UpdatesTest extends IntegrationTestCase {
     public function set_up(): void {
         parent::set_up();
 
-        delete_transient('stratawp_github_release');
+        delete_transient(Updates::cache_key_for('acme/strata-fixture'));
         $this->responses = array();
         $this->requests  = array();
 
@@ -137,13 +139,48 @@ final class UpdatesTest extends IntegrationTestCase {
         $this->assertSame(array(), $this->requests);
     }
 
-    private function publishRelease(string $tag, ?string $checksum): void {
+    public function test_a_signed_release_is_offered_and_installed_with_the_public_key(): void {
+        $pair      = sodium_crypto_sign_keypair();
+        $public    = base64_encode(sodium_crypto_sign_publickey($pair));
+        $signature = base64_encode(sodium_crypto_sign_detached(self::ZIP_BODY, sodium_crypto_sign_secretkey($pair)));
+        $this->publishRelease('v1.2.0', hash('sha256', self::ZIP_BODY), $signature);
+
+        $updates = new Updates('acme/strata-fixture', 'strata-fixture.zip', $public);
+        $updates->initialize();
+
+        $transient = apply_filters(
+            'pre_set_site_transient_update_themes',
+            (object) array('checked' => array(FixtureTheme::SLUG => FixtureTheme::VERSION), 'response' => array())
+        );
+        $this->assertSame('1.2.0', $transient->response[FixtureTheme::SLUG]['new_version']);
+
+        $file = apply_filters('upgrader_pre_download', false, self::ZIP, null);
+        $this->assertIsString($file);
+        wp_delete_file($file);
+    }
+
+    public function test_an_unsigned_release_is_not_offered_when_a_public_key_is_configured(): void {
+        $this->publishRelease('v1.2.0', hash('sha256', self::ZIP_BODY));
+        $public = base64_encode(sodium_crypto_sign_publickey(sodium_crypto_sign_keypair()));
+
+        $transient = (new Updates('acme/strata-fixture', 'strata-fixture.zip', $public))->check_for_update(
+            (object) array('checked' => array(FixtureTheme::SLUG => FixtureTheme::VERSION), 'response' => array())
+        );
+
+        $this->assertSame(array(), $transient->response);
+    }
+
+    private function publishRelease(string $tag, ?string $checksum, ?string $signature = null): void {
         $assets = array(
             array('name' => 'strata-fixture.zip', 'url' => self::ZIP),
         );
         if (null !== $checksum) {
             $assets[] = array('name' => 'strata-fixture.zip.sha256', 'url' => self::SUM);
             $this->responses[self::SUM] = array(200, $checksum . "\n");
+        }
+        if (null !== $signature) {
+            $assets[] = array('name' => 'strata-fixture.zip.sig', 'url' => self::SIG);
+            $this->responses[self::SIG] = array(200, $signature . "\n");
         }
 
         $this->responses[self::API . '/releases/latest'] = array(
