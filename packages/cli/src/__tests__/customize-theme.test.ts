@@ -8,12 +8,7 @@ import stylelintConfig from '@stratawp/stylelint-config'
 import { execFileSync } from 'child_process'
 import { composerPackageName, customizeTheme, type ThemeConfig } from '../customize-theme.js'
 import { SKIP_DIRS } from '../utils/theme-tokens.js'
-import {
-  CORE_CONSTRAINT,
-  CORE_ON_PACKAGIST,
-  CORE_PACKAGE,
-  CORE_VCS_REPOSITORY,
-} from '../utils/core-package.js'
+import { CORE_CONSTRAINT, CORE_ON_PACKAGIST, CORE_PACKAGE } from '../utils/core-package.js'
 
 /**
  * End-to-end regression test for issue #31: a scaffolded theme must use the
@@ -414,10 +409,11 @@ describe.each(['basic', 'advanced', 'store'] as const)(
       expect(raw).not.toContain('"path"')
     })
 
-    it('requires the published stratawp/core, from the mirror until Packagist serves it', async () => {
+    it('requires the published stratawp/core from Packagist, with no repository entry', async () => {
       const composer = await fs.readJson(path.join(themePath, 'composer.json'))
       expect(composer.require).toEqual({ php: '>=8.1', [CORE_PACKAGE]: CORE_CONSTRAINT })
-      expect(composer.repositories).toEqual(CORE_ON_PACKAGIST ? undefined : [CORE_VCS_REPOSITORY])
+      expect(CORE_ON_PACKAGIST).toBe(true)
+      expect(composer).not.toHaveProperty('repositories')
     })
 
     it('ships no lock file that pins a monorepo path', async () => {

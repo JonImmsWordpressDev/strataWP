@@ -12,7 +12,7 @@ PHP framework for StrataWP WordPress themes.
 
 ## Installation
 
-Every `v*` tag of the StrataWP repo publishes this package, unchanged, to the read-only mirror [JonImmsWordpressDev/stratawp-core](https://github.com/JonImmsWordpressDev/stratawp-core). Composer installs it from there.
+Every `v*` tag of the StrataWP repo publishes this package, unchanged, to the read-only mirror [JonImmsWordpressDev/stratawp-core](https://github.com/JonImmsWordpressDev/stratawp-core), which [Packagist](https://packagist.org/packages/stratawp/core) serves as `stratawp/core`.
 
 ### Themes from the StrataWP CLI
 
@@ -26,12 +26,11 @@ Themes without Composer keep working on the copy in `vendor/stratawp/core` and i
 
 ### Other themes
 
-`stratawp/core` is not on Packagist yet, so add the mirror as a repository before requiring it:
-
 ```bash
-composer config repositories.stratawp-core vcs https://github.com/JonImmsWordpressDev/stratawp-core
 composer require stratawp/core:^3.0
 ```
+
+A theme set up before `stratawp/core` was on Packagist has a `vcs` repository entry for the mirror in `composer.json`. It still works; remove it with `composer config --unset repositories.0` (or the entry's name) if you like.
 
 Then load Composer's autoloader from `functions.php` (`require_once __DIR__ . '/vendor/autoload.php';`). Releases up to v2.5.0 have no `autoload.php`, so a theme on one of those loads core only through Composer's autoloader.
 

@@ -161,7 +161,7 @@ for t in "${templates[@]}"; do
     vendored_themes+=("$slug-vendored")
     # Boot 2 (the theme itself): composer install replaces the vendored core
     # with the stratawp/core release composer.json requires (from the
-    # stratawp-core mirror until Packagist serves it).
+    # stratawp-core mirror, through Packagist).
     (cd "$slug" && composer validate --no-check-publish)
     core_source=mirror
     if ! (cd "$slug" && composer install --no-interaction --no-progress 2>&1 | tee "$work/composer-$t.log"; exit "${PIPESTATUS[0]}"); then
