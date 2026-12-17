@@ -152,7 +152,17 @@ With no repository it does nothing. Each release needs:
 - The built theme zip as a release asset (the named asset, or else the first `.zip`).
 - Its SHA-256 checksum as a second asset named `<zip name>.sha256`, in `sha256sum` format (`sha256sum your-theme.zip > your-theme.zip.sha256`) or a bare hex digest.
 
-Before WordPress installs the update (`upgrader_pre_download`), the component downloads the zip and the checksum through the WordPress HTTP API and refuses the update with a `WP_Error` if they do not match, or if the release has no checksum asset. A release without a zip asset falls back to GitHub's source zipball, which has no checksum and is therefore refused. For a private repository, define `STRATAWP_GITHUB_TOKEN`; it is only sent to `api.github.com`, never to the storage host a download redirects to. Release data is cached for 6 hours in the `stratawp_github_release` transient.
+Before WordPress installs the update (`upgrader_pre_download`), the component downloads the zip and the checksum through the WordPress HTTP API and refuses the update with a `WP_Error` if they do not match, or if the release has no checksum asset. A release without a checksum asset is not offered at all. A release without a zip asset falls back to GitHub's source zipball, which has no checksum and is therefore refused. For a private repository, define `STRATAWP_GITHUB_TOKEN`; it is only sent to `api.github.com`, never to the storage host a download redirects to. Release data is cached for 6 hours in a transient per repository (`Updates::cache_key_for( 'owner/repo' )`, `stratawp_github_release_<md5 of the lowercase repository>`).
+
+**Signed releases.** A checksum proves the download is intact, not who published it: anyone who can publish a release controls both files. To verify the publisher, give the component the base64 Ed25519 public key the release zips are signed with, as the third argument or through the `stratawp_update_public_key` filter (`$key, $repository`):
+
+```php
+new \StrataWP\Components\Updates( 'your-org/your-theme', 'your-theme.zip', 'BASE64_PUBLIC_KEY' );
+```
+
+Each release then also needs `<zip name>.sig`, the base64 detached Ed25519 signature of the zip. With a key configured the component fails closed: a release without a `.sig` asset is not offered, and an update whose signature is missing, unreadable or invalid (or whose configured key is not a 32-byte base64 key) is refused with a `WP_Error` before WordPress installs it. Signatures are checked with `sodium_crypto_sign_verify_detached` (PHP's sodium extension, or WordPress's bundled sodium_compat). Without a key, updates are checked against the checksum only, and the update notice on the Themes screen says so.
+
+`node scripts/release-sign.mjs keygen` (in the StrataWP repository) prints a new key pair: the public key goes in the theme, the private key in the `STRATAWP_RELEASE_SIGNING_KEY` repository secret, which `release-theme.yml` uses to write and attach the `.sig` (it skips signing, with a warning, while the secret is not set). `node scripts/release-sign.mjs sign <zip>` signs by hand with the key in that environment variable.
 
 ### ImageSizes Component
 

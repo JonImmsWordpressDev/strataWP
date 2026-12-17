@@ -61,9 +61,26 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: sha256sum strata-basic.zip > strata-basic.zip.sha256
 
+      - name: Sign zip
+        # A theme that configures a release public key refuses an update whose
+        # zip has no valid <zip>.sig (Ed25519, scripts/release-sign.mjs). Until
+        # the STRATAWP_RELEASE_SIGNING_KEY secret exists, signing is skipped
+        # with a warning and the release is checksum-only.
+        working-directory: ${{ github.workspace }}
+        env:
+          STRATAWP_RELEASE_SIGNING_KEY: ${{ secrets.STRATAWP_RELEASE_SIGNING_KEY }}
+        run: |
+          if [ -z "$STRATAWP_RELEASE_SIGNING_KEY" ]; then
+            echo "::warning title=Release not signed::STRATAWP_RELEASE_SIGNING_KEY is not set, so strata-basic.zip.sig is not published. Themes that configure a release public key will not be offered this update."
+            exit 0
+          fi
+          node scripts/release-sign.mjs sign strata-basic.zip
+
       - name: Attach zip to release
         uses: softprops/action-gh-release@v2
         with:
+          # strata-basic.zip.sig is missing when signing was skipped; unmatched files are ignored.
           files: |
             strata-basic.zip
             strata-basic.zip.sha256
+            strata-basic.zip.sig

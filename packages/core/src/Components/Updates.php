@@ -11,6 +11,8 @@
  *   $updates = new Updates( 'JonImmsWordpressDev/strataWP' );
  *   // or override the zip asset name:
  *   $updates = new Updates( 'owner/repo', 'my-theme.zip' );
+ *   // and verify an Ed25519 signature (base64 public key):
+ *   $updates = new Updates( 'owner/repo', 'my-theme.zip', 'base64-public-key' );
  *
  * The component expects GitHub Releases to:
  *   1. Use semantic version tags (e.g., v1.0.0 or 1.0.0)
@@ -18,6 +20,11 @@
  *   3. Attach its SHA-256 checksum as `<zip name>.sha256` (the output of
  *      `sha256sum <zip>`). An update whose zip does not match, or that has
  *      no checksum asset, is refused before WordPress installs it.
+ *   4. With a public key configured (constructor or the
+ *      `stratawp_update_public_key` filter), attach `<zip name>.sig`: the
+ *      base64 Ed25519 detached signature of the zip. A release with no valid
+ *      signature is then neither offered nor installed. Without a key, updates
+ *      are checked against the checksum only.
  *
  * @package StrataWP
  */
@@ -45,11 +52,18 @@ class Updates implements ComponentInterface {
 	protected string $zip_asset_name;
 
 	/**
-	 * Cache key for GitHub release data
+	 * Base64 Ed25519 public key that release zips must be signed with ('' = none)
 	 *
 	 * @var string
 	 */
-	protected string $cache_key = 'stratawp_github_release';
+	protected string $public_key;
+
+	/**
+	 * Cache key for GitHub release data, one per repository
+	 *
+	 * @var string
+	 */
+	protected string $cache_key;
 
 	/**
 	 * Cache TTL in seconds (6 hours)
@@ -63,10 +77,26 @@ class Updates implements ComponentInterface {
 	 *
 	 * @param string $repository    GitHub repository in "owner/repo" format.
 	 * @param string $zip_asset_name Expected zip filename in release assets.
+	 * @param string $public_key     Base64 Ed25519 public key release zips are signed with.
 	 */
-	public function __construct( string $repository = '', string $zip_asset_name = '' ) {
+	public function __construct( string $repository = '', string $zip_asset_name = '', string $public_key = '' ) {
 		$this->repository     = $repository;
 		$this->zip_asset_name = $zip_asset_name;
+		$this->public_key     = $public_key;
+		$this->cache_key      = self::cache_key_for( $repository );
+	}
+
+	/**
+	 * The release transient for a repository
+	 *
+	 * Each repository gets its own, so a parent and a child theme (or two
+	 * components) updating from different repositories never share a release.
+	 *
+	 * @param string $repository GitHub repository in "owner/repo" format.
+	 * @return string
+	 */
+	public static function cache_key_for( string $repository ): string {
+		return 'stratawp_github_release_' . md5( strtolower( $repository ) );
 	}
 
 	/**
@@ -110,7 +140,7 @@ class Updates implements ComponentInterface {
 
 		$release = $this->get_latest_release();
 
-		if ( ! $release ) {
+		if ( ! $release || ! $this->is_verifiable( $release ) ) {
 			return $transient;
 		}
 
@@ -189,7 +219,7 @@ class Updates implements ComponentInterface {
 
 		$release = $this->get_latest_release();
 
-		if ( ! $release ) {
+		if ( ! $release || ! $this->is_verifiable( $release ) ) {
 			return;
 		}
 
@@ -206,7 +236,7 @@ class Updates implements ComponentInterface {
 		);
 
 		printf(
-			'<div class="notice notice-warning is-dismissible"><p>%s <a href="%s" class="button button-primary" style="margin-left: 10px;">%s</a></p></div>',
+			'<div class="notice notice-warning is-dismissible"><p>%s <a href="%s" class="button button-primary" style="margin-left: 10px;">%s</a></p>%s</div>',
 			sprintf(
 				/* translators: 1: theme name, 2: new version number */
 				esc_html__( 'A new version of %1$s is available (%2$s).', 'stratawp' ),
@@ -214,7 +244,10 @@ class Updates implements ComponentInterface {
 				esc_html( $release['version'] )
 			),
 			esc_url( $update_url ),
-			esc_html__( 'Update Now', 'stratawp' )
+			esc_html__( 'Update Now', 'stratawp' ),
+			'' === $this->get_public_key()
+				? '<p>' . esc_html__( 'This update is checked against its SHA-256 checksum only, which proves the download is intact but not who published it. Configure the release public key to verify its signature.', 'stratawp' ) . '</p>'
+				: ''
 		);
 	}
 
@@ -228,6 +261,35 @@ class Updates implements ComponentInterface {
 	 */
 	protected function get_parent_theme() {
 		return wp_get_theme( get_template() );
+	}
+
+	/**
+	 * The base64 Ed25519 public key release zips must be signed with
+	 *
+	 * Filterable with `stratawp_update_public_key` (`$key, $repository`), so
+	 * a theme can opt in without changing how the component is created.
+	 *
+	 * @return string '' when signatures are not checked.
+	 */
+	protected function get_public_key(): string {
+		return trim( (string) apply_filters( 'stratawp_update_public_key', $this->public_key, $this->repository ) );
+	}
+
+	/**
+	 * Whether a release carries what an install needs to verify it
+	 *
+	 * A release missing its checksum asset, or its signature asset while a
+	 * public key is configured, is never offered: the install would be refused.
+	 *
+	 * @param array<string, mixed> $release Release data from get_latest_release().
+	 * @return bool
+	 */
+	protected function is_verifiable( array $release ): bool {
+		if ( '' === (string) ( $release['checksum_url'] ?? '' ) ) {
+			return false;
+		}
+
+		return '' === $this->get_public_key() || '' !== (string) ( $release['signature_url'] ?? '' );
 	}
 
 	/**
@@ -331,8 +393,8 @@ class Updates implements ComponentInterface {
 		}
 
 		$release = $this->get_latest_release();
-		if ( is_array( $release ) && ! array_key_exists( 'checksum_url', $release ) ) {
-			// Cached before checksums were tracked: fetch the release again.
+		if ( is_array( $release ) && ! array_key_exists( 'signature_url', $release ) ) {
+			// Cached before checksums or signatures were tracked: fetch the release again.
 			delete_transient( $this->cache_key );
 			$release = $this->get_latest_release();
 		}
@@ -369,7 +431,101 @@ class Updates implements ComponentInterface {
 			);
 		}
 
+		$signature_error = $this->check_signature( $release, $tmpfile );
+		if ( null !== $signature_error ) {
+			wp_delete_file( $tmpfile );
+			return $signature_error;
+		}
+
 		return $tmpfile;
+	}
+
+	/**
+	 * Verify the downloaded zip against the release's Ed25519 signature
+	 *
+	 * Fails closed: with a public key configured, a missing, unreadable or
+	 * invalid signature, or a malformed key, refuses the update. Without a
+	 * key nothing is checked.
+	 *
+	 * @param array<string, mixed> $release Release data from get_latest_release().
+	 * @param string               $file    Downloaded zip.
+	 * @return \WP_Error|null Null when the update may go ahead.
+	 */
+	protected function check_signature( array $release, string $file ): ?\WP_Error {
+		$key = $this->get_public_key();
+		if ( '' === $key ) {
+			return null;
+		}
+
+		$public_key = base64_decode( $key, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- decodes the configured public key, not code.
+		if ( false === $public_key || 32 !== strlen( $public_key ) ) {
+			return new \WP_Error(
+				'stratawp_signature_key_invalid',
+				'Update refused: the configured release public key is not a base64 Ed25519 public key.'
+			);
+		}
+
+		$signature_url = (string) ( $release['signature_url'] ?? '' );
+		if ( '' === $signature_url ) {
+			return new \WP_Error(
+				'stratawp_signature_missing',
+				'Update refused: the release has no .sig signature asset for its zip, and this theme requires signed updates.'
+			);
+		}
+
+		$response  = $this->github_get( $signature_url, 'application/octet-stream' );
+		$signature = is_wp_error( $response ) ? null : self::parse_signature( (string) wp_remote_retrieve_body( $response ) );
+		if ( null === $signature ) {
+			return new \WP_Error(
+				'stratawp_signature_missing',
+				'Update refused: the release signature could not be downloaded or read.'
+			);
+		}
+
+		$contents = file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local temp file.
+		if ( false === $contents || ! self::verify_signature( $contents, $signature, $public_key ) ) {
+			return new \WP_Error(
+				'stratawp_signature_invalid',
+				'Update refused: the downloaded zip is not signed by the release key this theme trusts.'
+			);
+		}
+
+		return null;
+	}
+
+	/**
+	 * Read a raw Ed25519 signature from a `.sig` asset (base64, whitespace allowed)
+	 *
+	 * @param string $contents Signature file contents.
+	 * @return string|null The 64-byte signature, or null if there is none.
+	 */
+	public static function parse_signature( string $contents ): ?string {
+		$signature = base64_decode( (string) preg_replace( '/\s+/', '', $contents ), true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- decodes the release signature, not code.
+		if ( false === $signature || 64 !== strlen( $signature ) ) {
+			return null;
+		}
+
+		return $signature;
+	}
+
+	/**
+	 * Check a detached Ed25519 signature
+	 *
+	 * @param string $message    Signed bytes.
+	 * @param string $signature  Raw 64-byte signature.
+	 * @param string $public_key Raw 32-byte public key.
+	 * @return bool
+	 */
+	public static function verify_signature( string $message, string $signature, string $public_key ): bool {
+		if ( '' === $signature || '' === $public_key ) {
+			return false;
+		}
+
+		try {
+			return sodium_crypto_sign_verify_detached( $signature, $message, $public_key );
+		} catch ( \SodiumException $e ) {
+			return false;
+		}
 	}
 
 	/**
@@ -419,7 +575,7 @@ class Updates implements ComponentInterface {
 	 * Results are cached for 6 hours to avoid hitting the GitHub API
 	 * rate limit on every admin page load.
 	 *
-	 * @return array{version: string, html_url: string, zip_url: string, checksum_url: string, body: string}|null
+	 * @return array{version: string, html_url: string, zip_url: string, checksum_url: string, signature_url: string, body: string}|null
 	 */
 	protected function get_latest_release(): ?array {
 		$cached = get_transient( $this->cache_key );
@@ -463,11 +619,12 @@ class Updates implements ComponentInterface {
 		}
 
 		$release = array(
-			'version'      => $version,
-			'html_url'     => $data['html_url'] ?? '',
-			'zip_url'      => $zip_url,
-			'checksum_url' => $this->find_checksum_asset( $assets, $zip_url ),
-			'body'         => $data['body'] ?? '',
+			'version'       => $version,
+			'html_url'      => $data['html_url'] ?? '',
+			'zip_url'       => $zip_url,
+			'checksum_url'  => $this->find_checksum_asset( $assets, $zip_url ),
+			'signature_url' => $this->find_checksum_asset( $assets, $zip_url, '.sig' ),
+			'body'          => $data['body'] ?? '',
 		);
 
 		set_transient( $this->cache_key, $release, $this->cache_ttl );
@@ -509,16 +666,17 @@ class Updates implements ComponentInterface {
 	}
 
 	/**
-	 * Find the `<zip name>.sha256` asset published next to the release zip
+	 * Find the `<zip name><suffix>` asset published next to the release zip
 	 *
 	 * @param array<array<string, mixed>> $assets  GitHub release assets.
 	 * @param string                      $zip_url URL of the zip asset that was picked.
-	 * @return string Checksum asset URL, or '' when there is none.
+	 * @param string                      $suffix  `.sha256` for the checksum, `.sig` for the signature.
+	 * @return string Asset URL, or '' when there is none.
 	 */
-	protected function find_checksum_asset( array $assets, string $zip_url ): string {
+	protected function find_checksum_asset( array $assets, string $zip_url, string $suffix = '.sha256' ): string {
 		foreach ( $assets as $asset ) {
 			if ( ( $asset['url'] ?? null ) === $zip_url && ! empty( $asset['name'] ) ) {
-				$checksum_name = $asset['name'] . '.sha256';
+				$checksum_name = $asset['name'] . $suffix;
 				foreach ( $assets as $candidate ) {
 					if ( ( $candidate['name'] ?? '' ) === $checksum_name ) {
 						return (string) ( $candidate['url'] ?? '' );
