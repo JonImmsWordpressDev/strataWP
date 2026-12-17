@@ -81,7 +81,17 @@ List the foreground/background pairs the theme uses on the `color` group:
 }
 ```
 
-Each pair is `[foreground, background]` by colour slug, with an optional level: `text` (the default) needs WCAG AA 4.5:1, `large` (large text) and `ui` (components and graphics) need 3:1. A pair below its minimum is a warning, such as `contrast "gray" on "base" is 4.47:1, below WCAG AA 4.5:1 for text`. Ratios are rounded down, so a near miss never prints as the minimum. Only opaque hex and `rgb()` colours can be checked; a pair with anything else (`hsl()`, `var()`, a translucent colour) or an unknown slug gets its own warning.
+Each pair is `[foreground, background]` by colour slug, with an optional level: `text` (the default) needs WCAG AA 4.5:1, `large` (large text) and `ui` (components and graphics) need 3:1. A pair below its minimum is reported as `contrast "gray" on "base" is 4.47:1, below WCAG AA 4.5:1 for text`. Ratios are rounded down, so a near miss never prints as the minimum.
+
+The pairs theme.json `styles` implies are checked as well, without being declared: `styles.color.text` on `styles.color.background`, and each element's text colour (`link`, `button`, `heading`, `h1` to `h6`, `caption`, ...) on its own background or, when it sets none, on the root background. Headings are checked as large text. Pseudo-states (`:hover`) and block styles are not read. Preset references (`var(--wp--preset--color--x)` or `var:preset|color|x`) resolve through the palette; a derived pair with the same slugs and level as a declared one is reported once.
+
+Only hex and `rgb()` colours can be checked. A translucent foreground is composited over its background; a translucent background is composited over the page background (`styles.color.background`), and is reported as unchecked when there is none. A pair with anything else (`hsl()`, a `var()` outside the palette) or an unknown slug gets its own warning.
+
+### The contrast gate
+
+Contrast below AA is an error, not a warning, in CI (`CI` set, as on GitHub Actions) and in `stratawp bundle`: the Vite build fails (`tokens: { source: true }`), `stratawp tokens` exits 1, and `stratawp bundle` stops before building. Outside CI, the Vite build and `stratawp tokens` only warn. Unchecked pairs and unknown slugs stay warnings everywhere. Only themes with a `tokens/` folder are checked.
+
+To turn the gate off, set `STRATAWP_CONTRAST=warn` (for example in the CI job's `env`); failures are then printed as warnings. `STRATAWP_CONTRAST=error` turns the gate on outside CI.
 
 ## WordPress default slugs
 
@@ -100,7 +110,7 @@ Run it in the theme directory:
 ```bash
 stratawp tokens                 # write theme.json and dist/tokens.css
 stratawp tokens --check         # write nothing; exit 1 if theme.json is out of date (for CI)
-stratawp tokens --strict        # exit 1 on contrast and default-slug warnings too
+stratawp tokens --strict        # exit 1 on unchecked pairs and default-slug warnings too
 stratawp tokens --no-css        # theme.json only
 stratawp tokens --css assets/tokens.css --tokens design-tokens --theme-json theme.json
 ```

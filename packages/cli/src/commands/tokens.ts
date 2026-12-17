@@ -1,6 +1,7 @@
 import path from 'node:path'
 import chalk from 'chalk'
 import { runTokens } from '../tokens/files'
+import { CONTRAST_OPT_OUT, contrastFailures, contrastMode } from '../tokens/checks'
 import type { TokenDiagnostic } from '../tokens/dtcg'
 
 export interface TokensCommandOptions {
@@ -16,6 +17,12 @@ export interface TokensCommandOptions {
   strict?: boolean
 }
 
+export interface TokensCommandDeps {
+  cwd?: string
+  /** Environment that decides the contrast gate (CI, STRATAWP_CONTRAST). Default process.env. */
+  env?: NodeJS.ProcessEnv
+}
+
 export const DEFAULT_TOKENS_CSS = 'dist/tokens.css'
 
 function describe(diagnostic: TokenDiagnostic): string {
@@ -29,7 +36,7 @@ function describe(diagnostic: TokenDiagnostic): string {
  */
 export async function tokensCommand(
   options: TokensCommandOptions = {},
-  deps: { cwd?: string } = {}
+  deps: TokensCommandDeps = {}
 ): Promise<void> {
   const cwd = deps.cwd ?? process.cwd()
   const tokensDir = options.tokens ?? 'tokens'
@@ -93,5 +100,9 @@ export async function tokensCommand(
     console.log(chalk.green(`theme.json already matches ${tokensDir}/ (${count}).`))
   }
 
+  if (contrastMode(deps.env ?? process.env) === 'error' && contrastFailures(warnings).length > 0) {
+    console.error(chalk.red(CONTRAST_OPT_OUT))
+    process.exitCode = 1
+  }
   if (options.strict && warnings.length > 0) process.exitCode = 1
 }

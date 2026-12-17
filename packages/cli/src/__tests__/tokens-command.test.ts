@@ -90,11 +90,26 @@ describe('stratawp tokens', () => {
 
   it('prints contrast warnings, and --strict turns them into a failure', async () => {
     tokens(colors('#aaaaaa'))
-    await tokensCommand({}, { cwd: theme })
+    await tokensCommand({}, { cwd: theme, env: {} })
     expect(out).toContain('contrast "gray" on "base" is 2.32:1, below WCAG AA 4.5:1 for text')
     expect(process.exitCode).toBeUndefined()
-    await tokensCommand({ strict: true }, { cwd: theme })
+    await tokensCommand({ strict: true }, { cwd: theme, env: {} })
     expect(process.exitCode).toBe(1)
+  })
+
+  it('fails on contrast below AA in CI, unless STRATAWP_CONTRAST=warn', async () => {
+    tokens(colors('#aaaaaa'))
+    await tokensCommand({}, { cwd: theme, env: { CI: 'true', STRATAWP_CONTRAST: 'warn' } })
+    expect(process.exitCode).toBeUndefined()
+    await tokensCommand({}, { cwd: theme, env: { CI: 'true' } })
+    expect(process.exitCode).toBe(1)
+    expect(out).toContain('set STRATAWP_CONTRAST=warn')
+  })
+
+  it('passes in CI when every pair meets AA', async () => {
+    tokens(colors())
+    await tokensCommand({}, { cwd: theme, env: { CI: 'true' } })
+    expect(process.exitCode).toBeUndefined()
   })
 
   it('stops on token errors without writing', async () => {
@@ -107,7 +122,8 @@ describe('stratawp tokens', () => {
   })
 
   it('reports the basic example theme as up to date', async () => {
-    await tokensCommand({ check: true }, { cwd: basicTheme })
+    // In CI mode, so the example also proves it passes the contrast gate.
+    await tokensCommand({ check: true }, { cwd: basicTheme, env: { CI: 'true' } })
     expect(process.exitCode).toBeUndefined()
     expect(out).toContain('theme.json matches tokens/ (3 files).')
   })

@@ -3,7 +3,18 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkContrast, checkCoreSlugs, contrastRatio, parseColor } from '../checks'
+import {
+  checkContrast,
+  checkCoreSlugs,
+  checkDerivedContrast,
+  compositeOver,
+  contrastFailures,
+  contrastMode,
+  contrastRatio,
+  deriveContrastPairs,
+  parseColor,
+  resolveStyleColor,
+} from '../checks'
 import { generateFromTokens, presetsToCss } from '../generate'
 import { readTokenFiles, runTokens } from '../files'
 
@@ -134,7 +145,154 @@ describe('contrast checks', () => {
       { foreground: 'b', background: 'c', level: 'text' },
       { foreground: 'c', background: 'missing', level: 'text' },
     ]).map((d) => d.code)
-    expect(codes).toEqual(['contrast-unchecked', 'contrast-unchecked', 'contrast-unknown-color'])
+    // "b" is translucent, so it is composited over "c" and checked (and passes).
+    expect(codes).toEqual(['contrast-unchecked', 'contrast-unknown-color'])
+  })
+
+  it('composites a translucent foreground over its background', () => {
+    const white = parseColor('#ffffff')!
+    expect(compositeOver(parseColor('#00000080')!, white)).toEqual({
+      r: 127,
+      g: 127,
+      b: 127,
+      a: 1,
+    })
+    const palette = [
+      { slug: 'base', name: 'Base', color: '#ffffff' },
+      // Black at 30% over white is about #b3b3b3: 2.10:1.
+      { slug: 'faint', name: 'Faint', color: 'rgba(0, 0, 0, 0.3)' },
+      // Black at 80% over white is about #333333: 12.6:1.
+      { slug: 'ink', name: 'Ink', color: 'rgb(0 0 0 / 80%)' },
+    ]
+    const messages = checkContrast(palette, [
+      { foreground: 'faint', background: 'base', level: 'text' },
+      { foreground: 'ink', background: 'base', level: 'text' },
+    ]).map((d) => d.message)
+    expect(messages).toEqual(['contrast "faint" on "base" is 2.10:1, below WCAG AA 4.5:1 for text'])
+  })
+
+  it('composites a translucent background over the page background, or reports it unchecked', () => {
+    const palette = [
+      { slug: 'text', name: 'Text', color: '#ffffff' },
+      { slug: 'scrim', name: 'Scrim', color: '#00000080' },
+    ]
+    const pair = [{ foreground: 'text', background: 'scrim', level: 'text' as const }]
+    expect(checkContrast(palette, pair).map((d) => d.code)).toEqual(['contrast-unchecked'])
+    // Over black the scrim is black: 21:1. Over white it is mid gray: about 4:1.
+    expect(checkContrast(palette, pair, { pageBackground: '#000000' })).toEqual([])
+    expect(checkContrast(palette, pair, { pageBackground: '#ffffff' }).map((d) => d.code)).toEqual([
+      'contrast',
+    ])
+  })
+})
+
+describe('derived contrast pairs', () => {
+  const styles = {
+    color: {
+      text: 'var(--wp--preset--color--contrast)',
+      background: 'var(--wp--preset--color--base)',
+    },
+    elements: {
+      link: { color: { text: 'var:preset|color|pale' } },
+      button: {
+        color: { text: 'var(--wp--preset--color--base)', background: '#777777' },
+      },
+      h1: { color: { text: '#888888' } },
+      caption: { typography: { fontSize: '12px' } },
+      cite: { color: { text: 'var(--wp--preset--color--missing)' } },
+    },
+  }
+  const palette = [
+    { slug: 'base', name: 'Base', color: '#ffffff' },
+    { slug: 'contrast', name: 'Contrast', color: '#000000' },
+    { slug: 'pale', name: 'Pale', color: '#aaaaaa' },
+  ]
+
+  it('reads root text on background and each element on its own or the root background', () => {
+    expect(deriveContrastPairs(styles)).toEqual([
+      {
+        source: 'styles.color',
+        foreground: styles.color.text,
+        background: styles.color.background,
+        level: 'text',
+      },
+      {
+        source: 'styles.elements.link',
+        foreground: 'var:preset|color|pale',
+        background: styles.color.background,
+        level: 'text',
+      },
+      {
+        source: 'styles.elements.button',
+        foreground: 'var(--wp--preset--color--base)',
+        background: '#777777',
+        level: 'text',
+      },
+      {
+        source: 'styles.elements.h1',
+        foreground: '#888888',
+        background: styles.color.background,
+        level: 'large',
+      },
+      {
+        source: 'styles.elements.cite',
+        foreground: 'var(--wp--preset--color--missing)',
+        background: styles.color.background,
+        level: 'text',
+      },
+    ])
+    expect(deriveContrastPairs(undefined)).toEqual([])
+  })
+
+  it('resolves preset references through the palette by kebab-case slug', () => {
+    const camel = [{ slug: 'brandDark', name: 'Brand', color: '#111111' }]
+    expect(resolveStyleColor('var(--wp--preset--color--brand-dark)', camel)).toEqual({
+      slug: 'brandDark',
+      color: '#111111',
+    })
+    expect(resolveStyleColor('#abc', camel)).toEqual({ color: '#abc' })
+    expect(resolveStyleColor('var:preset|color|nope', camel)).toBeNull()
+  })
+
+  it('checks the derived pairs and skips ones already declared', () => {
+    const messages = checkDerivedContrast(palette, styles, [
+      { foreground: 'pale', background: 'base', level: 'text' },
+    ]).map((d) => d.message)
+    // The link pair is declared, so only the declared check reports it. The h1 (#888888,
+    // 3.54:1) passes as large text.
+    expect(messages).toEqual([
+      'contrast styles.elements.button "base" on "#777777" is 4.47:1, below WCAG AA 4.5:1 for text',
+      'contrast styles.elements.cite "var(--wp--preset--color--missing)" on "base" was not checked: it refers to a color that is not in the palette',
+    ])
+  })
+
+  it('runs from generateFromTokens on theme.json styles', () => {
+    const themeJson = JSON.stringify({
+      version: 3,
+      settings: { color: { palette: [] } },
+      styles: {
+        elements: { link: { color: { text: 'var(--wp--preset--color--gray)' } } },
+        color: { background: 'var(--wp--preset--color--base)' },
+      },
+    })
+    const result = generateFromTokens(themeJson, [colors({ base: '#ffffff', gray: '#999999' })])
+    expect(contrastFailures(result.diagnostics).map((d) => d.message)).toEqual([
+      'contrast styles.elements.link "gray" on "base" is 2.84:1, below WCAG AA 4.5:1 for text',
+    ])
+  })
+})
+
+describe('contrastMode', () => {
+  it('fails in CI and when enforced, warns elsewhere, and STRATAWP_CONTRAST wins', () => {
+    expect(contrastMode({})).toBe('warn')
+    expect(contrastMode({ CI: 'true' })).toBe('error')
+    expect(contrastMode({ CI: '1' })).toBe('error')
+    expect(contrastMode({ CI: 'false' })).toBe('warn')
+    expect(contrastMode({ CI: '0' })).toBe('warn')
+    expect(contrastMode({}, { enforce: true })).toBe('error')
+    expect(contrastMode({ CI: 'true', STRATAWP_CONTRAST: 'warn' })).toBe('warn')
+    expect(contrastMode({ STRATAWP_CONTRAST: 'warn' }, { enforce: true })).toBe('warn')
+    expect(contrastMode({ STRATAWP_CONTRAST: 'ERROR' })).toBe('error')
   })
 })
 
