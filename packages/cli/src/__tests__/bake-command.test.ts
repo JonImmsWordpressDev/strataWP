@@ -8,6 +8,7 @@ import { BakeError, normalise, sha256, stylesDbHash, userStyles } from '../bake'
 import type { ClearCandidate, ClearResult, SiteSnapshot } from '../bake'
 import { committedAt, snapshot } from '../bake/__tests__/fixtures/snapshot'
 import { INTER, STYLES_RECORD, fontBytes, stylesSnapshot } from '../bake/__tests__/fixtures/bake'
+import { buildPnpmWorkspaceYaml } from '../minimal-files'
 
 const T = '2026-11-20T12:00:00Z'
 
@@ -80,11 +81,26 @@ describe('bakePlanCommand', () => {
     await bakePlanCommand(
       'local',
       {},
-      { readSite, committedAt, cwd: theme({ 'pnpm-workspace.yaml': 'packages: []' }) }
+      {
+        readSite,
+        committedAt,
+        cwd: theme({ 'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\n" }),
+      }
     )
     expect(process.exitCode).toBe(1)
-    expect(out()).toMatch(/theme directory/)
+    expect(out()).toMatch(/monorepo root/)
     expect(readSite).not.toHaveBeenCalled()
+  })
+
+  it("runs in a scaffolded theme whose pnpm-workspace.yaml lists only the theme ('.')", async () => {
+    capture()
+    await bakePlanCommand(
+      'local',
+      {},
+      { readSite, committedAt, cwd: theme({ 'pnpm-workspace.yaml': buildPnpmWorkspaceYaml() }) }
+    )
+    expect(process.exitCode).toBeUndefined()
+    expect(readSite).toHaveBeenCalled()
   })
 
   it('refuses to run outside a theme', async () => {
