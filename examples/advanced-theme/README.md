@@ -154,7 +154,7 @@ advanced-theme/
 ├── style.css               # Theme metadata
 ├── functions.php           # Theme setup + Vite integration
 ├── templates/              # Block templates (9 HTML files)
-│   ├── home.html
+│   ├── front-page.html
 │   ├── index.html
 │   ├── single.html
 │   ├── page.html

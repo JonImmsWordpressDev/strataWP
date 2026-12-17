@@ -12,5 +12,5 @@ export default defineConfig({
   clean: true,
   sourcemap: true,
   splitting: false,
-  external: ['better-sqlite3', 'mysql2', 'ssh2'],
+  external: ['mysql2', 'ssh2'],
 })

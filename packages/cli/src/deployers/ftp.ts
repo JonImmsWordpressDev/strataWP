@@ -3,6 +3,7 @@
  * Handles deployment to FTP and SFTP servers
  */
 
+import chalk from 'chalk'
 import { BaseDeployer } from './base'
 import type { FileRecord } from '../utils/file-filter'
 import { Client as FTPClient } from 'basic-ftp'
@@ -225,34 +226,17 @@ export class FTPDeployer extends BaseDeployer {
   }
 
   /**
-   * Create a backup of the remote directory
+   * FTP and SFTP cannot copy files on the server, so no backup is taken. This
+   * returns an empty path, which deploy reports as "no server backup", instead
+   * of creating an empty folder that looked like one.
    */
   async createBackup(): Promise<string> {
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5)
-    const backupName = `backup-${timestamp}`
-    const backupPath = path.posix.join(this.backupDir(), backupName)
-
-    try {
-      if (this.isSFTP && this.sftpClient) {
-        // Check if source exists
-        const exists = await this.pathExists(this.config.remotePath)
-        if (exists) {
-          // SFTP doesn't have a native copy/rename, so we use remote command if available
-          // For now, we'll just create a marker file
-          await this.createDirectory(backupPath)
-        }
-      } else if (this.ftpClient) {
-        // FTP doesn't support server-side copy easily
-        // Create a marker directory
-        await this.ftpClient.ensureDir(backupPath)
-      }
-
-      return backupPath
-    } catch (error) {
-      throw new Error(
-        `Failed to create backup: ${error instanceof Error ? error.message : 'Unknown error'}`
+    console.log(
+      chalk.yellow(
+        '  ⚠ FTP/SFTP deploys take no server backup. To roll back, redeploy an earlier commit.'
       )
-    }
+    )
+    return ''
   }
 
   /**

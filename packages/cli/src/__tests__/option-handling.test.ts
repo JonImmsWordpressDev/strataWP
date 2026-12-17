@@ -27,7 +27,9 @@ vi.mock('fs-extra', () => ({ default: { pathExists: async () => true } }))
 vi.mock('fs/promises', () => ({ readFile: m.readFile }))
 vi.mock('prompts', () => ({ default: m.prompts }))
 
-vi.mock('../utils/deploy-config', () => ({
+vi.mock('../utils/deploy-config', async (importOriginal) => ({
+  resolveDeployDefaults: (await importOriginal<typeof import('../utils/deploy-config')>())
+    .resolveDeployDefaults,
   DeployConfigManager: class {
     loadEnvironment = async () => m.envConfig.current
     load = async () => ({ defaults: {} })
@@ -35,6 +37,7 @@ vi.mock('../utils/deploy-config', () => ({
 }))
 vi.mock('../utils/manifest', () => ({
   ManifestManager: class {
+    static keyFor = () => 'production--test'
     loadCurrent = async () => null
     create = async () => ({ metadata: {} })
     save = async () => {}

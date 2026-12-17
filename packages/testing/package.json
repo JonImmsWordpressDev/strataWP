@@ -28,6 +28,10 @@
       "types": "./dist/vitest.d.ts",
       "import": "./dist/vitest.js"
     },
+    "./setup": {
+      "types": "./dist/setup.d.ts",
+      "import": "./dist/setup.js"
+    },
     "./playwright": {
       "types": "./dist/playwright.d.ts",
       "import": "./dist/playwright.js"
@@ -62,13 +66,13 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@axe-core/playwright": "^4.11.3",
     "@testing-library/jest-dom": "^6.1.5",
     "@testing-library/react": "^14.1.2",
     "@testing-library/user-event": "^14.5.1",
     "@wordpress/jest-preset-default": "^11.21.0"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.11.3",
     "@playwright/test": "^1.61.1",
     "@types/react": "^18.2.45",
     "@vitest/coverage-v8": "^3.2.6",

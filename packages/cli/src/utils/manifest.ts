@@ -6,11 +6,17 @@
 import fs from 'fs-extra'
 import path from 'path'
 import os from 'os'
+import { createHash } from 'crypto'
 import type { FileRecord } from './file-filter'
 
 export interface DeploymentManifest {
   id: string
   environment: string
+  /**
+   * Where the manifest is stored: the environment name plus a hash of the theme
+   * folder and the remote (see ManifestManager.keyFor). Older manifests have none.
+   */
+  key?: string
   timestamp: number
   files: FileRecord[]
   buildHash: string
@@ -36,6 +42,33 @@ export class ManifestManager {
     const homeDir = os.homedir()
     this.manifestDir = path.join(homeDir, '.stratawp', 'deployments')
     this.historyDir = path.join(this.manifestDir, 'history')
+  }
+
+  /**
+   * The storage key for one project's deploys to one remote: the environment
+   * name plus a hash of the theme folder, the deploy type, host, port and remote
+   * path. Two themes that both deploy to an environment called "production"
+   * therefore never compare against each other's files.
+   */
+  static keyFor(
+    environment: string,
+    themeDir: string,
+    target: { type?: string; host?: string; port?: number; remotePath?: string }
+  ): string {
+    const hash = createHash('sha256')
+      .update(
+        JSON.stringify([
+          path.resolve(themeDir),
+          target.type ?? '',
+          target.host ?? '',
+          target.port ?? '',
+          target.remotePath ?? '',
+        ])
+      )
+      .digest('hex')
+      .slice(0, 12)
+    const name = environment.replace(/[^A-Za-z0-9_.-]/g, '_')
+    return `${name}--${hash}`
   }
 
   /**
@@ -68,20 +101,24 @@ export class ManifestManager {
   /**
    * Save deployment manifest
    */
-  async save(manifest: DeploymentManifest): Promise<void> {
+  async save(manifest: DeploymentManifest, options: { current?: boolean } = {}): Promise<void> {
     await fs.ensureDir(this.manifestDir)
     await fs.ensureDir(this.historyDir)
+    const key = manifest.key ?? manifest.environment
 
-    // Save as current manifest for this environment
-    const currentPath = path.join(this.manifestDir, `${manifest.environment}.json`)
-    await fs.writeJSON(currentPath, manifest, { spaces: 2 })
+    // The current manifest is the baseline the next deploy compares against, so
+    // only a deploy whose files reached the server may replace it.
+    if (options.current !== false) {
+      const currentPath = path.join(this.manifestDir, `${key}.json`)
+      await fs.writeJSON(currentPath, manifest, { spaces: 2 })
+    }
 
     // Save to history with timestamp
-    const historyPath = path.join(this.historyDir, `${manifest.environment}-${manifest.id}.json`)
+    const historyPath = path.join(this.historyDir, `${key}-${manifest.id}.json`)
     await fs.writeJSON(historyPath, manifest, { spaces: 2 })
 
-    // Cleanup old history (keep last 10 deployments per environment)
-    await this.cleanupHistory(manifest.environment, 10)
+    // Cleanup old history (keep last 10 deployments per project and remote)
+    await this.cleanupHistory(key, 10)
   }
 
   /**

@@ -69,6 +69,59 @@ export interface DefaultsConfig {
   deployInclude: string[]
 }
 
+/**
+ * The deploy defaults `deploy:setup` writes. A project config without a
+ * `defaults` block, or with only some of its keys, gets the rest from here (see
+ * resolveDeployDefaults), so it never falls back to uploading every file.
+ */
+export const DEFAULT_DEPLOY_DEFAULTS: DefaultsConfig = {
+  buildCommand: 'pnpm build',
+  deployIgnore: [
+    'node_modules/',
+    'src/',
+    '.git/',
+    '.turbo/',
+    '*.log',
+    '.env*',
+    '*.md',
+    'README*',
+    'tsconfig.json',
+    'vite.config.ts',
+    'package.json',
+    'pnpm-lock.yaml',
+    'pnpm-workspace.yaml',
+    '.DS_Store',
+    '.idea/',
+    '.vscode/',
+  ],
+  deployInclude: [
+    'dist/**',
+    'vendor/**',
+    '*.php',
+    'theme.json',
+    'style.css',
+    'screenshot.png',
+    'templates/**',
+    'parts/**',
+    'patterns/**',
+    'inc/**',
+    'assets/**',
+    'styles/**',
+  ],
+}
+
+/** A config's deploy defaults, with each missing key taken from DEFAULT_DEPLOY_DEFAULTS. */
+export function resolveDeployDefaults(
+  config: { defaults?: Partial<DefaultsConfig> } | null | undefined
+): DefaultsConfig {
+  const defaults = config?.defaults ?? {}
+  return {
+    buildCommand: defaults.buildCommand || DEFAULT_DEPLOY_DEFAULTS.buildCommand,
+    deployIgnore: defaults.deployIgnore ?? DEFAULT_DEPLOY_DEFAULTS.deployIgnore,
+    deployInclude: defaults.deployInclude ?? DEFAULT_DEPLOY_DEFAULTS.deployInclude,
+  }
+}
+
 export interface DeploymentConfig {
   version: string
   environments: Record<string, EnvironmentConfig>
@@ -290,41 +343,7 @@ STRATAWP_DEPLOY_STAGING_URL=https://staging.example.com
    * Get default configuration
    */
   private getDefaultConfig(): DefaultsConfig {
-    return {
-      buildCommand: 'pnpm build',
-      deployIgnore: [
-        'node_modules/',
-        'src/',
-        '.git/',
-        '.turbo/',
-        '*.log',
-        '.env*',
-        '*.md',
-        'README*',
-        'tsconfig.json',
-        'vite.config.ts',
-        'package.json',
-        'pnpm-lock.yaml',
-        'pnpm-workspace.yaml',
-        '.DS_Store',
-        '.idea/',
-        '.vscode/',
-      ],
-      deployInclude: [
-        'dist/**',
-        'vendor/**',
-        '*.php',
-        'theme.json',
-        'style.css',
-        'screenshot.png',
-        'templates/**',
-        'parts/**',
-        'patterns/**',
-        'inc/**',
-        'assets/**',
-        'styles/**',
-      ],
-    }
+    return { ...DEFAULT_DEPLOY_DEFAULTS }
   }
 
   /**

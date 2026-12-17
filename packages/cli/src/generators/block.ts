@@ -301,6 +301,28 @@ function buildBlockStyles(slug: string, namespace: string, framework: string): s
 // Public API
 // ---------------------------------------------------------------------------
 
+/**
+ * One half of a block name (`namespace/name`): what WordPress's block registry
+ * accepts, a lowercase letter followed by lowercase letters, digits and hyphens.
+ */
+export const BLOCK_NAME_PART = /^[a-z][a-z0-9-]*$/
+
+/**
+ * Turn a theme identifier (a text domain, package name or folder name) into a
+ * block namespace: drop an npm scope, lowercase it and replace anything WordPress
+ * would reject with hyphens. Returns null when nothing usable is left.
+ */
+export function toBlockNamespace(value: string | undefined): string | null {
+  if (!value) return null
+  const cleaned = value
+    .replace(/^@[^/]+\//, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^[^a-z]+|-+$/g, '')
+  return BLOCK_NAME_PART.test(cleaned) ? cleaned : null
+}
+
 export function generateBlock(options: GenerateBlockOptions): GenerateResult {
   const { name, namespace, category, styleFramework } = options
   const interactive = options.interactive === true
@@ -326,7 +348,17 @@ export function generateBlock(options: GenerateBlockOptions): GenerateResult {
     scriptExt: js ? 'js' : 'ts',
     componentExt: js ? 'jsx' : 'tsx',
   }
-  const slug = name.toLowerCase().replace(/\s+/g, '-')
+  const slug = name.trim().toLowerCase().replace(/\s+/g, '-')
+  if (!BLOCK_NAME_PART.test(slug)) {
+    throw new Error(
+      `"${name}" can't be a block name: use letters, numbers, spaces and hyphens, starting with a letter (it becomes "${slug}").`
+    )
+  }
+  if (!BLOCK_NAME_PART.test(namespace)) {
+    throw new Error(
+      `"${namespace}" can't be a block namespace: use lowercase letters, numbers and hyphens, starting with a letter. WordPress skips blocks whose name is not "namespace/name" in that form.`
+    )
+  }
   const dir = `src/blocks/${slug}`
 
   const files: GeneratedFile[] = [

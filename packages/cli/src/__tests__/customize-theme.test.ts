@@ -121,6 +121,13 @@ describe('customizeTheme', () => {
       expect(pkg.devDependencies[name]).not.toBe('latest')
     })
 
+    it('pins @stratawp/cli to the exact version that made the theme', async () => {
+      const cliPkg = await fs.readJson(path.join(__dirname, '..', '..', 'package.json'))
+      const pkg = await fs.readJson(path.join(themePath, 'package.json'))
+      expect(pkg.devDependencies['@stratawp/cli']).toBe(cliPkg.version)
+      expect(pkg.stratawp.createdWith).toBe(cliPkg.version)
+    })
+
     it('scaffolded themes run the theme review cleanly (zero errors)', async () => {
       const { reviewTheme } = await import('@stratawp/theme-review')
       const report = reviewTheme(themePath)

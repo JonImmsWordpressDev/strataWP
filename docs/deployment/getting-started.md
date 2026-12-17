@@ -448,21 +448,17 @@ stratawp --help
 
 ### Manifest Out of Sync / Changed Files Not Uploading
 
-StrataWP tracks deployments using a manifest file (`~/.stratawp/deployments/{environment}.json`). If the manifest gets out of sync with what's actually on the server (e.g., a failed upload that was marked successful, or manual server changes), you may see "0 files deployed" even though files have changed.
+StrataWP records what each deploy uploaded in `~/.stratawp/deployments/<environment>--<hash>.json`, where the hash covers the theme folder, deploy type, host, port and remote path. Each theme and server pair therefore has its own record, even when several themes use an environment called `production`. A failed deploy is kept in the history but never becomes the record the next deploy compares against.
 
-**Solution:** Use the `--fresh` flag to bypass the manifest and upload all files:
+If the server changed outside StrataWP (a manual upload, a restore), the record can still disagree with what is on the server, and a deploy may upload fewer files than you expect.
+
+**Solution:** Use the `--fresh` flag to bypass the record and upload all files:
 
 ```bash
 pnpm stratawp deploy production --fresh
 ```
 
-This treats all files as new and uploads everything, then saves a fresh manifest.
-
-**Alternative:** Manually delete the manifest file:
-
-```bash
-rm ~/.stratawp/deployments/production.json
-```
+This treats all files as new, uploads everything, then saves a new record.
 
 ## Bake Site Editor edits into the theme
 

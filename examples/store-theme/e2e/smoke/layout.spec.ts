@@ -17,15 +17,31 @@ for (const route of routes) {
   })
 }
 
-// The front-page hero pattern uses an h2; the page's single h1 is the site
-// title; core/site-title defaults to level 1 (the header pattern sets no
-// level), so it renders as an h1 on every page, not only the front page.
+// The front page's single h1 is the hero heading. The site title is a
+// paragraph (level 0 in the header pattern), so a post or page keeps its own
+// title as its only h1.
 test('home has exactly one h1', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' })
   const heading = page.locator('h1')
   await expect(heading).toHaveCount(1)
   await expect(heading).toBeVisible()
 })
+
+test('a post has exactly one h1', async ({ page }) => {
+  await page.goto('/?p=1', { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('h1')).toHaveCount(1)
+})
+
+// WordPress adds the block-theme skip link itself; the theme must not add a second.
+for (const { name, path } of [
+  { name: 'home', path: '/' },
+  { name: 'post', path: '/?p=1' },
+]) {
+  test(`${name} has exactly one skip link`, async ({ page }) => {
+    await page.goto(path, { waitUntil: 'load' })
+    await expect(page.locator('a.skip-link')).toHaveCount(1)
+  })
+}
 
 test('home renders the home pattern content', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' })

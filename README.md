@@ -149,13 +149,12 @@ This writes the optimized files to `dist/`. The files WordPress needs in product
 
 Everything below runs inside your theme folder (`my-theme/`).
 
-### Install the `stratawp` command (optional, recommended)
+### The `stratawp` command
 
-The generators and deployment tools live in the CLI. Install it once:
+The generators and deployment tools live in the CLI, which every theme created with `create-stratawp` has as a dev dependency, pinned to the version that created it. Run it from the theme folder:
 
 ```bash
-npm install -g @stratawp/cli
-stratawp --help
+pnpm stratawp --help
 ```
 
 ### Add things to your theme
@@ -238,7 +237,7 @@ See [Bake Site Editor edits into the theme](./docs/deployment/getting-started.md
 
 | Problem                                        | Fix                                                                                           |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `stratawp: command not found`                  | Run `npm install -g @stratawp/cli`, then open a new terminal.                                 |
+| `stratawp: command not found`                  | Run it as `pnpm stratawp` from the theme folder (after `pnpm install`).                       |
 | Theme missing in Appearance → Themes           | The link was not created. Use the `ln -s` command from Step 2.                                |
 | Page does not update when you edit             | Make sure `pnpm dev` is still running in a terminal.                                          |
 | `pnpm review` reports errors                   | Read the message: each one names the file and the rule. Fix the error and run it again.       |
