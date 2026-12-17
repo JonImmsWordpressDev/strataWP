@@ -457,7 +457,7 @@ class Updates implements ComponentInterface {
 			return null;
 		}
 
-		$public_key = base64_decode( $key, true );
+		$public_key = base64_decode( $key, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- decodes the configured public key, not code.
 		if ( false === $public_key || 32 !== strlen( $public_key ) ) {
 			return new \WP_Error(
 				'stratawp_signature_key_invalid',
@@ -500,7 +500,7 @@ class Updates implements ComponentInterface {
 	 * @return string|null The 64-byte signature, or null if there is none.
 	 */
 	public static function parse_signature( string $contents ): ?string {
-		$signature = base64_decode( (string) preg_replace( '/\s+/', '', $contents ), true );
+		$signature = base64_decode( (string) preg_replace( '/\s+/', '', $contents ), true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- decodes the release signature, not code.
 		if ( false === $signature || 64 !== strlen( $signature ) ) {
 			return null;
 		}
