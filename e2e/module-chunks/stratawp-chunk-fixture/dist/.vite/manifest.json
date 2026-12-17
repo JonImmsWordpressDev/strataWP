@@ -1,0 +1,13 @@
+{
+  "_shared-Cq8bT2xk.js": {
+    "file": "assets/shared-Cq8bT2xk.js",
+    "name": "shared"
+  },
+  "src/js/main.ts": {
+    "file": "assets/main-D4fJ9wQe.js",
+    "name": "main",
+    "src": "src/js/main.ts",
+    "isEntry": true,
+    "imports": ["_shared-Cq8bT2xk.js"]
+  }
+}

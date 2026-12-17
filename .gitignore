@@ -84,3 +84,6 @@ lighthouse-reports/
 parity-results/
 .wp-env.override.json
 e2e/parity/.seeded.txt
+
+# The module chunk fixture theme commits its hand-written build
+!e2e/module-chunks/stratawp-chunk-fixture/dist/

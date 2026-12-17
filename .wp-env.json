@@ -1,5 +1,10 @@
 {
-  "themes": ["./examples/basic-theme", "./examples/advanced-theme", "./examples/store-theme"],
+  "themes": [
+    "./examples/basic-theme",
+    "./examples/advanced-theme",
+    "./examples/store-theme",
+    "./e2e/module-chunks/stratawp-chunk-fixture"
+  ],
   "config": {
     "WP_DEBUG": false
   },
