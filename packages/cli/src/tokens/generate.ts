@@ -3,9 +3,9 @@
  * Pure: callers read and write the files.
  */
 import { parseThemeJson, setValueAtPath } from '../utils/theme-json-edit'
-import { checkContrast, checkCoreSlugs } from './checks'
+import { checkContrast, checkCoreSlugs, checkDerivedContrast, resolveStyleColor } from './checks'
 import { parseTokenFiles } from './dtcg'
-import type { TokenDiagnostic, TokenFile, TokenSections } from './dtcg'
+import type { ColorPreset, TokenDiagnostic, TokenFile, TokenSections } from './dtcg'
 
 /** The theme.json settings each token group owns. Every other key is left alone. */
 export const OWNED_PATHS = {
@@ -54,6 +54,10 @@ type Entry = Record<string, unknown>
 
 function isEntry(value: unknown): value is Entry {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function isPalettePreset(value: unknown): boolean {
+  return isEntry(value) && typeof value.slug === 'string' && typeof value.color === 'string'
 }
 
 function valueAt(root: unknown, path: readonly string[]): unknown {
@@ -136,7 +140,19 @@ export function generateFromTokens(themeJson: string, files: TokenFile[]): Gener
     changed.push(path.join('.'))
   }
 
-  diagnostics.push(...checkContrast(sections.palette ?? [], sections.contrastPairs))
+  // Derived pairs use the generated palette, or theme.json's own when the tokens have none.
+  const currentPalette = valueAt(root, OWNED_PATHS.palette)
+  const palette =
+    sections.palette ??
+    (Array.isArray(currentPalette) ? (currentPalette.filter(isPalettePreset) as ColorPreset[]) : [])
+  const styles = isEntry(root.styles) ? root.styles : undefined
+  const rootBackground = isEntry(styles?.color) ? styles.color.background : undefined
+  const pageBackground =
+    typeof rootBackground === 'string'
+      ? resolveStyleColor(rootBackground, palette)?.color
+      : undefined
+  diagnostics.push(...checkContrast(palette, sections.contrastPairs, { pageBackground }))
+  diagnostics.push(...checkDerivedContrast(palette, styles, sections.contrastPairs))
   diagnostics.push(...checkCoreSlugs(sections, root.settings))
   return { themeJson: text, changed, css: presetsToCss(sections), sections, diagnostics }
 }

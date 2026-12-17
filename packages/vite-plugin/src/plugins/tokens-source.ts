@@ -5,12 +5,13 @@
  * (`tokens/*.json`): the palette, font sizes, font families and spacing sizes. Runs
  * when the build or dev server starts, and again in dev when a token file changes.
  * Only those preset lists are rewritten; every other byte of theme.json is kept.
- * Contrast pairs below WCAG AA and slugs WordPress would drop are reported as warnings.
+ * Contrast pairs below WCAG AA and slugs WordPress would drop are reported as warnings;
+ * contrast failures fail a build in CI unless STRATAWP_CONTRAST=warn.
  */
 import type { Logger, Plugin } from 'vite'
 import path from 'path'
 import fs from 'fs'
-import { runTokens } from '@stratawp/cli/tokens'
+import { CONTRAST_OPT_OUT, contrastFailures, contrastMode, runTokens } from '@stratawp/cli/tokens'
 import type { TokenDiagnostic, TokenRunResult } from '@stratawp/cli/tokens'
 
 export interface TokenSourceOptions {
@@ -68,6 +69,19 @@ export function generateThemeTokens(
   return result
 }
 
+/**
+ * The error that fails a build for contrast below WCAG AA, or null when the build passes:
+ * there are no failures, or the gate is off (outside CI, or STRATAWP_CONTRAST=warn).
+ */
+export function contrastGateError(
+  result: TokenRunResult | null,
+  env: NodeJS.ProcessEnv = process.env
+): string | null {
+  const failures = contrastFailures(result?.diagnostics ?? [])
+  if (failures.length === 0 || contrastMode(env) !== 'error') return null
+  return `${failures.map(describe).join('\n')}\n${PREFIX} ${CONTRAST_OPT_OUT}`
+}
+
 export function strataWPTokenSource(options: TokenSourceOptions): Plugin {
   let root = process.cwd()
   let logger: Logger | undefined
@@ -91,6 +105,8 @@ export function strataWPTokenSource(options: TokenSourceOptions): Plugin {
         info: (message) => logger?.info(message),
       })
       for (const file of result?.files ?? []) this.addWatchFile(path.resolve(root, file))
+      const gate = isBuild ? contrastGateError(result) : null
+      if (gate) this.error(gate)
     },
 
     configureServer(server) {

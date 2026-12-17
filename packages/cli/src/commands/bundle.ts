@@ -6,6 +6,9 @@ import path from 'path'
 import crypto from 'crypto'
 import AdmZip from 'adm-zip'
 import { CORE_AUTOLOADER_PHP, CORE_PACKAGE, requiresCore } from '../utils/core-package.js'
+import { runTokens } from '../tokens/files.js'
+import { CONTRAST_OPT_OUT, contrastFailures, contrastMode } from '../tokens/checks.js'
+import type { TokenDiagnostic } from '../tokens/dtcg.js'
 
 export interface BundleOptions {
   out?: string
@@ -278,11 +281,51 @@ export async function createBundle(
   }
 }
 
+export interface BundleContrastResult {
+  /** Contrast pairs below WCAG AA (declared in tokens/ or implied by theme.json styles). */
+  failures: TokenDiagnostic[]
+  /** True when the failures stop the bundle (always, unless STRATAWP_CONTRAST=warn). */
+  blocking: boolean
+}
+
+/**
+ * The contrast gate for a theme with design tokens: checks the token palette's declared
+ * pairs and the pairs theme.json `styles` implies, writing nothing. Themes without a
+ * `tokens/` folder are not checked. Throws when theme.json is missing or not JSON.
+ */
+export function bundleContrastCheck(
+  themeDir: string,
+  env: NodeJS.ProcessEnv = process.env
+): BundleContrastResult {
+  if (!fs.existsSync(path.join(themeDir, 'tokens'))) return { failures: [], blocking: false }
+  const result = runTokens({ themeDir, check: true })
+  const failures = contrastFailures(result.diagnostics)
+  return {
+    failures,
+    blocking: failures.length > 0 && contrastMode(env, { enforce: true }) === 'error',
+  }
+}
+
 export async function bundleCommand(options: BundleOptions): Promise<void> {
   const themeDir = process.cwd()
   const outDir = path.resolve(themeDir, options.out || 'bundle')
 
   console.log(chalk.bold.cyan('📦 Bundling theme for production\n'))
+
+  try {
+    const contrast = bundleContrastCheck(themeDir)
+    for (const failure of contrast.failures) {
+      const line = `${contrast.blocking ? '✖' : '⚠'} tokens: ${failure.message}`
+      console.error(contrast.blocking ? chalk.red(line) : chalk.yellow(line))
+    }
+    if (contrast.blocking) {
+      console.error(chalk.red(CONTRAST_OPT_OUT))
+      process.exit(1)
+    }
+  } catch (error) {
+    console.error(chalk.red(`✖ ${error instanceof Error ? error.message : String(error)}`))
+    process.exit(1)
+  }
 
   if (options.build !== false) {
     const spinner = ora('Running pnpm build').start()

@@ -1,10 +1,10 @@
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { build } from 'vite'
 import type { Plugin } from 'vite'
-import { generateThemeTokens, strataWPTokenSource } from '../tokens-source'
+import { contrastGateError, generateThemeTokens, strataWPTokenSource } from '../tokens-source'
 import { strataWP } from '../../index'
 
 const THEME_JSON = `{
@@ -54,6 +54,15 @@ async function viteBuild(root: string, plugins: Plugin[]) {
 }
 
 describe('strataWPTokenSource', () => {
+  // The contrast gate reads CI and STRATAWP_CONTRAST; start each test outside CI.
+  beforeEach(() => {
+    vi.stubEnv('CI', '')
+    vi.stubEnv('STRATAWP_CONTRAST', '')
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it('is added only when tokens.source is set, before the tokens output step', () => {
     expect(strataWP({ tokens: true }).map((p) => p.name)).not.toContain('stratawp:tokens-source')
     const names = strataWP({ tokens: { source: true } }).map((p) => p.name)
@@ -88,6 +97,28 @@ describe('strataWPTokenSource', () => {
       viteBuild(root, [strataWPTokenSource({ dir: 'tokens', themeJson: 'theme.json' })])
     ).rejects.toThrow(/tokens\/color\.json: not valid JSON/)
     expect(readFileSync(join(root, 'theme.json'), 'utf8')).toBe(THEME_JSON)
+  })
+
+  it('fails a CI build on contrast below AA, and STRATAWP_CONTRAST=warn lets it pass', async () => {
+    vi.stubEnv('CI', 'true')
+    const root = theme({ 'color.json': COLOR })
+    const plugins = () => [strataWPTokenSource({ dir: 'tokens', themeJson: 'theme.json' })]
+    await expect(viteBuild(root, plugins())).rejects.toThrow(
+      /contrast "gray" on "base" is 2\.84:1[\s\S]*STRATAWP_CONTRAST=warn/
+    )
+    vi.stubEnv('STRATAWP_CONTRAST', 'warn')
+    await expect(viteBuild(root, plugins())).resolves.toBeUndefined()
+  })
+
+  it('gates only failures, and only in CI or when asked', () => {
+    const root = theme({ 'color.json': COLOR })
+    const result = generateThemeTokens(root, { dir: 'tokens', themeJson: 'theme.json' }, reporter())
+    expect(contrastGateError(result, {})).toBeNull()
+    expect(contrastGateError(result, { CI: 'false' })).toBeNull()
+    expect(contrastGateError(result, { CI: 'true' })).toContain('contrast "gray" on "base"')
+    expect(contrastGateError(result, { STRATAWP_CONTRAST: 'error' })).not.toBeNull()
+    expect(contrastGateError(result, { CI: 'true', STRATAWP_CONTRAST: 'warn' })).toBeNull()
+    expect(contrastGateError(null, { CI: 'true' })).toBeNull()
   })
 
   it('reports contrast warnings and what changed', () => {

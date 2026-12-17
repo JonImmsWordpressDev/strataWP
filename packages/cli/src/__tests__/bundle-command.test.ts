@@ -7,6 +7,7 @@ import AdmZip from 'adm-zip'
 import { CORE_AUTOLOADER_PHP } from '../utils/core-package'
 import {
   buildManifest,
+  bundleContrastCheck,
   collectBundleFiles,
   coreInstallNeeded,
   createBundle,
@@ -310,5 +311,54 @@ describe('coreInstallNeeded', () => {
     expect(await coreInstallNeeded(theme)).toBe(false)
     await fs.writeJson(path.join(theme, 'composer.json'), { require: { php: '>=8.1' } })
     expect(await coreInstallNeeded(theme)).toBe(false)
+  })
+})
+
+describe('bundleContrastCheck', () => {
+  let dir: string
+  beforeEach(async () => {
+    dir = await fs.mkdtemp(path.join(os.tmpdir(), 'stratawp-bundle-contrast-'))
+    await fs.writeJson(path.join(dir, 'theme.json'), {
+      version: 3,
+      settings: { color: { palette: [] } },
+      styles: {
+        color: {
+          text: 'var(--wp--preset--color--gray)',
+          background: 'var(--wp--preset--color--base)',
+        },
+      },
+    })
+  })
+  afterEach(async () => {
+    await fs.remove(dir)
+  })
+
+  const tokens = (gray: string) =>
+    fs.outputJson(path.join(dir, 'tokens/color.json'), {
+      color: { $type: 'color', base: { $value: '#ffffff' }, gray: { $value: gray } },
+    })
+
+  it('blocks a failing pair from theme.json styles, even outside CI', async () => {
+    await tokens('#999999')
+    const result = bundleContrastCheck(dir, {})
+    expect(result.blocking).toBe(true)
+    expect(result.failures.map((f) => f.message)).toEqual([
+      'contrast styles.color "gray" on "base" is 2.84:1, below WCAG AA 4.5:1 for text',
+    ])
+    // Check mode: theme.json is not rewritten.
+    expect((await fs.readJson(path.join(dir, 'theme.json'))).settings.color.palette).toEqual([])
+  })
+
+  it('reports without blocking under STRATAWP_CONTRAST=warn', async () => {
+    await tokens('#999999')
+    const result = bundleContrastCheck(dir, { STRATAWP_CONTRAST: 'warn' })
+    expect(result.blocking).toBe(false)
+    expect(result.failures).toHaveLength(1)
+  })
+
+  it('passes a theme whose pairs meet AA, and skips a theme without tokens/', async () => {
+    expect(bundleContrastCheck(dir, {})).toEqual({ failures: [], blocking: false })
+    await tokens('#333333')
+    expect(bundleContrastCheck(dir, {})).toEqual({ failures: [], blocking: false })
   })
 })
