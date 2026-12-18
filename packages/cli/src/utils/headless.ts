@@ -62,11 +62,23 @@ export interface FrontendOptions {
   templateDependencies?: Record<string, string>
 }
 
+/**
+ * Whether a path relative to the starter is a local install or build folder
+ * (`node_modules`, `.next`) that a monorepo checkout may hold and a new site
+ * must not get.
+ */
+export function isLocalBuildOutput(relativePath: string): boolean {
+  return relativePath.split(/[\\/]/).some((part) => part === 'node_modules' || part === '.next')
+}
+
 /** Copy the Next.js starter and stamp it with the site's names, paths and package versions. */
 export async function scaffoldHeadlessFrontend(options: FrontendOptions): Promise<void> {
   const { frontendPath } = options
-  await fs.copy(path.join(options.templatesDir, FRONTEND_TEMPLATE), frontendPath, {
-    filter: (src) => !/[\\/](node_modules|\.next)([\\/]|$)/.test(src),
+  const source = path.join(options.templatesDir, FRONTEND_TEMPLATE)
+  await fs.copy(source, frontendPath, {
+    // Test the path inside the starter, not the absolute one: an installed cli
+    // lives under node_modules, so every absolute source path would match.
+    filter: (src) => !isLocalBuildOutput(path.relative(source, src)),
   })
 
   // npm drops .gitignore from published packages, so the template ships it without the dot.
