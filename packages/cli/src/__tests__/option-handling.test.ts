@@ -32,6 +32,7 @@ vi.mock('../utils/deploy-config', async (importOriginal) => ({
     .resolveDeployDefaults,
   DeployConfigManager: class {
     loadEnvironment = async () => m.envConfig.current
+    globalFallbackRefusal = async () => null
     load = async () => ({ defaults: {} })
   },
 }))

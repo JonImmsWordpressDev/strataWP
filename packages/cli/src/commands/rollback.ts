@@ -9,10 +9,14 @@ import { SSHDeployer } from '../deployers/ssh'
 
 export interface RollbackOptions {
   force?: boolean
+  /** Use an environment from the global config even when its remotePath is not this theme's folder. */
+  useGlobalConfig?: boolean
 }
 
 export interface RollbackDeps {
   loadEnvironment?: (environment: string) => Promise<EnvironmentConfig | null>
+  /** Why the environment may not be used from this folder, or null (default: the global-config check). */
+  globalFallbackRefusal?: (environment: string, config: EnvironmentConfig) => Promise<string | null>
   createDeployer?: (config: EnvironmentConfig) => SSHDeployer
   interactive?: boolean
 }
@@ -42,6 +46,22 @@ export async function rollbackCommand(
     )
     process.exitCode = 1
     return
+  }
+
+  if (!options.useGlobalConfig) {
+    // An injected loader is not read from the config files, so it has no global fallback.
+    const check =
+      deps.globalFallbackRefusal ??
+      (deps.loadEnvironment
+        ? async () => null
+        : (env: string, c: EnvironmentConfig) =>
+            new DeployConfigManager().globalFallbackRefusal(env, c))
+    const refusal = await check(environment, envConfig)
+    if (refusal) {
+      console.log(chalk.red(`\n✖ ${refusal}\n`))
+      process.exitCode = 1
+      return
+    }
   }
 
   if (envConfig.type !== 'ssh') {

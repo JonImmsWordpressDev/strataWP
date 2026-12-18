@@ -295,7 +295,7 @@ Supported deployment types:
 Configuration stored in:
 
 - Project: `.stratawp-deploy.json`. `deploy:setup` saves here when run in a theme folder (`isThemeDirectory`: a `style.css` with a `Theme Name` header), so themes never share environments; the first time, it offers to copy picked environments (and `defaults`) from the global file, because a project file hides the global one
-- Global: `~/.stratawp/deploy-config.json`. Read only when there is no project file (`load()`), so older setups keep working; `deploy:setup` writes it only outside a theme folder, and prints which file it wrote either way. `deploy:list` names the file it read
+- Global: `~/.stratawp/deploy-config.json`. Read only when there is no project file (`load()`), so older setups keep working; `deploy`, `rollback`, `sync:templates` and `bake:clear` refuse a global environment whose `remotePath` does not end in the theme's folder name (`globalFallbackRefusal`) unless `--use-global-config` is passed; `deploy:setup` writes it only outside a theme folder, and prints which file it wrote either way. `deploy:list` names the file it read
 - Environment variables: `.env` file. `deploy:setup` saves passwords and SSH key passphrases only as `${STRATAWP_DEPLOY_<ENV>_PASSWORD}` / `_PASSPHRASE` references (`deploySecretVar`); what is typed at its prompts is used for the connection test only
 
 Commands:

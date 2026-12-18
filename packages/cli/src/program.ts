@@ -203,6 +203,10 @@ export function createProgram(): Command {
       '--clear-baked',
       'After a successful deploy, clear the database copies bake queued without asking'
     )
+    .option(
+      '--use-global-config',
+      "Use the environment from ~/.stratawp/deploy-config.json even when its remotePath is not this theme's folder"
+    )
     .action((env: string, opts: DeployOptions) => deployCommand(env, opts))
 
   program
@@ -222,6 +226,10 @@ export function createProgram(): Command {
     .option(
       '--force',
       'Roll back without the confirmation prompt (protected environments still ask)'
+    )
+    .option(
+      '--use-global-config',
+      "Use the environment from ~/.stratawp/deploy-config.json even when its remotePath is not this theme's folder"
     )
     .action((environment, snapshot, options) => rollbackCommand(environment, snapshot, options))
 
@@ -270,6 +278,10 @@ export function createProgram(): Command {
     .option('--wp-path <path>', 'Local WordPress root path')
     .option('--wp-cli <path>', 'Path to local WP-CLI binary')
     .option('--verbose', 'Show detailed output')
+    .option(
+      '--use-global-config',
+      "Use the environment from ~/.stratawp/deploy-config.json even when its remotePath is not this theme's folder"
+    )
     .action(syncTemplatesCommand)
 
   program
@@ -312,6 +324,10 @@ export function createProgram(): Command {
     .option('--dry-run', 'List what would be cleared without clearing anything')
     .option('--verbose', 'Also print the Global Styles record before it is reset')
     .option('--theme <slug>', 'Theme slug on the site (default: the directory name)')
+    .option(
+      '--use-global-config',
+      "Use the environment from ~/.stratawp/deploy-config.json even when its remotePath is not this theme's folder"
+    )
     .action((env: string, opts: BakeClearOptions) => bakeClearCommand(env, opts))
 
   // Update command

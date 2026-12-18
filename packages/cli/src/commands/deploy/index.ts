@@ -35,6 +35,8 @@ export interface DeployOptions {
   verbose?: boolean
   /** Clear the database copies bake queued for this environment without asking. */
   clearBaked?: boolean
+  /** Use an environment from the global config even when its remotePath is not this theme's folder. */
+  useGlobalConfig?: boolean
 }
 
 /** Test seams: the clear, the TTY check and the cache flush after a clear. */
@@ -107,6 +109,7 @@ async function clearQueuedCopies(
       confirm,
       dryRun: options.dryRun === true,
       verbose: options.verbose === true,
+      useGlobalConfig: options.useGlobalConfig === true,
     })
     if (!options.dryRun && confirm === 'never' && result.waiting > 0) {
       console.log(
@@ -249,6 +252,15 @@ export async function deployCommand(
     )
     process.exitCode = 1
     return
+  }
+
+  if (!options.useGlobalConfig) {
+    const refusal = await configManager.globalFallbackRefusal(environment, envConfig)
+    if (refusal) {
+      console.log(chalk.red(`\n✖ ${refusal}\n`))
+      process.exitCode = 1
+      return
+    }
   }
 
   // Refuse before any side effect (build, snapshot): local environments are read-only bake targets

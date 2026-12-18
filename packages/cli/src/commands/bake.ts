@@ -468,6 +468,8 @@ export interface ClearBakedOptions {
   verbose?: boolean
   /** Theme slug on the site (default: the theme directory's name). */
   theme?: string
+  /** Use an environment from the global config even when its remotePath is not this theme's folder. */
+  useGlobalConfig?: boolean
 }
 
 export interface ClearBakedDeps {
@@ -566,7 +568,10 @@ export async function clearBaked(
   }
 
   const slug = options.theme ?? path.basename(themeDir)
-  const env = await loadBakeEnvironment(themeDir, environment)
+  const env = await loadBakeEnvironment(themeDir, environment, {
+    checkGlobalFallback: true,
+    useGlobalConfig: options.useGlobalConfig,
+  })
   const snapshot = await (deps.readSite ?? readSite)(env, slug)
   // Without `only`: the menu-refresh check needs the plan item of every pending key.
   const plan = await buildPlan({
@@ -662,6 +667,7 @@ export interface BakeClearOptions {
   dryRun?: boolean
   verbose?: boolean
   theme?: string
+  useGlobalConfig?: boolean
 }
 
 export interface BakeClearDeps extends ClearBakedDeps {
@@ -691,6 +697,7 @@ export async function bakeClearCommand(
         dryRun: options.dryRun === true,
         verbose: options.verbose === true,
         theme: options.theme,
+        useGlobalConfig: options.useGlobalConfig === true,
       },
       deps
     )

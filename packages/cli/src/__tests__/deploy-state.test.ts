@@ -180,6 +180,46 @@ describe('deploy state and file selection', () => {
   })
 })
 
+describe('deploy from a theme with no project config', () => {
+  /** A theme folder named `name` with no .stratawp-deploy.json, and a global config. */
+  function globalOnly(name: string, remotePath: string): string {
+    const dir = path.join(tmp('deploy-global-'), name)
+    fs.outputFileSync(path.join(dir, 'style.css'), '/*\nTheme Name: Global Test\n*/')
+    fs.outputFileSync(path.join(dir, 'functions.php'), '<?php')
+    fs.outputJSONSync(path.join(m.home.current, '.stratawp', 'deploy-config.json'), {
+      version: '1.0',
+      environments: {
+        production: { type: 'ssh', host: '203.0.113.10', port: 22, username: 'u', remotePath },
+      },
+    })
+    return dir
+  }
+
+  it("refuses another theme's global environment and deploys nothing", async () => {
+    await run(globalOnly('my-theme', '/var/www/wp-content/themes/other-theme'))
+    expect(process.exitCode).toBe(1)
+    expect(m.deploy).not.toHaveBeenCalled()
+    const out = logged.join('\n')
+    expect(out).toContain('/var/www/wp-content/themes/other-theme')
+    expect(out).toContain('stratawp deploy:setup')
+    expect(out).toContain('--use-global-config')
+  })
+
+  it('deploys when the global remotePath ends in the theme folder name', async () => {
+    await run(globalOnly('my-theme', '/var/www/wp-content/themes/my-theme'))
+    expect(process.exitCode).toBeUndefined()
+    expect(uploaded(0)).toContain('functions.php')
+  })
+
+  it('deploys to any global environment with --use-global-config', async () => {
+    await run(globalOnly('my-theme', '/var/www/wp-content/themes/other-theme'), {
+      useGlobalConfig: true,
+    })
+    expect(process.exitCode).toBeUndefined()
+    expect(uploaded(0)).toContain('functions.php')
+  })
+})
+
 describe('isNeverDeployed', () => {
   it.each([
     '.env',

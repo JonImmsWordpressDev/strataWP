@@ -12,12 +12,21 @@ export type BakeEnvironment =
 export async function loadBakeEnvironment(
   themeDir: string,
   name: string,
-  options: { loadDotEnv?: boolean } = {}
+  options: {
+    loadDotEnv?: boolean
+    /** Refuse a global-config environment whose remotePath is not this theme's folder (for writes). */
+    checkGlobalFallback?: boolean
+    useGlobalConfig?: boolean
+  } = {}
 ): Promise<BakeEnvironment> {
   const manager = new DeployConfigManager(themeDir, { loadDotEnv: options.loadDotEnv })
   const config = await manager.loadEnvironment(name)
   if (!config) {
     throw new BakeError(`Environment "${name}" not found in the deploy config.`)
+  }
+  if (options.checkGlobalFallback && !options.useGlobalConfig) {
+    const refusal = await manager.globalFallbackRefusal(name, config)
+    if (refusal) throw new BakeError(refusal)
   }
 
   switch (config.type) {

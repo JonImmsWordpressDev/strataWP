@@ -5,6 +5,7 @@ import path from 'path'
 import {
   DeployConfigManager,
   deploySecretVar,
+  globalFallbackRefusal,
   isThemeDirectory,
   type EnvironmentConfig,
 } from '../deploy-config'
@@ -240,5 +241,32 @@ describe('DeployConfigManager setup target', () => {
     // Never overwrites a project file that exists.
     await manager().seedProjectFromGlobal(['other'])
     expect(await manager().environmentNames(true)).toEqual(['live'])
+  })
+})
+
+describe('globalFallbackRefusal', () => {
+  const theme = '/home/me/sites/my-theme'
+  const global = '/home/me/.stratawp/deploy-config.json'
+
+  it.each([
+    '/var/www/wp-content/themes/my-theme',
+    '/var/www/wp-content/themes/my-theme/',
+    'C:\\inetpub\\wp-content\\themes\\my-theme',
+  ])('allows a remotePath ending in the theme folder name: %s', (remotePath) => {
+    expect(globalFallbackRefusal('production', { remotePath }, theme, global)).toBeNull()
+  })
+
+  it.each([
+    ['another theme', '/var/www/wp-content/themes/other-theme'],
+    ['a name that only ends the same', '/var/www/wp-content/themes/not-my-theme'],
+    ['the themes folder', '/var/www/wp-content/themes'],
+    ['no remotePath', undefined],
+  ])('refuses %s, naming the path and how to fix it', (_label, remotePath) => {
+    const refusal = globalFallbackRefusal('production', { remotePath }, theme, global)
+    expect(refusal).toContain(global)
+    expect(refusal).toContain(remotePath ?? 'not set')
+    expect(refusal).toContain('(my-theme)')
+    expect(refusal).toContain('stratawp deploy:setup')
+    expect(refusal).toContain('--use-global-config')
   })
 })

@@ -158,6 +158,28 @@ export function deploySecretVar(environment: string, secret: 'PASSWORD' | 'PASSP
   return `STRATAWP_DEPLOY_${name || 'ENV'}_${secret}`
 }
 
+/**
+ * Why a theme folder without its own `.stratawp-deploy.json` must not use `environment` from the
+ * global config: the environment's `remotePath` does not end in this theme's folder name, so it
+ * is probably another theme's remote. Null when the last segment of `remotePath` is the folder
+ * name. Commands that change a site refuse on a refusal unless `--use-global-config` is passed.
+ */
+export function globalFallbackRefusal(
+  environment: string,
+  envConfig: { remotePath?: string },
+  themeDir: string,
+  globalConfigPath: string
+): string | null {
+  const folder = path.basename(path.resolve(themeDir))
+  const remote = (envConfig.remotePath ?? '').replace(/\\/g, '/').replace(/\/+$/, '')
+  if (remote && path.posix.basename(remote) === folder) return null
+  return (
+    `"${environment}" comes from the global deploy config (${globalConfigPath}) because this theme has no .stratawp-deploy.json.\n` +
+    `  Its remotePath (${remote || 'not set'}) does not end in this theme's folder name (${folder}), so it may be another theme's remote.\n` +
+    '  Run stratawp deploy:setup in this folder to create a project config, or pass --use-global-config to use it anyway.'
+  )
+}
+
 /** Where `deploy:setup` saves: the theme's own file, or the shared global one. */
 export interface SetupTarget {
   scope: 'project' | 'global'
@@ -214,6 +236,18 @@ export class DeployConfigManager {
     }
 
     return config.environments[environment]
+  }
+
+  /**
+   * The refusal for using `environment` from the global config in this folder (see
+   * globalFallbackRefusal), or null when the project file is read or the remote matches.
+   */
+  async globalFallbackRefusal(
+    environment: string,
+    envConfig: { remotePath?: string }
+  ): Promise<string | null> {
+    if (await fs.pathExists(this.projectConfigPath)) return null
+    return globalFallbackRefusal(environment, envConfig, this.cwd, this.configPath)
   }
 
   /**
