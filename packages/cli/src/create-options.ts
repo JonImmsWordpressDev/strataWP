@@ -10,6 +10,7 @@ import { parseArgs } from 'node:util'
 import type { ThemeConfig } from './customize-theme.js'
 import { HEADLESS_TEMPLATES } from './utils/headless.js'
 import { validateThemeSlug } from './utils/validation.js'
+import { gitUserName } from './utils/author.js'
 
 export const TEMPLATES = ['basic', 'advanced', 'store', 'minimal'] as const
 export const CSS_FRAMEWORKS = ['vanilla', 'tailwind', 'unocss'] as const
@@ -31,7 +32,7 @@ Options:
       --name <name>         Theme name (default: "${DEFAULTS.name}")
       --slug <slug>         Theme slug and directory name (default: from the name)
       --description <text>  Description (default: "${DEFAULTS.description}")
-      --author <name>       Author name
+      --author <name>       Author name (default: git config user.name, else "Your Name")
       --site-type <type>    ${SITE_TYPES.join(' | ')} (default: ${DEFAULTS.siteType})
       --template <name>     ${TEMPLATES.join(' | ')} (default: ${DEFAULTS.template})
       --css <framework>     ${CSS_FRAMEWORKS.join(' | ')}, minimal template only (default: ${DEFAULTS.cssFramework})
@@ -151,4 +152,18 @@ export function withDefaults(answers: Partial<ThemeConfig>): ThemeConfig {
     template,
     cssFramework: answers.cssFramework ?? DEFAULTS.cssFramework,
   }
+}
+
+/**
+ * The --yes config: {@link withDefaults}, with the git user's name as the
+ * author when --author was not given. When git has no name either, the author
+ * stays empty and the theme files get a placeholder, never the template's own
+ * author.
+ */
+export async function withDefaultsAndGitAuthor(
+  answers: Partial<ThemeConfig>,
+  readGitName: () => Promise<string> = () => gitUserName()
+): Promise<ThemeConfig> {
+  const author = answers.author ?? (await readGitName())
+  return withDefaults({ ...answers, author })
 }

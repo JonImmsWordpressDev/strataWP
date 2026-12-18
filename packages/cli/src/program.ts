@@ -185,7 +185,9 @@ export function createProgram(): Command {
   // Deployment commands
   program
     .command('deploy:setup')
-    .description('Configure deployment environments')
+    .description(
+      "Configure a deployment environment (saved in the theme's .stratawp-deploy.json; outside a theme, in ~/.stratawp/deploy-config.json)"
+    )
     .action(deploySetupCommand)
 
   program

@@ -7,6 +7,7 @@ import {
   enableHeadlessComponent,
   enableTokenExport,
   frontendDirName,
+  isLocalBuildOutput,
   scaffoldHeadlessFrontend,
 } from '../headless.js'
 
@@ -116,5 +117,63 @@ describe('scaffoldHeadlessFrontend', () => {
 
     const readme = await fs.readFile(path.join(frontendPath, 'README.md'), 'utf-8')
     expect(readme.split('\n')[0]).toBe("# Acme's Site frontend")
+  })
+
+  it('copies the starter when the cli itself is installed under node_modules', async () => {
+    // An installed cli's templates sit under node_modules, which the filter
+    // used to match on the absolute path, so nothing was copied.
+    const installedTemplates = path.join(
+      root,
+      'project',
+      'node_modules',
+      '.pnpm',
+      'create-stratawp@3.0.1',
+      'node_modules',
+      '@stratawp',
+      'cli',
+      'templates'
+    )
+    await fs.copy(
+      path.join(templatesDir, 'frontends', 'nextjs'),
+      path.join(installedTemplates, 'frontends', 'nextjs'),
+      { filter: (src) => !isLocalBuildOutput(path.relative(templatesDir, src)) }
+    )
+    // A stray build folder inside the starter is still left behind.
+    await fs.outputFile(
+      path.join(installedTemplates, 'frontends', 'nextjs', '.next', 'cache.txt'),
+      'x'
+    )
+    await fs.outputFile(
+      path.join(installedTemplates, 'frontends', 'nextjs', 'node_modules', 'dep', 'index.js'),
+      'x'
+    )
+
+    const frontendPath = path.join(root, 'acme-frontend')
+    await scaffoldHeadlessFrontend({
+      slug: 'acme',
+      name: 'Acme',
+      themePath: path.join(root, 'acme'),
+      frontendPath,
+      templatesDir: installedTemplates,
+    })
+
+    expect(await fs.pathExists(path.join(frontendPath, 'package.json'))).toBe(true)
+    expect(await fs.pathExists(path.join(frontendPath, 'app', 'layout.tsx'))).toBe(true)
+    expect(await fs.pathExists(path.join(frontendPath, '.next'))).toBe(false)
+    expect(await fs.pathExists(path.join(frontendPath, 'node_modules'))).toBe(false)
+  })
+})
+
+describe('isLocalBuildOutput', () => {
+  it.each([
+    ['node_modules', true],
+    ['node_modules/next/package.json', true],
+    ['.next/cache', true],
+    ['app\\.next\\x', true],
+    ['', false],
+    ['app/layout.tsx', false],
+    ['scripts/next-steps.mjs', false],
+  ])('%s -> %s', (relativePath, expected) => {
+    expect(isLocalBuildOutput(relativePath)).toBe(expected)
   })
 })

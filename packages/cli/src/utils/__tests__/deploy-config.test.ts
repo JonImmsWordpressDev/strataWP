@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import fs from 'fs-extra'
 import os from 'os'
 import path from 'path'
-import { DeployConfigManager, type EnvironmentConfig } from '../deploy-config'
+import {
+  DeployConfigManager,
+  deploySecretVar,
+  isThemeDirectory,
+  type EnvironmentConfig,
+} from '../deploy-config'
 
 const SECRET = 'hunter2-do-not-write-me'
 
@@ -132,4 +137,108 @@ describe('DeployConfigManager', () => {
       expect((await fs.stat(globalPath)).mode & 0o777).toBe(0o600)
     }
   )
+})
+
+describe('isThemeDirectory', () => {
+  let dir: string
+
+  beforeEach(async () => {
+    dir = await fs.mkdtemp(path.join(os.tmpdir(), 'stratawp-theme-dir-'))
+  })
+
+  afterEach(async () => {
+    await fs.remove(dir)
+  })
+
+  it('is true for a style.css with a Theme Name header', async () => {
+    await fs.writeFile(path.join(dir, 'style.css'), '/*\nTheme Name: Acme\nAuthor: A\n*/\n')
+    expect(await isThemeDirectory(dir)).toBe(true)
+  })
+
+  it('accepts a header written as a comment block with leading stars', async () => {
+    await fs.writeFile(path.join(dir, 'style.css'), '/**\n * Theme Name: Acme\n */\n')
+    expect(await isThemeDirectory(dir)).toBe(true)
+  })
+
+  it('is false without style.css, or with one that names no theme', async () => {
+    expect(await isThemeDirectory(dir)).toBe(false)
+    await fs.writeFile(path.join(dir, 'style.css'), 'body { color: red }\n')
+    expect(await isThemeDirectory(dir)).toBe(false)
+    await fs.writeFile(path.join(dir, 'style.css'), '/*\nTheme Name:\n*/\n')
+    expect(await isThemeDirectory(dir)).toBe(false)
+  })
+})
+
+describe('deploySecretVar', () => {
+  it('names a shell-safe .env variable', () => {
+    expect(deploySecretVar('production', 'PASSWORD')).toBe('STRATAWP_DEPLOY_PRODUCTION_PASSWORD')
+    expect(deploySecretVar('my-staging.2', 'PASSPHRASE')).toBe(
+      'STRATAWP_DEPLOY_MY_STAGING_2_PASSPHRASE'
+    )
+    expect(deploySecretVar('---', 'PASSWORD')).toBe('STRATAWP_DEPLOY_ENV_PASSWORD')
+  })
+})
+
+describe('DeployConfigManager setup target', () => {
+  let home: string
+  let project: string
+
+  beforeEach(async () => {
+    home = await fs.mkdtemp(path.join(os.tmpdir(), 'stratawp-deploy-home-'))
+    project = await fs.mkdtemp(path.join(os.tmpdir(), 'stratawp-deploy-project-'))
+    vi.spyOn(os, 'homedir').mockReturnValue(home)
+  })
+
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    await fs.remove(home)
+    await fs.remove(project)
+  })
+
+  const manager = () => new DeployConfigManager(project, { loadDotEnv: false })
+
+  it("targets the theme's own file in a theme folder", async () => {
+    await fs.writeFile(path.join(project, 'style.css'), '/*\nTheme Name: Acme\n*/\n')
+    expect(await manager().setupTarget()).toEqual({
+      scope: 'project',
+      path: path.join(project, '.stratawp-deploy.json'),
+    })
+  })
+
+  it('targets the global file anywhere else', async () => {
+    expect(await manager().setupTarget()).toEqual({
+      scope: 'global',
+      path: path.join(home, '.stratawp', 'deploy-config.json'),
+    })
+  })
+
+  it('still reads the global file while the theme has no project file', async () => {
+    await fs.writeFile(path.join(project, 'style.css'), '/*\nTheme Name: Acme\n*/\n')
+    await manager().saveEnvironment('production', env())
+    expect(await manager().listEnvironments()).toEqual(['production'])
+    expect(await manager().activeConfigPath()).toBe(
+      path.join(home, '.stratawp', 'deploy-config.json')
+    )
+
+    await manager().saveEnvironment('staging', env(), true)
+    expect(await manager().listEnvironments()).toEqual(['staging'])
+    expect(await manager().activeConfigPath()).toBe(path.join(project, '.stratawp-deploy.json'))
+  })
+
+  it('lists one file at a time and seeds the project file from picked global environments', async () => {
+    await manager().saveEnvironment('live', env({ password: '${LIVE_PASSWORD}' }))
+    await manager().saveEnvironment('other', env())
+    expect(await manager().environmentNames(false)).toEqual(['live', 'other'])
+    expect(await manager().environmentNames(true)).toEqual([])
+
+    await manager().seedProjectFromGlobal(['live'])
+    const seeded = await fs.readJson(path.join(project, '.stratawp-deploy.json'))
+    expect(Object.keys(seeded.environments)).toEqual(['live'])
+    expect(seeded.environments.live.password).toBe('${LIVE_PASSWORD}')
+    expect(seeded.defaults.buildCommand).toBe('pnpm build')
+
+    // Never overwrites a project file that exists.
+    await manager().seedProjectFromGlobal(['other'])
+    expect(await manager().environmentNames(true)).toEqual(['live'])
+  })
 })

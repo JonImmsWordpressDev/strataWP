@@ -74,21 +74,27 @@ export async function readDir(dirPath: string): Promise<string[]> {
 }
 
 /**
- * Create a file with spinner feedback
+ * Write a file with spinner feedback: "Created <file>" for a new file, and
+ * "Updated <file>" when it replaced one that was already there.
  */
 export async function createFileWithSpinner(
   filePath: string,
   content: string,
   description?: string
 ): Promise<void> {
-  const spinner = ora(description || `Creating ${path.basename(filePath)}`).start()
+  const existed = await fs.pathExists(filePath)
+  const spinner = ora(
+    description || `${existed ? 'Updating' : 'Creating'} ${path.basename(filePath)}`
+  ).start()
 
   try {
     await ensureDir(path.dirname(filePath))
     await writeFile(filePath, content)
-    spinner.succeed(chalk.green(`Created ${path.relative(process.cwd(), filePath)}`))
+    spinner.succeed(
+      chalk.green(`${existed ? 'Updated' : 'Created'} ${path.relative(process.cwd(), filePath)}`)
+    )
   } catch (error) {
-    spinner.fail(chalk.red(`Failed to create ${path.basename(filePath)}`))
+    spinner.fail(chalk.red(`Failed to ${existed ? 'update' : 'create'} ${path.basename(filePath)}`))
     throw error
   }
 }

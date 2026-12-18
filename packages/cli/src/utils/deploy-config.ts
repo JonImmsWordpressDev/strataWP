@@ -128,6 +128,37 @@ export interface DeploymentConfig {
   defaults: DefaultsConfig
 }
 
+/**
+ * Whether `dir` is a WordPress theme folder: it has a `style.css` whose header
+ * names the theme (`Theme Name:`).
+ */
+export async function isThemeDirectory(dir: string): Promise<boolean> {
+  const stylePath = path.join(dir, 'style.css')
+  if (!(await fs.pathExists(stylePath))) return false
+  // WordPress reads the header from the first 8 KiB of the file.
+  const head = (await fs.readFile(stylePath, 'utf-8')).slice(0, 8192)
+  return /^[ \t/*#@]*Theme Name:[ \t]*\S/im.test(head)
+}
+
+/**
+ * The name of the `.env` variable `deploy:setup` points a secret at, for
+ * example `STRATAWP_DEPLOY_PRODUCTION_PASSWORD`. Characters a shell variable
+ * cannot hold become `_`.
+ */
+export function deploySecretVar(environment: string, secret: 'PASSWORD' | 'PASSPHRASE'): string {
+  const name = environment
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+  return `STRATAWP_DEPLOY_${name || 'ENV'}_${secret}`
+}
+
+/** Where `deploy:setup` saves: the theme's own file, or the shared global one. */
+export interface SetupTarget {
+  scope: 'project' | 'global'
+  path: string
+}
+
 export class DeployConfigManager {
   private configPath: string
   private projectConfigPath: string
@@ -135,7 +166,10 @@ export class DeployConfigManager {
 
   private loadDotEnv: boolean
 
+  private cwd: string
+
   constructor(cwd: string = process.cwd(), options: { loadDotEnv?: boolean } = {}) {
+    this.cwd = cwd
     this.loadDotEnv = options.loadDotEnv ?? true
     const homeDir = os.homedir()
     this.configPath = path.join(homeDir, '.stratawp', 'deploy-config.json')
@@ -221,6 +255,52 @@ export class DeployConfigManager {
 
     config.environments[environment] = envConfig
     await this.writeConfigFile(targetPath, config)
+  }
+
+  /**
+   * Where `deploy:setup` saves. In a theme folder that is the theme's own
+   * `.stratawp-deploy.json`, so one theme never sees another's environments;
+   * anywhere else it is the global `~/.stratawp/deploy-config.json`, as before.
+   * Reading still falls back to the global file while a theme has no project file.
+   */
+  async setupTarget(): Promise<SetupTarget> {
+    return (await isThemeDirectory(this.cwd))
+      ? { scope: 'project', path: this.projectConfigPath }
+      : { scope: 'global', path: this.configPath }
+  }
+
+  /** The file load() reads: the project file, else the global one, else null. */
+  async activeConfigPath(): Promise<string | null> {
+    if (await fs.pathExists(this.projectConfigPath)) return this.projectConfigPath
+    if (await fs.pathExists(this.configPath)) return this.configPath
+    return null
+  }
+
+  /** Environment names in one file (project or global), without merging or resolving anything. */
+  async environmentNames(useProjectConfig: boolean): Promise<string[]> {
+    const config = await this.readRawConfig(
+      useProjectConfig ? this.projectConfigPath : this.configPath
+    )
+    return config ? Object.keys(config.environments) : []
+  }
+
+  /**
+   * Start the project file from the global one: its `defaults` and the named
+   * environments, exactly as stored (`${VAR}` references stay references). Does
+   * nothing when the project file already exists.
+   */
+  async seedProjectFromGlobal(environments: string[]): Promise<void> {
+    if (await fs.pathExists(this.projectConfigPath)) return
+    const global = await this.readRawConfig(this.configPath)
+    if (!global) return
+    const picked = Object.fromEntries(
+      Object.entries(global.environments).filter(([name]) => environments.includes(name))
+    )
+    await this.writeConfigFile(this.projectConfigPath, {
+      version: global.version ?? '1.0',
+      environments: picked,
+      defaults: global.defaults ?? this.getDefaultConfig(),
+    })
   }
 
   /**

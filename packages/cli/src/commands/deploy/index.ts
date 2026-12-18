@@ -584,6 +584,9 @@ export async function listCommand() {
     return
   }
 
+  const source = await configManager.activeConfigPath()
+  if (source) console.log(chalk.gray(`From ${source}\n`))
+
   for (const env of environments) {
     const config = await configManager.loadEnvironment(env)
     if (config) {
