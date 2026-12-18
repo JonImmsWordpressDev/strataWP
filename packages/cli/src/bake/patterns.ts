@@ -37,13 +37,21 @@ export function fileBody(item: { kind: string }, text: string): string {
   return item.kind === 'pattern' ? readPatternFile(text).body : text
 }
 
-/** A header value on one line, with nothing that could end the comment or the PHP block. */
-function headerValue(value: string): string {
-  return value
-    .replace(/[\r\n\t]+/g, ' ')
-    .replace(/\*\/|\?>|<\?/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
+/**
+ * A header value on one line, with nothing that could end the comment or the PHP
+ * block. The value comes from the site (a synced pattern's title, which any
+ * Author can set), so `*\/`, `?>` and `<?` are removed until none is left:
+ * removing them once would turn `**\/\/` back into `*\/` and let the title
+ * close the comment and run as PHP.
+ */
+export function headerValue(value: string): string {
+  let text = value.replace(/[\r\n\t]+/g, ' ')
+  let previous: string
+  do {
+    previous = text
+    text = text.replace(/\*\/|\?>|<\?/g, '')
+  } while (text !== previous)
+  return text.replace(/\s+/g, ' ').trim()
 }
 
 /** The file bake writes for a synced pattern: header, then the markup. */
