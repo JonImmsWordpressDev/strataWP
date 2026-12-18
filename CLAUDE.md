@@ -335,7 +335,7 @@ Deploy config options:
     "wpCliCommands": [],
     "wpRootPath": "/custom/wp/root"
   },
-  "deleteRemoved": false,
+  "deleteRemoved": true,
   "localWpCli": "/path/to/wp"
 }
 ```
@@ -623,6 +623,7 @@ stratawp rollback:mark-stable 1
 - **Production files**: Only `dist/`, PHP files, `theme.json`, `style.css`, `vendor/` are deployed
 - **Excluded files**: `node_modules/`, `src/`, `.git/`, development files
 - **Snapshot system**: Pre-deploy snapshots of the local theme files created automatically (theme files only, not a database dump)
+- **Removed files**: with `deleteRemoved: true` (what `deploy:setup` writes; a config without it keeps false and gets a notice naming how many files stay), files removed locally since the last successful deploy are deleted from the server, only paths from that deploy's record and only inside `remotePath` (`orphanRemotePaths` in `deployers/base.ts`); `--dry-run` lists them. `rsync.deleteOrphaned` is ignored (rsync's `--delete` did nothing with `--files-from`)
 - **Change detection**: Only modified files uploaded (incremental), compared against the last successful deploy of the same theme folder to the same remote (`~/.stratawp/deployments/<environment>--<hash>.json`, `ManifestManager.keyFor`); failed deploys go to history only. `.env*`, `.stratawp-*.json`, `.stratawp-snapshots/`, `.stratawp-backups/`, SQL dumps and `auth.json` are never uploaded (`isNeverDeployed` in `utils/file-filter.ts`), and a config without a `defaults` block gets `DEFAULT_DEPLOY_DEFAULTS` (`resolveDeployDefaults`)
 - **Security**: SSH/rsync or SFTP preferred over FTP, supports environment variables for credentials
 - **SSH deployment**: Use key-based authentication for VPS/cloud servers, rsync enabled for faster transfers

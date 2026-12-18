@@ -136,6 +136,14 @@ describe('deploy:setup', () => {
     expect(m.tested[0]?.passphrase).toBe(SECRET)
   })
 
+  it('turns on deleteRemoved for a new environment', async () => {
+    await theme()
+    prompts.inject(sftpAnswers('production'))
+    await setupCommand()
+
+    expect((await fs.readJson(projectPath)).environments.production.deleteRemoved).toBe(true)
+  })
+
   it('does not see environments another theme saved in the global file', async () => {
     await fs.outputJson(globalPath, {
       version: '1.0',

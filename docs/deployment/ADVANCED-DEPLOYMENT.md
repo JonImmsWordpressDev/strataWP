@@ -46,9 +46,9 @@ Add SSH configuration to the theme's `.stratawp-deploy.json` (or the global `~/.
         "wpCliCommands": []
       },
       "rsync": {
-        "enabled": true,
-        "deleteOrphaned": false
+        "enabled": true
       },
+      "deleteRemoved": true,
       "database": {
         "enabled": true,
         "localUrl": "https://yoursite.local",

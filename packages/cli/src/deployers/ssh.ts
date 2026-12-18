@@ -225,10 +225,8 @@ export class SSHDeployer extends BaseDeployer {
       args.push(`--exclude-from=${this.config.rsync.excludeFrom}`)
     }
 
-    // Add delete flag if specified (remove orphaned files on remote)
-    if (this.config.rsync?.deleteOrphaned) {
-      args.push('--delete')
-    }
+    // No --delete: with --files-from it deletes nothing. Files removed locally are
+    // deleted explicitly by deploy() (deleteRemoved), from the last deploy's record.
 
     // Create a temp file with the file list for --files-from
     const tmpFileList = path.join(process.env.TMPDIR || '/tmp', `stratawp-rsync-${Date.now()}.txt`)

@@ -16,6 +16,7 @@ import { FTPDeployer } from '../../deployers/ftp'
 import { SSHDeployer } from '../../deployers/ssh'
 import {
   DEFAULT_KEEP_BACKUPS,
+  orphanRemotePaths,
   type BaseDeployer,
   type PostDeployResult,
   type ValidationCheck,
@@ -386,6 +387,16 @@ export async function deployCommand(
       }
     }
 
+    const deleteRemoved = envConfig.deleteRemoved === true
+    const orphans = orphanRemotePaths(changes.deleted, envConfig.remotePath)
+    if (orphans.paths.length > 0 && !deleteRemoved) {
+      console.log(
+        chalk.yellow(
+          `\n  ${orphans.paths.length} file${orphans.paths.length === 1 ? '' : 's'} removed locally will stay on the server. Set "deleteRemoved": true for ${environment} to delete them.`
+        )
+      )
+    }
+
     // Dry run mode
     if (options.dryRun) {
       console.log(chalk.cyan('\n🔍 Dry Run Mode - No files will be deployed\n'))
@@ -396,6 +407,10 @@ export async function deployCommand(
       })
       if (filesToDeploy.length > 10) {
         console.log(chalk.gray(`  ... and ${filesToDeploy.length - 10} more`))
+      }
+      if (deleteRemoved && orphans.paths.length > 0) {
+        console.log(chalk.white('\nFiles to delete from the server:'))
+        orphans.paths.forEach((remote) => console.log(chalk.red(`  - ${remote}`)))
       }
       await clearQueuedCopies(environment, envConfig, themeDir, options, deps)
       console.log('')
@@ -435,7 +450,7 @@ export async function deployCommand(
     const result = await deployer.deploy(filesToDeploy, {
       createBackup,
       keepBackups: envConfig.backup?.keepLast ?? DEFAULT_KEEP_BACKUPS,
-      deleteOrphaned: envConfig.deleteRemoved ?? false,
+      deleteOrphaned: deleteRemoved,
       orphanedFiles: changes.deleted,
       postDeploy: envConfig.postDeploy,
       validate: true,
@@ -471,6 +486,9 @@ export async function deployCommand(
           `  Deployed: ${result.filesUploaded} files (${FileFilter.formatSize(FileFilter.calculateTotalSize(filesToDeploy))})`
         )
       )
+      if (result.filesDeleted > 0) {
+        console.log(chalk.white(`  Deleted from the server: ${result.filesDeleted} files`))
+      }
       if (result.backupPath) {
         console.log(chalk.white(`  Backup: ${result.backupPath}`))
       }
