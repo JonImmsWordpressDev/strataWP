@@ -6,8 +6,9 @@
 import prompts from 'prompts'
 import chalk from 'chalk'
 import path from 'path'
+import fs from 'fs-extra'
 import ora from 'ora'
-import { DeployConfigManager } from '../../utils/deploy-config'
+import { DeployConfigManager, deploySecretVar } from '../../utils/deploy-config'
 import { FTPDeployer } from '../../deployers/ftp'
 import { SSHDeployer } from '../../deployers/ssh'
 import type { EnvironmentConfig } from '../../utils/deploy-config'
@@ -20,6 +21,22 @@ export async function setupCommand() {
   )
 
   const configManager = new DeployConfigManager()
+  // Loads .env, so secrets already there can be used for the connection test.
+  await configManager.load()
+
+  const target = await configManager.setupTarget()
+  const useProjectConfig = target.scope === 'project'
+  if (useProjectConfig) {
+    console.log(
+      chalk.white(`Settings are saved for this theme only, in ${chalk.bold(target.path)}\n`)
+    )
+  } else {
+    console.log(
+      chalk.yellow(
+        `This folder is not a theme (no style.css with a Theme Name header), so settings are saved in the global ${chalk.bold(target.path)}.\nEvery theme without its own .stratawp-deploy.json reads that file. Run deploy:setup in the theme folder to keep them apart.\n`
+      )
+    )
+  }
 
   // Get environment name
   const { environmentName } = await prompts({
@@ -35,8 +52,8 @@ export async function setupCommand() {
     return
   }
 
-  // Check if environment already exists
-  const exists = await configManager.environmentExists(environmentName)
+  // Check if environment already exists in the file this run writes
+  const exists = (await configManager.environmentNames(useProjectConfig)).includes(environmentName)
   if (exists) {
     console.log(chalk.yellow(`⚠️  Environment "${environmentName}" already exists.\n`))
     const { overwrite } = await prompts({
@@ -142,7 +159,11 @@ export async function setupCommand() {
   // SSH-specific: Choose authentication method
   let authMethod: 'password' | 'key' = 'password'
   let privateKey: string | undefined
-  let passphrase: string | undefined
+  // Secrets are saved as ${VAR} references to .env, never in plain text. What
+  // the user types is only used to test the connection now.
+  const secretVars: string[] = []
+  let passphraseRef: string | undefined
+  let testPassphrase: string | undefined
   let rsyncEnabled = false
 
   if (deploymentType === 'ssh') {
@@ -183,12 +204,15 @@ export async function setupCommand() {
       })
 
       if (hasPassphrase) {
+        const passphraseVar = deploySecretVar(environmentName, 'PASSPHRASE')
+        passphraseRef = `\${${passphraseVar}}`
+        secretVars.push(passphraseVar)
         const { phrase } = await prompts({
           type: 'password',
           name: 'phrase',
-          message: 'Key passphrase:',
+          message: `Key passphrase, to test the connection now (saved as \${${passphraseVar}}; Enter to skip):`,
         })
-        passphrase = phrase
+        testPassphrase = phrase || process.env[passphraseVar]
       }
     }
 
@@ -202,68 +226,20 @@ export async function setupCommand() {
     rsyncEnabled = useRsync
   }
 
-  // Choose credential storage method (for FTP/SFTP or SSH with password)
-  let password: string | undefined
-  let passwordEnvVar: string | undefined
-  let credentialStorage: string | undefined
+  // Password (FTP/SFTP, or SSH with password authentication)
+  let passwordRef: string | undefined
+  let testPassword: string | undefined
 
   if (deploymentType !== 'ssh' || authMethod === 'password') {
-    const result = await prompts({
-      type: 'select',
-      name: 'credentialStorage',
-      message: 'How do you want to store credentials?',
-      choices: [
-        {
-          title: 'Environment variables (.env file)',
-          value: 'env',
-          description: 'Recommended - keeps credentials out of config file',
-        },
-        {
-          title: 'Configuration file',
-          value: 'config',
-          description: 'Stored in ~/.stratawp/deploy-config.json',
-        },
-      ],
+    const passwordVar = deploySecretVar(environmentName, 'PASSWORD')
+    passwordRef = `\${${passwordVar}}`
+    secretVars.push(passwordVar)
+    const { pwd } = await prompts({
+      type: 'password',
+      name: 'pwd',
+      message: `Password, to test the connection now (saved as \${${passwordVar}}; Enter to skip):`,
     })
-    credentialStorage = result.credentialStorage
-
-    if (credentialStorage === 'env') {
-      const envVarName = `STRATAWP_DEPLOY_${environmentName.toUpperCase()}_PASSWORD`
-      passwordEnvVar = `\${${envVarName}}`
-
-      console.log(
-        chalk.yellow(`\n📝 Add this to your .env file:\n${envVarName}=your_password_here\n`)
-      )
-
-      const { skipPassword } = await prompts({
-        type: 'confirm',
-        name: 'skipPassword',
-        message: 'Skip password entry for now?',
-        initial: true,
-      })
-
-      if (!skipPassword) {
-        const { pwd } = await prompts({
-          type: 'password',
-          name: 'pwd',
-          message: 'Password (or press Enter to use env var):',
-        })
-        password = pwd
-      }
-    } else {
-      const { pwd } = await prompts({
-        type: 'password',
-        name: 'pwd',
-        message: 'Password:',
-        validate: (value) => (value.length > 0 ? true : 'Password is required'),
-      })
-
-      if (!pwd) {
-        console.log(chalk.red('\n✖ Setup cancelled\n'))
-        return
-      }
-      password = pwd
-    }
+    testPassword = pwd || process.env[passwordVar]
   }
 
   const { remotePath } = await prompts({
@@ -339,7 +315,7 @@ export async function setupCommand() {
     host,
     port,
     username,
-    password: passwordEnvVar || password,
+    password: passwordRef,
     privateKey,
     remotePath,
     buildBefore,
@@ -350,8 +326,8 @@ export async function setupCommand() {
 
   // Add SSH-specific config
   if (deploymentType === 'ssh') {
-    if (passphrase) {
-      ;(envConfig as any).passphrase = passphrase
+    if (passphraseRef) {
+      envConfig.passphrase = passphraseRef
     }
     if (rsyncEnabled) {
       envConfig.rsync = {
@@ -370,8 +346,14 @@ export async function setupCommand() {
     const spinner = ora('Connecting to server').start()
 
     try {
+      // The saved config holds ${VAR} references; test with the secrets themselves.
+      const testConfig: EnvironmentConfig = {
+        ...envConfig,
+        ...(testPassword ? { password: testPassword } : {}),
+        ...(testPassphrase ? { passphrase: testPassphrase } : {}),
+      }
       const deployer =
-        deploymentType === 'ssh' ? new SSHDeployer(envConfig) : new FTPDeployer(envConfig)
+        deploymentType === 'ssh' ? new SSHDeployer(testConfig) : new FTPDeployer(testConfig)
       const testResult = await deployer.testConnection()
 
       if (testResult) {
@@ -432,11 +414,38 @@ export async function setupCommand() {
 
   // Save configuration
   try {
-    await configManager.saveEnvironment(environmentName, envConfig)
-    console.log(chalk.green(`\n✓ Configuration saved for "${environmentName}"\n`))
+    // A theme that used the global file until now stops reading it once it has
+    // its own: offer to bring the environments it relied on along.
+    if (useProjectConfig && !(await fs.pathExists(target.path))) {
+      const globalEnvironments = (await configManager.environmentNames(false)).filter(
+        (name) => name !== environmentName
+      )
+      if (globalEnvironments.length > 0) {
+        console.log(
+          chalk.yellow(
+            `\n⚠️  Once this theme has ${path.basename(target.path)}, it no longer reads the global ${configManager.getConfigPath()}, which has: ${globalEnvironments.join(', ')}`
+          )
+        )
+        const { copy } = await prompts({
+          type: 'multiselect',
+          name: 'copy',
+          message: 'Copy any of them into this theme? (only ones this theme deploys to)',
+          choices: globalEnvironments.map((name) => ({ title: name, value: name })),
+          hint: 'Space to select, Enter to confirm',
+        })
+        await configManager.seedProjectFromGlobal(Array.isArray(copy) ? copy : [])
+      }
+    }
 
-    // Create .env.example if needed
-    if (credentialStorage === 'env') {
+    await configManager.saveEnvironment(environmentName, envConfig, useProjectConfig)
+    console.log(chalk.green(`\n✓ Saved "${environmentName}" to ${chalk.bold(target.path)}\n`))
+
+    if (secretVars.length > 0) {
+      console.log(
+        chalk.yellow(
+          `📝 Secrets are not saved in that file. Add them to ${path.join(process.cwd(), '.env')}:\n${secretVars.map((name) => `   ${name}=...`).join('\n')}\n`
+        )
+      )
       await configManager.createEnvExample()
       console.log(chalk.blue('✓ Updated .env.example file\n'))
     }

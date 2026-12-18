@@ -21,7 +21,7 @@ This guide covers advanced deployment scenarios including SSH with passphrase-pr
 
 The passphrase field supports environment variable syntax (`${VAR_NAME}`), making it secure to use in config files.
 
-Add SSH configuration to `~/.stratawp/deploy-config.json`:
+Add SSH configuration to the theme's `.stratawp-deploy.json` (or the global `~/.stratawp/deploy-config.json`, which a theme reads only when it has no project file). `deploy:setup` writes the passphrase this way, as `${STRATAWP_DEPLOY_<ENVIRONMENT>_PASSPHRASE}`:
 
 ```json
 {

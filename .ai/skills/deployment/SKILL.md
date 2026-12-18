@@ -16,7 +16,7 @@ StrataWP ships a full deployment and environment-sync system through the CLI. Ag
 - `ftp.ts` — SFTP (`ssh2-sftp-client`) and FTP (`basic-ftp`).
 - `ssh.ts` — SSH/rsync (`node-ssh`) with post-deploy hooks (cache flush, OPcache reset, custom WP-CLI commands), validation (file checks, WP-CLI health, HTTP health), and backup auto-cleanup (`backup.keepLast`).
 
-Config lives in `~/.stratawp/deploy-config.json` (global), `.stratawp-deploy.json` (project), and `.env` (credentials). Only `dist/`, PHP files, `theme.json`, `style.css`, and `vendor/` are deployed.
+Config lives in `.stratawp-deploy.json` (project; `deploy:setup` writes it when run in a theme folder), `~/.stratawp/deploy-config.json` (global; read only when the theme has no project file, and written by `deploy:setup` only outside a theme folder), and `.env` (credentials, referenced as `${VAR}`). Only `dist/`, PHP files, `theme.json`, `style.css`, and `vendor/` are deployed.
 
 ## Key Commands
 

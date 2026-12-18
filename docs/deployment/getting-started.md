@@ -161,6 +161,8 @@ STRATAWP_DEPLOY_LOCAL_URL=http://localhost:8888
 STRATAWP_DEPLOY_REMOTE_URL=https://example.com
 ```
 
+`deploy:setup` always saves a password or SSH key passphrase as a `${VAR_NAME}` reference (for example `${STRATAWP_DEPLOY_PRODUCTION_PASSWORD}`, or `..._PASSPHRASE`) and prints the variables to add to `.env`. What you type at its prompts is only used to test the connection; it is never written to the config file.
+
 **Reference in config using `${VAR_NAME}` syntax:**
 
 ```json
@@ -234,17 +236,19 @@ pnpm stratawp sync:templates production --all --dry-run
 
 ## Configuration Files
 
+### Project Configuration
+
+Located at: `.stratawp-deploy.json` (in your theme directory)
+
+`deploy:setup` run in a theme folder (one with a `style.css` that has a `Theme Name` header) saves here, so each theme keeps its own environments. It prints the file it wrote. Scaffolded themes ignore the file in `.gitignore`.
+
+When a theme gets this file for the first time and the global file has environments, `deploy:setup` lists them and offers to copy the ones you pick (with the global `defaults`), because once the project file exists the theme no longer reads the global one.
+
 ### Global Configuration
 
 Located at: `~/.stratawp/deploy-config.json`
 
-Contains all your deployment environments and can be shared across projects.
-
-### Project-Specific Configuration
-
-Located at: `.stratawp-deploy.json` (in your theme directory)
-
-Overrides global configuration for project-specific settings.
+`deploy:setup` saves here only when it is run outside a theme folder, and says so. A theme with no `.stratawp-deploy.json` still reads this file, so setups made before 3.0.2 keep working. Every theme on the machine without its own project file sees these environments.
 
 ### Example Configuration
 
