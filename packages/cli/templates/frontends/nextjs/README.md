@@ -6,7 +6,7 @@ What it does:
 
 - Renders pages and posts from the WordPress REST API with `@stratawp/headless`, including the parsed `blocks` field. Map a block to your own React component in `components/BlockRenderer.tsx`; every other block falls back to the HTML WordPress rendered for it.
 - Uses the theme's design tokens (`pnpm tokens` copies the theme's built `dist/tokens.css` into `app/tokens.css`).
-- Previews drafts: the editor's Preview button opens `/api/draft` with a signed, short-lived token and the page shows the draft.
+- Previews drafts: the editor's Preview button opens `/api/draft` with a signed, short-lived token and the page shows the draft. Only the post the token was issued for (same id and post type) is loaded as a draft; any other `preview_id` shows the published version, and the preview ends when the token expires (5 minutes by default, `stratawp_headless_preview_ttl` in WordPress). Click Preview again for a fresh one.
 - Revalidates on publish: WordPress sends a signed webhook to `/api/revalidate` when content is published, updated, unpublished or trashed.
 - Serves `sitemap.xml` and `robots.txt`, plus title, description, canonical and Open Graph metadata per page.
 

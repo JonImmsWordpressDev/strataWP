@@ -319,6 +319,7 @@ export async function setupCommand() {
     privateKey,
     remotePath,
     buildBefore,
+    deleteRemoved: true,
     database: databaseConfig,
     ...(secure === undefined ? {} : { secure }),
     ...(backupPath ? { backupPath } : {}),
@@ -332,7 +333,6 @@ export async function setupCommand() {
     if (rsyncEnabled) {
       envConfig.rsync = {
         enabled: true,
-        deleteOrphaned: false,
       }
     }
   }

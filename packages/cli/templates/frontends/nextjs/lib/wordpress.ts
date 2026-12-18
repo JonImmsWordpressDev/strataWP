@@ -53,7 +53,11 @@ export async function getEntryByPath(segments: string[]): Promise<Entry | null> 
   return post ? { kind: 'post', item: post } : null
 }
 
-/** Load the draft a preview link points at, by id (drafts may not have a slug yet). */
+/**
+ * Load the draft a preview link points at, by id (drafts may not have a slug
+ * yet). Only call it with the id and type from a verified preview token
+ * (`getPreviewState()`): this client can read every draft and private post.
+ */
 export async function getPreviewEntry(type: string, id: number): Promise<Entry | null> {
   const client = previewClient()
   if (!client) return null

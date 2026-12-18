@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
-import { draftMode } from 'next/headers'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { extractExcerpt } from '@stratawp/headless'
+import { getPreviewState, isPreviewTarget } from '@stratawp/headless/next'
 import { Content } from '@/components/Content'
 import { getEntryByPath, getPreviewEntry, siteUrl, type Entry } from '@/lib/wordpress'
 
@@ -19,12 +19,17 @@ type Props = {
 
 async function loadEntry({ params, searchParams }: Props): Promise<Entry | null> {
   const { slug } = await params
-  const { isEnabled } = await draftMode()
-  if (isEnabled) {
+  // Draft mode only ever loads the one entry the signed preview token was
+  // issued for. Any other preview_id gets the published version (or a 404).
+  const preview = await getPreviewState(process.env.STRATAWP_HEADLESS_SECRET ?? '')
+  if (preview.enabled && !preview.claims) {
+    // The token expired (or is gone): end the preview instead of leaving draft mode on.
+    redirect(`/api/draft/exit?path=${encodeURIComponent(`/${slug.join('/')}`)}`)
+  }
+  if (preview.claims) {
     const { preview_id, preview_type } = await searchParams
-    const id = Number(preview_id)
-    if (Number.isInteger(id) && id > 0) {
-      const draft = await getPreviewEntry(preview_type ?? 'post', id)
+    if (isPreviewTarget(preview.claims, preview_id, preview_type)) {
+      const draft = await getPreviewEntry(preview.claims.type, preview.claims.id)
       if (draft) return draft
     }
   }

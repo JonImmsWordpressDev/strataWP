@@ -130,6 +130,22 @@ export async function verifyPreviewToken(
   return { id, type, path, exp }
 }
 
+/**
+ * Whether a preview token's claims cover the requested entry: the same id and
+ * the same post type. A token for one draft never loads another, and a token
+ * for a page never loads a post that shares its id.
+ */
+export function isPreviewTarget(
+  claims: PreviewTokenClaims | null,
+  id: number | string | null | undefined,
+  type: string | null | undefined
+): boolean {
+  if (!claims) return false
+  const requested = typeof id === 'string' ? Number(id) : id
+  if (typeof requested !== 'number' || !Number.isInteger(requested) || requested <= 0) return false
+  return requested === claims.id && (type ?? 'post') === claims.type
+}
+
 /** Signature header value for a webhook body: `sha256=<hex>`. */
 export async function signWebhookBody(body: string, secret: string): Promise<string> {
   return `sha256=${toHex(await hmac(secret, body))}`

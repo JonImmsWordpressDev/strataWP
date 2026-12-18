@@ -31,6 +31,7 @@ export interface BackupConfig {
 export interface RsyncConfig {
   enabled: boolean
   excludeFrom?: string
+  /** @deprecated Ignored: rsync's --delete did nothing with --files-from. Use `deleteRemoved`. */
   deleteOrphaned?: boolean
 }
 
@@ -54,6 +55,10 @@ export interface EnvironmentConfig {
   backup?: BackupConfig
   backupPath?: string // Remote directory for deploy backups; SSH defaults to ~/.stratawp-backups/<slug>
   rsync?: RsyncConfig
+  /**
+   * Delete files from the server that were removed locally since the last
+   * successful deploy. `deploy:setup` sets it to true; a config without it keeps false.
+   */
   deleteRemoved?: boolean
   localWpCli?: string
   wpCli?: string // For local environments: WP-CLI command line, split on whitespace

@@ -166,6 +166,50 @@ describe('deploy state and file selection', () => {
     expect(uploaded(2).length).toBeGreaterThan(3)
   })
 
+  describe('files removed locally', () => {
+    const setDeleteRemoved = (dir: string, value: boolean) => {
+      const file = path.join(dir, '.stratawp-deploy.json')
+      const config = fs.readJsonSync(file)
+      config.environments.production.deleteRemoved = value
+      fs.writeJsonSync(file, config)
+    }
+    const deployOptions = (call: number) => m.deploy.mock.calls[call][1]
+
+    it('are deleted when deleteRemoved is true', async () => {
+      const dir = theme('203.0.113.10')
+      setDeleteRemoved(dir, true)
+      await run(dir)
+      fs.removeSync(path.join(dir, 'templates/index.html'))
+      await run(dir)
+      expect(deployOptions(1).deleteOrphaned).toBe(true)
+      expect(deployOptions(1).orphanedFiles.map((f: any) => f.relativePath)).toEqual([
+        'templates/index.html',
+      ])
+    })
+
+    it('stay, with a notice naming how many, when deleteRemoved is not set', async () => {
+      const dir = theme('203.0.113.10')
+      await run(dir)
+      fs.removeSync(path.join(dir, 'templates/index.html'))
+      await run(dir)
+      expect(deployOptions(1).deleteOrphaned).toBe(false)
+      expect(logged.join('\n')).toContain('1 file removed locally will stay on the server')
+    })
+
+    it('are listed by --dry-run', async () => {
+      const dir = theme('203.0.113.10')
+      setDeleteRemoved(dir, true)
+      await run(dir)
+      fs.removeSync(path.join(dir, 'templates/index.html'))
+      logged = []
+      await run(dir, { dryRun: true })
+      expect(m.deploy).toHaveBeenCalledTimes(1)
+      const out = logged.join('\n')
+      expect(out).toContain('Files to delete from the server:')
+      expect(out).toContain('/var/www/theme/templates/index.html')
+    })
+  })
+
   it('keeps two projects that share an environment name apart', async () => {
     await run(theme('203.0.113.10'))
     const second = theme('203.0.113.20')

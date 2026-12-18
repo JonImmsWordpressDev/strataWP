@@ -132,6 +132,19 @@ Coming soon. Perfect for WP Engine, Flywheel, and other managed hosts with Git d
 
 You can customize what gets deployed using a `.deployignore` file (similar to `.gitignore`).
 
+### Files You Removed Locally
+
+With `"deleteRemoved": true` on an environment, `deploy` deletes from the server the files you removed from the theme since the last successful deploy to that environment (a template or pattern you deleted, an old `dist/` file). `deploy:setup` turns it on for every environment it creates. A config without the key keeps the old behaviour, leaves those files on the server, and `deploy` prints how many were left behind.
+
+What is deleted, and what is not:
+
+- Only files listed in the record of the last successful deploy of this theme folder to this remote (`~/.stratawp/deployments/`). Files that something else put on the server are never touched.
+- Only paths inside the environment's `remotePath`. A recorded path with `..`, an absolute path or an empty name is refused.
+- Nothing on a first deploy, or with `--fresh`, because there is no record to compare against.
+- `deploy --dry-run` lists every file it would delete.
+
+SFTP, FTP and SSH (with or without rsync) delete the same way: one file at a time over the connection, or `rm -f` over SSH.
+
 ### Bundling a Theme (`stratawp bundle`)
 
 To get a deployable copy of the theme without a server connection (a zip for a host's theme uploader, a GitHub release asset, or a folder to rsync yourself), run from the theme folder:
@@ -266,6 +279,7 @@ Located at: `~/.stratawp/deploy-config.json`
       "password": "${STRATAWP_DEPLOY_PROD_PASSWORD}",
       "remotePath": "/public_html/wp-content/themes/my-theme",
       "buildBefore": true,
+      "deleteRemoved": true,
       "database": {
         "enabled": true,
         "localUrl": "http://localhost:8888",
@@ -291,6 +305,7 @@ Located at: `~/.stratawp/deploy-config.json`
       "passphrase": "${STRATAWP_SSH_PASSPHRASE}",
       "remotePath": "/var/www/html/wp-content/themes/my-theme",
       "buildBefore": true,
+      "deleteRemoved": true,
       "backup": {
         "enabled": true,
         "keepLast": 3
