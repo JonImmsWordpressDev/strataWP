@@ -1,5 +1,12 @@
 # create-stratawp
 
+## 3.0.3
+
+### Patch Changes
+
+- Updated dependencies [dd6660e]
+  - @stratawp/cli@3.0.3
+
 ## 3.0.2
 
 ### Patch Changes
