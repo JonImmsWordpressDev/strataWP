@@ -413,9 +413,22 @@ import { createRevalidateRoute } from '@stratawp/headless/next'
 export const POST = createRevalidateRoute({ secret: process.env.STRATAWP_HEADLESS_SECRET! })
 ```
 
-In a page, check `await isDraftMode()` and fetch the draft by id with an authenticated client (for example `getPreviewPost(client, id)`). Pass `resolvePath` to `createDraftModeRoute()` if your routes don't mirror WordPress permalinks, and `onRevalidate` to `createRevalidateRoute()` to choose your own paths and tags. Webhooks older than `maxAge` seconds (default 300) are rejected.
+In a page, load a draft only for the entry the preview token was issued for. `createDraftModeRoute()` keeps the verified token in an HttpOnly `stratawp_preview` cookie until the token expires; `getPreviewState()` reads it back, and `isPreviewTarget()` checks a requested id and post type against it:
 
-The signing helpers are exported from the main entry too: `verifyPreviewToken`, `verifyWebhookSignature`, `signPreviewToken`, `signWebhookBody`, `timingSafeEqual`.
+```tsx
+import { redirect } from 'next/navigation'
+import { getPreviewState, isPreviewTarget } from '@stratawp/headless/next'
+
+const preview = await getPreviewState(process.env.STRATAWP_HEADLESS_SECRET ?? '')
+if (preview.enabled && !preview.claims) redirect('/api/exit-draft?path=/current-path')
+if (isPreviewTarget(preview.claims, searchParams.preview_id, searchParams.preview_type)) {
+  // Only now use the authenticated client, with preview.claims.id and preview.claims.type
+}
+```
+
+Never fetch a draft by a `preview_id` from the URL alone: draft mode is a browser-wide cookie, and the authenticated client can read every draft and private post, so anyone who previews one draft could read the others by changing the id. See [docs/headless-preview.md](../../docs/headless-preview.md) for the full preview security model. Pass `resolvePath` to `createDraftModeRoute()` if your routes don't mirror WordPress permalinks, and `onRevalidate` to `createRevalidateRoute()` to choose your own paths and tags. Webhooks older than `maxAge` seconds (default 300) are rejected.
+
+The signing helpers are exported from the main entry too: `verifyPreviewToken`, `isPreviewTarget`, `verifyWebhookSignature`, `signPreviewToken`, `signWebhookBody`, `timingSafeEqual`.
 
 ### On-Demand Revalidation
 
