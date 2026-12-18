@@ -1,5 +1,17 @@
 # @stratawp/cli
 
+## 3.0.2
+
+### Patch Changes
+
+- 51c7338: `stratawp deploy:setup` saves to the theme's own `.stratawp-deploy.json` when you run it in a theme folder (one with a `style.css` that has a `Theme Name` header). It used to always save to the global `~/.stratawp/deploy-config.json`, so every theme on the machine saw every other theme's environments. Outside a theme folder it still saves to the global file. Either way it now prints the file it wrote, and `deploy:list` shows the file it read. A theme without a `.stratawp-deploy.json` still reads the global file, so existing setups keep working; the first time `deploy:setup` creates a theme's project file it lists the global environments and offers to copy the ones you pick.
+
+  Passwords and SSH key passphrases are now always saved as `${STRATAWP_DEPLOY_<ENVIRONMENT>_PASSWORD}` and `..._PASSPHRASE` references to `.env`. Before, the passphrase was saved in plain text, and so was the password if you chose "Configuration file"; that choice is gone. What you type at the prompts is used only to test the connection.
+
+- d5638a0: Headless scaffolding works again when the CLI is installed from npm. `create-stratawp <slug> --site-type headless` (and choosing "Headless WordPress" at the prompt) failed with `ENOENT … <slug>-frontend/package.json`, because the copy of the Next.js starter skipped every file whose path contained `node_modules`, which is every file of an installed CLI. The starter is now copied in full, and only `node_modules` and `.next` folders inside the starter itself are left out.
+- 642d893: `stratawp part:new` now says "Updated theme.json" when it registers the part in an existing `theme.json`, instead of "Created theme.json". The other generators report a file they replace the same way.
+- 2672319: A new theme no longer names the StrataWP author as its own. Scaffolding without `--author` (for example with `--yes`, or by pressing Enter at the author prompt) kept the template's `Author: Jon Imms`, its `Author URI` and the `Contributors: jonimms` line in `readme.txt`. The author now defaults to your `git config user.name` (also offered as the prompt's default), or the placeholder `Your Name` when git has none, and is written to `style.css`, `readme.txt` (`Contributors`), and `package.json`. The template's `Author URI` line is removed.
+
 ## 3.0.1
 
 ### Patch Changes
