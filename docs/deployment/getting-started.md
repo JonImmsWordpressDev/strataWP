@@ -32,7 +32,7 @@ That's it! StrataWP will:
 
 - Build your theme automatically
 - Upload only the necessary files
-- Back up the remote theme folder (SSH copies it into `~/.stratawp-backups/<slug>/`, outside the web root, and `stratawp rollback` restores it; SFTP and FTP only create an empty marker folder)
+- Back up the remote theme folder (SSH copies it into `~/.stratawp-backups/<slug>/`, outside the web root, and `stratawp rollback` restores it; SFTP and FTP take no backup, so to go back you redeploy an earlier commit)
 - **Flush WordPress cache and OPcache** (SSH deployments)
 - **Clean up old backups** automatically
 - **Validate the deployment** (file checks, WP health)
@@ -400,23 +400,14 @@ stratawp sync:templates production --all
 
 ### Deploy Commands Not Found
 
-If you get an error like `unknown command 'deploy'`, the CLI needs to be updated:
+If you get `command not found: stratawp` or `unknown command 'deploy'`, run the CLI through pnpm from the theme folder. Themes have `@stratawp/cli` as a dev dependency, pinned to the version that created them:
 
 ```bash
-# From the StrataWP repository root
-cd packages/cli
-
-# Build the updated CLI
-pnpm build
-
-# Install globally
-npm install -g .
-
-# Verify deploy commands are now available
-stratawp --help
+pnpm install
+pnpm stratawp --help
 ```
 
-**Why this happens:** After pulling the latest code from the repository, your globally installed `stratawp` command still points to the old build. You need to rebuild and reinstall to use new features.
+`pnpm stratawp update --check` shows whether a newer CLI is out.
 
 ### Connection Failed
 

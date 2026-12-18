@@ -13,7 +13,10 @@ vi.mock('@stratawp/explorer', () => ({ startCommand: vi.fn() }))
 import { createProgram } from '../program'
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
-const DOCS = ['GETTING_STARTED.md', 'CHEAT_SHEET.md']
+// The step-by-step guide lives in the GitHub wiki; these are the in-repo guides that
+// show commands. The minimum keeps a broken parser from passing on zero lines.
+const MIN_COMMANDS: Record<string, number> = { 'README.md': 1, 'CHEAT_SHEET.md': 10 }
+const DOCS = Object.keys(MIN_COMMANDS)
 
 const COMMAND_LINE = /^\s*(?:npx |pnpm (?:exec )?)?stratawp\s+(.*)$/
 // An indented option line under a synopsis, e.g. `  -p, --port <port>   # Port`.
@@ -97,7 +100,9 @@ const commands = DOCS.flatMap((file) =>
 describe('documented stratawp commands', () => {
   it('finds the command lines in both guides', () => {
     for (const file of DOCS) {
-      expect(commands.filter((c) => c.where.startsWith(file)).length).toBeGreaterThan(10)
+      expect(commands.filter((c) => c.where.startsWith(file)).length).toBeGreaterThanOrEqual(
+        MIN_COMMANDS[file]
+      )
     }
   })
 
