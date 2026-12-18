@@ -66,18 +66,20 @@ jobs:
         # WooCommerce latest-stable requires a newer WordPress than 6.7, and
         # wp-env start fails when the plugin cannot activate. The 6.7 cell
         # pins 10.3.9, the last release that supports WordPress 6.7 (10.4.0
-        # requires 6.8). The latest cell pins 11.4.0: with 11.4.1 (2026-12-17)
-        # WP-CLI runs out of memory (128M) on the first requests after
-        # activating the store theme on a fresh site, before parity runs.
-        # Bump it deliberately, and check the store parity job passes.
+        # requires 6.8). The latest cell keeps latest-stable.
+        # Since 2026-12-17, WordPress latest with WooCommerce runs out of PHP's
+        # 128M in WP-CLI right after the theme switch (a commit that had passed
+        # earlier that day failed the same way), so store sites get a 512M
+        # WP_MEMORY_LIMIT, which WordPress applies before plugins load.
         run: |
           node -e '
             const config = {}
             const is67 = process.env.WP_VERSION === "6.7"
             if (is67) config.core = "WordPress/WordPress#6.7"
             if (process.env.THEME === "store-theme") {
-              const woocommerce = is67 ? "woocommerce.10.3.9.zip" : "woocommerce.11.4.0.zip"
+              const woocommerce = is67 ? "woocommerce.10.3.9.zip" : "woocommerce.latest-stable.zip"
               config.plugins = ["https://downloads.wordpress.org/plugin/" + woocommerce]
+              config.config = { WP_MEMORY_LIMIT: "512M", WP_MAX_MEMORY_LIMIT: "512M" }
             }
             require("fs").writeFileSync(".wp-env.override.json", JSON.stringify(config, null, 2))
           '
