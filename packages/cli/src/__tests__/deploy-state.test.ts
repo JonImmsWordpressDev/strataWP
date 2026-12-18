@@ -28,6 +28,7 @@ vi.mock('../deployers/ftp', () => ({ FTPDeployer: class {} }))
 vi.mock('@stratawp/sync', () => ({ SnapshotManager: class {} }))
 
 import { deployCommand } from '../commands/deploy/index'
+import { rollbackCommand } from '../commands/rollback'
 import { isNeverDeployed } from '../utils/file-filter'
 import { DEFAULT_DEPLOY_DEFAULTS, resolveDeployDefaults } from '../utils/deploy-config'
 
@@ -125,6 +126,44 @@ describe('deploy state and file selection', () => {
     fs.outputFileSync(path.join(dir, 'functions.php'), '<?php // changed')
     await run(dir)
     expect(uploaded(1)).toEqual(['functions.php'])
+  })
+
+  it('uploads every file on the first deploy after a rollback', async () => {
+    const dir = theme('203.0.113.10')
+    await run(dir)
+    fs.outputFileSync(path.join(dir, 'functions.php'), '<?php // changed')
+    await run(dir)
+    expect(uploaded(1)).toEqual(['functions.php'])
+
+    const backupDir = '/home/u/.stratawp-backups/theme'
+    const restored = vi.fn(async () => ({ previousPath: undefined }))
+    await rollbackCommand(
+      'production',
+      '1',
+      { force: true },
+      {
+        interactive: false,
+        themeDir: dir,
+        createDeployer: () =>
+          ({
+            connect: async () => {},
+            disconnect: async () => {},
+            listBackups: async () => [
+              { id: 'backup-1', path: `${backupDir}/backup-1`, created: 1 },
+            ],
+            backupLocations: async () => ({ current: backupDir, legacy: backupDir }),
+            rollbackTo: restored,
+          }) as never,
+      }
+    )
+    expect(restored).toHaveBeenCalledWith(`${backupDir}/backup-1`)
+    expect(process.exitCode).toBeUndefined()
+    expect(logged.join('\n')).toContain('the next deploy\n  uploads every file')
+
+    await run(dir)
+    expect(uploaded(2)).toEqual(uploaded(0))
+    expect(uploaded(2)).toContain('functions.php')
+    expect(uploaded(2).length).toBeGreaterThan(3)
   })
 
   it('keeps two projects that share an environment name apart', async () => {

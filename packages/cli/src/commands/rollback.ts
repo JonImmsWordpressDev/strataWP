@@ -6,6 +6,7 @@ import prompts from 'prompts'
 import { SnapshotManager, DiffEngine } from '@stratawp/sync'
 import { DeployConfigManager, type EnvironmentConfig } from '../utils/deploy-config'
 import { SSHDeployer } from '../deployers/ssh'
+import { ManifestManager } from '../utils/manifest'
 
 export interface RollbackOptions {
   force?: boolean
@@ -15,6 +16,8 @@ export interface RollbackDeps {
   loadEnvironment?: (environment: string) => Promise<EnvironmentConfig | null>
   createDeployer?: (config: EnvironmentConfig) => SSHDeployer
   interactive?: boolean
+  /** The theme folder whose deploy baseline is reset after a restore (default: cwd). */
+  themeDir?: string
 }
 
 type Backup = { id: string; path: string; created: number }
@@ -129,6 +132,19 @@ export async function rollbackCommand(
     spinner.start(`Restoring ${backup.id}...`)
     const { previousPath } = await deployer.rollbackTo(backup.path)
     spinner.succeed(chalk.green(`Restored ${envConfig.remotePath} from ${backup.id}`))
+
+    // The server now holds an older theme than the last deploy record describes,
+    // so an incremental deploy would skip files that are out of date there.
+    const themeDir = deps.themeDir ?? process.cwd()
+    await new ManifestManager().forgetCurrent(
+      ManifestManager.keyFor(environment, themeDir, envConfig)
+    )
+    console.log(
+      chalk.dim(
+        '  The deploy record for this theme and remote was reset, so the next deploy\n' +
+          '  uploads every file. If you deploy this theme from another folder, pass --fresh.'
+      )
+    )
 
     if (previousPath) {
       console.log(chalk.dim(`  The replaced theme was kept as ${previousPath}`))

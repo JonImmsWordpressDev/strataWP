@@ -630,7 +630,7 @@ stratawp rollback:mark-stable 1
 - **Post-deploy validation (SSH)**: File existence checks, WP-CLI health check, HTTP health check
 - **Backup auto-cleanup**: Configurable via `backup.keepLast` — old backups removed after successful deploy
 - **FSE template sync**: `stratawp sync:templates` syncs Site Editor templates via WP-CLI over SSH
-- **Rollback**: `stratawp rollback <env> [snapshot]` restores the theme folder from a server backup on SSH environments (asks which backup and confirms; `--force` skips the confirm, `"protected": true` environments must type their name; the replaced theme is kept as `backup-<timestamp>-before-rollback`). The database is not rolled back: restore the `sync:db:push` backup by hand. FTP/SFTP: redeploy an earlier commit. `rollback:list` / `rollback:diff` inspect local snapshots
+- **Rollback**: `stratawp rollback <env> [snapshot]` restores the theme folder from a server backup on SSH environments (asks which backup and confirms; `--force` skips the confirm, `"protected": true` environments must type their name; the replaced theme is kept as `backup-<timestamp>-before-rollback`; the local deploy record for the theme folder and remote is then removed, so the next deploy uploads every file). The database is not rolled back: restore the `sync:db:push` backup by hand. FTP/SFTP: redeploy an earlier commit. `rollback:list` / `rollback:diff` inspect local snapshots
 
 ## Working with the Core Package
 
