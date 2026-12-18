@@ -223,6 +223,7 @@ The `@stratawp/vite-plugin` provides WordPress-specific features:
 5. **Performance optimization**:
    - Build-time image optimization (sharp): raster compression + sibling AVIF/WebP + SVGO
    - Vendor/WordPress chunk splitting (manualChunks)
+   - Dev-server pre-bundling: `optimizeDeps.include` lists only the WordPress packages the theme can resolve (`resolvableDependencies` in `utils/optimize-deps.ts`), so a package the theme does not install (the templates have no `@wordpress/data`) causes no "Failed to resolve dependency" warning
    - Resource hints are filter-driven:
      - `stratawp_dns_prefetch_hints`: Array of URLs for DNS prefetch (empty by default)
      - `stratawp_preconnect_hints`: Array of URLs or `['href' => '...', 'crossorigin' => true]` for preconnect (empty by default)
@@ -293,9 +294,9 @@ Supported deployment types:
 
 Configuration stored in:
 
-- Global: `~/.stratawp/deploy-config.json`
-- Project: `.stratawp-deploy.json`
-- Environment variables: `.env` file
+- Project: `.stratawp-deploy.json`. `deploy:setup` saves here when run in a theme folder (`isThemeDirectory`: a `style.css` with a `Theme Name` header), so themes never share environments; the first time, it offers to copy picked environments (and `defaults`) from the global file, because a project file hides the global one
+- Global: `~/.stratawp/deploy-config.json`. Read only when there is no project file (`load()`), so older setups keep working; `deploy:setup` writes it only outside a theme folder, and prints which file it wrote either way. `deploy:list` names the file it read
+- Environment variables: `.env` file. `deploy:setup` saves passwords and SSH key passphrases only as `${STRATAWP_DEPLOY_<ENV>_PASSWORD}` / `_PASSPHRASE` references (`deploySecretVar`); what is typed at its prompts is used for the connection test only
 
 Commands:
 
@@ -480,7 +481,8 @@ This project uses **pnpm** exclusively:
 npx create-stratawp my-theme
 
 # Follow prompts for:
-# 1. Theme configuration (name, description, author)
+# 1. Theme configuration (name, description, author; the author defaults to
+#    `git config user.name`, else "Your Name", never the template's own author)
 # 2. Site type: standard WordPress, or headless (theme as CMS plus a Next.js frontend in <slug>-frontend/)
 # 3. Template selection (basic, advanced, store, minimal; headless offers basic and advanced)
 # 4. CSS framework, minimal template only (vanilla, Tailwind, UnoCSS)
