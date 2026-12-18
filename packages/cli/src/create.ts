@@ -13,11 +13,12 @@ import { setupCompanionPlugin } from './utils/companion-plugin.js'
 import { buildMinimalFunctionsPhp } from './minimal-functions.js'
 import { validateThemeSlug } from './utils/validation.js'
 import { writeThemeGitignore } from './utils/theme-gitignore.js'
+import { authorOrPlaceholder, gitUserName } from './utils/author.js'
 import {
   CREATE_USAGE,
   DEFAULTS,
   parseCreateArgs,
-  withDefaults,
+  withDefaultsAndGitAuthor,
   type CreateOptions,
 } from './create-options.js'
 import {
@@ -97,7 +98,7 @@ async function main() {
   if (options.yes) {
     let config: ThemeConfig
     try {
-      config = withDefaults(options.answers)
+      config = await withDefaultsAndGitAuthor(options.answers)
     } catch (error) {
       console.error(chalk.red(`\n✖ ${(error as Error).message}\n`))
       process.exit(1)
@@ -135,6 +136,7 @@ async function main() {
       type: 'text',
       name: 'author',
       message: 'Author name:',
+      initial: await gitUserName(),
     },
     {
       type: 'select',
@@ -473,7 +475,7 @@ async function createBasicStructure(themePath: string, config: ThemeConfig) {
   const styleCSS = `/*
 Theme Name: ${config.name}
 Theme URI: https://example.com
-Author: ${config.author}
+Author: ${authorOrPlaceholder(config.author)}
 Description: ${config.description}
 Version: 1.0.0
 License: GPL-3.0-or-later

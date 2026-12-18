@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { DEFAULTS, parseCreateArgs, withDefaults } from '../create-options.js'
+import {
+  DEFAULTS,
+  parseCreateArgs,
+  withDefaults,
+  withDefaultsAndGitAuthor,
+} from '../create-options.js'
 
 describe('parseCreateArgs', () => {
   it('returns no answers and interactive mode with no flags', () => {
@@ -86,5 +91,27 @@ describe('withDefaults', () => {
 
   it('refuses a name that makes an invalid slug', () => {
     expect(() => withDefaults({ name: '2025 Theme' })).toThrow(/pass --slug/)
+  })
+})
+
+describe('withDefaultsAndGitAuthor (--yes)', () => {
+  it("uses the git user's name when --author is not given", async () => {
+    const config = await withDefaultsAndGitAuthor({}, async () => 'Ada Lovelace')
+    expect(config.author).toBe('Ada Lovelace')
+  })
+
+  it('leaves the author empty, for the placeholder, when git has no name', async () => {
+    const config = await withDefaultsAndGitAuthor({}, async () => '')
+    expect(config.author).toBe('')
+  })
+
+  it('prefers --author and does not ask git', async () => {
+    let asked = false
+    const config = await withDefaultsAndGitAuthor({ author: 'Grace Hopper' }, async () => {
+      asked = true
+      return 'Ada Lovelace'
+    })
+    expect(config.author).toBe('Grace Hopper')
+    expect(asked).toBe(false)
   })
 })

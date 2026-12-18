@@ -1,4 +1,5 @@
 import { designSystemDevDependencies } from './design-system-files.js'
+import { authorOrPlaceholder } from './utils/author.js'
 
 /**
  * package.json for the minimal template. Lives outside create.ts (which runs
@@ -28,7 +29,7 @@ export function buildMinimalPackageJson(
     name: config.slug,
     version: '1.0.0',
     description: config.description,
-    author: config.author,
+    author: authorOrPlaceholder(config.author),
     license: 'GPL-3.0-or-later',
     type: 'module',
     scripts: {

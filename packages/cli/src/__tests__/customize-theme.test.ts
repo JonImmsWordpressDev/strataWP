@@ -304,15 +304,41 @@ describe.each(['', '日本語'])('customizeTheme with unusable author %j', (auth
     await fs.remove(parent)
   })
 
-  it("keeps the template's Contributors line", async () => {
-    const template = await fs.readFile(
-      path.join(__dirname, '..', '..', 'templates', 'basic-theme', 'readme.txt'),
-      'utf-8'
-    )
+  it('replaces the Contributors line with a placeholder', async () => {
     const readme = await fs.readFile(path.join(themePath, 'readme.txt'), 'utf-8')
-    const line = template.match(/^Contributors:.*$/m)?.[0]
-    expect(line).toBeTruthy()
-    expect(readme).toContain(`\n${line}\n`)
+    expect(readme).toMatch(/^Contributors: yourname$/m)
+  })
+})
+
+// The templates are generated from the monorepo's examples, which name their
+// own author. None of it may reach a theme someone else scaffolds.
+const TEMPLATE_AUTHOR = [
+  'Jon Imms',
+  'jonimms',
+  'Author URI: https://github.com/JonImmsWordpressDev',
+]
+
+describe.each(TEMPLATES)("customizeTheme never keeps the %s template's author", (template) => {
+  it.each([
+    ['no author', '', 'Your Name', 'yourname'],
+    ['an author', 'Ada Lovelace', 'Ada Lovelace', 'adalovelace'],
+  ])('with %s', async (_label, author, expectedAuthor, expectedContributor) => {
+    const { parent, themePath } = await scaffold(template, { author })
+    try {
+      const style = await fs.readFile(path.join(themePath, 'style.css'), 'utf-8')
+      const readme = await fs.readFile(path.join(themePath, 'readme.txt'), 'utf-8')
+      const pkg = await fs.readJson(path.join(themePath, 'package.json'))
+      const composer = await fs.readFile(path.join(themePath, 'composer.json'), 'utf-8')
+      expect(style).toMatch(new RegExp(`^Author: ${expectedAuthor}$`, 'm'))
+      expect(style).not.toMatch(/^Author URI:/m)
+      expect(readme).toMatch(new RegExp(`^Contributors: ${expectedContributor}$`, 'm'))
+      expect(pkg.author).toBe(expectedAuthor)
+      for (const text of [style, readme, JSON.stringify(pkg), composer]) {
+        for (const token of TEMPLATE_AUTHOR) expect(text).not.toContain(token)
+      }
+    } finally {
+      await fs.remove(parent)
+    }
   })
 })
 
