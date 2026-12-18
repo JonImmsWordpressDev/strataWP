@@ -1,13 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const draft = { isEnabled: false, enable: vi.fn(), disable: vi.fn() }
+const jar = new Map<string, string>()
 const cache = { revalidatePath: vi.fn(), revalidateTag: vi.fn() }
 
-vi.mock('next/headers.js', () => ({ draftMode: async () => draft }))
+vi.mock('next/headers.js', () => ({
+  draftMode: async () => draft,
+  cookies: async () => ({
+    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined),
+  }),
+}))
 vi.mock('next/cache.js', () => cache)
 
-const { createDraftModeRoute, createExitDraftModeRoute, createRevalidateRoute, isPreview } =
-  await import('../nextjs.js')
+const {
+  PREVIEW_COOKIE,
+  createDraftModeRoute,
+  createExitDraftModeRoute,
+  createRevalidateRoute,
+  getPreviewState,
+  isPreview,
+  isPreviewTarget,
+} = await import('../nextjs.js')
 const { signPreviewToken, signWebhookBody } = await import('../../utils/signing.js')
 
 const SECRET = 'test-secret'
@@ -15,6 +28,8 @@ const now = () => Math.floor(Date.now() / 1000)
 
 beforeEach(() => {
   vi.clearAllMocks()
+  draft.isEnabled = false
+  jar.clear()
 })
 
 describe('createDraftModeRoute', () => {
@@ -29,6 +44,21 @@ describe('createDraftModeRoute', () => {
     expect(res.status).toBe(307)
     expect(res.headers.get('location')).toBe('/my-draft/')
     expect(draft.enable).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the token in an HttpOnly cookie that expires with it', async () => {
+    const token = await signPreviewToken(
+      { id: 9, type: 'post', path: '/my-draft/', exp: now() + 120 },
+      SECRET
+    )
+    const res = await GET(new Request(`https://front.test/api/draft?token=${token}`))
+    const cookie = res.headers.get('set-cookie') ?? ''
+    expect(cookie).toContain(`${PREVIEW_COOKIE}=${token}`)
+    expect(cookie).toContain('HttpOnly')
+    expect(cookie).toContain('Path=/')
+    const maxAge = Number(/Max-Age=(\d+)/.exec(cookie)?.[1])
+    expect(maxAge).toBeGreaterThan(100)
+    expect(maxAge).toBeLessThanOrEqual(120)
   })
 
   it('rejects a bad token without enabling draft mode', async () => {
@@ -64,6 +94,60 @@ describe('createExitDraftModeRoute', () => {
     const res = await GET(new Request('https://front.test/api/exit-draft?path=//evil.example.com'))
     expect(draft.disable).toHaveBeenCalledOnce()
     expect(res.headers.get('location')).toBe('/')
+    expect(res.headers.get('set-cookie')).toContain(`${PREVIEW_COOKIE}=;`)
+    expect(res.headers.get('set-cookie')).toContain('Max-Age=0')
+  })
+})
+
+describe('getPreviewState and isPreviewTarget', () => {
+  const tokenFor = (claims: { id: number; type: string; exp?: number }) =>
+    signPreviewToken({ path: '/draft/', exp: now() + 60, ...claims }, SECRET)
+
+  it('is off without draft mode, even with a token cookie', async () => {
+    jar.set(PREVIEW_COOKIE, await tokenFor({ id: 1, type: 'post' }))
+    expect(await getPreviewState(SECRET)).toEqual({ enabled: false, claims: null })
+  })
+
+  it('a token for post A cannot load draft post B', async () => {
+    draft.isEnabled = true
+    jar.set(PREVIEW_COOKIE, await tokenFor({ id: 1, type: 'post' }))
+    const { enabled, claims } = await getPreviewState(SECRET)
+    expect(enabled).toBe(true)
+    expect(isPreviewTarget(claims, '1', 'post')).toBe(true)
+    expect(isPreviewTarget(claims, '2', 'post')).toBe(false)
+    expect(isPreviewTarget(claims, 2, undefined)).toBe(false)
+  })
+
+  it('a token for a page cannot load a post with the same id', async () => {
+    draft.isEnabled = true
+    jar.set(PREVIEW_COOKIE, await tokenFor({ id: 7, type: 'page' }))
+    const { claims } = await getPreviewState(SECRET)
+    expect(isPreviewTarget(claims, '7', 'page')).toBe(true)
+    expect(isPreviewTarget(claims, '7', 'post')).toBe(false)
+    expect(isPreviewTarget(claims, '7', undefined)).toBe(false)
+  })
+
+  it('an expired, forged or missing token gives no claims', async () => {
+    draft.isEnabled = true
+    jar.set(PREVIEW_COOKIE, await tokenFor({ id: 1, type: 'post', exp: now() - 1 }))
+    expect(await getPreviewState(SECRET)).toEqual({ enabled: true, claims: null })
+
+    jar.set(
+      PREVIEW_COOKIE,
+      await signPreviewToken({ id: 1, type: 'post', path: '/', exp: now() + 60 }, 'other')
+    )
+    expect(await getPreviewState(SECRET)).toEqual({ enabled: true, claims: null })
+
+    jar.clear()
+    expect(await getPreviewState(SECRET)).toEqual({ enabled: true, claims: null })
+    expect(isPreviewTarget(null, '1', 'post')).toBe(false)
+  })
+
+  it('refuses ids that are not positive integers', async () => {
+    const claims = { id: 1, type: 'post', path: '/', exp: now() + 60 }
+    for (const id of ['1.0x', '', '0', '-1', 'abc', undefined, null]) {
+      expect(isPreviewTarget(claims, id, 'post')).toBe(false)
+    }
   })
 })
 

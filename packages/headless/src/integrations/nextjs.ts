@@ -9,6 +9,7 @@ import {
   isSafeRedirectPath,
   verifyPreviewToken,
   verifyWebhookSignature,
+  isPreviewTarget,
   type PreviewTokenClaims,
   type RevalidateWebhookPayload,
 } from '../utils/signing.js'
@@ -183,8 +184,68 @@ export interface DraftModeRouteOptions {
 }
 
 /**
+ * Cookie that keeps the verified preview token for the draft-mode session, so
+ * pages can load only the entry the token was issued for.
+ */
+export const PREVIEW_COOKIE = 'stratawp_preview'
+
+// Same attributes Next.js gives its draft-mode cookie, so both travel together.
+function previewCookie(value: string, maxAge: number): string {
+  const production = process.env.NODE_ENV !== 'development'
+  return [
+    `${PREVIEW_COOKIE}=${value}`,
+    'Path=/',
+    `Max-Age=${Math.max(0, Math.floor(maxAge))}`,
+    'HttpOnly',
+    production ? 'SameSite=None' : 'SameSite=Lax',
+    ...(production ? ['Secure'] : []),
+  ].join('; ')
+}
+
+/**
+ * Draft mode and the preview it was enabled for. `claims` is null when draft
+ * mode is on but the preview token is missing, forged or expired: treat that
+ * as the end of the preview (send the browser to the exit route).
+ */
+export type PreviewState =
+  { enabled: false; claims: null } | { enabled: true; claims: PreviewTokenClaims | null }
+
+/**
+ * Read the App Router draft-mode state and verify the preview token stored by
+ * `createDraftModeRoute()`.
+ *
+ * ```ts
+ * const preview = await getPreviewState(process.env.STRATAWP_HEADLESS_SECRET ?? '')
+ * if (preview.enabled && !preview.claims) redirect('/api/draft/exit?path=/current/')
+ * if (isPreviewTarget(preview.claims, searchParams.preview_id, searchParams.preview_type)) {
+ *   // load the draft with an authenticated client
+ * }
+ * ```
+ */
+export async function getPreviewState(
+  secret: string,
+  now: number = Math.floor(Date.now() / 1000)
+): Promise<PreviewState> {
+  if (!(await isDraftMode())) return { enabled: false, claims: null }
+  let token = ''
+  try {
+    const { cookies } = await import('next/headers.js')
+    // Next 15+ returns a promise; 13 and 14 return the store directly.
+    const jar = await (cookies as () => any)()
+    token = jar.get(PREVIEW_COOKIE)?.value ?? ''
+  } catch {
+    token = ''
+  }
+  return { enabled: true, claims: token ? await verifyPreviewToken(token, secret, now) : null }
+}
+
+export { isPreviewTarget }
+
+/**
  * App Router route handler for the WordPress Preview button: verifies the
- * signed token, enables draft mode and redirects to the post's own path.
+ * signed token, enables draft mode and redirects to the post's own path. The
+ * token is kept in an HttpOnly cookie until it expires, so pages can check
+ * which entry the preview is for with `getPreviewState()`.
  *
  * ```ts
  * // app/api/draft/route.ts
@@ -206,13 +267,17 @@ export function createDraftModeRoute(options: DraftModeRouteOptions) {
 
     ;(await draftModeStore()).enable()
 
-    return new Response(null, { status: 307, headers: { Location: path } })
+    const maxAge = claims.exp - Math.floor(Date.now() / 1000)
+    return new Response(null, {
+      status: 307,
+      headers: { Location: path, 'Set-Cookie': previewCookie(token, maxAge) },
+    })
   }
 }
 
 /**
- * App Router route handler that turns draft mode off and goes back to `/`
- * (or a same-site `?path=`).
+ * App Router route handler that turns draft mode off, deletes the preview
+ * token cookie and goes back to `/` (or a same-site `?path=`).
  */
 export function createExitDraftModeRoute() {
   return async function GET(request: Request): Promise<Response> {
@@ -220,7 +285,10 @@ export function createExitDraftModeRoute() {
     const path = new URL(request.url).searchParams.get('path') ?? '/'
     return new Response(null, {
       status: 307,
-      headers: { Location: isSafeRedirectPath(path) ? path : '/' },
+      headers: {
+        Location: isSafeRedirectPath(path) ? path : '/',
+        'Set-Cookie': previewCookie('', 0),
+      },
     })
   }
 }
