@@ -2,21 +2,32 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { stripVTControlCharacters } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { partCommand } from '../commands/part'
+
+const spinnerMessages = vi.hoisted(() => [] as string[])
 
 vi.mock('ora', () => ({
   default: () => {
     const spinner: Record<string, unknown> = {}
-    for (const key of ['start', 'succeed', 'fail', 'warn', 'stop']) spinner[key] = () => spinner
+    for (const key of ['start', 'fail', 'warn', 'stop']) spinner[key] = () => spinner
+    spinner.succeed = (text?: string) => {
+      if (text) spinnerMessages.push(text)
+      return spinner
+    }
     return spinner
   },
 }))
+
+// The spinner text is coloured; compare it without the escape codes.
+const plain = (text: string) => stripVTControlCharacters(text)
 
 describe('partCommand', () => {
   let dir: string
 
   beforeEach(async () => {
+    spinnerMessages.length = 0
     dir = await mkdtemp(join(tmpdir(), 'stratawp-part-'))
     vi.spyOn(process, 'cwd').mockReturnValue(dir)
     vi.spyOn(console, 'log').mockImplementation(() => {})
@@ -40,6 +51,17 @@ describe('partCommand', () => {
     const themeJson = JSON.parse(await readFile(join(dir, 'theme.json'), 'utf8'))
     expect(themeJson.templateParts).toEqual([
       { name: 'site-footer', title: 'Site Footer', area: 'footer' },
+    ])
+  })
+
+  it('says it updated theme.json, which it did not create', async () => {
+    await writeFile(join(dir, 'theme.json'), '{\n  "version": 3\n}\n')
+
+    await partCommand('Site Footer', { type: 'footer' })
+
+    expect(spinnerMessages.map(plain)).toEqual([
+      `Created ${join('parts', 'site-footer.html')}`,
+      'Updated theme.json',
     ])
   })
 
