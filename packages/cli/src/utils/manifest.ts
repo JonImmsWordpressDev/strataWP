@@ -135,6 +135,17 @@ export class ManifestManager {
   }
 
   /**
+   * Drop the change baseline for one project and remote, so the next deploy
+   * uploads every file. History is kept. Returns whether a baseline existed.
+   */
+  async forgetCurrent(key: string): Promise<boolean> {
+    const currentPath = path.join(this.manifestDir, `${key}.json`)
+    if (!(await fs.pathExists(currentPath))) return false
+    await fs.remove(currentPath)
+    return true
+  }
+
+  /**
    * Load a specific manifest by ID
    */
   async loadById(environment: string, id: string): Promise<DeploymentManifest | null> {

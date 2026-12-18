@@ -184,6 +184,7 @@ How it restores:
 1. The chosen backup is copied into a staging folder next to the theme (`.stratawp-rollback-<timestamp>`), because the backup directory can be on another filesystem. If the copy fails, the live theme has not been touched.
 2. The live theme folder is renamed aside, and the staging folder is renamed into its place. If that rename fails, the original folder is renamed back.
 3. The replaced theme is moved into the backup directory as `backup-<timestamp>-before-rollback`, so `stratawp rollback production <that id>` undoes the rollback. If that move fails, rollback prints where the replaced theme was left.
+4. The local deploy record for this theme folder and remote (`~/.stratawp/deployments/<environment>--<hash>.json`) is removed, so the next `stratawp deploy` uploads every file instead of comparing against the newer theme the server no longer has. Rollback says so. The record is keyed by the theme folder, so run rollback from the theme folder you deploy from; if you deploy the same theme from another folder, pass `--fresh` to that deploy.
 
 Confirmation: rollback asks before it changes anything (default no), and `--force` skips that. An environment with `"protected": true` in `.stratawp-deploy.json` always asks you to type its name, even with `--force`, and cannot be rolled back without a terminal. Without a terminal, pass the backup and `--force`.
 
