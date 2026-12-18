@@ -505,3 +505,26 @@ describe('checkPendingClears with synced patterns', () => {
     expect(result.gone).toEqual(['pattern:call-to-action'])
   })
 })
+
+describe('pattern file header from a hostile title', () => {
+  it.each([
+    'Promo **//echo shell_exec("id");/* x',
+    '*/*/*/ phpinfo(); /*',
+    'Sale ??>> <?php echo 1; ?>',
+    '<<??php system("id"); ??>>',
+    '****////',
+  ])('cannot close the comment or open PHP: %s', (title) => {
+    const text = patternFileText({
+      id: 7,
+      title,
+      slug: 'acme/promo',
+      body: '<!-- wp:paragraph /-->',
+    })
+    const header = text.slice(0, text.indexOf('?>'))
+    // The only comment closer is the header's own, and the only PHP tags are the file's own.
+    expect(header.match(/\*\//g)).toHaveLength(1)
+    expect(text.match(/<\?/g)).toHaveLength(1)
+    expect(text.match(/\?>/g)).toHaveLength(1)
+    expect(header).toMatch(/^<\?php\n\/\*\*\n \* Title: [^\n]*\n/)
+  })
+})
