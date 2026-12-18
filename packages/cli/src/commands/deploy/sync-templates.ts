@@ -18,6 +18,8 @@ export interface SyncTemplatesOptions {
   wpPath?: string
   wpCli?: string
   verbose?: boolean
+  /** Use an environment from the global config even when its remotePath is not this theme's folder. */
+  useGlobalConfig?: boolean
 }
 
 /**
@@ -153,6 +155,15 @@ export async function syncTemplatesCommand(
       )
     )
     return
+  }
+
+  if (!options.useGlobalConfig) {
+    const refusal = await configManager.globalFallbackRefusal(environment, envConfig)
+    if (refusal) {
+      console.log(chalk.red(`\n✖ ${refusal}\n`))
+      process.exitCode = 1
+      return
+    }
   }
 
   if (envConfig.type !== 'ssh') {

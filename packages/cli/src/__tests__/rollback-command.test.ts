@@ -264,6 +264,28 @@ describe('stratawp rollback', () => {
     expect(output()).toContain('not found')
     expect(process.exitCode).toBe(1)
   })
+
+  it("refuses another theme's global environment before connecting, unless --use-global-config", async () => {
+    const refusal = vi.fn(async () => 'remotePath is not this theme; pass --use-global-config')
+    const go = (options: { force?: boolean; useGlobalConfig?: boolean }) =>
+      rollbackCommand('production', '1', options, {
+        loadEnvironment: async () => env(),
+        globalFallbackRefusal: refusal,
+        interactive: false,
+      })
+
+    await go({ force: true })
+    expect(process.exitCode).toBe(1)
+    expect(m.connect).not.toHaveBeenCalled()
+    expect(output()).toContain('--use-global-config')
+
+    process.exitCode = undefined
+    refusal.mockClear()
+    await go({ force: true, useGlobalConfig: true })
+    expect(refusal).not.toHaveBeenCalled()
+    expect(restoreCommands()).toHaveLength(1)
+    expect(process.exitCode).toBeUndefined()
+  })
 })
 
 describe('findBackup', () => {

@@ -97,3 +97,54 @@ describe('deploy createDeployer', () => {
     expect(() => createDeployer({ type: 'local' })).toThrow(/local environments are for bake/)
   })
 })
+
+describe('loadBakeEnvironment from the global config', () => {
+  async function writeGlobal(remotePath: string) {
+    await fs.outputJSON(path.join(tmp, 'home', '.stratawp', 'deploy-config.json'), {
+      version: '1.0',
+      environments: {
+        production: { type: 'ssh', host: 'example.com', port: 22, username: 'u', remotePath },
+      },
+    })
+  }
+
+  it("refuses another theme's remote when asked to check (bake:clear)", async () => {
+    await writeGlobal('/var/www/wp-content/themes/other-theme')
+    await expect(
+      loadBakeEnvironment(themeDir, 'production', { checkGlobalFallback: true })
+    ).rejects.toThrow(/--use-global-config/)
+    // Reading (bake:plan, bake) is not guarded.
+    await expect(loadBakeEnvironment(themeDir, 'production')).resolves.toMatchObject({
+      kind: 'ssh',
+    })
+  })
+
+  it('allows a remote ending in the theme folder, or any remote with useGlobalConfig', async () => {
+    await writeGlobal('/var/www/wp-content/themes/theme')
+    await expect(
+      loadBakeEnvironment(themeDir, 'production', { checkGlobalFallback: true })
+    ).resolves.toMatchObject({ kind: 'ssh' })
+    await writeGlobal('/var/www/wp-content/themes/other-theme')
+    await expect(
+      loadBakeEnvironment(themeDir, 'production', {
+        checkGlobalFallback: true,
+        useGlobalConfig: true,
+      })
+    ).resolves.toMatchObject({ kind: 'ssh' })
+  })
+
+  it('never checks when the theme has its own .stratawp-deploy.json', async () => {
+    await writeConfig({
+      production: {
+        type: 'ssh',
+        host: 'example.com',
+        port: 22,
+        username: 'u',
+        remotePath: '/var/www/elsewhere',
+      },
+    })
+    await expect(
+      loadBakeEnvironment(themeDir, 'production', { checkGlobalFallback: true })
+    ).resolves.toMatchObject({ kind: 'ssh' })
+  })
+})

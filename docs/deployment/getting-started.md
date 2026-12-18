@@ -250,6 +250,8 @@ Located at: `~/.stratawp/deploy-config.json`
 
 `deploy:setup` saves here only when it is run outside a theme folder, and says so. A theme with no `.stratawp-deploy.json` still reads this file, so setups made before 3.0.2 keep working. Every theme on the machine without its own project file sees these environments.
 
+Because of that, a command that changes a site refuses to use an environment from this file unless the environment's `remotePath` ends in the theme's folder name (for example `/var/www/wp-content/themes/my-theme` for a theme in a folder called `my-theme`). This covers `deploy`, `rollback`, `sync:templates` and `bake:clear` (and the clear after a deploy). The refusal prints the `remotePath` it would have used and exits 1. Run `stratawp deploy:setup` in the theme folder to give the theme its own project file, or pass `--use-global-config` to use the global environment anyway. Read-only commands (`deploy:list`, `deploy:test`, `bake:plan`, `bake`) are not checked.
+
 ### Example Configuration
 
 **SFTP (Shared Hosting):**
