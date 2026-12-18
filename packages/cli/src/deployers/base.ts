@@ -53,6 +53,38 @@ export interface DeployOptions {
   validate?: boolean
 }
 
+/**
+ * Server paths of files removed locally since the last successful deploy, all
+ * inside `remotePath`. Each path is rebuilt from the file's theme-relative path
+ * under the current `remotePath`, so an absolute path, a `..` segment or an
+ * empty name is refused rather than deleted.
+ */
+export function orphanRemotePaths(
+  orphans: Pick<FileRecord, 'relativePath'>[],
+  remotePath: string
+): { paths: string[]; refused: string[] } {
+  const root = trimSlashes(remotePath)
+  const paths: string[] = []
+  const refused: string[] = []
+  for (const { relativePath } of orphans) {
+    const rel = relativePath.replace(/\\/g, '/')
+    const segments = rel.split('/')
+    const unsafe =
+      rel === '' ||
+      rel.startsWith('/') ||
+      /^[A-Za-z]:/.test(rel) ||
+      rel.includes('\0') ||
+      segments.some((segment) => segment === '' || segment === '.' || segment === '..')
+    const target = path.posix.join(root, rel)
+    if (unsafe || root === '' || root === '/' || !target.startsWith(`${root}/`)) {
+      refused.push(relativePath)
+    } else {
+      paths.push(target)
+    }
+  }
+  return { paths, refused }
+}
+
 /** Default number of backups a deploy keeps (`backup.keepLast`). */
 export const DEFAULT_KEEP_BACKUPS = 3
 
@@ -289,10 +321,14 @@ export abstract class BaseDeployer {
       filesUploaded = files.length
 
       // 4. Delete orphaned files if requested
-      if (options.deleteOrphaned && options.orphanedFiles) {
-        const orphanedPaths = options.orphanedFiles.map((f) => f.remotePath)
-        await this.deleteFiles(orphanedPaths)
-        filesDeleted = orphanedPaths.length
+      // Only files the last successful deploy recorded, and only inside remotePath.
+      if (options.deleteOrphaned && options.orphanedFiles?.length) {
+        const { paths, refused } = orphanRemotePaths(options.orphanedFiles, this.config.remotePath)
+        for (const name of refused) {
+          console.warn(`Not deleting ${JSON.stringify(name)}: it is not a path inside the theme`)
+        }
+        await this.deleteFiles(paths)
+        filesDeleted = paths.length
       }
 
       // 5. Post-deploy hooks (cache flush, OPcache, backup cleanup)
