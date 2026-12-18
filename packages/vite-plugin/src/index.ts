@@ -8,7 +8,9 @@ import { strataWPTokens } from './plugins/tokens'
 import { strataWPHotFile } from './plugins/hot-file'
 import { strataWPDevServerSecurity } from './plugins/dev-server-security'
 import { strataWPTokenSource } from './plugins/tokens-source'
+import path from 'node:path'
 import { checkForUpdatesAsync } from './utils/update-checker'
+import { WORDPRESS_OPTIMIZE_DEPS, resolvableDependencies } from './utils/optimize-deps'
 import type { StrataWPPluginOptions } from './types'
 
 /**
@@ -87,7 +89,7 @@ function strataWPCore(_options: StrataWPPluginOptions): Plugin {
   return {
     name: 'stratawp',
 
-    config() {
+    config(userConfig) {
       return {
         // WordPress-friendly build config
         build: {
@@ -121,16 +123,13 @@ function strataWPCore(_options: StrataWPPluginOptions): Plugin {
           },
         },
 
-        // Optimize deps for WordPress
+        // Pre-bundle the WordPress packages the theme installs. Listing one it
+        // does not install makes the dev server warn "Failed to resolve dependency".
         optimizeDeps: {
-          include: [
-            '@wordpress/blocks',
-            '@wordpress/block-editor',
-            '@wordpress/components',
-            '@wordpress/data',
-            '@wordpress/element',
-            '@wordpress/i18n',
-          ],
+          include: resolvableDependencies(
+            path.resolve(userConfig.root ?? process.cwd()),
+            WORDPRESS_OPTIMIZE_DEPS
+          ),
         },
       }
     },
