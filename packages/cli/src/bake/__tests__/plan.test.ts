@@ -59,6 +59,41 @@ describe('buildPlan', () => {
     expect(formatPlanText(plan)).toMatchSnapshot()
   })
 
+  it('lists every unsynced pattern as not baked, whatever only selects', async () => {
+    for (const only of [undefined, ['parts' as const]]) {
+      const plan = await buildPlan({
+        environment: 'local',
+        themeDir: themeDir(),
+        snapshot: {
+          ...snapshot,
+          unsyncedPatterns: [
+            { id: 12, slug: 'pricing', title: 'Pricing' },
+            { id: 13, slug: 'faq', title: 'FAQ' },
+          ],
+        },
+        manifest: null,
+        only,
+        committedAt,
+      })
+      expect(plan.notBaked).toEqual([
+        {
+          kind: 'unsynced-pattern',
+          title: 'Pricing',
+          reason: 'unsynced pattern: copy it into patterns/ by hand, or make it synced',
+        },
+        {
+          kind: 'unsynced-pattern',
+          title: 'FAQ',
+          reason: 'unsynced pattern: copy it into patterns/ by hand, or make it synced',
+        },
+      ])
+      expect(plan.items.some((i) => i.key.startsWith('pattern:'))).toBe(false)
+      expect(formatPlanText(plan)).toContain(
+        'pattern "Pricing" → not baked: unsynced pattern: copy it into patterns/ by hand, or make it synced'
+      )
+    }
+  })
+
   it('lists only parts with only: ["parts"]', async () => {
     const plan = await buildPlan({
       environment: 'local',

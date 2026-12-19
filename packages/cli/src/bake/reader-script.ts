@@ -258,7 +258,8 @@ foreach ( $block_users() as $row ) {
 	}
 }
 
-$synced = array();
+$synced   = array();
+$unsynced = array();
 foreach ( get_posts(
 	array(
 		'post_type'        => 'wp_block',
@@ -270,6 +271,11 @@ foreach ( get_posts(
 	)
 ) as $post ) {
 	if ( 'unsynced' === get_post_meta( $post->ID, 'wp_pattern_sync_status', true ) ) {
+		$unsynced[] = array(
+			'id'    => (int) $post->ID,
+			'slug'  => $post->post_name,
+			'title' => $post->post_title,
+		);
 		continue;
 	}
 	$uses = array();
@@ -318,20 +324,21 @@ foreach ( array( 'wp_template', 'wp_template_part', 'wp_global_styles' ) as $typ
 
 echo __START__ . wp_json_encode(
 	array(
-		'readerVersion'  => __VERSION__,
-		'site'           => array(
+		'readerVersion'    => __VERSION__,
+		'site'             => array(
 			'homeUrl'          => home_url(),
 			'wpVersion'        => get_bloginfo( 'version' ),
 			'activeStylesheet' => get_stylesheet(),
 		),
-		'theme'          => $stratawp_theme,
-		'templates'      => $templates,
-		'globalStyles'   => $global_styles,
-		'styleVariation' => $style_variation,
-		'fonts'          => $fonts,
-		'navigation'     => $navigation,
-		'syncedPatterns' => $synced,
-		'otherThemes'    => $other,
+		'theme'            => $stratawp_theme,
+		'templates'        => $templates,
+		'globalStyles'     => $global_styles,
+		'styleVariation'   => $style_variation,
+		'fonts'            => $fonts,
+		'navigation'       => $navigation,
+		'syncedPatterns'   => $synced,
+		'unsyncedPatterns' => $unsynced,
+		'otherThemes'      => $other,
 	),
 	JSON_HEX_TAG
 ) . __END__;

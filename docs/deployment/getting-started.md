@@ -529,7 +529,7 @@ parts/sidebar.html      new in the Site Editor                       → bake (s
 - After the first bake, the manifest records what each side looked like, so the reasons become "database changed since last bake", "file changed since last bake" or "both changed since last bake".
 - **⚑ flags** are values that tie the baked file to this one site, such as an uploads URL. They are written as they are and listed under "Open flags" until they are gone from the theme.
 - Copies saved for other themes are listed and ignored.
-- Synced patterns are planned like templates, as `patterns/<slug>.php` (see "Synced patterns" below). One that bake can't write safely is listed as "not baked", with the reason.
+- Synced patterns are planned like templates, as `patterns/<slug>.php` (see "Synced patterns" below). One that bake can't write safely is listed as "not baked", with the reason, and so is every unsynced pattern.
 
 `bake:plan` takes `--only templates,parts,patterns,styles` to limit the kinds, `--json` for machine-readable output and `--theme <slug>` when the theme folder's name is not the theme slug on the site. It exits 1 only on an error, never because something differs.
 
@@ -579,7 +579,7 @@ A synced pattern (`wp_block`) is baked into `patterns/<slug>.php`. The file has 
   - a `patterns/<slug>.php` that bake didn't write (no `Baked from: wp_block <id>` header for this pattern);
   - a slug another file in `patterns/` already registers;
   - content that holds `<?`, which PHP would run in a pattern file.
-- Unsynced patterns are ordinary inserter patterns and are left alone. Pattern categories are not written.
+- Unsynced patterns are ordinary inserter patterns, and bake never writes them. `bake:plan` lists each one as not baked, whatever `--only` selects, in the text and JSON output and in the MCP `bake_plan` tool: `pattern "Pricing" → not baked: unsynced pattern: copy it into patterns/ by hand, or make it synced`. To keep one in the theme, copy its blocks into a file in `patterns/` yourself, or make it synced in the Site Editor so the next bake writes it. Pattern categories are not written.
 
 ### Clearing the database copies
 
