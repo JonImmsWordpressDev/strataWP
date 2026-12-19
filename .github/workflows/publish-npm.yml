@@ -15,6 +15,7 @@ on:
 permissions:
   contents: read
   id-token: write
+  actions: read
 
 jobs:
   publish:
@@ -31,6 +32,13 @@ jobs:
           node-version: '22'
           cache: pnpm
           registry-url: 'https://registry.npmjs.org'
+
+      # Publish only a commit on which CI, Scaffold, Core integration and
+      # Accessibility passed (waits up to 90 minutes for runs still going).
+      - name: Check required CI passed on this commit
+        run: node scripts/check-release-ci.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Ensure npm supports OIDC trusted publishing (>= 11.5.1)
         run: npm install -g npm@latest && npm --version

@@ -23,6 +23,7 @@ pnpm version-packages     # apply pending changesets to package.json versions
 - **Authentication is OIDC trusted publishing.** There is no `NPM_TOKEN` secret — do not add one, and do not "fix" auth failures by introducing tokens.
 - Each package lists this repo + `publish-npm.yml` as a trusted publisher on npmjs.com. **A brand-new package must have its trusted-publisher entry added on npmjs.com before its first CI publish** — otherwise the publish fails by design.
 - `scripts/ci-publish.mjs` packs with pnpm (rewriting `workspace:` ranges) and publishes with npm ≥ 11.5.1, with provenance.
+- The job first runs `scripts/check-release-ci.mjs`: nothing is published unless CI, Scaffold, Core integration and Accessibility passed on the tagged commit. Do not bypass it; fix main and re-run. The checklist is `docs/releasing.md`.
 
 ## Theme Releases (`.github/workflows/release-theme.yml`)
 
@@ -34,7 +35,7 @@ Publishing a GitHub Release triggers: full build → production Composer install
 
 ## Release Procedure (when the user asks)
 
-1. Confirm pending changesets cover the changes (`.changeset/*.md`).
+1. Go through `docs/releasing.md`, and confirm pending changesets cover the changes (`.changeset/*.md`).
 2. `pnpm version-packages`, review the version bumps and changelogs, commit.
 3. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 4. For a theme release: `gh release create vX.Y.Z --title "vX.Y.Z" --generate-notes`.
