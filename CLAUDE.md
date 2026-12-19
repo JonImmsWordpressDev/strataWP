@@ -257,6 +257,10 @@ Each command uses:
 - `chalk` for colored output
 - `ora` for spinners
 
+### Beta features
+
+`bake`, `deploy` (with `deploy:*` and `rollback`), `sync` and the headless frontend are beta. `utils/beta.ts` holds the list: `program.ts` prefixes those commands' `--help` descriptions with `[beta]` and, in a `preAction` hook, prints one line on stderr the first time each feature runs in a theme (remembered in the theme's `.stratawp/beta-notices.json`, which the scaffolded `.gitignore` ignores; outside a theme folder it prints every time). `create-stratawp` labels the headless choice and prints the same line for it. The README's Stability section says what is stable and what is beta.
+
 ### Deployment System
 
 Located in `packages/cli/src/deployers/`:

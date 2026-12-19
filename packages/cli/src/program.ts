@@ -33,6 +33,7 @@ import { syncTemplatesCommand, listTemplatesCommand } from './commands/deploy/sy
 import { updateCommand } from './commands/update'
 import { iconsSetupCommand, iconsUpdateCommand, iconsListCommand } from './commands/icons'
 import { getCliVersion } from './version'
+import { BETA_REPORT_URL, betaFeatureFor, showBetaNotice } from './utils/beta'
 
 /**
  * Build the stratawp command tree. Commander camelCases option names
@@ -352,6 +353,19 @@ export function createProgram(): Command {
     .action(iconsUpdateCommand)
 
   program.command('icons:list').description('List available icon names').action(iconsListCommand)
+
+  // bake, deploy (with rollback) and sync are beta: say so in --help, and once per theme on run.
+  for (const command of program.commands) {
+    if (betaFeatureFor(command.name())) command.description(`[beta] ${command.description()}`)
+  }
+  program.addHelpText(
+    'after',
+    `\nCommands marked [beta] are new and may change. Report problems at ${BETA_REPORT_URL}`
+  )
+  program.hook('preAction', (_program, actionCommand) => {
+    const feature = betaFeatureFor(actionCommand.name())
+    if (feature) showBetaNotice(feature)
+  })
 
   return program
 }

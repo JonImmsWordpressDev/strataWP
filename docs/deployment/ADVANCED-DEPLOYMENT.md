@@ -1,5 +1,7 @@
 # Advanced Deployment Guide
 
+> **Beta.** `stratawp deploy`, `rollback` and `sync` are new and may change in a minor release. Please [report problems](https://github.com/JonImmsWordpressDev/StrataWP/issues).
+
 This guide covers advanced deployment scenarios including SSH with passphrase-protected keys, WordPress FSE database template synchronization, post-deploy automation, and plugin deployment workflows.
 
 ## Table of Contents
