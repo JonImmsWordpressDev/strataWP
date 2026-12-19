@@ -53,7 +53,8 @@ export function formatPlanText(plan: BakePlan): string {
   if (inStep > 0) lines.push(`${inStep} in step`)
 
   for (const p of plan.notBaked) {
-    lines.push(`synced pattern "${p.title}" → not baked: ${p.reason}`)
+    const label = p.kind === 'unsynced-pattern' ? 'pattern' : 'synced pattern'
+    lines.push(`${label} "${p.title}" → not baked: ${p.reason}`)
   }
   for (const t of plan.otherThemes) {
     lines.push(`${t.type} ${t.slug} (theme ${t.theme}) → other theme, ignored`)
@@ -187,7 +188,8 @@ export function formatPlanComment(plan: BakePlan): string {
 
   const notes: string[] = []
   for (const p of plan.notBaked) {
-    notes.push(`Synced pattern "${cell(p.title)}" is not baked: ${cell(p.reason)}.`)
+    const label = p.kind === 'unsynced-pattern' ? 'Pattern' : 'Synced pattern'
+    notes.push(`${label} "${cell(p.title)}" is not baked: ${cell(p.reason)}.`)
   }
   for (const m of plan.openMenus) {
     notes.push(`Menu ${m.id} "${cell(m.title)}" was edited since it was inlined.`)

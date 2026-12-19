@@ -77,7 +77,7 @@ describe('reader script constants', () => {
     expect(code).toContain(`) . ${joined(END_MARKER)};`)
     expect(code).not.toContain(START_MARKER)
     expect(code).not.toContain(END_MARKER)
-    expect(code).toContain(`'readerVersion'  => ${READER_VERSION}`)
+    expect(code).toContain(`'readerVersion'    => ${READER_VERSION}`)
     expect(code).not.toContain('__')
     expect(code).toContain('JSON_HEX_TAG')
   })
@@ -170,6 +170,24 @@ describe('parseReaderOutput', () => {
     )
     expect(out.fonts).toEqual(fonts)
     expect(out.styleVariation).toBe('Midnight')
+  })
+
+  it('reads unsynced patterns, and accepts a payload without them', () => {
+    const unsyncedPatterns = [{ id: 12, slug: 'pricing', title: 'Pricing' }]
+    const out = parseReaderOutput(wrap({ ...snapshot, unsyncedPatterns }), 'production')
+    expect(out.unsyncedPatterns).toEqual(unsyncedPatterns)
+    expect(parseReaderOutput(wrap(snapshot), 'production').unsyncedPatterns).toBeUndefined()
+    expect(() =>
+      parseReaderOutput(wrap({ ...snapshot, unsyncedPatterns: 'x' }), 'production')
+    ).toThrow(/unexpected shape/)
+  })
+
+  it('collects unsynced patterns instead of dropping them', () => {
+    const code = buildReaderCode('example-theme')
+    expect(code).toMatch(
+      /'unsynced' === get_post_meta\( \$post->ID, 'wp_pattern_sync_status', true \) \) \{\s*\$unsynced\[\] = array\(/
+    )
+    expect(code).toContain(`'unsyncedPatterns' => $unsynced,`)
   })
 
   it('rejects a payload without a fonts array', () => {

@@ -232,6 +232,11 @@ describe('formatPlanComment', () => {
           reason: 'its content holds "<?", which PHP would run in a pattern file',
           title: 'Call to action',
         },
+        {
+          kind: 'unsynced-pattern',
+          reason: 'unsynced pattern: copy it into patterns/ by hand, or make it synced',
+          title: 'Pricing',
+        },
       ],
       openMenus: [{ id: 6, title: 'Main menu', inlinedInto: ['parts/header.html'] }],
       openFlags: [
@@ -249,6 +254,9 @@ describe('formatPlanComment', () => {
     expect(text).toContain('database changed since last bake (suggested), 1 site-specific')
     expect(text).toContain(
       '- Synced pattern "Call to action" is not baked: its content holds "<?", which PHP would run in a pattern file.'
+    )
+    expect(text).toContain(
+      '- Pattern "Pricing" is not baked: unsynced pattern: copy it into patterns/ by hand, or make it synced.'
     )
     expect(text).toContain('- Menu 6 "Main menu" was edited since it was inlined.')
     expect(text).toContain('- Open flag in `parts/footer.html` line 4: image image 9')

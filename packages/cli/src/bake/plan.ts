@@ -44,8 +44,8 @@ export interface BakePlan {
   theme: string
   site: SiteSnapshot['site']
   items: PlanItem[]
-  /** Synced patterns bake will not write, with the reason. */
-  notBaked: Array<{ kind: 'synced-pattern'; title: string; reason: string }>
+  /** Patterns bake will not write, with the reason: synced ones it refuses, and every unsynced one. */
+  notBaked: Array<{ kind: 'synced-pattern' | 'unsynced-pattern'; title: string; reason: string }>
   /**
    * Every synced pattern bake can write, whatever `only` selected: its wp_block ID, plan key and
    * namespaced pattern slug, and its status. Baked `wp:block` refs to it become `wp:pattern`.
@@ -62,6 +62,9 @@ export interface BakePlan {
   /** The style variation the site's Global Styles record names, else null. */
   styleVariation: string | null
 }
+
+/** Why an unsynced pattern is not baked, and what to do instead. */
+export const UNSYNCED_REASON = 'unsynced pattern: copy it into patterns/ by hand, or make it synced'
 
 /** The plural spellings match the `--only=templates,parts,patterns,styles` flag. */
 export type OnlyKind = ItemKind | 'templates' | 'parts' | 'patterns'
@@ -275,6 +278,9 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
       },
       fileContent !== null
     )
+  }
+  for (const p of snapshot.unsyncedPatterns ?? []) {
+    notBaked.push({ kind: 'unsynced-pattern', title: p.title, reason: UNSYNCED_REASON })
   }
 
   if (wanted(only, 'styles') && snapshot.globalStyles) {

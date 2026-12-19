@@ -58,6 +58,13 @@ export interface SyncedPattern {
   usedBy: PatternUse[]
 }
 
+/** A published unsynced pattern (`wp_block` with `wp_pattern_sync_status` "unsynced"). Bake never writes these. */
+export interface UnsyncedPattern {
+  id: number
+  slug: string
+  title: string
+}
+
 export interface SiteSnapshot {
   readerVersion: 2
   site: { homeUrl: string; wpVersion: string; activeStylesheet: string }
@@ -69,6 +76,8 @@ export interface SiteSnapshot {
   fonts: SiteFont[]
   navigation: Array<{ id: number; title: string; content: string; modifiedGmt: string }>
   syncedPatterns: SyncedPattern[]
+  /** Missing in snapshots from older readers; read it as empty. */
+  unsyncedPatterns?: UnsyncedPattern[]
   otherThemes: Array<{ type: string; slug: string; theme: string }>
 }
 
@@ -117,6 +126,9 @@ export function parseReaderOutput(stdout: string, environment: string): SiteSnap
     d.site === null ||
     arrays.some((key) => !Array.isArray(d[key]))
   ) {
+    throw new BakeError(`Environment "${environment}" returned bake data with an unexpected shape.`)
+  }
+  if (d.unsyncedPatterns !== undefined && !Array.isArray(d.unsyncedPatterns)) {
     throw new BakeError(`Environment "${environment}" returned bake data with an unexpected shape.`)
   }
   return data

@@ -841,6 +841,32 @@ describe('@stratawp/mcp bake_plan tool', () => {
     expect((res.content as Array<{ text: string }>)[0]?.text).toContain('local')
   })
 
+  it('lists unsynced patterns as not baked', async () => {
+    const themeDir = await themeWith({ local: { type: 'local', wpCli: 'wp' } })
+    const { client } = await connect(undefined, {
+      readSite: async () => ({
+        ...snapshot,
+        unsyncedPatterns: [{ id: 12, slug: 'pricing', title: 'Pricing' }],
+      }),
+    })
+    const res = await client.callTool({
+      name: 'bake_plan',
+      arguments: { themeDir, environment: 'local' },
+    })
+    expect(res.isError).toBeFalsy()
+    const plan = res.structuredContent as { notBaked: unknown[] }
+    expect(plan.notBaked).toEqual([
+      {
+        kind: 'unsynced-pattern',
+        title: 'Pricing',
+        reason: 'unsynced pattern: copy it into patterns/ by hand, or make it synced',
+      },
+    ])
+    expect((res.content as Array<{ text: string }>)[0]?.text).toContain(
+      'pattern "Pricing" → not baked: unsynced pattern'
+    )
+  })
+
   it.each(['ssh', 'sftp'])('refuses %s environments without reading the site', async (type) => {
     const themeDir = await themeWith({
       prod: { type, host: 'example.com', username: 'u', remotePath: '/x' },

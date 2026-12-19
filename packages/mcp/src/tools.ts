@@ -525,7 +525,7 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
     {
       title: "Plan a bake: compare a local site's Site Editor edits with the theme files",
       description:
-        "Read-only. Reads Site Editor templates, template parts, synced patterns and Global Styles from a LOCAL environment (type \"local\" in the theme's deploy config, read through WP-CLI) and reports how they differ from the theme files. It only reads local environments: for remote sites run `stratawp bake:plan <env>` yourself. It runs the `wpCli` command configured in that theme's `.stratawp-deploy.json` (a read-only `wp eval`) only when that command is exactly `wp` (found on PATH) or is listed in the comma-separated STRATAWP_MCP_ALLOWED_WP_CLI environment variable of the MCP server; otherwise it returns an error. themeDir must be inside the workspace root (STRATAWP_MCP_ROOT, or the server working directory), and the environment's wpPath inside the workspace root or a directory listed in the comma-separated STRATAWP_MCP_ALLOWED_WP_PATHS environment variable, after resolving symlinks; otherwise it returns an error. It writes nothing to the site or the theme.",
+        "Read-only. Reads Site Editor templates, template parts, synced patterns and Global Styles from a LOCAL environment (type \"local\" in the theme's deploy config, read through WP-CLI) and reports how they differ from the theme files. It only reads local environments: for remote sites run `stratawp bake:plan <env>` yourself. It runs the `wpCli` command configured in that theme's `.stratawp-deploy.json` (a read-only `wp eval`) only when that command is exactly `wp` (found on PATH) or is listed in the comma-separated STRATAWP_MCP_ALLOWED_WP_CLI environment variable of the MCP server; otherwise it returns an error. themeDir must be inside the workspace root (STRATAWP_MCP_ROOT, or the server working directory), and the environment's wpPath inside the workspace root or a directory listed in the comma-separated STRATAWP_MCP_ALLOWED_WP_PATHS environment variable, after resolving symlinks; otherwise it returns an error. It writes nothing to the site or the theme. notBaked lists every pattern bake will not write, with the reason: synced patterns it refuses, and every unsynced pattern (bake only writes synced ones).",
       inputSchema: {
         themeDir: z.string().describe('Absolute path to the theme directory'),
         environment: z.string().describe('Name of a deploy environment of type "local"'),
@@ -544,7 +544,11 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
         }),
         items: z.array(planItemSchema),
         notBaked: z.array(
-          z.object({ kind: z.literal('synced-pattern'), title: z.string(), reason: z.string() })
+          z.object({
+            kind: z.enum(['synced-pattern', 'unsynced-pattern']),
+            title: z.string(),
+            reason: z.string(),
+          })
         ),
         patterns: z.array(
           z.object({ id: z.number(), key: z.string(), slug: z.string(), status: z.string() })
