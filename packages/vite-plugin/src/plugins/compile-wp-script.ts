@@ -2,7 +2,7 @@ import { build } from 'vite'
 import type { Rollup } from 'vite'
 import { createHash } from 'crypto'
 import { mkdir, writeFile } from 'fs/promises'
-import { dirname, resolve } from 'path'
+import { dirname, isAbsolute, resolve } from 'path'
 import {
   renderAssetPhp,
   renderModuleAssetPhp,
@@ -42,7 +42,7 @@ export interface CompileWpScriptOptions {
  */
 export async function compileWpScript(
   opts: CompileWpScriptOptions
-): Promise<{ dependencies: string[]; version: string }> {
+): Promise<{ dependencies: string[]; version: string; inputs: string[] }> {
   const entry = resolve(opts.root, opts.entry)
 
   const result = await build({
@@ -104,5 +104,20 @@ export async function compileWpScript(
   await writeFile(opts.outFile, chunk.code, 'utf-8')
   await writeFile(opts.outFile.replace(/\.js$/, '.asset.php'), assetPhp, 'utf-8')
 
-  return { dependencies, version }
+  return { dependencies, version, inputs: sourceFiles(chunk.moduleIds) }
+}
+
+/**
+ * The project source files a chunk was built from: absolute paths, without
+ * virtual modules, query strings or anything under node_modules.
+ */
+export function sourceFiles(moduleIds: readonly string[]): string[] {
+  const files = new Set<string>()
+  for (const id of moduleIds) {
+    if (id.startsWith('\0')) continue
+    const file = id.split('?')[0]
+    if (!isAbsolute(file) || /[\\/]node_modules[\\/]/.test(file)) continue
+    files.add(resolve(file))
+  }
+  return [...files].sort()
 }

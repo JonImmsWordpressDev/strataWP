@@ -206,6 +206,7 @@ The `@stratawp/vite-plugin` provides WordPress-specific features:
    - Matches entry points to block.json files
    - Maps `@wordpress/*` imports to the `wp.*` globals with an in-house externals mapping, and builds each block as an IIFE into `dist/blocks/[block-name]/`
    - Removes `dist/blocks/<name>` folders with no block in the build, so a deleted block stops shipping; `stratawp bundle` also copies only the `dist/blocks` folders `inc/blocks-generated.php` lists
+   - In `pnpm dev`, a change rebuilds only the blocks (and the editor script) whose folder holds the changed file or whose last build imported it (`planRebuild`, from the source files each `compileWpScript` returns); files outside `src/blocks` that a build imported are watched too. Everything is rebuilt when a block is added or removed, or the changed file belongs to no block
 
 2. **PHP Hot Module Replacement**:
    - WebSocket server in Vite dev mode
