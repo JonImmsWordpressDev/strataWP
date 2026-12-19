@@ -313,6 +313,57 @@ final class AssetsTest extends TestCase {
         $this->assertSame($import_url, $urls['stratawp-chunk-js/shared.S1.js']);
     }
 
+    public function test_css_urls_follow_content_not_build_time(): void {
+        $dir = sys_get_temp_dir() . '/stratawp-css-ver-' . uniqid();
+        mkdir($dir . '/dist/js', 0777, true);
+        mkdir($dir . '/dist/css', 0777, true);
+        file_put_contents($dir . '/dist/js/main.ABC.js', "console.log(1);\n");
+        file_put_contents($dir . '/dist/css/main.DEF.css', "body{margin:0}\n");
+        Functions\when('get_template_directory')->justReturn($dir);
+        Functions\when('get_template_directory_uri')->justReturn('https://example.test/t');
+        Functions\when('wp_register_script_module')->justReturn(true);
+        Functions\when('wp_enqueue_script_module')->justReturn(true);
+        Functions\when('wp_style_add_data')->justReturn(true);
+
+        $assets = new FakeManifestAssets();
+        $assets->fakeManifest = array(
+            'src/js/main.ts' => array('file' => 'js/main.ABC.js', 'css' => array('css/main.DEF.css')),
+        );
+
+        $urls = array();
+        Functions\when('wp_enqueue_style')->alias(
+            function (string $handle, string $src, array $deps, $version) use (&$urls): void {
+                $urls[] = $src . '?ver=' . $version;
+            }
+        );
+
+        $builds = 0;
+        $build = function (string $js, string $css) use ($dir, $assets, &$builds): void {
+            // Every build rewrites the files, so their modification times change.
+            \StrataWP\AssetVersion::reset();
+            file_put_contents($dir . '/dist/js/main.ABC.js', $js);
+            file_put_contents($dir . '/dist/css/main.DEF.css', $css);
+            touch($dir . '/dist/js/main.ABC.js', time() + ++$builds);
+            touch($dir . '/dist/css/main.DEF.css', time() + $builds);
+            $assets->enqueue_assets();
+        };
+
+        $build("console.log(1);\n", "body{margin:0}\n");
+        $build("console.log(2);\n", "body{margin:0}\n");
+        $build("console.log(2);\n", "body{margin:1px}\n");
+        \StrataWP\AssetVersion::reset();
+
+        $this->assertCount(3, $urls);
+        // Same stylesheet, even though the entry script changed: same URL.
+        $this->assertSame($urls[0], $urls[1]);
+        // Changed stylesheet: new URL.
+        $this->assertNotSame($urls[1], $urls[2]);
+        $this->assertSame(
+            'https://example.test/t/dist/css/main.DEF.css?ver=' . substr(hash('sha256', "body{margin:1px}\n"), 0, 12),
+            $urls[2]
+        );
+    }
+
     public function test_manifest_dependencies_key_is_ignored_for_modules(): void {
         $this->stubThemePaths();
         $assets = new FakeManifestAssets();

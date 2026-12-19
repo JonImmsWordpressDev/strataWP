@@ -121,7 +121,7 @@ final class BlockStylesTest extends TestCase {
                         && $a['src'] === 'https://example.test/parent/assets/css/blocks/core/navigation.css'
                         && $a['path'] === $path
                         && is_string($a['ver'])
-                        && $a['ver'] === (string) filemtime($path)
+                        && $a['ver'] === substr((string) hash_file('sha256', $path), 0, 12)
                 )
             );
 

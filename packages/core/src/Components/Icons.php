@@ -11,6 +11,7 @@
 
 namespace StrataWP\Components;
 
+use StrataWP\AssetVersion;
 use StrataWP\ComponentInterface;
 use StrataWP\TemplatingComponentInterface;
 
@@ -191,8 +192,7 @@ class Icons implements ComponentInterface, TemplatingComponentInterface {
 		}
 
 		$css_file = $this->get_css_file_path();
-		$mtime    = ! empty( $css_file ) && file_exists( $css_file ) ? filemtime( $css_file ) : false;
-		$version  = false !== $mtime ? (string) $mtime : '1.0.0';
+		$version  = ! empty( $css_file ) ? AssetVersion::of( $css_file ) : '1.0.0';
 
 		wp_enqueue_style( 'stratawp-icons', $css_url, array(), $version );
 

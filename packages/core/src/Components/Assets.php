@@ -7,6 +7,7 @@
 
 namespace StrataWP\Components;
 
+use StrataWP\AssetVersion;
 use StrataWP\ComponentInterface;
 
 /**
@@ -227,7 +228,7 @@ class Assets implements ComponentInterface {
 		// Vite splits an entry's CSS into the entry's `css` array; enqueue it
 		// so the compiled stylesheet actually loads (it is not a separate
 		// manifest key).
-		$this->enqueue_entry_css( $handle, $entry, $version );
+		$this->enqueue_entry_css( $handle, $entry );
 	}
 
 	/**
@@ -262,7 +263,7 @@ class Assets implements ComponentInterface {
 
 		wp_enqueue_script_module( $id, $url, $deps, null );
 
-		$this->enqueue_entry_css( $id, $entry, $this->entry_version( $entry ) );
+		$this->enqueue_entry_css( $id, $entry );
 	}
 
 	/**
@@ -307,7 +308,7 @@ class Assets implements ComponentInterface {
 				null
 			);
 
-			$this->enqueue_entry_css( $id, $chunk, $this->entry_version( $chunk ) );
+			$this->enqueue_entry_css( $id, $chunk );
 		}
 
 		return $ids;
@@ -316,19 +317,22 @@ class Assets implements ComponentInterface {
 	/**
 	 * Enqueue every stylesheet in a manifest entry's `css` array
 	 *
-	 * @param string $handle  Base handle; each file gets an index suffix.
-	 * @param array  $entry   Manifest entry.
-	 * @param string $version Asset version.
+	 * Each file is versioned by its own contents, so an unchanged stylesheet
+	 * keeps its URL across builds.
+	 *
+	 * @param string $handle Base handle; each file gets an index suffix.
+	 * @param array  $entry  Manifest entry.
 	 *
 	 * @phpstan-param ManifestEntry $entry
 	 */
-	protected function enqueue_entry_css( string $handle, array $entry, string $version ): void {
+	protected function enqueue_entry_css( string $handle, array $entry ): void {
 		if ( empty( $entry['css'] ) ) {
 			return;
 		}
 
 		foreach ( $entry['css'] as $index => $css_file ) {
 			$css_url = get_template_directory_uri() . '/dist/' . $css_file;
+			$version = AssetVersion::of( get_template_directory() . '/dist/' . $css_file );
 			wp_enqueue_style( $handle . '-' . $index, $css_url, array(), $version );
 			// 'precache' is a PWA service-worker convention, not in core stubs.
 			// @phpstan-ignore-next-line
@@ -337,7 +341,7 @@ class Assets implements ComponentInterface {
 	}
 
 	/**
-	 * Version for a manifest entry, from its built file's modification time
+	 * Version for a manifest entry, from its built file's contents
 	 *
 	 * @param array $entry Manifest entry.
 	 * @return string
@@ -345,10 +349,7 @@ class Assets implements ComponentInterface {
 	 * @phpstan-param ManifestEntry $entry
 	 */
 	protected function entry_version( array $entry ): string {
-		$path  = get_template_directory() . '/dist/' . $entry['file'];
-		$mtime = file_exists( $path ) ? filemtime( $path ) : false;
-
-		return false !== $mtime ? (string) $mtime : '1.0.0';
+		return AssetVersion::of( get_template_directory() . '/dist/' . $entry['file'] );
 	}
 
 	/**
