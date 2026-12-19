@@ -12,5 +12,8 @@ export type { GenerateTemplateOptions } from './template'
 export { generatePart, partAreaForType, registerTemplatePart } from './part'
 export type { GeneratePartOptions, PartArea, PartType, TemplatePartEntry } from './part'
 
+export { generatePattern, generatePatternPHP } from './pattern'
+export type { GeneratePatternOptions } from './pattern'
+
 export { generateBlock } from './block'
 export type { GenerateBlockOptions } from './block'

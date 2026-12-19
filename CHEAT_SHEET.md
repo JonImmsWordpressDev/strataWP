@@ -82,6 +82,13 @@ stratawp template:new <name> [options]
 stratawp part:new <name> [options]   # parts/<name>.html, registered in theme.json
   --type <type>              # header|footer|sidebar|content|custom
 
+# Block Patterns
+stratawp pattern:new <name> [options]  # patterns/<name>.php, slug <text domain>/<name>
+  --category <slugs>         # Categories header, comma-separated (default: featured)
+  --block-types <names>      # Block Types header, e.g. core/post-content
+  --inserter false           # Inserter: no (hidden from the inserter)
+  --force                    # Replace an existing pattern
+
 # Design System
 stratawp design-system:setup <framework>
   # tailwind|unocss

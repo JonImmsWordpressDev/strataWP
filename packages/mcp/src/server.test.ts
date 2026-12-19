@@ -95,6 +95,7 @@ describe('@stratawp/mcp server tools', () => {
       'scaffold_block',
       'scaffold_component',
       'scaffold_part',
+      'scaffold_pattern',
       'scaffold_template',
     ])
     for (const tool of tools) {
@@ -172,6 +173,46 @@ describe('@stratawp/mcp server tools', () => {
     expect(themeJson.templateParts).toEqual([
       { name: 'sidebar', title: 'Sidebar', area: 'uncategorized' },
     ])
+  })
+
+  it('scaffold_pattern writes patterns/<slug>.php in the text domain', async () => {
+    const targetDir = await tempDir()
+    const result = await client.callTool({
+      name: 'scaffold_pattern',
+      arguments: {
+        targetDir,
+        name: 'Newsletter Signup',
+        textDomain: 'my-theme',
+        categories: ['call-to-action'],
+        inserter: false,
+      },
+    })
+
+    expect((result.structuredContent as { written: string[] }).written).toEqual([
+      'patterns/newsletter-signup.php',
+    ])
+    const content = await readFile(join(targetDir, 'patterns/newsletter-signup.php'), 'utf8')
+    expect(content).toContain(' * Slug: my-theme/newsletter-signup\n')
+    expect(content).toContain(' * Inserter: no\n')
+    expect(content).toContain("esc_html_e( 'Newsletter Signup', 'my-theme' )")
+  })
+
+  it('scaffold_pattern refuses an invalid text domain or an existing pattern', async () => {
+    const targetDir = await tempDir()
+    const bad = await client.callTool({
+      name: 'scaffold_pattern',
+      arguments: { targetDir, name: 'Hero', textDomain: "x', 'y" },
+    })
+    expect(bad.isError).toBe(true)
+
+    await mkdir(join(targetDir, 'patterns'))
+    await writeFile(join(targetDir, 'patterns/hero.php'), 'mine', 'utf8')
+    const clash = await client.callTool({
+      name: 'scaffold_pattern',
+      arguments: { targetDir, name: 'Hero', textDomain: 'my-theme' },
+    })
+    expect(clash.isError).toBe(true)
+    await expect(readFile(join(targetDir, 'patterns/hero.php'), 'utf8')).resolves.toBe('mine')
   })
 
   it('scaffold_part writes only the part when the theme has no theme.json', async () => {
