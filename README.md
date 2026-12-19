@@ -93,6 +93,8 @@ You should see:
   src/blocks/testimonial/style.css
 ```
 
+A block that only needs server output can skip JavaScript: `pnpm stratawp block:new testimonial --php-only --attr quote:string --attr author:string` writes just `block.json` (with `supports.autoRegister`), `render.php` and `style.css`, and WordPress 7.0 or later adds it to the editor with a control for each attribute. On older WordPress the editor cannot insert it. The steps below are for the default block.
+
 **2. Give it two fields.** In `src/blocks/testimonial/block.json`, set the title and add the attributes:
 
 ```json

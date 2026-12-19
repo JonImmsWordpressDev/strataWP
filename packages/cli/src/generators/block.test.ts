@@ -326,5 +326,49 @@ describe('generateBlock', () => {
       const result = generate({ static: true, viewScript: true, js: true })
       expect(result.messages.slice(1)).toEqual(result.files.map((f) => `  ${f.path}`))
     })
+
+    it('--php-only writes block.json, render.php and style.css, and no script', () => {
+      const result = generate({ phpOnly: true })
+      expect(paths(result)).toEqual(['block.json', 'render.php', 'style.css'])
+      const json = blockJson(result)
+      expect(json.apiVersion).toBe(3)
+      expect(json.supports.autoRegister).toBe(true)
+      expect(json.render).toBe('file:./render.php')
+      expect(json.editorScript).toBeUndefined()
+      expect(json.attributes).toEqual({})
+      expect(content(result, 'render.php')).toContain('get_block_wrapper_attributes()')
+      expect(result.messages.slice(1)).toEqual(result.files.map((f) => `  ${f.path}`))
+    })
+
+    it('--php-only --attr adds typed attributes to block.json and documents them in render.php', () => {
+      const result = generate({
+        phpOnly: true,
+        attributes: ['title:string', 'count:integer', 'showIcon:boolean', 'ratio:number'],
+      })
+      expect(blockJson(result).attributes).toEqual({
+        title: { type: 'string' },
+        count: { type: 'integer' },
+        showIcon: { type: 'boolean' },
+        ratio: { type: 'number' },
+      })
+      expect(content(result, 'render.php')).toContain(" * - $attributes['title'] (string)")
+    })
+
+    it('rejects --php-only with any script option', () => {
+      expect(() => generate({ phpOnly: true, js: true })).toThrow(/--js/)
+      expect(() => generate({ phpOnly: true, static: true })).toThrow(/--static/)
+      expect(() => generate({ phpOnly: true, interactive: true })).toThrow(/--interactive/)
+      expect(() => generate({ phpOnly: true, viewScript: true })).toThrow(/--view-script/)
+    })
+
+    it('rejects --attr without --php-only, and malformed or repeated attributes', () => {
+      expect(() => generate({ attributes: ['title:string'] })).toThrow(/only for --php-only/)
+      expect(() => generate({ phpOnly: true, attributes: ['title'] })).toThrow(/name:type/)
+      expect(() => generate({ phpOnly: true, attributes: ['title:array'] })).toThrow(/one of/)
+      expect(() => generate({ phpOnly: true, attributes: ['2nd:string'] })).toThrow(/start with/)
+      expect(() => generate({ phpOnly: true, attributes: ['a:string', 'a:number'] })).toThrow(
+        /twice/
+      )
+    })
   })
 })

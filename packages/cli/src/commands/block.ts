@@ -11,6 +11,8 @@ interface BlockOptions {
   js?: boolean
   static?: boolean
   viewScript?: boolean
+  phpOnly?: boolean
+  attr?: string[]
   /** Overwrite a block that already exists. */
   force?: boolean
 }
@@ -37,6 +39,8 @@ export async function blockCommand(name: string, options: BlockOptions) {
       js: options.js === true,
       static: options.static === true,
       viewScript: options.viewScript === true,
+      phpOnly: options.phpOnly === true,
+      attributes: options.attr ?? [],
     })
 
     // Never replace an existing block unless asked: the generated stub would
@@ -67,6 +71,14 @@ export async function blockCommand(name: string, options: BlockOptions) {
     }
     // result.messages[0] is the summary line already shown by spinner.
     // Remaining entries are file paths, already printed above — no-op here.
+    if (options.phpOnly) {
+      console.log()
+      console.log(
+        chalk.yellow(
+          'PHP-only blocks need WordPress 7.0 or later: older versions register the block on the server but the editor cannot insert it.'
+        )
+      )
+    }
     console.log()
   } catch (error) {
     spinner.fail('Failed to create block')

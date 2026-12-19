@@ -87,6 +87,15 @@ export function createProgram(): Command {
     .option('--js', 'Write plain JavaScript (index.js, edit.jsx) instead of TypeScript')
     .option('--static', 'Static block: save.tsx writes the markup into the post, no render.php')
     .option('--view-script', 'Add a view.ts classic front-end script (viewScript)')
+    .option(
+      '--php-only',
+      'No JavaScript: block.json (supports.autoRegister) and render.php only. Needs WordPress 7.0+'
+    )
+    .option(
+      '--attr <name:type>',
+      'With --php-only: add an attribute (string|number|integer|boolean); repeatable',
+      (value: string, previous: string[] = []) => [...previous, value]
+    )
     .option('--force', 'Replace a block that already exists')
     .action(blockCommand)
 

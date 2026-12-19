@@ -223,6 +223,31 @@ describe('strataWPBlocks dist build', () => {
     expect(existsSync(join(rootDir, 'inc/blocks-generated.php'))).toBe(false)
   })
 
+  it('builds a PHP-only block (no scripts) and writes no attribute types for it', async () => {
+    await rm(join(heroDir, 'index.tsx'))
+    await writeFile(
+      join(heroDir, 'block.json'),
+      JSON.stringify({
+        name: 'test/hero',
+        title: 'Hero',
+        supports: { autoRegister: true },
+        attributes: { title: { type: 'string' } },
+        render: 'file:./render.php',
+        style: 'file:./style.css',
+      })
+    )
+    await runBuild()
+
+    const out = join(rootDir, 'dist/blocks/hero')
+    expect(JSON.parse(await readFile(join(out, 'block.json'), 'utf-8')).supports).toEqual({
+      autoRegister: true,
+    })
+    expect(await readFile(join(out, 'render.php'), 'utf-8')).toBe('<div>hero</div>\n')
+    expect(existsSync(join(out, 'index.js'))).toBe(false)
+    expect(existsSync(join(heroDir, 'block-attributes.ts'))).toBe(false)
+    expect(await readFile(join(rootDir, 'inc/blocks-generated.php'), 'utf-8')).toContain("'hero'")
+  })
+
   it('compiles a file: viewScriptModule into an ES module with a module asset file', async () => {
     await writeFile(
       join(heroDir, 'block.json'),

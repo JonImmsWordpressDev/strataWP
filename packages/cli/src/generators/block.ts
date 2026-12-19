@@ -15,6 +15,10 @@
  *   Interactivity API store, and directives in render.php.
  * - `viewScript`: a `view.ts` classic script (`viewScript`), built as an IIFE
  *   with a `view.asset.php`.
+ * - `phpOnly`: no JavaScript at all, only `block.json` (with
+ *   `supports.autoRegister`), `render.php` and `style.css`. WordPress 7.0 and
+ *   later register it in the editor from the server, with controls for its
+ *   attributes (`attributes`).
  */
 import type { GeneratedFile, GenerateResult } from './types'
 
@@ -34,6 +38,47 @@ export interface GenerateBlockOptions {
   static?: boolean
   /** Add a classic front-end script (`view.ts`, block.json `viewScript`). Not with `interactive`. */
   viewScript?: boolean
+  /**
+   * A PHP-only block: no editor script, `supports.autoRegister` (WordPress 7.0+).
+   * Not with `js`, `static`, `interactive` or `viewScript`.
+   */
+  phpOnly?: boolean
+  /** block.json attributes as `name:type` (only with `phpOnly`). */
+  attributes?: string[]
+}
+
+/** Attribute types WordPress builds editor controls for in a PHP-only block. */
+export const PHP_ONLY_ATTRIBUTE_TYPES = ['string', 'number', 'integer', 'boolean'] as const
+
+const ATTRIBUTE_NAME = /^[a-zA-Z][a-zA-Z0-9_]*$/
+
+/**
+ * Parse `--attr name:type` values into block.json attributes. Throws on a
+ * malformed entry, an unknown type or a repeated name.
+ */
+export function parseBlockAttributes(
+  specs: string[]
+): Record<string, { type: (typeof PHP_ONLY_ATTRIBUTE_TYPES)[number] }> {
+  const attributes: Record<string, { type: (typeof PHP_ONLY_ATTRIBUTE_TYPES)[number] }> = {}
+  for (const spec of specs) {
+    const [name, type, ...rest] = spec.split(':').map((part) => part.trim())
+    if (!name || !type || rest.length > 0) {
+      throw new Error(`--attr "${spec}" must be name:type, for example title:string.`)
+    }
+    if (!ATTRIBUTE_NAME.test(name)) {
+      throw new Error(
+        `--attr "${spec}": the name must start with a letter and use only letters, digits and underscores.`
+      )
+    }
+    if (!(PHP_ONLY_ATTRIBUTE_TYPES as readonly string[]).includes(type)) {
+      throw new Error(
+        `--attr "${spec}": the type must be one of ${PHP_ONLY_ATTRIBUTE_TYPES.join(', ')}.`
+      )
+    }
+    if (name in attributes) throw new Error(`--attr "${name}" is given twice.`)
+    attributes[name] = { type: type as (typeof PHP_ONLY_ATTRIBUTE_TYPES)[number] }
+  }
+  return attributes
 }
 
 interface BlockShape {
@@ -80,6 +125,74 @@ function buildBlockConfig(
     style: 'file:./style.css',
   }
   return JSON.stringify(config, null, 2)
+}
+
+function buildPhpOnlyConfig(
+  name: string,
+  slug: string,
+  namespace: string,
+  category: string,
+  attributes: Record<string, { type: string }>
+): string {
+  const config = {
+    $schema: 'https://schemas.wp.org/trunk/block.json',
+    apiVersion: 3,
+    name: `${namespace}/${slug}`,
+    title: name,
+    category,
+    icon: 'smiley',
+    description: `${name} block`,
+    supports: {
+      html: false,
+      align: true,
+      // WordPress 7.0+: registers the block in the editor without a script,
+      // previews it with render.php and adds controls for its attributes.
+      autoRegister: true,
+    },
+    attributes,
+    render: 'file:./render.php',
+    style: 'file:./style.css',
+  }
+  return JSON.stringify(config, null, 2)
+}
+
+function buildPhpOnlyRender(
+  name: string,
+  namespace: string,
+  framework: string,
+  attributes: Record<string, { type: string }>
+): string {
+  const useFramework = framework === 'tailwind' || framework === 'unocss'
+  const wrapperArgs = useFramework ? " array( 'class' => 'p-4 bg-gray-100 rounded-lg' ) " : ''
+  const headingClasses = useFramework ? ' class="text-2xl font-bold mb-2"' : ''
+  const names = Object.keys(attributes)
+  const attributeDocs =
+    names.length > 0
+      ? `\n *\n * Attributes (block.json):\n${names
+          .map((attr) => ` * - $attributes['${attr}'] (${attributes[attr].type})`)
+          .join('\n')}`
+      : ''
+
+  return `<?php
+/**
+ * ${name} Block Render
+ *
+ * A PHP-only block: there is no editor script. WordPress 7.0+ registers it in
+ * the editor from block.json (supports.autoRegister) and previews this file.${attributeDocs}
+ *
+ * @param array $attributes Block attributes
+ * @param string $content Block content
+ * @return string Rendered block
+ */
+
+$block_wrapper_attributes = get_block_wrapper_attributes(${wrapperArgs});
+?>
+
+<div <?php echo $block_wrapper_attributes; ?>>
+  <h3${headingClasses}><?php echo esc_html__( '${name}', '${namespace}' ); ?></h3>
+  <!-- Add your dynamic content here -->
+</div>
+`
 }
 
 function buildBlockIndex(isStatic: boolean): string {
@@ -329,7 +442,24 @@ export function generateBlock(options: GenerateBlockOptions): GenerateResult {
   const isStatic = options.static === true
   const viewScript = options.viewScript === true
   const js = options.js === true
+  const phpOnly = options.phpOnly === true
+  const attributeSpecs = options.attributes ?? []
 
+  if (phpOnly) {
+    const conflicts = [
+      js && '--js',
+      isStatic && '--static',
+      interactive && '--interactive',
+      viewScript && '--view-script',
+    ].filter(Boolean)
+    if (conflicts.length > 0) {
+      throw new Error(
+        `A PHP-only block has no JavaScript, so --php-only cannot be combined with ${conflicts.join(', ')}.`
+      )
+    }
+  } else if (attributeSpecs.length > 0) {
+    throw new Error('--attr is only for --php-only blocks. Add attributes to block.json by hand.')
+  }
   if (interactive && isStatic) {
     throw new Error(
       'An interactive block needs render.php for its directives, so it cannot be static. Drop --static or --interactive.'
@@ -360,6 +490,25 @@ export function generateBlock(options: GenerateBlockOptions): GenerateResult {
     )
   }
   const dir = `src/blocks/${slug}`
+
+  if (phpOnly) {
+    const attributes = parseBlockAttributes(attributeSpecs)
+    const phpFiles: GeneratedFile[] = [
+      {
+        path: `${dir}/block.json`,
+        content: buildPhpOnlyConfig(name, slug, namespace, category, attributes),
+      },
+      {
+        path: `${dir}/render.php`,
+        content: buildPhpOnlyRender(name, namespace, styleFramework, attributes),
+      },
+      { path: `${dir}/style.css`, content: buildBlockStyles(slug, namespace, styleFramework) },
+    ]
+    return {
+      files: phpFiles,
+      messages: [`Block "${name}" created!`, ...phpFiles.map((file) => `  ${file.path}`)],
+    }
+  }
 
   const files: GeneratedFile[] = [
     {

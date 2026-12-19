@@ -75,6 +75,8 @@ export function strataWPBlocks(options: BlockOptions = {}): Plugin {
       // contracts:types:check drift gate.
       let typesWritten = 0
       for (const block of blocks) {
+        // A PHP-only block (no editorScript) has no script to import the types.
+        if (!block.editorScript) continue
         try {
           const { fileName, content } = generateBlockAttributeTypes(block)
           const typesPath = join(rootDir, block._dir, fileName)
