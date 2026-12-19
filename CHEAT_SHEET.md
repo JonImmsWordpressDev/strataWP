@@ -67,6 +67,8 @@ stratawp block:new <name> [options]   # Always dynamic: render.php renders it, s
   --category <category>      # Block category (default: common)
   --styleFramework <fw>      # none|tailwind|unocss
   --interactive              # Add a view.ts Interactivity API store (viewScriptModule)
+  --php-only                 # No JavaScript: block.json (supports.autoRegister) + render.php, WordPress 7.0+
+  --attr <name:type>         # With --php-only: string|number|integer|boolean attribute, repeatable
 
 # PHP Components
 stratawp component:new <name> [options]

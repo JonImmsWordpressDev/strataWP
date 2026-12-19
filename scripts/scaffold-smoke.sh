@@ -37,6 +37,7 @@ block_variants=(
   "variant-view-js --view-script --js"
   "variant-interactive --interactive"
   "variant-interactive-js --interactive --js"
+  "variant-php-only --php-only --attr title:string --attr count:integer"
 )
 
 mkdir -p "$work/pack" "$work/sites"
