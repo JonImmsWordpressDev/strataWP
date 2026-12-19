@@ -6,6 +6,7 @@ import { blockCommand } from './commands/block'
 import { componentCommand } from './commands/component'
 import { templateCommand } from './commands/template'
 import { partCommand } from './commands/part'
+import { patternCommand } from './commands/pattern'
 import { themeReviewCommand } from './commands/theme-review'
 import { screenshotsCommand } from './commands/screenshots'
 import { criticalCommand } from './commands/critical'
@@ -116,6 +117,18 @@ export function createProgram(): Command {
     .description('Create a block template part in parts/ and register it in theme.json')
     .option('-t, --type <type>', 'Part type (header|footer|sidebar|content|custom)', 'custom')
     .action(partCommand)
+
+  // Generate block pattern
+  program
+    .command('pattern:new <name>')
+    .description(
+      'Create a block pattern in patterns/ with a header and translatable starter markup'
+    )
+    .option('--category <slugs>', 'Pattern categories, comma-separated', 'featured')
+    .option('--block-types <names>', 'Block Types header, comma-separated (e.g. core/post-content)')
+    .option('--inserter <bool>', 'false hides the pattern from the inserter (Inserter: no)')
+    .option('--force', 'Replace an existing pattern file')
+    .action(patternCommand)
 
   program
     .command('theme:review [dir]')

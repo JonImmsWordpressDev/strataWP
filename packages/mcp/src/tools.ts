@@ -25,6 +25,7 @@ import {
   generateBlock,
   generateComponent,
   generatePart,
+  generatePattern,
   generateTemplate,
   type GenerateResult,
 } from '@stratawp/cli/generators'
@@ -402,6 +403,50 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
         force,
         edits: themeJson === undefined ? [] : ['theme.json'],
       })
+    }
+  )
+
+  server.registerTool(
+    'scaffold_pattern',
+    {
+      title: 'Scaffold a block pattern',
+      description:
+        'Generates a block pattern under patterns/<slug>.php: a header (Title, Slug <textDomain>/<slug>, Categories, optional Block Types and Inserter: no) and starter markup in native blocks with strings translated through esc_html_e() in the text domain.',
+      inputSchema: {
+        targetDir,
+        force,
+        name: z.string().describe('Pattern name, e.g. "Newsletter Signup"'),
+        textDomain: z
+          .string()
+          .describe(
+            "The theme's text domain (style.css Text Domain), used as the slug namespace and for gettext"
+          ),
+        categories: z
+          .array(z.string())
+          .optional()
+          .describe('Pattern category slugs, e.g. ["call-to-action"]. Defaults to ["featured"]'),
+        blockTypes: z
+          .array(z.string())
+          .optional()
+          .describe('Block Types header, e.g. ["core/post-content"]'),
+        inserter: z
+          .boolean()
+          .optional()
+          .describe('false hides the pattern from the inserter (Inserter: no)'),
+      },
+      outputSchema,
+    },
+    async ({ targetDir, force, name, textDomain, categories, blockTypes, inserter }) => {
+      let generated: GenerateResult
+      try {
+        generated = generatePattern({ name, textDomain, categories, blockTypes, inserter })
+      } catch (error) {
+        return {
+          isError: true,
+          content: [{ type: 'text' as const, text: (error as Error).message }],
+        }
+      }
+      return writeAndReport(targetDir, generated, { force })
     }
   )
 

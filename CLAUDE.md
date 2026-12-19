@@ -80,7 +80,7 @@ pnpm dev           # Start Vite dev server on port 3000
 - **packages/theme-review**: Theme review checks and theme-type detection (`pnpm review`). THEME-015 checks block markup in templates, parts and patterns against `src/data/core-blocks.json`, a snapshot generated from the pinned `@wordpress/block-library` dev dependency (refresh with `pnpm --filter @stratawp/theme-review blocks:snapshot` after bumping it)
 - **packages/headless**: REST API client, React hooks, Next.js utilities
 - **packages/create-stratawp**: Theme creation CLI (bundled templates)
-- **packages/mcp**: MCP server exposing generators, the component catalog and read-only review, screenshot and `bake_plan` tools (`bake_plan` reads local sites only; it never opens an SSH session)
+- **packages/mcp**: MCP server exposing generators (block, component, template, part and pattern), the component catalog and read-only review, screenshot and `bake_plan` tools (`bake_plan` reads local sites only; it never opens an SSH session)
 - **plugins/strata-advanced-content**: Companion plugin that registers the advanced theme's portfolio, team, testimonial and case-study content types (themes must not register content types; the review's THEME-010 flags it). A byte-identical copy is bundled at `packages/cli/templates/plugins/strata-advanced-content`, and `create-stratawp` offers to copy it into a linked WordPress site. Edit the `plugins/` copy and mirror it to the bundled one (a test enforces they match)
 - **examples/**: Production-ready theme examples (basic, advanced, store). They are the source of the CLI's bundled templates: `packages/cli/scripts/sync-templates.mjs` (`pnpm --filter @stratawp/cli sync:templates`, also run on `prepack`) generates `packages/cli/templates/{basic,advanced,store}-theme` from them, keeping only the templates' own AI protocol files and pnpm settings. Edit the example, then run the sync; CI fails when a template differs from what the sync writes
 
@@ -238,6 +238,7 @@ Commands in `packages/cli/src/commands/`:
 - **component.ts**: Generate PHP components (`stratawp component:new`)
 - **template.ts**: Generate FSE templates (`stratawp template:new`)
 - **part.ts**: Generate block template parts (`stratawp part:new <name> --type=header|footer|sidebar|content|custom`): writes `parts/<slug>.html` in native blocks and registers it in `theme.json` `templateParts` (area `header` or `footer` for those types, `uncategorized` otherwise)
+- **pattern.ts**: Generate block patterns (`stratawp pattern:new <name> [--category <slugs>] [--block-types <names>] [--inserter false] [--force]`): writes `patterns/<slug>.php` with a header (Title, Slug `<text domain>/<slug>`, Categories, default `featured`, optional Block Types and `Inserter: no`) and starter markup in native blocks, strings through `esc_html_e()` in the theme's text domain (style.css `Text Domain`, else the theme slug) and PHP comments as section dividers. It refuses to overwrite an existing pattern unless `--force`. The MCP `scaffold_pattern` tool wraps the same generator
 - **design-system.ts**: Setup Tailwind/UnoCSS (`stratawp design-system:setup`)
 - **deploy/**: Deployment system (SFTP/FTP/SSH, setup, test, list, post-deploy hooks, validation)
 - **deploy/sync-templates.ts**: FSE template sync via WP-CLI over SSH (`stratawp sync:templates`)
@@ -513,6 +514,9 @@ stratawp template:new about --type=page
 
 # Generate template part
 stratawp part:new sidebar --type=sidebar
+
+# Generate block pattern
+stratawp pattern:new newsletter-signup --category=call-to-action
 ```
 
 ### Testing
