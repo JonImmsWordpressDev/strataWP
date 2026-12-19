@@ -17,6 +17,9 @@ export const THEME_GITIGNORE = `# Secrets and environment config
 .stratawp-backups/
 .stratawp-bake-staging/
 
+# Local StrataWP state (beta notices shown, screenshots)
+.stratawp/
+
 # Dependencies and build output
 node_modules/
 dist/

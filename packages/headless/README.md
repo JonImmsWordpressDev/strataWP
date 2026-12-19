@@ -1,5 +1,7 @@
 # @stratawp/headless
 
+> **Beta.** The headless frontend is new and may change in a minor release. Please [report problems](https://github.com/JonImmsWordpressDev/StrataWP/issues).
+
 Headless WordPress utilities for StrataWP. Build decoupled WordPress applications with TypeScript, React, and Next.js.
 
 ## Features

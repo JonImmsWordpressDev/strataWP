@@ -39,6 +39,7 @@ import {
   buildMinimalViteConfig,
 } from './minimal-files.js'
 import { buildMinimalPackageJson } from './minimal-package-json.js'
+import { betaNoticeLine } from './utils/beta.js'
 import {
   designSystemConfigFiles,
   designSystemEntry,
@@ -155,7 +156,7 @@ async function main() {
           value: 'standard',
         },
         {
-          title: 'Headless WordPress',
+          title: 'Headless WordPress (beta)',
           description: 'WordPress is the CMS; a Next.js frontend renders the site',
           value: 'headless',
         },
@@ -319,6 +320,7 @@ async function createTheme(
     console.log('  pnpm dev')
     if (headless) {
       console.log(chalk.cyan('\n🌐 Headless frontend:\n'))
+      console.log(chalk.yellow(`  ${betaNoticeLine('headless')}\n`))
       console.log(`  cd ${frontendDirName(config.slug)}`)
       console.log('  cp .env.example .env.local   # then set WORDPRESS_URL and the shared secret')
       console.log('  pnpm dev -p 3001')

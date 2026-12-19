@@ -1,5 +1,7 @@
 # Headless preview security
 
+> **Beta.** The headless frontend (`@stratawp/headless` and the Next.js app `create-stratawp` scaffolds) is new and may change in a minor release. Please [report problems](https://github.com/JonImmsWordpressDev/StrataWP/issues).
+
 How draft previews work between WordPress (the core `Headless` component) and a Next.js frontend built with `@stratawp/headless`, and what each side guarantees.
 
 ## The flow

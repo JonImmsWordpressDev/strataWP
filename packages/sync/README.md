@@ -1,5 +1,7 @@
 # @stratawp/sync
 
+> **Beta.** Database sync, snapshots and rollback are new and may change in a minor release. Please [report problems](https://github.com/JonImmsWordpressDev/StrataWP/issues).
+
 Environment sync, snapshots, and rollback for StrataWP WordPress themes.
 
 ## Installation

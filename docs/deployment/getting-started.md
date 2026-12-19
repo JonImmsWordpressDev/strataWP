@@ -1,5 +1,7 @@
 # Getting Started with StrataWP Deployment
 
+> **Beta.** `stratawp deploy`, `rollback`, `sync` and `bake` are new and may change in a minor release. Please [report problems](https://github.com/JonImmsWordpressDev/StrataWP/issues).
+
 StrataWP includes a powerful deployment system that makes it easy to deploy your WordPress themes from local development to production servers.
 
 ## Quick Start
