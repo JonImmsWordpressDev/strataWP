@@ -666,6 +666,71 @@
     }
   },
   {
+    "name": "scaffold_pattern",
+    "description": "Generates a block pattern under patterns/<slug>.php: a header (Title, Slug <textDomain>/<slug>, Categories, optional Block Types and Inserter: no) and starter markup in native blocks with strings translated through esc_html_e() in the text domain.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "targetDir": {
+          "type": "string",
+          "description": "Absolute path to the theme directory to write files into. It must be inside the workspace root: STRATAWP_MCP_ROOT, or the MCP server working directory"
+        },
+        "force": {
+          "description": "Overwrite files that already exist; without it the call writes nothing if any exist",
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string",
+          "description": "Pattern name, e.g. \"Newsletter Signup\""
+        },
+        "textDomain": {
+          "type": "string",
+          "description": "The theme's text domain (style.css Text Domain), used as the slug namespace and for gettext"
+        },
+        "categories": {
+          "description": "Pattern category slugs, e.g. [\"call-to-action\"]. Defaults to [\"featured\"]",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "blockTypes": {
+          "description": "Block Types header, e.g. [\"core/post-content\"]",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "inserter": {
+          "description": "false hides the pattern from the inserter (Inserter: no)",
+          "type": "boolean"
+        }
+      },
+      "required": ["targetDir", "name", "textDomain"],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "written": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["written", "messages"],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "scaffold_template",
     "description": "Generates a Full Site Editing block template under templates/<slug>.html.",
     "inputSchema": {
