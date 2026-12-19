@@ -19,8 +19,9 @@ final class AssetsTest extends IntegrationTestCase {
 
         $this->assertTrue(wp_style_is('stratawp-main-0', 'enqueued'));
         $this->assertSame($dist . 'assets/main-a1b2c3.css', wp_styles()->registered['stratawp-main-0']->src);
+        // Versioned by the stylesheet's own contents, so an unchanged file keeps its URL.
         $this->assertSame(
-            (string) filemtime(FixtureTheme::dir() . '/dist/assets/main-a1b2c3.js'),
+            substr((string) hash_file('sha256', FixtureTheme::dir() . '/dist/assets/main-a1b2c3.css'), 0, 12),
             wp_styles()->registered['stratawp-main-0']->ver
         );
 

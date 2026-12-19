@@ -7,6 +7,7 @@
 
 namespace StrataWP\Components;
 
+use StrataWP\AssetVersion;
 use StrataWP\ComponentInterface;
 
 /**
@@ -148,7 +149,7 @@ class BlockStyles implements ComponentInterface {
 					'handle' => $handle_prefix . $name,
 					'src'    => $uri . $this->core_css_dir . '/' . $file,
 					'path'   => $path,
-					'ver'    => (string) filemtime( $path ),
+					'ver'    => AssetVersion::of( $path ),
 				)
 			);
 		}

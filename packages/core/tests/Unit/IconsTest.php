@@ -77,7 +77,7 @@ final class IconsTest extends TestCase {
 				'stratawp-icons',
 				'https://example.test/wp-content/themes/strata/dist/icons/flaticon.css',
 				array(),
-				filemtime( $this->dir . '/dist/icons/flaticon.css' )
+				substr( (string) hash_file( 'sha256', $this->dir . '/dist/icons/flaticon.css' ), 0, 12 )
 			);
 		Functions\expect( 'wp_add_inline_style' )
 			->once()
@@ -92,7 +92,7 @@ final class IconsTest extends TestCase {
 
 		Functions\expect( 'wp_enqueue_style' )
 			->once()
-			->with( 'stratawp-icons', 'https://example.test/wp-content/themes/strata/src/icons/flaticon.css', array(), \Mockery::pattern( '/^\d+$/' ) );
+			->with( 'stratawp-icons', 'https://example.test/wp-content/themes/strata/src/icons/flaticon.css', array(), \Mockery::pattern( '/^[0-9a-f]{12}$/' ) );
 		Functions\when( 'wp_add_inline_style' )->justReturn( true );
 
 		( new Icons() )->enqueue_icon_styles();
@@ -104,7 +104,7 @@ final class IconsTest extends TestCase {
 
 		Functions\expect( 'wp_enqueue_style' )
 			->once()
-			->with( 'stratawp-icons', 'https://example.test/wp-content/themes/strata/assets/fonts/icons.css', array(), \Mockery::pattern( '/^\d+$/' ) );
+			->with( 'stratawp-icons', 'https://example.test/wp-content/themes/strata/assets/fonts/icons.css', array(), \Mockery::pattern( '/^[0-9a-f]{12}$/' ) );
 		Functions\when( 'wp_add_inline_style' )->justReturn( true );
 
 		( new Icons( '/assets/fonts/icons.css' ) )->enqueue_icon_styles();
