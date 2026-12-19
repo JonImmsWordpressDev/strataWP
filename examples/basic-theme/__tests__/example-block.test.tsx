@@ -2,22 +2,14 @@
  * Block unit tests
  *
  * Run with `pnpm test`. vitest.config.ts sets up happy-dom, the jest-dom matchers and the
- * WordPress mocks from @stratawp/testing. Add a test file per block next to this one.
+ * WordPress mocks from @stratawp/testing. This file checks every block's block.json; each
+ * block's edit component is tested in its own file next to this one (hero.test.tsx,
+ * feature-card.test.tsx), with the editor stand-ins from wordpress-stubs.tsx.
  */
 
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, it, expect, beforeAll, vi } from 'vitest'
-import {
-  fireEvent,
-  renderBlockEdit,
-  renderBlockSave,
-  setupCustomMatchers,
-} from '@stratawp/testing/vitest'
-
-beforeAll(() => {
-  setupCustomMatchers()
-})
+import { describe, it, expect } from 'vitest'
 
 const blocksDir = join(__dirname, '..', 'src', 'blocks')
 const blocks = readdirSync(blocksDir, { withFileTypes: true })
@@ -47,44 +39,4 @@ describe('block.json', () => {
       })
     })
   }
-})
-
-describe('edit and save components', () => {
-  it('renders an edit component with its attributes', () => {
-    const Edit = ({ attributes }: { attributes: { content?: string } }) => (
-      <div className="wp-block-strata-basic-example">
-        <p>{attributes.content || 'Enter content...'}</p>
-      </div>
-    )
-
-    const { getByText } = renderBlockEdit(Edit, { attributes: { content: 'Test content' } })
-
-    expect(getByText('Test content')).toBeInTheDocument()
-  })
-
-  it('calls setAttributes when the content changes', () => {
-    const setAttributes = vi.fn()
-    const Edit = ({
-      attributes,
-      setAttributes: set,
-    }: {
-      attributes: { content: string }
-      setAttributes: (next: { content: string }) => void
-    }) => <input value={attributes.content} onChange={(e) => set({ content: e.target.value })} />
-
-    const { getByRole } = renderBlockEdit(Edit, { attributes: { content: 'Test' }, setAttributes })
-    fireEvent.change(getByRole('textbox'), { target: { value: 'Test content' } })
-
-    expect(setAttributes).toHaveBeenCalledWith({ content: 'Test content' })
-  })
-
-  it('gives saved markup the block class', () => {
-    const Save = ({ attributes }: { attributes: { content: string } }) => (
-      <div className="wp-block-strata-basic-example">{attributes.content}</div>
-    )
-
-    const { container } = renderBlockSave(Save, { attributes: { content: 'Test' } })
-
-    expect(container.firstChild as HTMLElement).toHaveBlockClass('strata-basic/example')
-  })
 })
