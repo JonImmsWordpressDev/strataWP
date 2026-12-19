@@ -41,6 +41,12 @@ describe('compileWpScript', () => {
     expect(js).not.toContain('export')
   })
 
+  it('returns the project source files the script was built from', async () => {
+    const { result } = await compile()
+    expect(result.inputs).toContain(join(root, 'src/entry.tsx'))
+    expect(result.inputs.every((file) => !file.includes('node_modules'))).toBe(true)
+  })
+
   it('writes the asset file with sorted handles', async () => {
     const { result, asset } = await compile()
     expect(result.version).toMatch(/^[a-f0-9]{20}$/)

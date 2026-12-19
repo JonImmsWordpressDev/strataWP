@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from 'fs/promises'
 import { existsSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { strataWPBlocks } from '../blocks'
+import { EDITOR_UNIT, planRebuild, strataWPBlocks } from '../blocks'
 
 // fast-glob returns entries in readdir order, which is filesystem- and
 // platform-dependent (issue #30). The mock simulates a hostile ordering so
@@ -366,26 +366,186 @@ registerBlockType('test/${name}', { edit: () => null, save: () => null })
 
   it('keeps building other blocks when one fails in dev and skips the reload', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    // Broken before the dev server starts, so the first (full) build meets it.
+    await writeFile(join(brokenDir, 'index.tsx'), 'const = ;;\n')
     const plugin = strataWPBlocks() as any
     await plugin.configResolved({ root: rootDir, command: 'serve' })
 
     const watcher = Object.assign(new EventEmitter(), { add: vi.fn() })
     const send = vi.fn()
     await plugin.configureServer({ watcher, ws: { send } })
-    expect(existsSync(join(rootDir, 'dist/blocks/broken/index.js'))).toBe(true)
 
-    // Clear the first build so only the rebuild can recreate these.
-    await rm(join(rootDir, 'dist'), { recursive: true, force: true })
-
-    // Break the block, then trigger a rebuild.
-    await writeFile(join(brokenDir, 'index.tsx'), 'const = ;;\n')
-    watcher.emit('change', join(brokenDir, 'index.tsx'))
-    await vi.waitFor(() => expect(error).toHaveBeenCalled(), { timeout: 10000, interval: 50 })
-    await new Promise((resolve) => setTimeout(resolve, 500))
-
+    expect(error).toHaveBeenCalled()
     expect(existsSync(join(rootDir, 'dist/blocks/ok/index.js'))).toBe(true)
     expect(existsSync(join(rootDir, 'dist/editor/editor.js'))).toBe(true)
+
+    // Still broken: the rebuild fails again and the page is not reloaded.
+    error.mockClear()
+    watcher.emit('change', join(brokenDir, 'index.tsx'))
+    await vi.waitFor(() => expect(error).toHaveBeenCalled(), { timeout: 10000, interval: 50 })
+    await new Promise((resolve) => setTimeout(resolve, 300))
     expect(send).not.toHaveBeenCalledWith({ type: 'full-reload' })
+
+    // Fixed: only the failed block needs building, and the page reloads.
+    await writeFile(join(brokenDir, 'index.tsx'), entry('broken'))
+    watcher.emit('change', join(brokenDir, 'index.tsx'))
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith({ type: 'full-reload' }), {
+      timeout: 10000,
+      interval: 50,
+    })
+    expect(existsSync(join(rootDir, 'dist/blocks/broken/index.js'))).toBe(true)
     error.mockRestore()
+  })
+})
+
+describe('strataWPBlocks dev rebuilds only what changed', () => {
+  let rootDir: string
+  const entry = (name: string, extra = '') => `import { registerBlockType } from '@wordpress/blocks'
+${extra}registerBlockType('test/${name}', { edit: () => null, save: () => null })
+`
+
+  beforeEach(async () => {
+    rootDir = await mkdtemp(join(tmpdir(), 'stratawp-blocks-incremental-'))
+    await mkdir(join(rootDir, 'inc'), { recursive: true })
+    await mkdir(join(rootDir, 'src/shared'), { recursive: true })
+    await writeFile(join(rootDir, 'src/shared/label.ts'), "export const label = 'shared-v1'\n")
+    globResult = []
+    for (const name of ['alpha', 'beta', 'gamma']) {
+      const blockDir = join(rootDir, 'src/blocks', name)
+      await mkdir(blockDir, { recursive: true })
+      await writeFile(
+        join(blockDir, 'block.json'),
+        JSON.stringify({ name: `test/${name}`, title: name, editorScript: 'file:./index.tsx' })
+      )
+      // alpha and beta import the shared module; gamma does not.
+      const imports =
+        name === 'gamma' ? '' : "import { label } from '../../shared/label'\nconsole.log(label)\n"
+      await writeFile(join(blockDir, 'index.tsx'), entry(name, imports))
+      globResult.push(join(blockDir, 'block.json'))
+    }
+  })
+
+  afterEach(async () => {
+    await rm(rootDir, { recursive: true, force: true })
+  })
+
+  async function startDev() {
+    const plugin = strataWPBlocks() as any
+    await plugin.configResolved({ root: rootDir, command: 'serve' })
+    const watcher = Object.assign(new EventEmitter(), { add: vi.fn() })
+    const send = vi.fn()
+    await plugin.configureServer({ watcher, ws: { send } })
+    return { watcher, send }
+  }
+
+  const out = (name: string) => join(rootDir, 'dist/blocks', name, 'index.js')
+
+  it('rebuilds only the block whose file changed', async () => {
+    const { watcher, send } = await startDev()
+    for (const name of ['alpha', 'beta', 'gamma']) expect(existsSync(out(name))).toBe(true)
+    // Remove the other outputs: a full rebuild would recreate them.
+    await rm(out('alpha'))
+    await rm(out('beta'))
+
+    await writeFile(
+      join(rootDir, 'src/blocks/gamma/index.tsx'),
+      entry('gamma', "console.log('g2')\n")
+    )
+    watcher.emit('change', join(rootDir, 'src/blocks/gamma/index.tsx'))
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith({ type: 'full-reload' }), {
+      timeout: 10000,
+      interval: 50,
+    })
+
+    expect(await readFile(out('gamma'), 'utf-8')).toContain('g2')
+    expect(existsSync(out('alpha'))).toBe(false)
+    expect(existsSync(out('beta'))).toBe(false)
+  })
+
+  it('watches shared code outside the blocks dir and rebuilds only the blocks importing it', async () => {
+    const { watcher, send } = await startDev()
+    const shared = join(rootDir, 'src/shared/label.ts')
+    expect(watcher.add).toHaveBeenCalledWith(shared)
+    await rm(out('gamma'))
+
+    await writeFile(shared, "export const label = 'shared-v2'\n")
+    watcher.emit('change', shared)
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith({ type: 'full-reload' }), {
+      timeout: 10000,
+      interval: 50,
+    })
+
+    expect(await readFile(out('alpha'), 'utf-8')).toContain('shared-v2')
+    expect(await readFile(out('beta'), 'utf-8')).toContain('shared-v2')
+    expect(existsSync(out('gamma'))).toBe(false)
+  })
+
+  it('rebuilds everything when a block is added', async () => {
+    const { watcher, send } = await startDev()
+    await rm(out('alpha'))
+    const deltaDir = join(rootDir, 'src/blocks/delta')
+    await mkdir(deltaDir, { recursive: true })
+    await writeFile(join(deltaDir, 'index.tsx'), entry('delta'))
+    await writeFile(
+      join(deltaDir, 'block.json'),
+      JSON.stringify({ name: 'test/delta', title: 'delta', editorScript: 'file:./index.tsx' })
+    )
+    globResult = [...globResult, join(deltaDir, 'block.json')].sort()
+    watcher.emit('add', join(deltaDir, 'block.json'))
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith({ type: 'full-reload' }), {
+      timeout: 10000,
+      interval: 50,
+    })
+
+    expect(existsSync(out('delta'))).toBe(true)
+    expect(existsSync(out('alpha'))).toBe(true)
+    expect(await readFile(join(rootDir, 'inc/blocks-generated.php'), 'utf-8')).toContain("'delta'")
+  })
+})
+
+describe('planRebuild', () => {
+  const dirs = new Map([
+    ['src/blocks/a', '/t/src/blocks/a'],
+    ['src/blocks/b', '/t/src/blocks/b'],
+  ])
+  const units = ['src/blocks/a', 'src/blocks/b', EDITOR_UNIT]
+  const graph = () =>
+    new Map<string, Set<string>>([
+      ['src/blocks/a', new Set(['/t/src/blocks/a/index.tsx', '/t/src/lib/util.ts'])],
+      ['src/blocks/b', new Set(['/t/src/blocks/b/index.tsx'])],
+      [EDITOR_UNIT, new Set(['/t/src/js/editor.ts', '/t/src/lib/util.ts'])],
+    ])
+
+  it('picks the block owning a changed file, script or not', () => {
+    expect(planRebuild(['/t/src/blocks/b/index.tsx'], units, graph(), dirs)).toEqual([
+      'src/blocks/b',
+    ])
+    expect(planRebuild(['/t/src/blocks/a/render.php'], units, graph(), dirs)).toEqual([
+      'src/blocks/a',
+    ])
+  })
+
+  it('picks every unit that imported a changed shared file', () => {
+    expect(planRebuild(['/t/src/lib/util.ts'], units, graph(), dirs)).toEqual([
+      'src/blocks/a',
+      EDITOR_UNIT,
+    ])
+  })
+
+  it('rebuilds everything for a file no unit owns or imports', () => {
+    expect(planRebuild(['/t/src/blocks/README.md'], units, graph(), dirs)).toBe('all')
+  })
+
+  it('adds units with no successful build yet', () => {
+    const g = graph()
+    g.delete('src/blocks/a')
+    expect(planRebuild(['/t/src/blocks/b/index.tsx'], units, g, dirs)).toEqual([
+      'src/blocks/a',
+      'src/blocks/b',
+    ])
+  })
+
+  it('does not treat a sibling folder with a shared prefix as inside a block', () => {
+    expect(planRebuild(['/t/src/blocks/ab/index.tsx'], units, graph(), dirs)).toBe('all')
   })
 })
