@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import Ajv from 'ajv'
 import semver from 'semver'
+import { CORE_PACKAGE, requiresCore, type ComposerJson } from '../utils/core-package'
 
 export type DoctorStatus = 'pass' | 'warn' | 'fail'
 
@@ -157,6 +158,31 @@ export async function checkCore(env: DoctorEnv): Promise<DoctorResult> {
     return result('core', title, 'fail', 'vendor/stratawp/core/autoload.php is missing')
   }
   return result('core', title, 'pass', 'vendor/stratawp/core/autoload.php found')
+}
+
+/**
+ * `composer update stratawp/core` needs composer.lock: without one Composer refuses a
+ * partial update. A fresh scaffold has no lock until `composer install` runs.
+ */
+export async function checkComposerLock(env: DoctorEnv): Promise<DoctorResult> {
+  const title = 'Composer lock'
+  const file = join(env.themeDir, 'composer.json')
+  if (!existsSync(file)) return result('composer-lock', title, 'pass', 'no composer.json')
+  const { value, error } = readJson(file)
+  if (error)
+    return result('composer-lock', title, 'fail', `composer.json is not valid JSON: ${error}`)
+  if (!requiresCore(value as ComposerJson)) {
+    return result('composer-lock', title, 'pass', `composer.json does not require ${CORE_PACKAGE}`)
+  }
+  if (!existsSync(join(env.themeDir, 'composer.lock'))) {
+    return result(
+      'composer-lock',
+      title,
+      'warn',
+      `composer.lock is missing, so \`composer update ${CORE_PACKAGE}\` fails: run \`composer install\` to create it`
+    )
+  }
+  return result('composer-lock', title, 'pass', 'composer.lock found')
 }
 
 let themeSchemaValidator: ReturnType<Ajv['compile']> | undefined
@@ -331,6 +357,7 @@ export const CHECKS = [
   checkPnpm,
   checkStyleHeaders,
   checkCore,
+  checkComposerLock,
   checkThemeJson,
   checkBuild,
   checkWpCli,

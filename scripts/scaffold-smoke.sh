@@ -193,6 +193,9 @@ for t in "${templates[@]}"; do
       core_source=checkout
     fi
     if grep -q '"stratawp/core"' "$slug/composer.json"; then
+      # The documented core update needs the composer.lock that install wrote.
+      test -f "$slug/composer.lock"
+      (cd "$slug" && composer update stratawp/core --no-interaction --no-progress)
       (cd "$slug" && composer show stratawp/core)
       check_mirror_core "$slug" "$core_source"
     fi
