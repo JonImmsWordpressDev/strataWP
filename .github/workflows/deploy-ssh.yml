@@ -1,0 +1,64 @@
+name: Deploy over SSH
+
+# Runs `stratawp deploy`, `rollback` and `deploy` again against a real OpenSSH
+# server with a scaffolded theme, and checks the files on the server after
+# each step (scripts/deploy-ssh-e2e.sh). The unit tests mock the SSH clients.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/cli/src/deployers/**'
+      - 'packages/cli/src/commands/deploy/**'
+      - 'packages/cli/src/commands/rollback.ts'
+      - 'packages/sync/**'
+      - 'scripts/deploy-ssh-e2e.sh'
+      - '.github/workflows/deploy-ssh.yml'
+  pull_request:
+    paths:
+      - 'packages/cli/src/deployers/**'
+      - 'packages/cli/src/commands/deploy/**'
+      - 'packages/cli/src/commands/rollback.ts'
+      - 'packages/sync/**'
+      - 'scripts/deploy-ssh-e2e.sh'
+      - '.github/workflows/deploy-ssh.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-ssh-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy-ssh:
+    name: Deploy, rollback and deploy against sshd
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Install OpenSSH server and rsync
+        run: sudo apt-get update -q && sudo apt-get install -y -q openssh-server rsync
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build the CLI and its workspace dependencies
+        run: pnpm --filter "@stratawp/cli..." build
+
+      - name: Deploy, rollback and deploy again
+        run: scripts/deploy-ssh-e2e.sh "$RUNNER_TEMP/deploy-ssh"
+
+      - name: sshd log
+        if: failure()
+        run: cat "$RUNNER_TEMP/deploy-ssh/ssh/sshd.log" || true
