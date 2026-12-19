@@ -1,7 +1,7 @@
 import type { Plugin } from 'vite'
 import fg from 'fast-glob'
 import { existsSync } from 'fs'
-import { copyFile, mkdir, readFile, rm, writeFile } from 'fs/promises'
+import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'fs/promises'
 import { join, dirname, relative, resolve, basename, isAbsolute } from 'path'
 import pc from 'picocolors'
 import type { BlockOptions, BlockMetadata } from '../types'
@@ -62,11 +62,12 @@ export function strataWPBlocks(options: BlockOptions = {}): Plugin {
         })
       }
 
-      if (!autoRegister || blocks.length === 0) return
+      if (!autoRegister) return
 
       if (await writeBlockRegistration(rootDir, blocks)) {
         console.log(pc.green(`  ✓ Generated block registration: inc/blocks-generated.php`))
       }
+      if (blocks.length === 0) return
 
       // Generate committed TypeScript attribute types next to each block.
       // These live in src/blocks/<block>/block-attributes.ts (NOT in dist/),
@@ -126,7 +127,7 @@ export function strataWPBlocks(options: BlockOptions = {}): Plugin {
             for (const failed of found.failed) {
               console.warn(pc.yellow(`  Failed to parse block.json at ${failed}`))
             }
-            if (autoRegister && blocks.length > 0) await writeBlockRegistration(rootDir, blocks)
+            if (autoRegister) await writeBlockRegistration(rootDir, blocks)
             const failures = await buildBlocks(rootDir, blocks, editorScript, { keepGoing: true })
             for (const failure of failures) {
               console.error(pc.red(`  ✗ Block build failed (${failure.label}): ${failure.message}`))
@@ -205,12 +206,17 @@ async function discoverBlocks(
   return { blocks, failed }
 }
 
-/** Write `inc/blocks-generated.php` when its content changes. Returns true when written. */
+/**
+ * Write `inc/blocks-generated.php` when its content changes. Returns true when
+ * written. With no blocks the file is only rewritten (to an empty list) when it
+ * already exists, so a deleted last block is not still registered.
+ */
 async function writeBlockRegistration(
   rootDir: string,
   blocks: DiscoveredBlock[]
 ): Promise<boolean> {
   const outputPath = join(rootDir, 'inc/blocks-generated.php')
+  if (blocks.length === 0 && !existsSync(outputPath)) return false
   const content = generateBlockRegistration(blocks)
   let existing: string | null = null
   try {
@@ -247,6 +253,8 @@ export async function buildBlocks(
     }
   }
 
+  await pruneStaleBlocks(root, blocks)
+
   for (const block of blocks) {
     await attempt(block.name, () => buildBlock(root, block))
   }
@@ -261,6 +269,26 @@ export async function buildBlocks(
   }
 
   return failures
+}
+
+/**
+ * Delete `dist/blocks/<name>` folders with no block in this build, so a block
+ * removed from `src/blocks` stops shipping. Returns the folder names removed.
+ */
+export async function pruneStaleBlocks(
+  root: string,
+  blocks: Array<{ _dir: string }>
+): Promise<string[]> {
+  const distBlocks = join(root, 'dist/blocks')
+  if (!existsSync(distBlocks)) return []
+  const keep = new Set(blocks.map((block) => basename(block._dir)))
+  const removed: string[] = []
+  for (const entry of await readdir(distBlocks, { withFileTypes: true })) {
+    if (!entry.isDirectory() || keep.has(entry.name)) continue
+    await rm(join(distBlocks, entry.name), { recursive: true, force: true })
+    removed.push(entry.name)
+  }
+  return removed.sort()
 }
 
 interface BuildFailure {

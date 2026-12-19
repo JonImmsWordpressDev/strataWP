@@ -177,7 +177,36 @@ export async function collectBundleFiles(themeDir: string): Promise<string[]> {
   }
 
   await walk(themeDir, '')
-  return results.sort()
+
+  // Ship only the blocks the last build registered, so a block deleted from
+  // src/blocks never ships, even from a dist/ an older build left behind.
+  const registration = await fs
+    .readFile(path.join(themeDir, 'inc', 'blocks-generated.php'), 'utf8')
+    .catch(() => null)
+  const registered = registration === null ? null : registeredBlockNames(registration)
+  const kept = registered
+    ? results.filter((rel) => {
+        const match = /^dist\/blocks\/([^/]+)\//.exec(rel)
+        return !match || registered.has(match[1])
+      })
+    : results
+
+  return kept.sort()
+}
+
+/**
+ * Block folder names listed in a data-format `inc/blocks-generated.php`
+ * (`return array( 'hero', 'cta' );`). Returns null for anything else, such as
+ * the old function-declaring format, so the caller keeps every block.
+ */
+export function registeredBlockNames(php: string): Set<string> | null {
+  const match = /^\s*return\s+array\s*\(([^)]*)\)\s*;\s*$/m.exec(php)
+  if (!match) return null
+  const body = match[1].trim()
+  if (body === '') return new Set()
+  const names = body.split(',').map((item) => /^\s*'([^'\\]*)'\s*$/.exec(item)?.[1])
+  if (names.some((name) => name === undefined)) return null
+  return new Set(names as string[])
 }
 
 /** Prune the walk: only descend into directories that can hold bundled files. */

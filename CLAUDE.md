@@ -205,6 +205,7 @@ The `@stratawp/vite-plugin` provides WordPress-specific features:
    - Generates `inc/blocks-generated.php` as a data file (a returned array of block directories under `dist/blocks`), which core registers inside the `init` callback; an old-style generated file that registers blocks itself keeps working
    - Matches entry points to block.json files
    - Maps `@wordpress/*` imports to the `wp.*` globals with an in-house externals mapping, and builds each block as an IIFE into `dist/blocks/[block-name]/`
+   - Removes `dist/blocks/<name>` folders with no block in the build, so a deleted block stops shipping; `stratawp bundle` also copies only the `dist/blocks` folders `inc/blocks-generated.php` lists
 
 2. **PHP Hot Module Replacement**:
    - WebSocket server in Vite dev mode
