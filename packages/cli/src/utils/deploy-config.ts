@@ -186,6 +186,42 @@ export interface SetupTarget {
   path: string
 }
 
+/**
+ * The `${VAR}` references in an environment that are still references after
+ * load(): the variable is missing (or empty) in both the environment and `.env`.
+ * Without this check the reference itself is sent, as the password for example.
+ */
+export function unresolvedEnvReferences(envConfig: EnvironmentConfig): string[] {
+  const values = [
+    envConfig.host,
+    envConfig.username,
+    envConfig.password,
+    envConfig.privateKey,
+    envConfig.passphrase,
+    envConfig.remotePath,
+    envConfig.database?.localUrl,
+    envConfig.database?.remoteUrl,
+  ]
+  const names = values
+    .filter((value): value is string => typeof value === 'string' && value.startsWith('${'))
+    .map((value) => (value.endsWith('}') ? value.slice(2, -1) : value))
+  return [...new Set(names)]
+}
+
+/** The refusal for an environment with unresolved `${VAR}` references, or null when there are none. */
+export function unresolvedEnvRefusal(
+  environment: string,
+  envConfig: EnvironmentConfig
+): string | null {
+  const names = unresolvedEnvReferences(envConfig)
+  if (names.length === 0) return null
+  const list = names.map((name) => '${' + name + '}').join(', ')
+  return (
+    `Environment "${environment}" references ${names.length === 1 ? 'a variable that is' : 'variables that are'} ` +
+    `not set: ${list}. Set ${names.length === 1 ? 'it' : 'them'} in the environment or in .env, then run again.`
+  )
+}
+
 export class DeployConfigManager {
   private configPath: string
   private projectConfigPath: string

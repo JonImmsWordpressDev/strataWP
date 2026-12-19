@@ -4,7 +4,11 @@ import path from 'path'
 import ora from 'ora'
 import prompts from 'prompts'
 import { SnapshotManager, DiffEngine } from '@stratawp/sync'
-import { DeployConfigManager, type EnvironmentConfig } from '../utils/deploy-config'
+import {
+  DeployConfigManager,
+  unresolvedEnvRefusal,
+  type EnvironmentConfig,
+} from '../utils/deploy-config'
 import { SSHDeployer } from '../deployers/ssh'
 import { ManifestManager } from '../utils/manifest'
 
@@ -65,6 +69,13 @@ export async function rollbackCommand(
       process.exitCode = 1
       return
     }
+  }
+
+  const unresolved = unresolvedEnvRefusal(environment, envConfig)
+  if (unresolved) {
+    console.log(chalk.red(`\n✖ ${unresolved}\n`))
+    process.exitCode = 1
+    return
   }
 
   if (envConfig.type !== 'ssh') {

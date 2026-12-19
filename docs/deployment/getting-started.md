@@ -184,6 +184,8 @@ STRATAWP_DEPLOY_REMOTE_URL=https://example.com
 }
 ```
 
+If a referenced variable is not set (or is empty) in the environment or `.env`, `deploy`, `deploy:test`, `rollback` and `sync:templates` stop before connecting, name every unresolved `${VAR}`, and exit 1, instead of sending the reference as the value.
+
 **Important:** Add `.env` to your `.gitignore` to keep credentials out of version control!
 
 ## Command Reference
@@ -197,7 +199,7 @@ pnpm stratawp deploy:setup
 # List configured environments
 pnpm stratawp deploy:list
 
-# Test connection without deploying
+# Test connection without deploying (exits 1 when the connection fails)
 pnpm stratawp deploy:test production
 ```
 
