@@ -16,11 +16,13 @@ Every `v*` tag of the StrataWP repo publishes this package, unchanged, to the re
 
 ### Themes from the StrataWP CLI
 
-`npx create-stratawp` themes already require `stratawp/core` in `composer.json`, and also ship a copy of core in `vendor/stratawp/core`, so they boot before you run Composer. `composer install` swaps that copy for the release `composer.json` asks for; update it with:
+`npx create-stratawp` themes already require `stratawp/core` in `composer.json`, and also ship a copy of core in `vendor/stratawp/core`, so they boot before you run Composer. `composer install` swaps that copy for the release `composer.json` asks for and writes `composer.lock`. `create-stratawp` runs it for you when Composer is installed (not with `--skip-install`); update core with:
 
 ```bash
 composer update stratawp/core
 ```
+
+Composer only updates a single package when `composer.lock` exists. If the theme has none (Composer was missing when you scaffolded, you passed `--skip-install`, or the lock was never committed), run `composer install` first; `stratawp doctor` warns about a missing lock.
 
 Themes without Composer keep working on the copy in `vendor/stratawp/core` and its Composer-free `autoload.php`. To update one, copy a newer `src/` and `autoload.php` over it (from the mirror, or from a newly scaffolded theme). `stratawp bundle` always puts core, with that autoloader, into the production bundle, and runs `composer install` first when `composer.json` requires `stratawp/core` but `vendor/` has no core yet (a fresh clone).
 

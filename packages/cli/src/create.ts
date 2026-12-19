@@ -13,6 +13,12 @@ import { setupCompanionPlugin } from './utils/companion-plugin.js'
 import { buildMinimalFunctionsPhp } from './minimal-functions.js'
 import { validateThemeSlug } from './utils/validation.js'
 import { writeThemeGitignore } from './utils/theme-gitignore.js'
+import {
+  COMPOSER_LOCK_HINT,
+  ensureComposerLock,
+  needsComposerLock,
+  type ComposerLockResult,
+} from './utils/composer-lock.js'
 import { authorOrPlaceholder, gitUserName } from './utils/author.js'
 import {
   CREATE_USAGE,
@@ -258,7 +264,26 @@ async function createTheme(
       }
     }
 
+    // `composer update stratawp/core` needs composer.lock, which the scaffold does not ship.
+    let composerLock: ComposerLockResult = 'not-needed'
+    if (!options.skipInstall) {
+      spinner.text = 'Running composer install...'
+      composerLock = await ensureComposerLock(themePath, async (command, args, cwd) => {
+        const { exitCode } = await execa(command, args, { cwd, reject: false })
+        return exitCode === 0
+      })
+    } else if (await needsComposerLock(themePath)) {
+      composerLock = 'no-composer'
+    }
+
     spinner.succeed(chalk.green('Theme created successfully!'))
+    if (composerLock === 'failed') {
+      console.log(
+        chalk.yellow(
+          '\n⚠️  composer install failed, so the theme runs on its vendored copy of StrataWP core.'
+        )
+      )
+    }
 
     // Offer to link to WordPress; the advanced theme's content types live in a companion plugin
     const companion = await setupCompanionPlugin({
@@ -288,6 +313,9 @@ async function createTheme(
     console.log(chalk.cyan('\n📦 Next steps:\n'))
     console.log(`  cd ${config.slug}`)
     if (options.skipInstall) console.log('  pnpm install')
+    if (composerLock === 'no-composer' || composerLock === 'failed') {
+      console.log(`  ${COMPOSER_LOCK_HINT}`)
+    }
     console.log('  pnpm dev')
     if (headless) {
       console.log(chalk.cyan('\n🌐 Headless frontend:\n'))

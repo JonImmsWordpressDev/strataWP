@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   DEFAULT_ENGINES,
   checkBuild,
+  checkComposerLock,
   checkCore,
   checkDeployConfig,
   checkDeployConfigMode,
@@ -128,6 +129,38 @@ describe('checkCore', () => {
       status: 'pass',
       message: 'vendor/stratawp/core installed by Composer (loaded through vendor/autoload.php)',
     })
+  })
+})
+
+describe('checkComposerLock', () => {
+  it('passes a theme without composer.json or without a core requirement', async () => {
+    expect(await checkComposerLock(env)).toMatchObject({
+      status: 'pass',
+      message: 'no composer.json',
+    })
+    write('theme/composer.json', JSON.stringify({ require: { php: '>=8.1' } }))
+    expect(await checkComposerLock(env)).toMatchObject({
+      status: 'pass',
+      message: 'composer.json does not require stratawp/core',
+    })
+  })
+
+  it('warns when core is required but composer.lock is missing, with the fix', async () => {
+    write('theme/composer.json', JSON.stringify({ require: { 'stratawp/core': '~3.0.0' } }))
+    const res = await checkComposerLock(env)
+    expect(res.status).toBe('warn')
+    expect(res.message).toContain('composer update stratawp/core')
+    expect(res.message).toContain('run `composer install`')
+    write('theme/composer.lock', '{}')
+    expect(await checkComposerLock(env)).toMatchObject({
+      status: 'pass',
+      message: 'composer.lock found',
+    })
+  })
+
+  it('fails on a composer.json that is not JSON', async () => {
+    write('theme/composer.json', '{ "require": ')
+    expect((await checkComposerLock(env)).message).toMatch(/^composer.json is not valid JSON/)
   })
 })
 
@@ -262,6 +295,7 @@ describe('runDoctor', () => {
       'pnpm',
       'style-headers',
       'core',
+      'composer-lock',
       'theme-json',
       'build',
       'wp-cli',
