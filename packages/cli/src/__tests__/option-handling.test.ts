@@ -27,15 +27,18 @@ vi.mock('fs-extra', () => ({ default: { pathExists: async () => true } }))
 vi.mock('fs/promises', () => ({ readFile: m.readFile }))
 vi.mock('prompts', () => ({ default: m.prompts }))
 
-vi.mock('../utils/deploy-config', async (importOriginal) => ({
-  resolveDeployDefaults: (await importOriginal<typeof import('../utils/deploy-config')>())
-    .resolveDeployDefaults,
-  DeployConfigManager: class {
-    loadEnvironment = async () => m.envConfig.current
-    globalFallbackRefusal = async () => null
-    load = async () => ({ defaults: {} })
-  },
-}))
+vi.mock('../utils/deploy-config', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../utils/deploy-config')>()
+  return {
+    resolveDeployDefaults: actual.resolveDeployDefaults,
+    unresolvedEnvRefusal: actual.unresolvedEnvRefusal,
+    DeployConfigManager: class {
+      loadEnvironment = async () => m.envConfig.current
+      globalFallbackRefusal = async () => null
+      load = async () => ({ defaults: {} })
+    },
+  }
+})
 vi.mock('../utils/manifest', () => ({
   ManifestManager: class {
     static keyFor = () => 'production--test'

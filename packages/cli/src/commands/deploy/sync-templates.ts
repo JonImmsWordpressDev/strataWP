@@ -8,7 +8,7 @@ import ora from 'ora'
 import { execa } from 'execa'
 import path from 'path'
 import fs from 'fs-extra'
-import { DeployConfigManager } from '../../utils/deploy-config'
+import { DeployConfigManager, unresolvedEnvRefusal } from '../../utils/deploy-config'
 import { SSHDeployer } from '../../deployers/ssh'
 
 export interface SyncTemplatesOptions {
@@ -164,6 +164,13 @@ export async function syncTemplatesCommand(
       process.exitCode = 1
       return
     }
+  }
+
+  const unresolved = unresolvedEnvRefusal(environment, envConfig)
+  if (unresolved) {
+    console.log(chalk.red(`\n✖ ${unresolved}\n`))
+    process.exitCode = 1
+    return
   }
 
   if (envConfig.type !== 'ssh') {
@@ -337,6 +344,13 @@ export async function listTemplatesCommand(
 
   if (!envConfig) {
     console.log(chalk.red(`\n✖ Environment "${environment}" not found.\n`))
+    return
+  }
+
+  const unresolved = unresolvedEnvRefusal(environment, envConfig)
+  if (unresolved) {
+    console.log(chalk.red(`\n✖ ${unresolved}\n`))
+    process.exitCode = 1
     return
   }
 

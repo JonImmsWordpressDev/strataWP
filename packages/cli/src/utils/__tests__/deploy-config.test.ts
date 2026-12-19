@@ -7,6 +7,8 @@ import {
   deploySecretVar,
   globalFallbackRefusal,
   isThemeDirectory,
+  unresolvedEnvReferences,
+  unresolvedEnvRefusal,
   type EnvironmentConfig,
 } from '../deploy-config'
 
@@ -56,6 +58,19 @@ describe('DeployConfigManager', () => {
 
     const loaded = await manager().loadEnvironment('production')
     expect(loaded?.password).toBe(SECRET)
+  })
+
+  it('reports the ${VAR} references load() could not resolve', async () => {
+    await manager().saveEnvironment(
+      'production',
+      env({
+        password: '${STRATAWP_TEST_DEPLOY_PASSWORD}',
+        passphrase: '${STRATAWP_TEST_DEPLOY_MISSING}',
+      })
+    )
+
+    const loaded = await manager().loadEnvironment('production')
+    expect(loaded && unresolvedEnvReferences(loaded)).toEqual(['STRATAWP_TEST_DEPLOY_MISSING'])
   })
 
   it('never writes a resolved secret when another environment is saved', async () => {
@@ -268,5 +283,40 @@ describe('globalFallbackRefusal', () => {
     expect(refusal).toContain('(my-theme)')
     expect(refusal).toContain('stratawp deploy:setup')
     expect(refusal).toContain('--use-global-config')
+  })
+})
+
+describe('unresolvedEnvReferences', () => {
+  it('is empty when every value is literal or resolved', () => {
+    expect(unresolvedEnvReferences(env({ password: 'secret' }))).toEqual([])
+  })
+
+  it('lists each unresolved reference once, including database URLs', () => {
+    const config = env({
+      host: '${DEPLOY_HOST}',
+      password: '${DEPLOY_PASSWORD}',
+      passphrase: '${DEPLOY_PASSWORD}',
+      database: { enabled: true, localUrl: 'http://local.test', remoteUrl: '${REMOTE_URL}' },
+    })
+    expect(unresolvedEnvReferences(config)).toEqual([
+      'DEPLOY_HOST',
+      'DEPLOY_PASSWORD',
+      'REMOTE_URL',
+    ])
+  })
+})
+
+describe('unresolvedEnvRefusal', () => {
+  it('is null when nothing is unresolved', () => {
+    expect(unresolvedEnvRefusal('production', env())).toBeNull()
+  })
+
+  it('names the environment and every unresolved variable', () => {
+    const refusal = unresolvedEnvRefusal(
+      'production',
+      env({ password: '${A_PASSWORD}', passphrase: '${A_PASSPHRASE}' })
+    )
+    expect(refusal).toContain('"production"')
+    expect(refusal).toContain('${A_PASSWORD}, ${A_PASSPHRASE}')
   })
 })

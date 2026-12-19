@@ -7,7 +7,11 @@ import chalk from 'chalk'
 import ora from 'ora'
 import prompts from 'prompts'
 import { execa } from 'execa'
-import { DeployConfigManager, resolveDeployDefaults } from '../../utils/deploy-config'
+import {
+  DeployConfigManager,
+  resolveDeployDefaults,
+  unresolvedEnvRefusal,
+} from '../../utils/deploy-config'
 import type { EnvironmentConfig } from '../../utils/deploy-config'
 import { FileFilter } from '../../utils/file-filter'
 import { ManifestManager } from '../../utils/manifest'
@@ -261,6 +265,13 @@ export async function deployCommand(
       process.exitCode = 1
       return
     }
+  }
+
+  const unresolved = unresolvedEnvRefusal(environment, envConfig)
+  if (unresolved) {
+    console.log(chalk.red(`\n✖ ${unresolved}\n`))
+    process.exitCode = 1
+    return
   }
 
   // Refuse before any side effect (build, snapshot): local environments are read-only bake targets
@@ -647,6 +658,14 @@ export async function testCommand(environment: string) {
         `\n✖ Environment "${environment}" not found. Run ${chalk.cyan('stratawp deploy:setup')} first.\n`
       )
     )
+    process.exitCode = 1
+    return
+  }
+
+  const unresolved = unresolvedEnvRefusal(environment, envConfig)
+  if (unresolved) {
+    console.log(chalk.red(`\n✖ ${unresolved}\n`))
+    process.exitCode = 1
     return
   }
 
@@ -663,9 +682,11 @@ export async function testCommand(environment: string) {
       console.log(chalk.white(`  Type: ${envConfig.type.toUpperCase()}\n`))
     } else {
       spinner.fail(chalk.red('Connection failed'))
+      process.exitCode = 1
     }
   } catch (error) {
     spinner.fail(chalk.red('Connection test failed'))
     console.log(chalk.red(`\n✖ ${error instanceof Error ? error.message : 'Unknown error'}\n`))
+    process.exitCode = 1
   }
 }
