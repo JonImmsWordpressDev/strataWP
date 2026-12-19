@@ -381,7 +381,8 @@ Located in `packages/cli/src/utils/update-checker.ts`:
 
 - Queries npm registry for latest @stratawp/\* package versions
 - Caches version data in `~/.stratawp/update-cache.json` (1-hour TTL)
-- Compares versions using semver
+- Compares the installed version (`node_modules/<pkg>/package.json`, else the range's minimum) with the registry's latest; `workspace:`, `file:` and git dependencies are skipped
+- `update` runs `pnpm add [-D] <pkg>@^<latest>`, which rewrites the range in package.json, so 0.x minors and majors are crossed too; it then prints each package's installed version before and after, and exits 1 when the install fails or a package did not reach the latest the check reported
 
 Commands:
 

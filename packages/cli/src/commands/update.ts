@@ -10,6 +10,9 @@ import prompts from 'prompts'
 import { execa } from 'execa'
 import {
   checkPackageUpdates,
+  installedVersion,
+  updateCommands,
+  updateOutcomes,
   type PackageVersion,
   type UpdateCheckResult,
 } from '../utils/update-checker'
@@ -72,31 +75,52 @@ function getUpdatablePackages(result: UpdateCheckResult): PackageVersion[] {
 }
 
 /**
- * Run pnpm update for selected packages
+ * Move each package to `^<latest>` with `pnpm add` (which rewrites the range in package.json,
+ * so 0.x minors and majors are crossed too), then report every package's installed version
+ * before and after. Returns false, and the command exits 1, when the install fails or any
+ * package did not reach the version the check reported.
  */
-async function updatePackages(packages: string[]): Promise<boolean> {
+async function updatePackages(packages: PackageVersion[]): Promise<boolean> {
+  const cwd = process.cwd()
   const spinner = ora('Updating packages...').start()
+  let installError: string | null = null
 
-  try {
-    // Build pnpm update command with package names
-    await execa('pnpm', ['update', ...packages], {
-      cwd: process.cwd(),
-      stdio: 'pipe',
-    })
-
-    spinner.succeed(
-      chalk.green(
-        `Successfully updated ${packages.length} package${packages.length > 1 ? 's' : ''}.`
-      )
-    )
-    return true
-  } catch (error) {
-    spinner.fail('Failed to update packages')
-    if (error instanceof Error) {
-      console.error(chalk.red(error.message))
+  for (const args of updateCommands(packages)) {
+    try {
+      await execa('pnpm', args, { cwd, stdio: 'pipe' })
+    } catch (error) {
+      installError = error instanceof Error ? error.message : String(error)
+      break
     }
-    return false
   }
+
+  const installedAfter = Object.fromEntries(
+    packages.map((p) => [p.name, installedVersion(p.name, cwd)])
+  )
+  const outcomes = updateOutcomes(packages, installedAfter)
+  const failed = outcomes.filter((o) => !o.ok)
+
+  if (installError === null && failed.length === 0) {
+    spinner.succeed(
+      chalk.green(`Updated ${packages.length} package${packages.length > 1 ? 's' : ''}:`)
+    )
+  } else {
+    spinner.fail(
+      installError !== null
+        ? 'Failed to update packages'
+        : `${failed.length} of ${packages.length} package${packages.length > 1 ? 's' : ''} did not update`
+    )
+  }
+
+  for (const o of outcomes) {
+    const line = `  ${o.name}: ${o.before} -> ${o.after ?? 'not installed'}`
+    console.log(o.ok ? line : chalk.red(`${line} (expected ${o.expected})`))
+  }
+  if (installError !== null) {
+    console.error(chalk.red(installError))
+  }
+
+  return installError === null && failed.length === 0
 }
 
 /**
@@ -142,8 +166,9 @@ export async function updateCommand(options: UpdateOptions): Promise<void> {
     // Force mode - update all packages without prompting
     if (options.force) {
       console.log(chalk.cyan('Updating all packages...'))
-      const packageNames = updatablePackages.map((p) => p.name)
-      await updatePackages(packageNames)
+      if (!(await updatePackages(updatablePackages))) {
+        process.exitCode = 1
+      }
       return
     }
 
@@ -171,11 +196,15 @@ export async function updateCommand(options: UpdateOptions): Promise<void> {
       return
     }
 
-    await updatePackages(selectedPackages)
+    const selected = updatablePackages.filter((p) => selectedPackages.includes(p.name))
+    if (!(await updatePackages(selected))) {
+      process.exitCode = 1
+    }
   } catch (error) {
     spinner.fail('Failed to check for updates')
     if (error instanceof Error) {
       console.error(chalk.red(error.message))
     }
+    process.exitCode = 1
   }
 }

@@ -14,11 +14,17 @@ const CACHE_TTL_MS = 60 * 60 * 1000 // 1 hour
 const STRATAWP_SCOPE = '@stratawp/'
 const REGISTRY_URL = 'https://registry.npmjs.org'
 
+export type DependencySection = 'dependencies' | 'devDependencies'
+
 export interface PackageVersion {
   name: string
+  /** The installed version, or the lowest version the range allows when nothing is installed. */
   current: string
   latest: string
   hasUpdate: boolean
+  /** The range in package.json, for example `^0.6.0`. */
+  range?: string
+  section?: DependencySection
 }
 
 export interface UpdateCheckResult {
@@ -168,14 +174,56 @@ export async function readInstalledPackages(
   }
 }
 
+/** A range that npm resolves from the registry (not `workspace:`, `file:`, a git URL or an alias). */
+export function isRegistryRange(range: string): boolean {
+  return semver.validRange(range) !== null
+}
+
+/** The version of a package installed in `<cwd>/node_modules`, or null when it is not installed. */
+export function installedVersion(name: string, cwd: string = process.cwd()): string | null {
+  try {
+    const pkg = fs.readJsonSync(path.join(cwd, 'node_modules', name, 'package.json'))
+    return typeof pkg.version === 'string' && semver.valid(pkg.version) ? pkg.version : null
+  } catch {
+    return null
+  }
+}
+
+/** The @stratawp/* packages a package.json depends on, with their range and section. */
+export async function readStratawpDependencies(
+  packageJsonPath: string
+): Promise<{ name: string; range: string; section: DependencySection }[]> {
+  if (!(await fs.pathExists(packageJsonPath))) {
+    return []
+  }
+  try {
+    const packageJson = await fs.readJson(packageJsonPath)
+    const found = new Map<string, { name: string; range: string; section: DependencySection }>()
+    for (const section of ['dependencies', 'devDependencies'] as const) {
+      for (const [name, range] of Object.entries(packageJson[section] ?? {})) {
+        if (name.startsWith(STRATAWP_SCOPE) && typeof range === 'string') {
+          found.set(name, { name, range, section })
+        }
+      }
+    }
+    return [...found.values()]
+  } catch {
+    return []
+  }
+}
+
 /**
- * Check all @stratawp/* packages for updates
+ * Check all @stratawp/* packages for updates.
+ *
+ * `current` is the installed version (falling back to the lowest version the range allows),
+ * and an update is offered whenever the registry's latest is newer, including across 0.x
+ * minors and majors, which a caret range never crosses on its own.
  */
 export async function checkPackageUpdates(packageJsonPath?: string): Promise<UpdateCheckResult> {
-  const installedPackages = await readInstalledPackages(packageJsonPath)
-  const packageNames = Object.keys(installedPackages)
+  const pkgPath = packageJsonPath || path.join(process.cwd(), 'package.json')
+  const dependencies = await readStratawpDependencies(pkgPath)
 
-  if (packageNames.length === 0) {
+  if (dependencies.length === 0) {
     return {
       packages: [],
       hasUpdates: false,
@@ -190,15 +238,17 @@ export async function checkPackageUpdates(packageJsonPath?: string): Promise<Upd
     lastCheck: Date.now(),
   }
 
-  const packages: PackageVersion[] = []
+  const cwd = path.dirname(pkgPath)
+  const packages: PackageVersion[] = await Promise.all(
+    dependencies.map(async ({ name, range, section }) => {
+      if (!isRegistryRange(range)) {
+        // workspace:, file:, link: or git dependencies are not updated from npm.
+        return { name, current: range, latest: range, hasUpdate: false, range, section }
+      }
 
-  // Check all packages in parallel
-  const results = await Promise.all(
-    packageNames.map(async (name) => {
-      const current = installedPackages[name]
+      const current = installedVersion(name, cwd) ?? semver.minVersion(range)?.version ?? range
       const { version: latest, fromCache } = await getLatestVersionWithCache(name, cache)
 
-      // Update cache if we fetched from registry
       if (!fromCache && latest) {
         newCache.packages[name] = {
           version: latest,
@@ -206,28 +256,14 @@ export async function checkPackageUpdates(packageJsonPath?: string): Promise<Upd
         }
       }
 
-      if (!latest) {
-        return {
-          name,
-          current,
-          latest: current,
-          hasUpdate: false,
-        }
+      if (!latest || !semver.valid(latest) || !semver.valid(current)) {
+        return { name, current, latest: latest ?? current, hasUpdate: false, range, section }
       }
 
-      const hasUpdate = semver.lt(current, latest)
-      return {
-        name,
-        current,
-        latest,
-        hasUpdate,
-      }
+      return { name, current, latest, hasUpdate: semver.lt(current, latest), range, section }
     })
   )
 
-  packages.push(...results)
-
-  // Save updated cache
   saveCache(newCache)
 
   const updatesCount = packages.filter((p) => p.hasUpdate).length
@@ -238,6 +274,46 @@ export async function checkPackageUpdates(packageJsonPath?: string): Promise<Upd
     updatesCount,
     checkedAt: new Date().toISOString(),
   }
+}
+
+/**
+ * The `pnpm add` invocations that move each package to `^<latest>`, rewriting its range in
+ * package.json in the section it is already in.
+ */
+export function updateCommands(packages: PackageVersion[]): string[][] {
+  const commands: string[][] = []
+  for (const section of ['dependencies', 'devDependencies'] as const) {
+    const specs = packages
+      .filter((p) => (p.section ?? 'dependencies') === section)
+      .map((p) => `${p.name}@^${p.latest}`)
+    if (specs.length > 0) {
+      commands.push(section === 'devDependencies' ? ['add', '-D', ...specs] : ['add', ...specs])
+    }
+  }
+  return commands
+}
+
+export interface UpdateOutcome {
+  name: string
+  before: string
+  after: string | null
+  expected: string
+  ok: boolean
+}
+
+/**
+ * Compare what is installed after an update with what it set out to install. A package is
+ * updated when the installed version is at least the latest the check reported.
+ */
+export function updateOutcomes(
+  packages: PackageVersion[],
+  installedAfter: Record<string, string | null>
+): UpdateOutcome[] {
+  return packages.map((p) => {
+    const after = installedAfter[p.name] ?? null
+    const ok = after !== null && semver.valid(after) !== null && semver.gte(after, p.latest)
+    return { name: p.name, before: p.current, after, expected: p.latest, ok }
+  })
 }
 
 /**
