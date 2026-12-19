@@ -33,7 +33,7 @@
     "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,md,json}\"",
     "test:perf": "lhci autorun",
-    "test:scripts": "node --test scripts/lighthouse-report.test.mjs scripts/audit-prod.test.mjs scripts/release-sign.test.mjs",
+    "test:scripts": "node --test scripts/lighthouse-report.test.mjs scripts/audit-prod.test.mjs scripts/release-sign.test.mjs scripts/check-release-ci.test.mjs",
     "clean": "turbo clean && rm -rf node_modules",
     "changeset": "changeset",
     "version-packages": "changeset version",

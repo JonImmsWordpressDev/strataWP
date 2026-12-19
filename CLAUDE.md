@@ -674,7 +674,7 @@ Published packages:
 
 ### npm Publish Workflow (`.github/workflows/publish-npm.yml`)
 
-Publishes every public workspace package whose version is not yet on the registry. Triggered by `v*` tag pushes or manual dispatch. Authenticates via **npm trusted publishing (OIDC)** — no `NPM_TOKEN` secret exists or is needed; each public package lists this repo + `publish-npm.yml` as a trusted publisher on npmjs.com (per-package config — a brand-new package needs its trusted publisher entry added before its first CI publish). `scripts/ci-publish.mjs` packs with pnpm (rewrites `workspace:` ranges) and publishes with npm ≥ 11.5.1, with provenance signed automatically.
+Publishes every public workspace package whose version is not yet on the registry. Triggered by `v*` tag pushes or manual dispatch. Authenticates via **npm trusted publishing (OIDC)** — no `NPM_TOKEN` secret exists or is needed; each public package lists this repo + `publish-npm.yml` as a trusted publisher on npmjs.com (per-package config — a brand-new package needs its trusted publisher entry added before its first CI publish). `scripts/ci-publish.mjs` packs with pnpm (rewrites `workspace:` ranges) and publishes with npm ≥ 11.5.1, with provenance signed automatically. Before installing, the job runs `scripts/check-release-ci.mjs`, which publishes nothing unless CI, Scaffold, Core integration and Accessibility passed on the commit (it waits up to 90 minutes for runs still going, and needs `actions: read`). The release checklist is `docs/releasing.md`.
 
 ### Theme Release Workflow (`.github/workflows/release-theme.yml`)
 
