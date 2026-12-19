@@ -1,25 +1,12 @@
-# Skill Directory
+# Skills
 
-Specialized skills for AI agents working on this theme.
+Recipes for repeated tasks in this theme. Open the one that matches the task before you start it.
 
-## 🛠 Foundational
-
-- [**Theme Architecture**](skills/architecture/SKILL.md): FSE structure, StrataWP components, build pipeline, hard rules.
-- [**Onboarding Guide**](ONBOARDING.md): First-time setup protocol.
-
-## 🧱 Building
-
-- [**Gutenberg Blocks & Patterns**](skills/gutenberg-blocks/SKILL.md): Scaffolding, auto-registration, pattern authoring rules.
-
-## ⚙️ Operations
-
-- [**Deployment**](skills/deployment/SKILL.md): Deploying safely with the StrataWP CLI.
-
-## ✅ Quality
-
-- [**Theme Review**](skills/theme-review/SKILL.md): Run `pnpm review` and fix findings against the WordPress.org guidelines.
-- [**Visual Checks**](skills/visual-checks/SKILL.md): Capture screenshots with `stratawp-screenshots` and run the opt-in `pnpm test:visual`.
-
-## 📋 Planning
-
-- [**Spec template**](plans/SPEC-TEMPLATE.md): Contract-first feature planning — copy it into `plans/` for any non-trivial feature.
+| Task                                                    | Skill                                                |
+| ------------------------------------------------------- | ---------------------------------------------------- |
+| Find where a change belongs                             | [architecture](skills/architecture/SKILL.md)         |
+| Add a block or a pattern                                | [gutenberg-blocks](skills/gutenberg-blocks/SKILL.md) |
+| Deploy with the StrataWP CLI                            | [deployment](skills/deployment/SKILL.md)             |
+| Keep `pnpm review` at 0 errors                          | [theme-review](skills/theme-review/SKILL.md)         |
+| Screenshots and the visual compare (`pnpm test:visual`) | [visual-checks](skills/visual-checks/SKILL.md)       |
+| Plan a larger change                                    | [SPEC-TEMPLATE](plans/SPEC-TEMPLATE.md)              |

@@ -1,50 +1,26 @@
-# Developer Directions for AI Agents
+# Developer directions
 
-This file is your dedicated space to define standing rules for all AI agents working on this theme.
+Your standing rules for every AI agent on this theme. Agents read this before each task and follow it over any other file in `.ai/`. Replace the placeholders; delete what you do not need.
 
-> [!TIP]
-> **Theme Developer:** Fill out the sections below once, and every agent will read and follow them automatically during onboarding — no need to repeat instructions in chat.
+## Rules that ship with the theme
 
----
+- Finish with `pnpm ai:check` and `pnpm review` (0 errors).
+- The text domain is the theme slug, in `style.css`, every gettext call and every pattern slug.
+- No remote scripts, styles or fonts; bundle them.
+- Check the **Theme type** in `.ai/agent-state.md` before touching templates: block themes use `templates/*.html`, classic themes PHP templates, hybrid themes both.
 
-## ✅ Standing rules (prefilled, edit freely)
+## Design
 
-- Run `pnpm ai:check` and `pnpm review` before finishing. `pnpm review` must report zero errors.
-- Keep the text domain equal to the theme slug in `style.css`, in every gettext call, and in pattern slug namespaces.
-- Do not add remote scripts or styles; bundle assets with the theme.
-- Read the **Theme type** line in `.ai/agent-state.md` before changing templates: block themes use `templates/*.html`, classic themes use PHP templates, hybrid themes use both.
+- Colors: _(name the `theme.json` palette slugs agents should use)_
+- Type: _(families and the font size scale)_
+- Spacing: _(the spacing presets and layout widths)_
 
----
+## Code
 
-## 🎨 Design & Aesthetic Guidelines
+- PHP: _(namespace, where helpers live)_
+- CSS: _(naming, utilities, what to avoid)_
+- TypeScript: _(libraries to use or avoid)_
 
-_Define the look and feel agents should maintain._
+## Off limits
 
-- **Brand Colors:** _(primary, secondary, backgrounds — prefer pointing at `theme.json` tokens)_
-- **Typography:** _(font families, scale, line-heights)_
-- **Spacing / Grid:** _(gaps, margins, padding system)_
-- **Design Tokens:** Check `theme.json` first before hardcoding colors or spacing.
-
----
-
-## 💻 Coding Conventions & Overrides
-
-_Rules unique to this theme._
-
-- **PHP Standards:** _(namespace preferences, templating habits)_
-- **CSS Architecture:** _(naming schemes like BEM, utility class usage)_
-- **TypeScript/JS Rules:** _(module conventions, libraries to avoid)_
-
----
-
-## 🚀 Project Priorities
-
-- **Immediate Focus:**
-- **Planned Enhancements:**
-- **Strict Constraints:** _(e.g., "Do not modify the checkout templates without asking")_
-
----
-
-## 📝 Custom Guidelines / Miscellaneous
-
--
+- _(for example: "Ask before changing the checkout templates")_

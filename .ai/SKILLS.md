@@ -1,44 +1,23 @@
-# StrataWP Skill Directory
+# Skills
 
-This directory maps all specialized skills available to AI agents in this repository. Refer to these for deep domain knowledge, step-by-step recipes, and architectural constraints.
+Recipes for repeated StrataWP tasks. Open the one that matches the task before you start it.
 
-## 🛠 Foundational Pillars
+## StrataWP (`.ai/skills/`)
 
-These skills define the core development workflow in StrataWP.
+| Task                                                | Skill                                                  |
+| --------------------------------------------------- | ------------------------------------------------------ |
+| Find where a change belongs in the monorepo         | [architecture](skills/architecture/SKILL.md)           |
+| Write a spec before a multi-package or API change   | [feature-planning](skills/feature-planning/SKILL.md)   |
+| Pass `pnpm ai:check` (ESLint, Prettier, tsc, PHPCS) | [code-quality](skills/code-quality/SKILL.md)           |
+| Add or change a core component                      | [php-components](skills/php-components/SKILL.md)       |
+| Add or change a block                               | [gutenberg-blocks](skills/gutenberg-blocks/SKILL.md)   |
+| Add tests (Vitest, Playwright, wp-env)              | [testing](skills/testing/SKILL.md)                     |
+| Work on deploy, bake, sync or rollback              | [deployment](skills/deployment/SKILL.md)               |
+| Prepare a release (changesets, npm, theme zip)      | [releases](skills/releases/SKILL.md)                   |
+| Keep `pnpm review` at 0 errors and 0 warnings       | [theme-review](skills/theme-review/SKILL.md)           |
+| Screenshots and the visual compare                  | [visual-checks](skills/visual-checks/SKILL.md)         |
+| Check your own diff before handing it over          | [agent-code-review](skills/agent-code-review/SKILL.md) |
 
-- [**Architecture & Conventions**](skills/architecture/SKILL.md): Monorepo layout, PHP component architecture, build pipeline.
-- [**Feature Planning**](skills/feature-planning/SKILL.md): Contract-first strategy for planning specs and clarifications.
-- [**Code Quality Standards**](skills/code-quality/SKILL.md): ESLint, Prettier, TypeScript, PHPCS, and the `ai:check` gate.
+## WordPress (`.claude/skills/`)
 
-## 🧱 Building
-
-- [**PHP Components**](skills/php-components/SKILL.md): Creating and registering theme components via `ComponentInterface`.
-- [**Gutenberg Blocks**](skills/gutenberg-blocks/SKILL.md): Scaffolding, auto-registration, and building custom blocks.
-- [**Testing**](skills/testing/SKILL.md): Vitest unit tests, Playwright accessibility E2E, wp-env.
-
-## ⚙️ Operations
-
-- [**Deployment & Sync**](skills/deployment/SKILL.md): SFTP/SSH deploys, bake (Site Editor edits into theme files), database sync, snapshots, and rollback.
-- [**Releases & Publishing**](skills/releases/SKILL.md): Changesets, OIDC npm publishing, theme release zips.
-
-## 🧪 Workflow & Quality
-
-- [**Agent Self-Code Review**](skills/agent-code-review/SKILL.md): Mandatory self-review protocol before concluding tasks.
-- [**Theme Review**](skills/theme-review/SKILL.md): Run and extend the theme checker (`pnpm review`).
-- [**Visual Checks**](skills/visual-checks/SKILL.md): Capture screenshots and run the opt-in visual compare.
-- [**Onboarding Guide**](ONBOARDING.md): First-time setup protocol.
-
-## 📚 WordPress Domain Skills (`.claude/skills/`)
-
-Deep WordPress knowledge sourced from the official WordPress agent-skills project. Any agent may read these; start with the router.
-
-- **wordpress-router**: Classifies the repo and routes to the correct workflow.
-- **wp-project-triage**: Deterministic repo inspection and JSON report.
-- **wp-block-development**: block.json, apiVersion 3, deprecations, InnerBlocks.
-- **wp-block-themes**: theme.json, templates, parts, patterns, style variations.
-- **wp-interactivity-api**: data-wp-\* directives, stores, hydration.
-- **wp-rest-api**: register_rest_route, controllers, schema, authentication.
-- **wp-performance**: Profiling, object cache, query optimization.
-- **wp-plugin-development**: Plugin architecture, hooks, Settings API, security.
-- **wp-wpcli-and-ops**: WP-CLI operations and automation.
-- **wp-phpstan**: Static analysis configuration and baselines.
+Upstream WordPress skills, kept in their own style. Start with `wordpress-router`, which picks the right one: block development, block themes and `theme.json`, the Interactivity API, the REST API, performance, plugin development, WP-CLI, PHPStan, and project triage.
