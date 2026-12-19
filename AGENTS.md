@@ -1,57 +1,51 @@
-# StrataWP AI Agents Guide
+# Working on StrataWP
 
-Welcome, AI Agent! StrataWP is a TypeScript-first WordPress theme framework built as a Turborepo/pnpm monorepo. To work in this repository safely and effectively, you **MUST** follow these five core pillars.
+StrataWP is a WordPress theme framework in a pnpm and Turborepo monorepo: CLI and Vite plugin in TypeScript, a PHP core, and three example themes that become the CLI's bundled templates. `CLAUDE.md` is the reference for commands, packages and behavior. This file is the short list of rules that keep a change mergeable.
 
----
+## Before you start
 
-### 1. ONBOARDING & STATE PROTOCOL
+- Read `.ai/developer-directions.md`. The maintainer wrote it, and it overrides anything here.
+- Read `.ai/PROJECT_RULES.md`. It records decisions already made (gates, bake rulings, parity baselines). Do not reopen one without a reason.
+- First time in this checkout with an agent other than Claude Code or one that reads `AGENTS.md` natively: run `pnpm ai:setup` once, then note it in `.ai/agent-state.md`. Skip this on every later visit.
 
-Before starting, check `.ai/agent-state.md` for your status:
+## Where changes go
 
-- **If Pending:** Follow [**The Onboarding Guide**](.ai/ONBOARDING.md) (run `pnpm ai:setup` once, read [**Developer Directions**](.ai/developer-directions.md), read/initialize [**Project Rules**](.ai/PROJECT_RULES.md), and mark state as Completed).
-- **If Completed:** Read [**Project Rules**](.ai/PROJECT_RULES.md) for dynamic, self-learned repository conventions, and keep it updated with new architectural decisions. Proceed directly to the user's task. Do NOT re-run setup.
+| You want to change                   | Edit                                                    | Never edit                                        |
+| ------------------------------------ | ------------------------------------------------------- | ------------------------------------------------- |
+| A bundled theme template             | `examples/<theme>/`, then run the sync                  | `packages/cli/templates/<theme>/` (generated)     |
+| StrataWP core                        | `packages/core/src/`                                    | `packages/cli/templates/*/vendor/stratawp/core/`  |
+| The companion content plugin         | `plugins/strata-advanced-content/`                      | its copy under `packages/cli/templates/plugins/`  |
+| Block registration or theme assets   | sources under `src/`                                    | `dist/`, `inc/blocks-generated.php`               |
+| The core block list the review knows | bump `@wordpress/block-library`, then `blocks:snapshot` | `packages/theme-review/src/data/core-blocks.json` |
 
-### 2. ARCHITECTURE & BUILD PIPELINE
+- Sync the templates with `pnpm --filter @stratawp/cli sync:templates`. CI fails when a template differs from what the sync writes.
+- The template-only files (`AGENTS.md`, `.ai/`, `.aiignore`, `scripts/`, `pnpm-workspace.yaml` in each template) are edited in the template, once per theme, and kept identical across the three.
+- Mirror `plugins/strata-advanced-content` into the bundled copy in the same change; a test compares them.
+- `StrataWP\Theme::VERSION` and the `@stratawp/cli` version move together; a test checks it.
 
-- **Source files only.** NEVER edit compiled artifacts (`dist/`, `*.min.*`, generated manifests). Edit only source files (`src/`, `packages/*/src/`). See the [**Architecture skill**](.ai/skills/architecture/SKILL.md).
-- **Vendored core is generated.** `packages/cli/templates/*/vendor/stratawp/core/` is a snapshot refreshed automatically on `prepack`. Never hand-edit it — change `packages/core/src/` instead.
-- **pnpm only.** This monorepo uses pnpm workspaces and Turborepo. Never use `npm` or `yarn` for installs or workspace scripts.
-- **Scaffold, don't hand-roll.** Use the CLI generators (`stratawp block:new`, `stratawp component:new`, `stratawp template:new`, `stratawp part:new`) rather than manually bootstrapping files. See the [**PHP Components**](.ai/skills/php-components/SKILL.md) and [**Gutenberg Blocks**](.ai/skills/gutenberg-blocks/SKILL.md) skills.
+## How to build things
 
-### 3. CONTRACT-FIRST DEVELOPMENT
+- pnpm only. No `npm install`, no `yarn`.
+- Start new code from a generator: `stratawp block:new`, `component:new`, `template:new`, `part:new`. They write what the build and the review expect.
+- Themes do not register post types or taxonomies (THEME-010). Content types belong in a plugin.
+- Patterns use native blocks. `wp:html` only when no block can do it.
+- Feature work that touches more than one package, or changes a public API, gets a spec first in `docs/superpowers/specs/` (or `.ai/plans/` from `SPEC-TEMPLATE.md`), approved before code. Small fixes do not.
 
-- Do not modify source files for a non-trivial feature without an approved plan. Author a spec in `.ai/plans/` and ask clarifying questions first until you reach a >95% confidence score. See the [**Feature Planning skill**](.ai/skills/feature-planning/SKILL.md).
-- Trivial fixes (typos, single-line bugs, lint cleanup) do not require a spec.
+## Before you finish
 
-### 4. CONFIGURATION FIRST
+Run what applies, and report the commands you actually ran:
 
-- Reference `turbo.json`, `pnpm-workspace.yaml`, and the relevant package's `package.json` / `vite.config.ts` / `theme.json` before making build or architectural changes.
-- `CLAUDE.md` documents the canonical commands and package map — treat it as the source of truth for repo conventions.
+- `pnpm ai:check`: lint, Prettier, typecheck, unit tests and the theme review.
+- `pnpm review` after touching an example, a template, `theme.json`, patterns or PHP. It must stay at **0 errors and 0 warnings**. Fix a new warning in the theme or the rule, never with `review.rules` or `review.ignore`.
+- `pnpm lint:css` after touching theme CSS. No `stylelint-disable` comments.
+- Rendered output changed: `pnpm test:e2e` (axe, WCAG 2.1 A/AA) and, with seeded pages, `pnpm test:parity`. Parity blocks merges at 0 mismatches in CI.
+- Core PHP changed: the integration suite (`pnpm test:core:integration` in wp-env).
+- Scaffolding, templates or vendored core changed: `scripts/scaffold-smoke.sh`.
+- Bake changed: the bake specs in `docs/superpowers/specs/` describe the behavior its tests must keep.
 
-### 5. PRE-FLIGHT QUALITY CHECK
+Never deploy, publish or tag from a task. Releases go through `docs/releasing.md`.
 
-- Run `pnpm ai:check` before submitting to ensure compliance with ESLint, Prettier, TypeScript, and the unit test suite. See the [**Code Quality skill**](.ai/skills/code-quality/SKILL.md).
-- If you changed an example theme or CLI template (templates, patterns, `style.css`, `theme.json`, PHP), run `pnpm review`: it must report zero errors. See the [**Theme Review skill**](.ai/skills/theme-review/SKILL.md).
-- Accessibility is enforced in CI (axe-core via Playwright, WCAG 2.1 A/AA). Run `pnpm test:e2e` against a running wp-env when your change affects rendered front-end output.
+## Further reading
 
----
-
-## AI Agent Skill Directory
-
-Refer to [**.ai/SKILLS.md**](.ai/SKILLS.md) for the full directory of specialized skills, including:
-
-- **Foundational:** Architecture, Feature Planning, Code Quality.
-- **Building:** PHP Components, Gutenberg Blocks, Testing.
-- **Operations:** Deployment & Sync, Releases & Publishing.
-- **Workflow:** Agent Self-Code Review.
-
-WordPress domain skills (block development, theme.json, REST API, WP-CLI, performance, PHPStan) live in `.claude/skills/` and apply to any agent that can read them — start with `.claude/skills/wordpress-router/SKILL.md`.
-
-## Capabilities & Tooling
-
-- **Theme review (MCP):** the `@stratawp/mcp` server also exposes read-only `review_theme` and `detect_theme_type` tools backed by `@stratawp/theme-review`.
-- **Screenshots (MCP):** the `capture_screenshots` tool returns viewport screenshots of a running site (read-only, at most 6 images). See the [**Visual Checks skill**](.ai/skills/visual-checks/SKILL.md).
-- **Docs search (MCP):** Run `pnpm mcp:docs` to start the Model Context Protocol server that indexes and searches this repository's documentation (`CLAUDE.md`, `docs/`, `.ai/`, package READMEs).
-- **Scaffolding & catalog (MCP):** The `@stratawp/mcp` package (`packages/mcp`, bin `stratawp-mcp`) exposes the framework's generators and component catalog as MCP tools/resources.
-- **Verification:** Run `pnpm ai:check` for the combined lint, format, typecheck, and unit-test gate.
-- **Agent setup:** Run `pnpm ai:setup` to generate instruction files for your specific coding agent (Cursor, Copilot, Gemini, Windsurf).
+- `.ai/SKILLS.md` lists the StrataWP recipes in `.ai/skills/` and the WordPress skills in `.claude/skills/`.
+- `pnpm mcp:docs` serves this repo's docs over MCP. `packages/mcp` exposes the generators, the component catalog and read-only review, screenshot and `bake_plan` tools.

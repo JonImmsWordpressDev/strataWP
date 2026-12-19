@@ -23,7 +23,7 @@ This WordPress theme is built on the StrataWP framework and uses a structured AI
 
 Core rules (full detail in AGENTS.md):
 
-1. **Onboarding & state:** Check \`.ai/agent-state.md\`. If onboarding is pending, follow \`.ai/ONBOARDING.md\`. Always read \`.ai/PROJECT_RULES.md\` for learned theme conventions.
+1. **Onboarding & state:** Check \`.ai/agent-state.md\`. If its status is not Done, follow \`.ai/ONBOARDING.md\`. Always read \`.ai/PROJECT_RULES.md\` for learned theme conventions.
 2. **pnpm only.** Never use npm or yarn.
 3. **Source files only.** Never edit \`dist/\`, \`inc/blocks-generated.php\`, or \`vendor/stratawp/core/\` (the vendored framework — replaced wholesale on updates).
 4. **Contract-first.** Non-trivial features require an approved spec in \`.ai/plans/\` (copy \`SPEC-TEMPLATE.md\`).

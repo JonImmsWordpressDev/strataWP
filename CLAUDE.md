@@ -770,7 +770,7 @@ StrataWP ships a structured, agent-agnostic development protocol so any AI codin
 
 ### The Protocol (`AGENTS.md`)
 
-`AGENTS.md` at the repo root is the mandatory entry point for AI agents. It defines five pillars: onboarding/state tracking, build-pipeline rules (source files only, pnpm only), contract-first development, configuration-first changes, and a pre-flight quality check.
+`AGENTS.md` at the repo root is the entry point for AI agents: what to read first, a table of where each kind of change goes (examples, not the generated templates; `packages/core`, not the vendored copy), how to build things, and which checks to run before finishing (`pnpm ai:check`, `pnpm review` at 0/0, axe, editor parity, the scaffold smoke test). The bundled templates carry a theme-level version of the same files.
 
 ### The `.ai/` Directory
 
@@ -800,4 +800,4 @@ The docs MCP server (`scripts/mcp-docs-server.mjs`) is dependency-free and expos
 
 ### Contract-First Workflow
 
-Non-trivial features require an approved spec before implementation: agents ask clarifying questions until they exceed 95% implementation confidence, write a spec in `.ai/plans/` from the template, and only start coding after approval. Significant decisions get logged to `.ai/PROJECT_RULES.md` so future sessions inherit the context.
+Feature work that spans packages or changes a public API needs an approved spec first, in `docs/superpowers/specs/` or `.ai/plans/` (from `SPEC-TEMPLATE.md`). Settled decisions go in the `.ai/PROJECT_RULES.md` decision log so later sessions do not reopen them.

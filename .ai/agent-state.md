@@ -1,21 +1,11 @@
-# StrataWP Agent State
+# Agent state
 
-This file tracks the onboarding and setup status of AI agents in this workspace to prevent redundant setup execution and unnecessary resource usage.
+Shared by every agent in this checkout. `.ai/ONBOARDING.md` sets it; nothing else needs to.
 
-> [!NOTE]
-> AI Agents: If `Onboarding Status` is marked as **Completed**, do NOT run `pnpm ai:setup` or repeat initial exploration tasks. Proceed directly to the user's requested task.
-
-## Onboarding Status
-
-- **Status**:
+- **Status**: Not started
 - **Last Agent**:
 - **Last Updated**:
 
-## Completed Steps
+## Notes
 
-- [ ] Initial environment check
-- [ ] AI Setup (`pnpm ai:setup`)
-- [ ] Codebase architectural mapping
-- [ ] Read Developer Directions (`.ai/developer-directions.md`)
-
-## Agent Log
+Add one dated line when you change something later agents should know before they start (a new required tool, a changed setup step). Decisions go in `.ai/PROJECT_RULES.md` instead.

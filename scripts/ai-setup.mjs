@@ -23,7 +23,7 @@ This repository uses a structured AI-assisted development workflow.
 
 Core rules (full detail in AGENTS.md):
 
-1. **Onboarding & state:** Check \`.ai/agent-state.md\`. If onboarding is pending, follow \`.ai/ONBOARDING.md\`. Always read \`.ai/PROJECT_RULES.md\` for learned repository conventions.
+1. **Onboarding & state:** Check \`.ai/agent-state.md\`. If its status is not Done, follow \`.ai/ONBOARDING.md\`. Always read \`.ai/PROJECT_RULES.md\` for learned repository conventions.
 2. **pnpm only.** This is a Turborepo + pnpm workspace monorepo. Never use npm or yarn.
 3. **Source files only.** Never edit \`dist/\`, generated files (\`inc/blocks-generated.php\`), or the vendored core snapshots under \`packages/cli/templates/*/vendor/\` — change \`packages/core/src/\` instead.
 4. **Contract-first.** Non-trivial features require an approved spec in \`.ai/plans/\` (see \`.ai/skills/feature-planning/SKILL.md\`).
