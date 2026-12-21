@@ -43,6 +43,13 @@ const EXTENSION_KEYS: Partial<Record<Section, string>> = {
   fontFamilies: 'fontFace',
 }
 
+/**
+ * A new preset slug from the site becomes a token key. Keys starting with `$` are DTCG's own,
+ * `.` and braces are alias syntax, and the object prototype names are never safe keys.
+ */
+const TOKEN_NAME = /^[A-Za-z0-9_-]+$/
+const RESERVED_NAMES = new Set(['__proto__', 'constructor', 'prototype'])
+
 export interface WriteBackConflict {
   /** Dotted token path, such as color.primary. */
   path: string
@@ -339,6 +346,14 @@ export function writeBackPresets(
       if (!token) {
         const file = groupFile(files, group)
         if (!file) continue
+        if (!TOKEN_NAME.test(slug) || RESERVED_NAMES.has(slug)) {
+          conflicts.push({
+            path: `${group}.${slug}`,
+            file,
+            reason: `its slug ${JSON.stringify(slug)} is not a token name (letters, numbers, "-" and "_"); rename it on the site, or add the token by hand`,
+          })
+          continue
+        }
         let created: Entry = { $value: entry[valueKey] }
         if (section === 'gradients') {
           const converted = toStops(entry[valueKey])

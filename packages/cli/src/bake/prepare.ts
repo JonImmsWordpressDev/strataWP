@@ -26,7 +26,7 @@ import {
 } from './registration'
 import type { SiteItem, SiteSnapshot } from './reader'
 import { makePortable } from './transforms'
-import { fileBody, patternFileText } from './patterns'
+import { hasPhpTag, patternFileText, themeFileHash } from './patterns'
 import { themeFilePath } from './write'
 import type { FileWrite } from './write'
 import type { TokensBakeReport } from './tokens'
@@ -114,6 +114,36 @@ function listsEntry(
 }
 
 /**
+ * Rewrites pattern entries recorded over the markup only (no `hashVersion`) to the whole-file
+ * hash, when the file is still what was recorded. A file changed since then keeps its old entry,
+ * so the change is still noticed. Entries this bake recorded already have `hashVersion: 2`.
+ */
+function upgradePatternHashes(manifest: BakeManifest, input: BakeInput): BakeManifest {
+  const env = input.plan.environment
+  let out = manifest
+  for (const item of input.plan.items) {
+    if (item.kind !== 'pattern') continue
+    const recorded = out.environments[env]?.items?.[item.key]
+    if (!recorded || recorded.hashVersion === 2 || typeof recorded.fileHash !== 'string') continue
+    let relPath: string
+    try {
+      relPath = themeFilePath('pattern', item.slug ?? '')
+    } catch {
+      continue
+    }
+    const text = input.files.get(relPath)
+    if (typeof text !== 'string') continue
+    if (themeFileHash(item, text, recorded) !== recorded.fileHash) continue
+    out = recordItem(out, env, item.key, {
+      ...recorded,
+      fileHash: themeFileHash(item, text),
+      hashVersion: 2,
+    })
+  }
+  return out
+}
+
+/**
  * Turns the user's decisions into the exact file writes, the updated manifest and a summary.
  * Pure: it reads nothing and writes nothing. Writes go font files first, then templates and
  * parts, then theme.json, then the manifest.
@@ -192,21 +222,29 @@ export function prepareBake(input: BakeInput): BakeOutput {
         navigation: navigationContent,
         patterns,
       })
-      writes.push({
-        relPath,
-        content:
-          pattern && planned
-            ? patternFileText({
-                id: pattern.id,
-                title: pattern.title,
-                slug: planned.slug,
-                body: portable.content,
-              })
-            : portable.content,
-      })
+      // The plan refuses synced patterns whose content holds `<?`, but inlined menus come from
+      // other posts: check the markup that would actually land in the PHP file.
+      if (pattern && hasPhpTag(portable.content)) {
+        refused.push({
+          key: item.key,
+          reason: 'an inlined menu holds "<?", which PHP would run in a pattern file',
+        })
+        continue
+      }
+      const content =
+        pattern && planned
+          ? patternFileText({
+              id: pattern.id,
+              title: pattern.title,
+              slug: planned.slug,
+              body: portable.content,
+            })
+          : portable.content
+      writes.push({ relPath, content })
       manifest = recordItem(manifest, env, item.key, {
         dbHash,
-        fileHash: sha256(normalise(portable.content)),
+        fileHash: themeFileHash(item, content),
+        ...(item.kind === 'pattern' ? { hashVersion: 2 as const } : {}),
         bakedAt: now,
         resolution: 'bake',
       })
@@ -257,7 +295,8 @@ export function prepareBake(input: BakeInput): BakeOutput {
     } else {
       manifest = recordItem(manifest, env, item.key, {
         dbHash,
-        fileHash: before === null ? null : sha256(normalise(fileBody(item, before))),
+        fileHash: before === null ? null : themeFileHash(item, before),
+        ...(item.kind === 'pattern' ? { hashVersion: 2 as const } : {}),
         bakedAt: now,
         resolution,
       })
@@ -308,6 +347,8 @@ export function prepareBake(input: BakeInput): BakeOutput {
     })
     handled++
   }
+
+  if (handled > 0 || styles.recorded) manifest = upgradePatternHashes(manifest, input)
 
   const ordered: FileWrite[] = [...styles.fontWrites, ...writes, ...styles.tokens.writes]
   if (themeJson !== null && themeJson !== input.themeJson)

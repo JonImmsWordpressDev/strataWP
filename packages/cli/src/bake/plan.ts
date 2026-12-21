@@ -18,7 +18,13 @@ import type { Reference } from './references'
 import type { SiteItem, SiteSnapshot } from './reader'
 import { isPlainObject, stylesDbHash, stylesFileHash, stylesInStep, userStyles } from './styles'
 import type { Classification, FileKind, ItemKind } from './types'
-import { hasPhpTag, patternNamespace, readPatternFile, themePatternSlugs } from './patterns'
+import {
+  hasPhpTag,
+  patternNamespace,
+  readPatternFile,
+  themeFileHash,
+  themePatternSlugs,
+} from './patterns'
 
 export interface PlanItem {
   key: string
@@ -254,12 +260,18 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
     const key = `pattern:${p.slug}`
     const fileContent = parsed ? parsed.body : null
     const committed = fileContent === null ? null : await committedAt(file)
+    const manifestItem = manifestEnv?.items?.[key]
     const classification = classifyItem({
       dbContent: p.content,
       dbModifiedGmt: p.modifiedGmt,
       fileContent,
       fileCommittedAt: committed,
-      manifestItem: manifestEnv?.items?.[key],
+      manifestItem,
+      // The markup is compared with the database copy, the whole file (header too) with the manifest.
+      fileHash:
+        text === null || !manifestItem
+          ? undefined
+          : themeFileHash({ kind: 'pattern' }, text, manifestItem),
     })
     patterns.push({ id: p.id, key, slug, status: classification.status })
     if (!wanted(only, 'pattern')) continue

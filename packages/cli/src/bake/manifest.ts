@@ -8,6 +8,11 @@ export const MANIFEST_FILE = '.stratawp-bake.json'
 export interface ManifestItem {
   dbHash: string
   fileHash: string | null
+  /**
+   * 2: a pattern's `fileHash` covers the whole file, header included. Missing: it covers only
+   * the markup after the header (manifests written before the header joined the hash).
+   */
+  hashVersion?: 2
   bakedAt: string
   resolution: 'bake' | 'clear' | 'skip'
 }
