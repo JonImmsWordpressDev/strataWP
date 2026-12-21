@@ -16,6 +16,15 @@ How draft previews work between WordPress (the core `Headless` component) and a 
 
 Draft mode is a browser-wide cookie and the preview client authenticates with an editor-level application password, so it can read every draft and private post. Without the token check, a Contributor who previewed their own draft could read other users' drafts by changing `preview_id`. The application password must stay on the server (never import `previewClient()` from a `'use client'` component).
 
+## Frontends created before 3.1.0
+
+The scaffolded page is a copy in your own project, so updating the package does not fix it. A frontend created by `create-stratawp` 3.0.3 or earlier still loads any `preview_id` while draft mode is on, until you change the page:
+
+1. In the frontend folder, run `pnpm add @stratawp/headless@^0.11.0`.
+2. In `app/[...slug]/page.tsx`, replace the `draftMode()` check in `loadEntry()` with `getPreviewState()` and `isPreviewTarget()`, as in the [current scaffold](../packages/cli/templates/frontends/nextjs/app/%5B...slug%5D/page.tsx).
+3. Check that `app/api/draft/exit/route.ts` exports `createExitDraftModeRoute()`. The page redirects there when the token expires.
+4. Test it: preview a draft, then change `preview_id` in the address bar to another draft's id. You should see the published version or a 404, never the other draft.
+
 ## What stays your responsibility
 
 - Keep `STRATAWP_HEADLESS_SECRET` long, random and identical on both sides, and never expose it to the browser.

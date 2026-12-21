@@ -1,5 +1,30 @@
 # create-stratawp
 
+## 3.1.0
+
+### Minor Changes
+
+- c122aad: `bake`, `deploy` (with `deploy:*` and `rollback`) and `sync` are now labelled beta: their `--help` descriptions start with `[beta]`, and each prints one line on stderr the first time it runs in a theme, saying it is beta and where to report problems (remembered in the theme's `.stratawp/beta-notices.json`; scaffolded themes ignore `.stratawp/` in git). `create-stratawp` labels the headless site type beta and prints the same line for it. The README has a new Stability section.
+
+### Patch Changes
+
+- Updated dependencies [a4ff193]
+- Updated dependencies [b207e0d]
+- Updated dependencies [c122aad]
+- Updated dependencies [61e5177]
+- Updated dependencies [5832b77]
+- Updated dependencies [0cdb9b6]
+- Updated dependencies [f8fc307]
+- Updated dependencies [d9d7177]
+- Updated dependencies [05f2b63]
+- Updated dependencies [eac5250]
+- Updated dependencies [b5b1c8d]
+- Updated dependencies [c0d21b9]
+- Updated dependencies [db6c424]
+- Updated dependencies [ade620e]
+- Updated dependencies [7309f74]
+  - @stratawp/cli@3.1.0
+
 ## 3.0.3
 
 ### Patch Changes
