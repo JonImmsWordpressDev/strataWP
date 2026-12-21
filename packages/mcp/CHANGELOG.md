@@ -1,5 +1,31 @@
 # @stratawp/mcp
 
+## 1.1.0
+
+### Minor Changes
+
+- b207e0d: `stratawp bake:plan` now lists every unsynced pattern it will not bake, with what to do instead ("unsynced pattern: copy it into patterns/ by hand, or make it synced"), in the text and JSON output, the plan PR comment and the MCP `bake_plan` tool (`notBaked` entries with `kind: "unsynced-pattern"`). Before, unsynced patterns were skipped without a word, so they looked baked.
+- c0d21b9: New `stratawp pattern:new <name>` command: writes `patterns/<slug>.php` with a pattern header (Title, Slug `<text domain>/<slug>`, Categories, optional Block Types and `Inserter: no`) and starter markup in native blocks, with every string translated through `esc_html_e()` in the theme's text domain. Options: `--category`, `--block-types`, `--inserter false` and `--force` (it refuses to overwrite an existing pattern without it). The MCP server gets a matching `scaffold_pattern` tool.
+
+### Patch Changes
+
+- Updated dependencies [a4ff193]
+- Updated dependencies [b207e0d]
+- Updated dependencies [c122aad]
+- Updated dependencies [61e5177]
+- Updated dependencies [5832b77]
+- Updated dependencies [0cdb9b6]
+- Updated dependencies [f8fc307]
+- Updated dependencies [d9d7177]
+- Updated dependencies [05f2b63]
+- Updated dependencies [eac5250]
+- Updated dependencies [b5b1c8d]
+- Updated dependencies [c0d21b9]
+- Updated dependencies [db6c424]
+- Updated dependencies [ade620e]
+- Updated dependencies [7309f74]
+  - @stratawp/cli@3.1.0
+
 ## 1.0.3
 
 ### Patch Changes

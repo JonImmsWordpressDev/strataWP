@@ -1,5 +1,13 @@
 # @stratawp/vite-plugin
 
+## 0.7.2
+
+### Patch Changes
+
+- 61e5177: `stratawp block:new <name> --php-only` scaffolds a block with no JavaScript: `block.json` (apiVersion 3, `render`, `supports.autoRegister`), `render.php` and `style.css`. `--attr name:type` (string, number, integer or boolean, repeatable) adds its attributes. WordPress 7.0 or later registers such a block in the editor from the server and adds controls for its attributes; older versions register it on the server only. The Vite plugin builds it into `dist/blocks` like any other block and no longer writes a `block-attributes.ts` for a block without an `editorScript`.
+- 5832b77: A block deleted from `src/blocks` no longer ships. The build now removes `dist/blocks/<name>` folders with no matching block, and rewrites `inc/blocks-generated.php` to an empty list when the last block is deleted (a theme that never had blocks still gets no file). `stratawp bundle` copies only the `dist/blocks` folders that `inc/blocks-generated.php` lists, so a stale `dist/` from an older build (for example with `--no-build`) cannot ship a deleted block either; a generated file in the old function format keeps every folder.
+- 3c7bd15: In `pnpm dev`, editing a block rebuilds only that block instead of every block (about 20 ms instead of about 300 ms with 30 small blocks). A change to code outside `src/blocks` that blocks or the editor script import is now watched, and rebuilds only the blocks that import it. Adding or removing a block, or changing a file no block owns or imports, still rebuilds everything.
+
 ## 0.7.1
 
 ### Patch Changes
