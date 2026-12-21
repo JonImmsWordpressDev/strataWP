@@ -24,8 +24,13 @@ function result(
 export function classifyItem(input: ClassifyInput): Classification {
   const { dbContent, fileContent, manifestItem } = input
 
-  const hasOverride = input.dbHash !== undefined || input.fileHash !== undefined
-  if (!hasOverride && fileContent !== null && normalise(dbContent) === normalise(fileContent)) {
+  // A dbHash override (styles) means the contents are not comparable text. A fileHash override
+  // alone (patterns, hashed with their header) still compares the contents.
+  if (
+    input.dbHash === undefined &&
+    fileContent !== null &&
+    normalise(dbContent) === normalise(fileContent)
+  ) {
     return result('in-step', 'equal', 'database and file match')
   }
 

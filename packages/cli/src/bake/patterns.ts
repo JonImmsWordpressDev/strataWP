@@ -1,11 +1,12 @@
 /**
  * Synced patterns (`wp_block`) baked into `patterns/<slug>.php`. The file is a PHP header that
  * WordPress reads to register the pattern, then the block markup. Only the markup is compared
- * with the database copy and hashed; the header is bake's own.
+ * with the database copy; the file hash covers the header too, so a hand-edited header is noticed.
  */
 
 import fs from 'fs-extra'
 import path from 'path'
+import { normalise, sha256 } from './hash'
 
 /** The header line that ties a pattern file to the synced pattern it was baked from. */
 export const BAKED_FROM = /^\s*\*?\s*Baked from:\s*wp_block\s+(\d+)\s*$/im
@@ -32,20 +33,36 @@ export function readPatternFile(text: string): PatternFile {
   return { body: text.slice(m[0].length), slug, bakedFrom: from ? Number(from) : null }
 }
 
-/** The part of a theme file bake compares and hashes: a pattern file's markup, else all of it. */
+/** The part of a theme file bake compares with the database copy: a pattern file's markup, else all of it. */
 export function fileBody(item: { kind: string }, text: string): string {
   return item.kind === 'pattern' ? readPatternFile(text).body : text
 }
 
 /**
- * A header value on one line, with nothing that could end the comment or the PHP
+ * The hash of a theme file in the form a manifest entry recorded it. A pattern entry without
+ * `hashVersion: 2` was recorded over the markup only, and is compared that way until the next
+ * bake rewrites it; every other file is hashed whole.
+ */
+export function themeFileHash(
+  item: { kind: string },
+  text: string,
+  recorded?: { hashVersion?: number }
+): string {
+  const legacy = item.kind === 'pattern' && recorded !== undefined && recorded.hashVersion !== 2
+  return sha256(normalise(legacy ? fileBody(item, text) : text))
+}
+
+/**
+ * A header value on one line (control characters, null bytes included, become spaces),
+ * with nothing that could end the comment or the PHP
  * block. The value comes from the site (a synced pattern's title, which any
  * Author can set), so `*\/`, `?>` and `<?` are removed until none is left:
  * removing them once would turn `**\/\/` back into `*\/` and let the title
  * close the comment and run as PHP.
  */
 export function headerValue(value: string): string {
-  let text = value.replace(/[\r\n\t]+/g, ' ')
+  // eslint-disable-next-line no-control-regex
+  let text = value.replace(/[\u0000-\u001f\u007f]+/g, ' ')
   let previous: string
   do {
     previous = text

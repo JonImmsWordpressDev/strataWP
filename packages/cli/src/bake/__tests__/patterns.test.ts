@@ -3,6 +3,7 @@ import fs from 'fs-extra'
 import path from 'path'
 import { checkPendingClears } from '../clear'
 import { normalise, sha256 } from '../hash'
+import { recordItem } from '../manifest'
 import type { BakeManifest } from '../manifest'
 import {
   fileBody,
@@ -319,7 +320,9 @@ describe('prepareBake with synced patterns', () => {
     const env = out.manifest.environments.local
     expect(env.items['pattern:call-to-action']).toEqual({
       dbHash: hashOf(CTA_BODY),
-      fileHash: hashOf(readPatternFile(text).body),
+      // The whole file, header included, so a hand-edited header is noticed.
+      fileHash: hashOf(text),
+      hashVersion: 2,
       bakedAt: NOW,
       resolution: 'bake',
     })
@@ -366,7 +369,7 @@ describe('prepareBake with synced patterns', () => {
     })
   })
 
-  it('hashes the body of a kept pattern file for a clear', async () => {
+  it('hashes the whole kept pattern file for a clear', async () => {
     const text = patternFileText({
       id: 41,
       title: 'Call to action',
@@ -375,9 +378,10 @@ describe('prepareBake with synced patterns', () => {
     })
     const dir = themeDir({ 'patterns/call-to-action.php': text })
     const out = await bake(dir, site(), [['pattern:call-to-action', 'clear']])
-    expect(out.manifest.environments.local.items['pattern:call-to-action'].fileHash).toBe(
-      hashOf(readPatternFile(text).body)
-    )
+    expect(out.manifest.environments.local.items['pattern:call-to-action']).toMatchObject({
+      fileHash: hashOf(text),
+      hashVersion: 2,
+    })
     expect(out.manifest.environments.local.pendingClear.map((c) => c.key)).toEqual([
       'pattern:call-to-action',
     ])
@@ -462,13 +466,20 @@ describe('checkPendingClears with synced patterns', () => {
     ])
   })
 
-  it('skips a pattern whose markup changed since the bake, but not one whose header did', async () => {
+  it('skips a pattern whose markup or header changed since the bake', async () => {
     const file = 'patterns/call-to-action.php'
+    const changed = [
+      {
+        key: 'pattern:call-to-action',
+        reason: 'the theme file changed since the bake; run stratawp bake again before clearing',
+      },
+    ]
     const header = await bakeAndCheck(cta(), [['pattern:call-to-action', 'bake']], (dir) => {
       const p = path.join(dir, file)
       fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace('Title: Call to action', 'Title: CTA'))
     })
-    expect(header.ready.map((c) => c.key)).toEqual(['pattern:call-to-action'])
+    expect(header.ready).toEqual([])
+    expect(header.skipped).toEqual(changed)
 
     const body = await bakeAndCheck(cta(), [['pattern:call-to-action', 'bake']], (dir) => {
       fs.appendFileSync(
@@ -477,12 +488,78 @@ describe('checkPendingClears with synced patterns', () => {
       )
     })
     expect(body.ready).toEqual([])
-    expect(body.skipped).toEqual([
-      {
-        key: 'pattern:call-to-action',
-        reason: 'the theme file changed since the bake; run stratawp bake again before clearing',
-      },
-    ])
+    expect(body.skipped).toEqual(changed)
+  })
+
+  describe('a manifest entry recorded before the header joined the hash', () => {
+    /** Bakes, then turns the pattern's entry back into the old markup-only form. */
+    async function legacy() {
+      const dir = themeDir()
+      const snap = site(cta())
+      const out = await bake(dir, snap, [['pattern:call-to-action', 'bake']])
+      const file = path.join(dir, 'patterns/call-to-action.php')
+      const { hashVersion: _dropped, ...entry } =
+        out.manifest.environments.local.items['pattern:call-to-action']
+      const manifest = recordItem(out.manifest, 'local', 'pattern:call-to-action', {
+        ...entry,
+        fileHash: hashOf(readPatternFile(fs.readFileSync(file, 'utf8')).body),
+      })
+      const check = async (m: BakeManifest) =>
+        checkPendingClears({
+          environment: 'local',
+          themeDir: dir,
+          snapshot: snap,
+          manifest: m,
+          plan: await buildPlan({
+            environment: 'local',
+            themeDir: dir,
+            snapshot: snap,
+            manifest: m,
+            committedAt,
+          }),
+        })
+      return { dir, snap, file, manifest, check }
+    }
+
+    it('still matches the unchanged file, and plans it in step', async () => {
+      const { dir, snap, manifest, check } = await legacy()
+      expect((await check(manifest)).ready.map((c) => c.key)).toEqual(['pattern:call-to-action'])
+      const plan = await buildPlan({
+        environment: 'local',
+        themeDir: dir,
+        snapshot: snap,
+        manifest,
+        committedAt,
+      })
+      expect(plan.patterns.map((p) => p.status)).toEqual(['in-step'])
+    })
+
+    it('still notices a markup change, but not a header change', async () => {
+      const { file, manifest, check } = await legacy()
+      const original = fs.readFileSync(file, 'utf8')
+      fs.writeFileSync(file, original.replace('Title: Call to action', 'Title: CTA'))
+      expect((await check(manifest)).ready.map((c) => c.key)).toEqual(['pattern:call-to-action'])
+      fs.writeFileSync(file, `${original}<!-- wp:paragraph --><p>New</p><!-- /wp:paragraph -->`)
+      expect((await check(manifest)).ready).toEqual([])
+    })
+
+    it('is rewritten to the whole-file hash by the next bake that writes the manifest', async () => {
+      const { dir, snap, file, manifest } = await legacy()
+      const out = await bake(dir, snap, [['template:landing', 'bake']], manifest)
+      expect(out.manifest.environments.local.items['pattern:call-to-action']).toMatchObject({
+        fileHash: hashOf(fs.readFileSync(file, 'utf8')),
+        hashVersion: 2,
+      })
+    })
+
+    it('is kept as it is when the markup changed since it was recorded', async () => {
+      const { dir, snap, file, manifest } = await legacy()
+      fs.appendFileSync(file, '<!-- wp:paragraph --><p>New</p><!-- /wp:paragraph -->')
+      const out = await bake(dir, snap, [['template:landing', 'bake']], manifest)
+      expect(out.manifest.environments.local.items['pattern:call-to-action']).toEqual(
+        manifest.environments.local.items['pattern:call-to-action']
+      )
+    })
   })
 
   it('treats a pattern gone from the site as gone', async () => {

@@ -22,7 +22,7 @@ import {
   themeJsonObject,
 } from './font-needs'
 import { normalise, sha256 } from './hash'
-import { fileBody } from './patterns'
+import { themeFileHash } from './patterns'
 import type { FileKind } from './types'
 import type { BakeManifest } from './manifest'
 import { carriesMenuRef } from './plan'
@@ -193,11 +193,12 @@ export async function checkPendingClears(input: CheckPendingClearsInput): Promis
     // Hashed the way bake recorded it. A manifest without a file hash for the key is not checked.
     // Global Styles are checked below against what theme.json holds instead: a theme.json edit
     // that keeps the record's values (a new palette colour) puts nothing at risk.
-    const recorded = manifest.environments[environment]?.items?.[key]?.fileHash
+    const recorded = manifest.environments[environment]?.items?.[key]
     if (
       target.kind !== 'styles' &&
-      typeof recorded === 'string' &&
-      sha256(normalise(fileBody(target, await fs.readFile(filePath, 'utf8')))) !== recorded
+      recorded &&
+      typeof recorded.fileHash === 'string' &&
+      themeFileHash(target, await fs.readFile(filePath, 'utf8'), recorded) !== recorded.fileHash
     ) {
       skip(SKIP_FILE_CHANGED)
       continue
