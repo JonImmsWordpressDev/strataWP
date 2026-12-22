@@ -123,8 +123,14 @@ describe('generateBlock', () => {
 
   it('index.tsx registers the block dynamically', () => {
     const index = file(generateBlock(opts('none')), '/index.tsx')
-    expect(index).toContain('registerBlockType(metadata.name')
+    expect(index).toContain('registerBlockType(metadata as BlockConfiguration, {')
     expect(index).toContain('save: () => null')
+  })
+
+  it('index.js registers by name, without a type cast', () => {
+    const index = file(generateBlock({ ...opts('none'), js: true }), '/index.js')
+    expect(index).toContain('registerBlockType(metadata.name, {')
+    expect(index).not.toContain('BlockConfiguration')
   })
 
   it('block.json editorScript is the index entry', () => {

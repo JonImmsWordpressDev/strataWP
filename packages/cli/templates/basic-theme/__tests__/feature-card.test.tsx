@@ -21,8 +21,8 @@ const attributes = {
 }
 
 describe('strata-basic/feature-card', () => {
-  it('registers under its block.json name as a dynamic block', () => {
-    const call = vi.mocked(registerBlockType).mock.calls.find(([name]) => name === metadata.name)
+  it('registers its block.json metadata as a dynamic block', () => {
+    const call = vi.mocked(registerBlockType).mock.calls.find(([config]) => config === metadata)
     expect(call).toBeDefined()
     const settings = call![1] as unknown as { edit: unknown; save: () => unknown }
     expect(settings.edit).toBe(Edit)

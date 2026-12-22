@@ -149,6 +149,10 @@ onlyBuiltDependencies:
   - better-sqlite3
   - esbuild
   - sharp
+# @types/wordpress__block-editor 11 asks for @types/wordpress__blocks "*", which
+# would resolve to the 15.x stub; keep it on the types for @wordpress/blocks 12.
+overrides:
+  '@types/wordpress__blocks': ^12.5.18
 `
 }
 

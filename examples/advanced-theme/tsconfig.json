@@ -1,8 +1,11 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
+    "composite": false,
+    "incremental": false,
+    "noEmit": true,
     "jsx": "react-jsx",
-    "jsxImportSource": "@wordpress/element",
+    "jsxImportSource": "react",
     "types": ["vite/client"]
   },
   "include": ["src/**/*"]

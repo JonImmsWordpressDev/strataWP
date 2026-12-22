@@ -26,18 +26,22 @@ describe('sync-templates', () => {
 
   it.each(THEMES)('%s has no monorepo-only files or settings', (theme) => {
     const dir = path.join(templatesDir, theme)
-    for (const file of ['composer.lock', 'tsconfig.typecheck.json']) {
-      expect(fs.existsSync(path.join(dir, file)), file).toBe(false)
-    }
-    expect(fs.existsSync(path.join(dir, 'src/blocks/__attribute-types-check__.ts'))).toBe(false)
+    expect(fs.existsSync(path.join(dir, 'composer.lock'))).toBe(false)
 
     const pkg = fs.readJsonSync(path.join(dir, 'package.json'))
     expect(pkg.private).toBeUndefined()
-    expect(pkg.scripts.typecheck).toBeUndefined()
+    expect(pkg.scripts.typecheck).toBe('tsc --noEmit')
     expect(pkg.scripts.review).toBe('stratawp-review')
     expect(pkg.devDependencies['@stratawp/theme-review']).toBe('workspace:*')
 
-    expect(fs.readJsonSync(path.join(dir, 'tsconfig.json')).extends).toBeUndefined()
+    const tsconfig = fs.readJsonSync(path.join(dir, 'tsconfig.json'))
+    expect(tsconfig.extends).toBeUndefined()
+    expect(tsconfig.compilerOptions.composite).toBeUndefined()
+    expect(tsconfig.compilerOptions.jsxImportSource).toBe('react')
+    // The @wordpress/blocks 12 types, not the 15.x stub @types/wordpress__block-editor asks for.
+    expect(fs.readFileSync(path.join(dir, 'pnpm-workspace.yaml'), 'utf8')).toMatch(
+      /overrides:\n {2}'@types\/wordpress__blocks': \^12\./
+    )
 
     const composer = fs.readJsonSync(path.join(dir, 'composer.json'))
     expect(composer.repositories ?? []).not.toContainEqual(

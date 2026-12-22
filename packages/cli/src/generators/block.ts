@@ -195,24 +195,30 @@ $block_wrapper_attributes = get_block_wrapper_attributes(${wrapperArgs});
 `
 }
 
-function buildBlockIndex(isStatic: boolean): string {
+function buildBlockIndex(isStatic: boolean, js: boolean): string {
+  // TypeScript: block.json carries the title, category and attributes the types
+  // require; the cast narrows its JSON-widened values to what they accept.
+  const imports = js
+    ? `import { registerBlockType } from '@wordpress/blocks'`
+    : `import { registerBlockType, type BlockConfiguration } from '@wordpress/blocks'`
+  const config = js ? 'metadata.name' : 'metadata as BlockConfiguration'
   if (isStatic) {
-    return `import { registerBlockType } from '@wordpress/blocks'
+    return `${imports}
 import metadata from './block.json'
 import Edit from './edit'
 import save from './save'
 
-registerBlockType(metadata.name, {
+registerBlockType(${config}, {
   edit: Edit,
   save, // Static block: the saved markup is stored in the post
 })
 `
   }
-  return `import { registerBlockType } from '@wordpress/blocks'
+  return `${imports}
 import metadata from './block.json'
 import Edit from './edit'
 
-registerBlockType(metadata.name, {
+registerBlockType(${config}, {
   edit: Edit,
   save: () => null, // Dynamic block, rendered by render.php
 })
@@ -517,7 +523,7 @@ export function generateBlock(options: GenerateBlockOptions): GenerateResult {
     },
     {
       path: `${dir}/${js ? 'index.js' : 'index.tsx'}`,
-      content: buildBlockIndex(isStatic),
+      content: buildBlockIndex(isStatic, js),
     },
     {
       path: `${dir}/edit.${shape.componentExt}`,

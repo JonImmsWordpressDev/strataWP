@@ -361,11 +361,11 @@ export default function Edit({ attributes, setAttributes }) {
 ### Registration (index.tsx)
 
 ```tsx
-import { registerBlockType } from '@wordpress/blocks'
+import { registerBlockType, type BlockConfiguration } from '@wordpress/blocks'
 import metadata from './block.json'
 import Edit from './edit'
 
-registerBlockType(metadata.name, {
+registerBlockType(metadata as BlockConfiguration, {
   edit: Edit,
   save: () => null, // Dynamic block, rendered by render.php
 })
