@@ -22,6 +22,10 @@ pnpm add -D vitest jsdom   # or happy-dom
 
 `vitest`, `jsdom`, `happy-dom` and `@vitest/ui` are peer dependencies, so your project picks their versions. `vitest` is needed for the main entry and `@stratawp/testing/vitest`; the Playwright entries (`/playwright`, `/config`, `/parity`, `/screenshots`) need none of them.
 
+## API reference
+
+Every entry point and export is listed in the [API reference](https://github.com/JonImmsWordpressDev/strataWP/blob/main/docs/api/testing.md).
+
 ## Quick Start
 
 ### Unit Testing with Vitest
