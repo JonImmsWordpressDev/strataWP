@@ -116,13 +116,20 @@ check_mirror_core() {
 
 # Point a scaffolded theme's @stratawp/* dependencies at the packed tarballs.
 use_local_packages() {
+  local file="$1/pnpm-workspace.yaml" header="overrides:"
+  # The templates end with their own overrides block; add to it, not a second key.
+  if [ "$(grep -E '^[A-Za-z]' "$file" | tail -n 1)" = "overrides:" ]; then
+    header=""
+  elif grep -q '^overrides:' "$file"; then
+    echo "::error::$1: overrides is not the last key in pnpm-workspace.yaml"; exit 1
+  fi
   {
-    echo "# Added by scaffold-smoke.sh: use this checkout's packages, not npm."
-    echo "overrides:"
+    echo "  # Added by scaffold-smoke.sh: use this checkout's packages, not npm."
+    [ -n "$header" ] && echo "$header"
     while IFS=$'\t' read -r name tgz; do
       printf "  '%s': 'file:%s'\n" "$name" "$tgz"
     done < "$pack_index"
-  } >> "$1/pnpm-workspace.yaml"
+  } >> "$file"
 }
 
 for t in "${templates[@]}"; do
@@ -150,6 +157,10 @@ for t in "${templates[@]}"; do
   # A scaffold must come with its design system set up (minimal defaults to UnoCSS).
   if grep -q 'design-system:setup' "$work/build-$t.log"; then
     echo "::error::$slug: the build asks for stratawp design-system:setup"; exit 1
+  fi
+  # Type-check what users get, every block:new variant included in scaffold-basic.
+  if node -e 'process.exit(require(process.argv[1]).scripts?.typecheck ? 0 : 1)' "$PWD/$slug/package.json"; then
+    (cd "$slug" && pnpm typecheck)
   fi
   # Test what users get, from the scaffold folder: its unit tests, its a11y
   # specs (loaded, not run: there is no browser here) and bake's theme check.

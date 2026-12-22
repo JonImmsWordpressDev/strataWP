@@ -27,12 +27,7 @@ const repoRoot = join(cliRoot, '..', '..')
 const THEMES = ['basic-theme', 'advanced-theme', 'store-theme']
 
 /** Example files that only make sense inside the monorepo. */
-const EXAMPLE_ONLY = [
-  'composer.lock',
-  'tsconfig.typecheck.json',
-  'src/blocks/__attribute-types-check__.ts',
-  'e2e/visual/__screenshots__/',
-]
+const EXAMPLE_ONLY = ['composer.lock', 'e2e/visual/__screenshots__/']
 
 /** Template files the examples do not have; the sync leaves them alone. */
 const TEMPLATE_ONLY = ['.ai/', '.aiignore', 'AGENTS.md', 'scripts/', 'pnpm-workspace.yaml']
@@ -62,7 +57,7 @@ const STANDALONE_COMPILER_OPTIONS = {
   isolatedModules: true,
   noEmit: true,
   jsx: 'react-jsx',
-  jsxImportSource: '@wordpress/element',
+  jsxImportSource: 'react',
   strict: true,
   noUnusedLocals: true,
   noUnusedParameters: true,
@@ -89,7 +84,6 @@ function transformPackageJson(text) {
   delete pkg.private
   const scripts = {}
   for (const [name, command] of Object.entries(pkg.scripts ?? {})) {
-    if (name === 'typecheck') continue // needs tsconfig.typecheck.json (monorepo only)
     scripts[name === 'test:smoke' ? 'test:e2e' : name] = command
   }
   scripts['ai:setup'] = 'node scripts/ai-setup.mjs'
@@ -121,6 +115,9 @@ function transformTsconfig(text) {
   if (config.extends === '../../tsconfig.json') {
     delete config.extends
     config.compilerOptions = { ...STANDALONE_COMPILER_OPTIONS, ...config.compilerOptions }
+    // The example only turns these root options off again; a template never had them.
+    delete config.compilerOptions.composite
+    delete config.compilerOptions.incremental
   }
   if (typeof config.extends === 'string') {
     throw new Error(

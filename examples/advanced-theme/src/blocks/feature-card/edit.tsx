@@ -30,7 +30,9 @@ export default function Edit({ attributes, setAttributes }: EditProps) {
           />
           <ColorPicker
             color={attributes.iconBackgroundColor}
-            onChangeComplete={(color) => setAttributes({ iconBackgroundColor: color.hex })}
+            onChangeComplete={(color) =>
+              setAttributes({ iconBackgroundColor: typeof color === 'string' ? color : color.hex })
+            }
           />
         </PanelBody>
       </InspectorControls>

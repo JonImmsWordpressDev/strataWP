@@ -1,8 +1,9 @@
-import { registerBlockType } from '@wordpress/blocks'
+import { registerBlockType, type BlockConfiguration } from '@wordpress/blocks'
 import { InspectorControls, useBlockProps } from '@wordpress/block-editor'
 import { PanelBody, Placeholder, RangeControl, ToggleControl } from '@wordpress/components'
 import { __ } from '@wordpress/i18n'
 import ServerSideRender from '@wordpress/server-side-render'
+import metadata from './block.json'
 
 interface Attributes {
   columns: number
@@ -22,7 +23,7 @@ function EmptyResponsePlaceholder() {
   )
 }
 
-registerBlockType('strata-advanced/team-members', {
+registerBlockType(metadata as BlockConfiguration<Attributes>, {
   edit: ({
     attributes,
     setAttributes,
