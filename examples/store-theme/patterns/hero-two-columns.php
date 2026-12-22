@@ -36,7 +36,7 @@
 		<!-- wp:column {"verticalAlignment":"center","width":""} -->
 		<div class="wp-block-column is-vertically-aligned-center">
 			<!-- wp:image {"aspectRatio":"1","width":"100%","height":"auto","sizeSlug":"full","linkDestination":"none"} -->
-			<figure class="wp-block-image size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/assets/images/sample_1200x1200.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-store' ); ?>" style="aspect-ratio:1;width:100%;height:auto"/></figure>
+			<figure class="wp-block-image size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/dist/images/sample_1200x1200.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-store' ); ?>" style="aspect-ratio:1;width:100%;height:auto"/></figure>
 			<!-- /wp:image -->
 		</div>
 		<!-- /wp:column -->

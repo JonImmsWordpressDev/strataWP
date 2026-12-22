@@ -18,6 +18,7 @@ export default defineConfig({
         images: {
           formats: ['avif', 'webp'], // default
           quality: { avif: 50 }, // default
+          widths: [320, 640, 960, 1280, 1920], // default
         },
       },
     }),
@@ -28,19 +29,20 @@ export default defineConfig({
 - `performance.images.formats`: which sibling formats to emit. Default `['avif', 'webp']`. Use `['webp']` to opt out of AVIF.
 - `quality.avif` (under `performance.images`): AVIF encoder quality, default `50`.
 - Legacy `webp: false` still removes WebP from the output.
+- `performance.images.widths`: narrower copies for `srcset`, written in the original format and every sibling format as `<name>-<width>w.<ext>` (`hero-640w.jpg`, `hero-640w.avif`, `hero-640w.webp`). Only widths below the image's own width are written, so a 1000px image gets 320, 640 and 960. Default `[320, 640, 960, 1280, 1920]`; `false` writes none. A source already named like a variant (`banner-500w.jpg`) gets none.
 - If encoding fails for a file, the build warns and skips that format for that file. The build does not fail.
 
 Warnings:
 
 - **AVIF is now emitted by default.** Build time and output size grow. Opt out with `formats: ['webp']`.
-- **Already-built siblings are not regenerated when `quality` or `formats` change.** Freshness is judged only by the source file's modification time. Delete `dist/images` to force a rebuild. Dropping a format does not delete its old siblings.
+- **Already-built siblings are not regenerated when `quality`, `formats` or `widths` change.** Freshness is judged only by the source file's modification time. Delete `dist/images` to force a rebuild. Dropping a format or a width does not delete its old files.
 
 ### Rendering a `<picture>`
 
 `StrataWP\Components\ImageSizes` provides two methods. Paths are relative to the theme directory (for example `dist/images/hero.jpg`).
 
-- `get_picture_sources( string $relative_path ): array` returns AVIF then WebP sources, only for siblings that exist on disk.
-- `render_picture( string $relative_path, string $alt, array $attributes = array() ): string` returns a `<picture>` element, or a bare `<img>` when no sibling files exist.
+- `get_picture_sources( string $relative_path ): array` returns AVIF then WebP sources, only for siblings that exist on disk. When width variants exist (and the original's size can be read), each `srcset` lists them with `w` descriptors, then the full-size file at its own width.
+- `render_picture( string $relative_path, string $alt, array $attributes = array() ): string` returns a `<picture>` element, or a bare `<img>` when no sibling files exist. With width variants, the `<img>` gets the same kind of `srcset` for its own format, and the sources and the `<img>` get a `sizes`: the `sizes` attribute you pass, else `(max-width: Npx) 100vw, Npx`, with N the `width` you pass or the image's own width.
 
 Both return an empty result for unsafe paths (traversal, absolute paths, NUL bytes) or a missing original. `render_picture()` drops attributes whose names are not lowercase `[a-z][a-z0-9-]*`, that start with `on`, or that are `src`, `srcset`, `alt` or `type`.
 
@@ -62,7 +64,7 @@ if ( $image_sizes instanceof \StrataWP\Components\ImageSizes ) {
 
 `Theme::component()` throws `InvalidArgumentException` for an unknown slug, for example when a child theme removed the component through `stratawp_theme_components`, so the lookup is wrapped in a `try`/`catch`.
 
-Output (AVIF and WebP `<source>` elements appear only when the files exist):
+Output without width variants (AVIF and WebP `<source>` elements appear only when the files exist; with variants each `srcset` lists `hero-320w.avif 320w, ...` and a `sizes` is added):
 
 ```html
 <picture>

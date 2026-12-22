@@ -105,7 +105,7 @@ StrataWP uses a component-based architecture inspired by a prior-art WordPress s
    - **BlockStyles**: The `columns-reverse`, `shadow-light`, `shadow-solid` and `hidden-mobile` block styles, plus per-block core CSS, in both the editor canvas and the front end
    - **Performance**: Resource hints (filter-driven), async/defer scripts, WP bloat removal
    - **Accessibility**: Skip link focus fix, aria-current on nav items, screen-reader styles
-   - **ImageSizes**: Responsive image `sizes` tuning for better LCP/CLS, plus the `strata_picture()` template tag and `<picture>` output for `core/image` blocks pointing at the theme's `dist/images/`, which serve the AVIF/WebP siblings the Vite image step builds from `src/images`
+   - **ImageSizes**: Responsive image `sizes` tuning for better LCP/CLS, plus the `strata_picture()` template tag and `<picture>` output for `core/image` blocks pointing at the theme's `dist/images/`, which serve the AVIF/WebP siblings and the `srcset` width variants the Vite image step builds from `src/images`
    - **Updates**: GitHub-based theme update notifications in WordPress dashboard
 
 4. **Theme initialization** (in `functions.php`):
@@ -223,7 +223,7 @@ The `@stratawp/vite-plugin` provides WordPress-specific features:
    - `tokens: { source: true }` first generates theme.json's palette, gradients, shadows, font sizes, font families and spacing sizes from W3C DTCG files in `tokens/` (at build and dev start, and on change in dev), with WCAG AA contrast and core-slug warnings; a broken token file fails the build, and so does contrast below AA when `CI` is set (opt out with `STRATAWP_CONTRAST=warn`). The generator comes from `@stratawp/cli/tokens`, bundled at build time (a devDependency), so themes do not install the CLI
 
 5. **Performance optimization**:
-   - Build-time image optimization (sharp): raster compression + sibling AVIF/WebP + SVGO
+   - Build-time image optimization (sharp): raster compression + sibling AVIF/WebP + SVGO, plus narrower copies for `srcset` in every format (`images.widths`, default `[320, 640, 960, 1280, 1920]`, only widths below the image's own; `hero-640w.avif`), which core's `strata_picture()` and the `core/image` filter list with `w` descriptors and a `sizes`. The examples keep their sample images in `src/images` and their patterns point at `dist/images`
    - Vendor/WordPress chunk splitting (manualChunks)
    - Dev-server pre-bundling: `optimizeDeps.include` lists only the WordPress packages the theme can resolve (`resolvableDependencies` in `utils/optimize-deps.ts`), so a package the theme does not install (the templates have no `@wordpress/data`) causes no "Failed to resolve dependency" warning
    - Resource hints are filter-driven:
