@@ -10,7 +10,7 @@
 	<!-- wp:group {"layout":{"type":"constrained","wideSize":"600px"}} -->
 	<div class="wp-block-group">
 		<!-- wp:image {"align":"center","width":120,"height":120,"sizeSlug":"full","linkDestination":"none","className":"is-style-rounded"} -->
-		<figure class="wp-block-image aligncenter size-full is-resized is-style-rounded"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/assets/images/sample_800x800.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-store' ); ?>" width="120" height="120"/></figure>
+		<figure class="wp-block-image aligncenter size-full is-resized is-style-rounded"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/dist/images/sample_800x800.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-store' ); ?>" width="120" height="120"/></figure>
 		<!-- /wp:image -->
 		<!-- wp:heading {"textAlign":"center","level":1,"className":"wp-block-heading","fontSize":"x-large"} -->
 		<h1 class="wp-block-heading has-text-align-center has-x-large-font-size"><?php echo esc_html__( 'Your Name', 'strata-store' ); ?></h1>

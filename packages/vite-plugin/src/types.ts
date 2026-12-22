@@ -433,6 +433,16 @@ export interface ImageOptions {
   formats?: Array<'avif' | 'webp'>
 
   /**
+   * Widths (px) of the narrower copies written next to each jpg/png, in the
+   * original format and every sibling format, named `<name>-<width>w.<ext>`
+   * (`hero-640w.avif`). Only widths below the image's own width are
+   * written. Core's `strata_picture()` and the `core/image` filter list them
+   * in `srcset` with `w` descriptors. `false` writes none.
+   * @default [320, 640, 960, 1280, 1920]
+   */
+  widths?: number[] | false
+
+  /**
    * Per-format quality (0-100)
    */
   quality?: {

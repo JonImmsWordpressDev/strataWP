@@ -34,7 +34,7 @@
 		<!-- wp:column {"verticalAlignment":"center","width":"40%"} -->
 		<div class="wp-block-column is-vertically-aligned-center" style="flex-basis:40%">
 			<!-- wp:image {"aspectRatio":"1","width":"100%","height":"auto","sizeSlug":"full","linkDestination":"none"} -->
-			<figure class="wp-block-image size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/assets/images/sample_black_1200x1200.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-basic' ); ?>" style="aspect-ratio:1;width:100%;height:auto"/></figure>
+			<figure class="wp-block-image size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/dist/images/sample_black_1200x1200.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-basic' ); ?>" style="aspect-ratio:1;width:100%;height:auto"/></figure>
 			<!-- /wp:image -->
 		</div>
 		<!-- /wp:column -->
@@ -47,19 +47,19 @@
 	<!-- wp:group {"align":"wide","layout":{"type":"flex","flexWrap":"nowrap","justifyContent":"center"}} -->
 	<div class="wp-block-group alignwide">
 		<!-- wp:image {"width":150,"height":32,"sizeSlug":"full","linkDestination":"none"} -->
-		<figure class="wp-block-image size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/assets/images/sample-logo.png'; ?>" alt="<?php echo esc_attr__( 'Sample Logo', 'strata-basic' ); ?>" width="150" height="32"/></figure>
+		<figure class="wp-block-image size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/dist/images/sample-logo.png'; ?>" alt="<?php echo esc_attr__( 'Sample Logo', 'strata-basic' ); ?>" width="150" height="32"/></figure>
 		<!-- /wp:image -->
 		<!-- wp:image {"width":150,"height":32,"sizeSlug":"full","linkDestination":"none"} -->
-		<figure class="wp-block-image size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/assets/images/sample-logo.png'; ?>" alt="<?php echo esc_attr__( 'Sample Logo', 'strata-basic' ); ?>" width="150" height="32"/></figure>
+		<figure class="wp-block-image size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/dist/images/sample-logo.png'; ?>" alt="<?php echo esc_attr__( 'Sample Logo', 'strata-basic' ); ?>" width="150" height="32"/></figure>
 		<!-- /wp:image -->
 		<!-- wp:image {"width":150,"height":32,"sizeSlug":"full","linkDestination":"none"} -->
-		<figure class="wp-block-image size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/assets/images/sample-logo.png'; ?>" alt="<?php echo esc_attr__( 'Sample Logo', 'strata-basic' ); ?>" width="150" height="32"/></figure>
+		<figure class="wp-block-image size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/dist/images/sample-logo.png'; ?>" alt="<?php echo esc_attr__( 'Sample Logo', 'strata-basic' ); ?>" width="150" height="32"/></figure>
 		<!-- /wp:image -->
 		<!-- wp:image {"width":150,"height":32,"sizeSlug":"full","linkDestination":"none"} -->
-		<figure class="wp-block-image size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/assets/images/sample-logo.png'; ?>" alt="<?php echo esc_attr__( 'Sample Logo', 'strata-basic' ); ?>" width="150" height="32"/></figure>
+		<figure class="wp-block-image size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/dist/images/sample-logo.png'; ?>" alt="<?php echo esc_attr__( 'Sample Logo', 'strata-basic' ); ?>" width="150" height="32"/></figure>
 		<!-- /wp:image -->
 		<!-- wp:image {"width":150,"height":32,"sizeSlug":"full","linkDestination":"none"} -->
-		<figure class="wp-block-image size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/assets/images/sample-logo.png'; ?>" alt="<?php echo esc_attr__( 'Sample Logo', 'strata-basic' ); ?>" width="150" height="32"/></figure>
+		<figure class="wp-block-image size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/dist/images/sample-logo.png'; ?>" alt="<?php echo esc_attr__( 'Sample Logo', 'strata-basic' ); ?>" width="150" height="32"/></figure>
 		<!-- /wp:image -->
 	</div>
 	<!-- /wp:group -->
@@ -195,7 +195,7 @@
 			<!-- wp:column -->
 			<div class="wp-block-column">
 				<!-- wp:image {"align":"center","width":200,"height":200,"sizeSlug":"full","linkDestination":"none"} -->
-				<figure class="wp-block-image aligncenter size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/assets/images/sample_800x800.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-basic' ); ?>" width="200" height="200"/></figure>
+				<figure class="wp-block-image aligncenter size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/dist/images/sample_800x800.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-basic' ); ?>" width="200" height="200"/></figure>
 				<!-- /wp:image -->
 				<!-- wp:heading {"textAlign":"center","level":3,"fontSize":"medium"} -->
 				<h3 class="wp-block-heading has-text-align-center has-medium-font-size" id="member-name-1"><?php echo esc_html__( 'Member Name', 'strata-basic' ); ?></h3>
@@ -215,7 +215,7 @@
 			<!-- wp:column -->
 			<div class="wp-block-column">
 				<!-- wp:image {"align":"center","width":200,"height":200,"sizeSlug":"full","linkDestination":"none"} -->
-				<figure class="wp-block-image aligncenter size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/assets/images/sample_800x800.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-basic' ); ?>" width="200" height="200"/></figure>
+				<figure class="wp-block-image aligncenter size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/dist/images/sample_800x800.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-basic' ); ?>" width="200" height="200"/></figure>
 				<!-- /wp:image -->
 				<!-- wp:heading {"textAlign":"center","level":3,"fontSize":"medium"} -->
 				<h3 class="wp-block-heading has-text-align-center has-medium-font-size" id="member-name-1"><?php echo esc_html__( 'Member Name', 'strata-basic' ); ?></h3>
@@ -235,7 +235,7 @@
 			<!-- wp:column -->
 			<div class="wp-block-column">
 				<!-- wp:image {"align":"center","width":200,"height":200,"sizeSlug":"full","linkDestination":"none"} -->
-				<figure class="wp-block-image aligncenter size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/assets/images/sample_800x800.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-basic' ); ?>" width="200" height="200"/></figure>
+				<figure class="wp-block-image aligncenter size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/dist/images/sample_800x800.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-basic' ); ?>" width="200" height="200"/></figure>
 				<!-- /wp:image -->
 				<!-- wp:heading {"textAlign":"center","level":3,"fontSize":"medium"} -->
 				<h3 class="wp-block-heading has-text-align-center has-medium-font-size" id="member-name-1"><?php echo esc_html__( 'Member Name', 'strata-basic' ); ?></h3>
@@ -255,7 +255,7 @@
 			<!-- wp:column -->
 			<div class="wp-block-column">
 				<!-- wp:image {"align":"center","width":200,"height":200,"sizeSlug":"full","linkDestination":"none"} -->
-				<figure class="wp-block-image aligncenter size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/assets/images/sample_800x800.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-basic' ); ?>" width="200" height="200"/></figure>
+				<figure class="wp-block-image aligncenter size-full is-resized"><img src="<?php echo esc_url( get_theme_file_uri() ) . '/dist/images/sample_800x800.jpg'; ?>" alt="<?php echo esc_attr__( 'Sample Image', 'strata-basic' ); ?>" width="200" height="200"/></figure>
 				<!-- /wp:image -->
 				<!-- wp:heading {"textAlign":"center","level":3,"fontSize":"medium"} -->
 				<h3 class="wp-block-heading has-text-align-center has-medium-font-size" id="member-name-1"><?php echo esc_html__( 'Member Name', 'strata-basic' ); ?></h3>

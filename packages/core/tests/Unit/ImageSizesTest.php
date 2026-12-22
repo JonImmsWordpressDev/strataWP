@@ -239,6 +239,99 @@ final class ImageSizesTest extends TestCase {
         }
     }
 
+    /** Built files for a 1200x800 hero with 320w and 640w variants (and a 1600w one wider than the original). */
+    private const HERO_WITH_VARIANTS = [
+        'dist/images/hero.jpg', 'dist/images/hero.avif', 'dist/images/hero.webp',
+        'dist/images/hero-320w.jpg', 'dist/images/hero-320w.avif', 'dist/images/hero-320w.webp',
+        'dist/images/hero-640w.jpg', 'dist/images/hero-640w.avif', 'dist/images/hero-640w.webp',
+        'dist/images/hero-1600w.jpg', 'dist/images/hero-extra-320w.jpg', 'dist/images/other-320w.jpg',
+    ];
+
+    public function test_picture_sources_list_width_variants_with_descriptors(): void {
+        $this->make_theme(self::HERO_WITH_VARIANTS);
+        Functions\when('wp_getimagesize')->justReturn([1200, 800]);
+
+        $this->assertSame(
+            [
+                ['type' => 'image/avif', 'srcset' => 'https://example.test/dist/images/hero-320w.avif 320w, https://example.test/dist/images/hero-640w.avif 640w, https://example.test/dist/images/hero.avif 1200w'],
+                ['type' => 'image/webp', 'srcset' => 'https://example.test/dist/images/hero-320w.webp 320w, https://example.test/dist/images/hero-640w.webp 640w, https://example.test/dist/images/hero.webp 1200w'],
+            ],
+            (new ImageSizes())->get_picture_sources('dist/images/hero.jpg')
+        );
+    }
+
+    public function test_picture_sources_without_a_readable_size_skip_the_variants(): void {
+        $this->make_theme(self::HERO_WITH_VARIANTS);
+        Functions\when('wp_getimagesize')->justReturn(false);
+
+        $this->assertSame(
+            [
+                ['type' => 'image/avif', 'srcset' => 'https://example.test/dist/images/hero.avif'],
+                ['type' => 'image/webp', 'srcset' => 'https://example.test/dist/images/hero.webp'],
+            ],
+            (new ImageSizes())->get_picture_sources('dist/images/hero.jpg')
+        );
+    }
+
+    public function test_picture_markup_with_width_variants_has_srcset_and_sizes(): void {
+        $this->make_theme(self::HERO_WITH_VARIANTS);
+        Functions\when('wp_getimagesize')->justReturn([1200, 800]);
+
+        $sizes = ' sizes="(max-width: 1200px) 100vw, 1200px"';
+        $this->assertSame(
+            '<picture><source type="image/avif" srcset="https://example.test/dist/images/hero-320w.avif 320w, https://example.test/dist/images/hero-640w.avif 640w, https://example.test/dist/images/hero.avif 1200w"' . $sizes . '>'
+            . '<source type="image/webp" srcset="https://example.test/dist/images/hero-320w.webp 320w, https://example.test/dist/images/hero-640w.webp 640w, https://example.test/dist/images/hero.webp 1200w"' . $sizes . '>'
+            . '<img src="https://example.test/dist/images/hero.jpg" srcset="https://example.test/dist/images/hero-320w.jpg 320w, https://example.test/dist/images/hero-640w.jpg 640w, https://example.test/dist/images/hero.jpg 1200w"'
+            . ' alt="A hero" width="1200" height="800"' . $sizes . '></picture>',
+            (new ImageSizes())->picture_markup('images/hero.jpg', ['alt' => 'A hero'])
+        );
+    }
+
+    public function test_picture_markup_sizes_follow_the_given_width_or_sizes(): void {
+        $this->make_theme(self::HERO_WITH_VARIANTS);
+        Functions\when('wp_getimagesize')->justReturn([1200, 800]);
+        $component = new ImageSizes();
+
+        $html = $component->picture_markup('images/hero.jpg', ['alt' => 'x', 'width' => 60, 'height' => 40]);
+        $this->assertSame(3, substr_count($html, 'sizes="(max-width: 60px) 100vw, 60px"'));
+
+        $html = $component->picture_markup('images/hero.jpg', ['alt' => 'x', 'sizes' => '50vw']);
+        $this->assertSame(3, substr_count($html, 'sizes="50vw"'));
+    }
+
+    public function test_image_block_with_width_variants_gets_srcset_sizes_and_size(): void {
+        $this->make_block_theme(self::HERO_WITH_VARIANTS);
+        Functions\when('wp_getimagesize')->justReturn([1200, 800]);
+        $base = 'https://example.test/wp-content/themes/strata/dist/images/';
+        $html = '<figure class="wp-block-image size-full is-resized"><img src="' . $base . 'hero.jpg" alt="" style="width:200px;height:200px"/></figure>';
+
+        $sizes = ' sizes="(max-width: 200px) 100vw, 200px"';
+        $this->assertSame(
+            '<figure class="wp-block-image size-full is-resized"><picture>'
+            . '<source type="image/avif" srcset="' . $base . 'hero-320w.avif 320w, ' . $base . 'hero-640w.avif 640w, ' . $base . 'hero.avif 1200w"' . $sizes . '>'
+            . '<source type="image/webp" srcset="' . $base . 'hero-320w.webp 320w, ' . $base . 'hero-640w.webp 640w, ' . $base . 'hero.webp 1200w"' . $sizes . '>'
+            . '<img src="' . $base . 'hero.jpg" alt="" style="width:200px;height:200px"'
+            . ' srcset="' . $base . 'hero-320w.jpg 320w, ' . $base . 'hero-640w.jpg 640w, ' . $base . 'hero.jpg 1200w"' . $sizes . ' width="1200" height="800"/>'
+            . '</picture></figure>',
+            (new ImageSizes())->filter_image_block($html, ['blockName' => 'core/image', 'attrs' => ['width' => 200, 'height' => 200]])
+        );
+    }
+
+    public function test_image_block_keeps_its_own_sizes_and_size(): void {
+        $this->make_block_theme(self::HERO_WITH_VARIANTS);
+        Functions\when('wp_getimagesize')->justReturn([1200, 800]);
+        $html = '<figure class="wp-block-image"><img src="https://example.test/wp-content/themes/strata/dist/images/hero.jpg" alt="" width="600" height="400" sizes="33vw"></figure>';
+
+        $result = (new ImageSizes())->filter_image_block($html, ['blockName' => 'core/image', 'attrs' => ['width' => '100%']]);
+
+        $this->assertSame(3, substr_count($result, 'sizes="33vw"'));
+        $this->assertStringContainsString(
+            '<img src="https://example.test/wp-content/themes/strata/dist/images/hero.jpg" alt="" width="600" height="400" sizes="33vw"'
+            . ' srcset="https://example.test/wp-content/themes/strata/dist/images/hero-320w.jpg 320w, https://example.test/wp-content/themes/strata/dist/images/hero-640w.jpg 640w, https://example.test/wp-content/themes/strata/dist/images/hero.jpg 1200w"></picture>',
+            $result
+        );
+    }
+
     /**
      * A theme for the block filter: files under the theme directory, served
      * from https://example.test/wp-content/themes/strata (the parent theme).

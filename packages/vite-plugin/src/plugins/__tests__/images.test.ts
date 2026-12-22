@@ -3,14 +3,14 @@ import path from 'node:path'
 import os from 'node:os'
 import { mkdtemp, mkdir, rm, stat, writeFile, readdir } from 'node:fs/promises'
 import sharp, { type SharpOptions } from 'sharp'
-import { strataWPImages } from '../images'
+import { strataWPImages, variantWidths } from '../images'
 
 describe('strataWPImages', () => {
   let dir: string
 
-  async function fixture(name: string): Promise<void> {
+  async function fixture(name: string, width = 64): Promise<void> {
     await sharp({
-      create: { width: 64, height: 64, channels: 3, background: { r: 200, g: 100, b: 50 } },
+      create: { width, height: 64, channels: 3, background: { r: 200, g: 100, b: 50 } },
     })
       .png()
       .toFile(path.join(dir, 'src/images', name))
@@ -93,5 +93,44 @@ describe('strataWPImages', () => {
     expect(out).not.toContain('broken.webp')
     expect(warn).toHaveBeenCalled()
     warn.mockRestore()
+  })
+
+  it('writes narrower copies in every format below the image width', async () => {
+    await fixture('wide.jpg', 1000)
+    await run({ dest: 'dist/images-widths', widths: [320, 640, 960, 1280] })
+    const out = await readdir(path.join(dir, 'dist/images-widths'))
+    for (const w of [320, 640, 960]) {
+      for (const ext of ['jpg', 'avif', 'webp']) {
+        expect(out).toContain(`wide-${w}w.${ext}`)
+      }
+    }
+    expect(out.some((f) => f.startsWith('wide-1280w'))).toBe(false)
+    // The 64px fixture is narrower than every width, so it gets none.
+    expect(out.some((f) => /^hero-\d+w\./.test(f))).toBe(false)
+    const meta = await sharp(path.join(dir, 'dist/images-widths/wide-640w.avif')).metadata()
+    expect(meta.width).toBe(640)
+  })
+
+  it('writes no width variants with widths: false, or for a file already named like one', async () => {
+    await fixture('banner-500w.png', 800)
+    await run({ dest: 'dist/images-no-widths', widths: false })
+    expect(
+      (await readdir(path.join(dir, 'dist/images-no-widths'))).some(
+        (f) => /-\d+w\./.test(f) && !f.startsWith('banner-500w.')
+      )
+    ).toBe(false)
+
+    await run({ dest: 'dist/images-variant-name', widths: [320] })
+    const out = await readdir(path.join(dir, 'dist/images-variant-name'))
+    expect(out).toContain('banner-500w.png')
+    expect(out).not.toContain('banner-500w-320w.png')
+    expect(out).toContain('wide-320w.jpg')
+  })
+})
+
+describe('variantWidths', () => {
+  it('keeps the widths below the image width, sorted and unique', () => {
+    expect(variantWidths(1000, [960, 320, 640, 320, 1000, 1280, 0, -5])).toEqual([320, 640, 960])
+    expect(variantWidths(200, [320, 640])).toEqual([])
   })
 })
