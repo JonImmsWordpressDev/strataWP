@@ -43,6 +43,8 @@ export default defineConfig({
 
 ### Options
 
+The full list of exports and options, with the deprecated ones, is the [API reference](https://github.com/JonImmsWordpressDev/strataWP/blob/main/docs/api/vite-plugin.md).
+
 #### Block Options
 
 ```typescript

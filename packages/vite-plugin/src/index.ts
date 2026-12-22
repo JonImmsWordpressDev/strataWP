@@ -1,15 +1,19 @@
 import type { Plugin, ResolvedConfig } from 'vite'
-import { strataWPBlocks } from './plugins/blocks'
-import { strataWPPhpHmr } from './plugins/php-hmr'
-import { strataWPAssets } from './plugins/assets'
-import { strataWPDesignSystem } from './plugins/design-system'
-import { strataWPPerformance } from './plugins/performance'
-import { strataWPTokens } from './plugins/tokens'
-import { strataWPHotFile } from './plugins/hot-file'
+import { strataWPBlocks as blocksPlugin } from './plugins/blocks'
+import { strataWPPhpHmr as phpHmrPlugin } from './plugins/php-hmr'
+import { strataWPAssets as assetsPlugin } from './plugins/assets'
+import { strataWPDesignSystem as designSystemPlugin } from './plugins/design-system'
+import { strataWPPerformance as performancePlugins } from './plugins/performance'
+import { strataWPTokens as tokensPlugin } from './plugins/tokens'
+import {
+  strataWPHotFile as hotFilePlugin,
+  resolveDevServerUrl as resolveDevServerUrlImpl,
+} from './plugins/hot-file'
 import { strataWPDevServerSecurity } from './plugins/dev-server-security'
-import { strataWPTokenSource } from './plugins/tokens-source'
+import { strataWPTokenSource as tokenSourcePlugin } from './plugins/tokens-source'
 import path from 'node:path'
 import { checkForUpdatesAsync } from './utils/update-checker'
+import { deprecate } from './utils/deprecate'
 import { WORDPRESS_OPTIMIZE_DEPS, resolvableDependencies } from './utils/optimize-deps'
 import type { StrataWPPluginOptions } from './types'
 
@@ -49,24 +53,24 @@ export function strataWP(options: StrataWPPluginOptions = {}): Plugin[] {
 
   const plugins: Plugin[] = [
     strataWPCore(options),
-    strataWPBlocks(blocks),
-    strataWPPhpHmr(phpHmr),
-    strataWPAssets(assets),
-    strataWPHotFile(devServer),
+    blocksPlugin(blocks),
+    phpHmrPlugin(phpHmr),
+    assetsPlugin(assets),
+    hotFilePlugin(devServer),
     strataWPDevServerSecurity(),
   ]
 
   // Add design system plugin if enabled
   if (designSystem.enabled) {
-    plugins.push(strataWPDesignSystem(designSystem))
+    plugins.push(designSystemPlugin(designSystem))
   }
 
   // Add performance plugins
-  plugins.push(...strataWPPerformance(performance))
+  plugins.push(...performancePlugins(performance))
 
   if (typeof tokens === 'object' && tokens.source) {
     plugins.push(
-      strataWPTokenSource({
+      tokenSourcePlugin({
         dir: typeof tokens.source === 'string' ? tokens.source : 'tokens',
         themeJson: tokens.themeJson ?? 'theme.json',
       })
@@ -74,7 +78,7 @@ export function strataWP(options: StrataWPPluginOptions = {}): Plugin[] {
   }
 
   if (tokens) {
-    plugins.push(strataWPTokens(tokens))
+    plugins.push(tokensPlugin(tokens))
   }
 
   return plugins
@@ -159,17 +163,66 @@ function strataWPCore(_options: StrataWPPluginOptions): Plugin {
 }
 
 export * from './types'
-export {
-  strataWPBlocks,
-  strataWPPhpHmr,
-  strataWPAssets,
-  strataWPDesignSystem,
-  strataWPPerformance,
-  strataWPTokens,
-  strataWPHotFile,
-  strataWPTokenSource,
-}
-export { resolveDevServerUrl } from './plugins/hot-file'
+
+const USE_STRATAWP = 'Use strataWP(options) and its options instead; it adds this plugin for you.'
+
+/** @deprecated Use `strataWP({ blocks })`; it adds this plugin. */
+export const strataWPBlocks: typeof blocksPlugin = deprecate(
+  blocksPlugin,
+  'strataWPBlocks',
+  USE_STRATAWP
+)
+/** @deprecated Use `strataWP({ phpHmr })`; it adds this plugin. */
+export const strataWPPhpHmr: typeof phpHmrPlugin = deprecate(
+  phpHmrPlugin,
+  'strataWPPhpHmr',
+  USE_STRATAWP
+)
+/** @deprecated Use `strataWP({ assets })`; it adds this plugin. */
+export const strataWPAssets: typeof assetsPlugin = deprecate(
+  assetsPlugin,
+  'strataWPAssets',
+  USE_STRATAWP
+)
+/** @deprecated Use `strataWP({ designSystem })`; it adds this plugin. */
+export const strataWPDesignSystem: typeof designSystemPlugin = deprecate(
+  designSystemPlugin,
+  'strataWPDesignSystem',
+  USE_STRATAWP
+)
+/** @deprecated Use `strataWP({ performance })`; it adds these plugins. */
+export const strataWPPerformance: typeof performancePlugins = deprecate(
+  performancePlugins,
+  'strataWPPerformance',
+  USE_STRATAWP
+)
+/** @deprecated Use `strataWP({ tokens })`; it adds this plugin. */
+export const strataWPTokens: typeof tokensPlugin = deprecate(
+  tokensPlugin,
+  'strataWPTokens',
+  USE_STRATAWP
+)
+/** @deprecated Use `strataWP({ devServer })`; it adds this plugin. */
+export const strataWPHotFile: typeof hotFilePlugin = deprecate(
+  hotFilePlugin,
+  'strataWPHotFile',
+  USE_STRATAWP
+)
+/** @deprecated Use `strataWP({ tokens: { source: true } })`; it adds this plugin. */
+export const strataWPTokenSource: typeof tokenSourcePlugin = deprecate(
+  tokenSourcePlugin,
+  'strataWPTokenSource',
+  USE_STRATAWP
+)
+/**
+ * @deprecated An internal helper of the hot file. Set `strataWP({ devServer: { url } })`
+ * to choose the dev-server URL.
+ */
+export const resolveDevServerUrl: typeof resolveDevServerUrlImpl = deprecate(
+  resolveDevServerUrlImpl,
+  'resolveDevServerUrl',
+  'Set strataWP({ devServer: { url } }) to choose the dev-server URL.'
+)
 export { LOCAL_DEV_ORIGIN } from './plugins/dev-server-security'
 export { themeJsonToTokens, tokensToCss } from './plugins/tokens'
 export type { DesignTokens } from './plugins/tokens'
