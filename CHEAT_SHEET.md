@@ -91,6 +91,14 @@ stratawp pattern:new <name> [options]  # patterns/<name>.php, slug <text domain>
   --inserter false           # Inserter: no (hidden from the inserter)
   --force                    # Replace an existing pattern
 
+# Self-hosted Google Fonts (woff2 + licence in assets/fonts, fontFace in theme.json or tokens/)
+stratawp fonts:add <family> [options]   # Quote names with spaces: "Playfair Display"
+  --weights <list>           # Comma-separated weights (default: 400,700)
+  --styles <list>            # normal|italic, comma-separated (default: normal)
+  --subsets <list>           # Google subsets, comma-separated (default: latin)
+  --fallback <generic>       # Generic family after the font (default: sans-serif)
+  --force                    # Replace font or licence files that differ
+
 # Design System
 stratawp design-system:setup <framework>
   # tailwind|unocss

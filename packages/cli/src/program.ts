@@ -11,6 +11,7 @@ import { themeReviewCommand } from './commands/theme-review'
 import { screenshotsCommand } from './commands/screenshots'
 import { criticalCommand } from './commands/critical'
 import { tokensCommand } from './commands/tokens'
+import { fontsAddCommand } from './commands/fonts'
 import { doctorCommand } from './commands/doctor'
 import { startExplorer } from './commands/explorer'
 import { designSystemCommand } from './commands/design-system'
@@ -189,6 +190,18 @@ export function createProgram(): Command {
     .option('--check', 'Write nothing; exit 1 when theme.json is out of date with the tokens')
     .option('--strict', 'Exit 1 on warnings (contrast, WordPress default slugs) as well')
     .action((options) => tokensCommand(options))
+
+  program
+    .command('fonts:add <family>')
+    .description(
+      'Self-host a Google Fonts family: woff2 files and licence in assets/fonts, fontFace entries in theme.json (or tokens/)'
+    )
+    .option('--weights <list>', 'Comma-separated weights (default 400,700)')
+    .option('--styles <list>', 'normal and/or italic, comma-separated (default normal)')
+    .option('--subsets <list>', 'Google subsets, comma-separated (default latin)')
+    .option('--fallback <generic>', 'Generic family after the font (default sans-serif)')
+    .option('--force', 'Replace existing font or licence files that differ')
+    .action((family: string, options) => fontsAddCommand(family, options))
 
   // Design system setup
   program

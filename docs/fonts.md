@@ -58,6 +58,23 @@ For example, `assets/fonts/playfair-display-700.woff2`. Without files the preset
 
 No font loading and no `theme.json` changes. Full manual control. This is the default until a mode is saved.
 
+## Adding a Google Font with the CLI
+
+`stratawp fonts:add` self-hosts a Google Fonts family in one step. Run it in the theme folder:
+
+```bash
+stratawp fonts:add Inter --weights 400,700
+stratawp fonts:add "Playfair Display" --weights 400,700 --styles normal,italic --fallback serif
+```
+
+It downloads the `woff2` files from Google Fonts (https only, at most 5 MiB a file and 25 MiB a run) into `assets/fonts/`, named the way the self-hosted mode above looks them up: `<slug>.woff2` (and `<slug>-italic.woff2`) when the family is a variable font, with a weight range such as `400 700`, otherwise `<slug>-<weight>.woff2` and `<slug>-<weight>-italic.woff2`. The default subset is `latin`; with more than one `--subsets` value the subset follows the slug (`inter-latin-ext.woff2`) and each face gets its `unicodeRange`.
+
+It also saves the family's licence as `assets/fonts/LICENSE-<Family>.txt`, from the family's folder in the [google/fonts](https://github.com/google/fonts) repository (OFL, Apache or UFL, whichever the family has), and warns when it finds none: add the licence yourself then.
+
+The family goes into `theme.json` `settings.typography.fontFamilies` with a `fontFace` entry per file (`fontDisplay: swap`, `file:./assets/fonts/...` sources only), so the editor and the front end load the same files. A family with the same slug keeps its name and stack, and its other faces. When the theme has a `tokens/` folder, the family is written to the font family token instead and `theme.json` is regenerated from the tokens.
+
+Everything is downloaded before anything is written, so a failed download changes nothing. Running it again changes nothing. A font or licence file that already exists with different bytes is refused unless you pass `--force`.
+
 ## Setting Up Self-Hosted Fonts
 
 ### Step 1: Install @fontsource Packages
