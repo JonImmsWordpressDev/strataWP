@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'fs/promises'
+import { realpathSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { compileWpScript } from '../compile-wp-script'
@@ -15,7 +16,7 @@ describe('compileWpScript', () => {
   let root: string
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'stratawp-compile-'))
+    root = await mkdtemp(join(realpathSync(tmpdir()), 'stratawp-compile-'))
     await mkdir(join(root, 'src'), { recursive: true })
     await writeFile(join(root, 'src/entry.tsx'), ENTRY)
     await writeFile(join(root, 'style.css'), '.x { color: red; }\n')
@@ -89,7 +90,7 @@ describe('compileWpScript (script module)', () => {
   let root: string
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'stratawp-compile-module-'))
+    root = await mkdtemp(join(realpathSync(tmpdir()), 'stratawp-compile-module-'))
     await mkdir(join(root, 'src'), { recursive: true })
     await writeFile(join(root, 'src/view.ts'), MODULE_ENTRY)
     await writeFile(
