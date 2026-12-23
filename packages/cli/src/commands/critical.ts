@@ -40,6 +40,16 @@ function styleBlocks(markup: string): string[] {
 }
 
 /**
+ * A selector that is only a `:where()` or `:is()` list, or a `:not()`. Beasties
+ * strips pseudo-classes before it looks for a match, so nothing is left of
+ * these and it would leave their rules out even when the page uses them.
+ */
+const ARGS = String.raw`(?:[^()]|\([^()]*\))*`
+const PSEUDO_ONLY_SELECTOR = new RegExp(
+  String.raw`^:(?:(?:where|is)\(${ARGS},${ARGS}\)|not\(${ARGS}\))(?:::?[\w-]+(?:\(${ARGS}\))?)*$`
+)
+
+/**
  * Above-the-fold CSS for one rendered page. The page already carries
  * WordPress's own inline <style> blocks, so the critical CSS is whatever
  * beasties added that was not in the page.
@@ -51,6 +61,7 @@ export async function extractCritical(html: string, distDir: string): Promise<st
     pruneSource: false,
     compress: true,
     logLevel: 'silent',
+    allowRules: [PSEUDO_ONLY_SELECTOR],
   })
   const processed = await beasties.process(html)
   const existing = new Set(styleBlocks(html))
