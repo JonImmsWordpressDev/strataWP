@@ -1,5 +1,20 @@
 # @stratawp/cli
 
+## 3.2.0
+
+### Minor Changes
+
+- aa46b24: Add `stratawp fonts:add <family>`: self-host a Google Fonts family. It downloads the woff2 files into `assets/fonts/` with the names core's self-hosted Fonts mode looks for, saves the family's licence (OFL, Apache or UFL) next to them, and adds the family with `fontFace` entries to `theme.json`, or to the font family token when the theme has `tokens/`.
+- 21f7b31: The basic theme's pages are about a third lighter: a single post goes from 75 KB to 50 KB gzip. Core's Performance component can load WordPress's navigation script and the Interactivity runtime when a visitor reaches for the menu button instead of on every page (`stratawp_lazy_navigation` filter, off by default, WordPress 7.0 and later; menus with submenus and pages where another module needs the runtime are unchanged). The basic template turns it on, and splits its Outfit font into a Latin file and one that loads only for extended Latin letters.
+- e50f4a1: Scaffolded basic, advanced and store themes now pass `tsc --noEmit` and ship a `typecheck` script. The `src/blocks/wordpress-shims.d.ts` shim that hid the real `@wordpress/*` types is gone: the themes add `@types/wordpress__blocks` 12 and `@types/wordpress__block-editor` 11 (with a pnpm override that keeps `@types/wordpress__blocks` on 12, for themes and the minimal template alike), `@types/react` and `@wordpress/interactivity`, and compile JSX type-checks against React's runtime, as the block build does. Block entries, and those `stratawp block:new` writes in TypeScript, register with `registerBlockType(metadata as BlockConfiguration, ...)`; JavaScript blocks still register by name.
+
+### Patch Changes
+
+- 98935c1: bake: refuse a synced pattern when a menu it inlines holds `<?` (the PHP would run in the pattern file), strip control characters from the pattern header, and report a site preset slug that is not a token name (`$type`, `a.b`, `__proto__`) as a conflict instead of writing it into the token files. A baked pattern's file hash now covers its header, so a hand-edited header holds back `bake:clear` until the next bake; manifests from earlier versions keep working and are updated by the next bake.
+- 8903725: `stratawp critical` uses beasties 0.5, whose `domutils` has the fixes for GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr. Rules whose whole selector is a `:where()` or `:is()` list, or a `:not()`, are always kept in the critical CSS, because beasties 0.5 would drop them.
+- 79ee54c: Images: the build writes narrower copies of each `src/images` raster for `srcset` (`images.widths`, default `[320, 640, 960, 1280, 1920]`, only widths below the image's own; `hero-640w.jpg`, `.avif` and `.webp`), and core's `strata_picture()` and the `core/image` filter serve them with `w` descriptors, a `sizes` and the image's `width` and `height`. The basic and store templates keep their sample images in `src/images` and their patterns use the built `dist/images` copies, like the advanced template.
+- 43a8345: `@stratawp/testing/setup` declares the jest-dom matchers on Vitest's `expect`, so a theme that adds it to `types` in `tsconfig.json` can type-check its tests. The basic template does, and its `typecheck` script now covers `__tests__` as well as `src`.
+
 ## 3.1.0
 
 ### Minor Changes

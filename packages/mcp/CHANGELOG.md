@@ -1,5 +1,18 @@
 # @stratawp/mcp
 
+## 1.1.1
+
+### Patch Changes
+
+- Updated dependencies [98935c1]
+- Updated dependencies [8903725]
+- Updated dependencies [aa46b24]
+- Updated dependencies [79ee54c]
+- Updated dependencies [21f7b31]
+- Updated dependencies [e50f4a1]
+- Updated dependencies [43a8345]
+  - @stratawp/cli@3.2.0
+
 ## 1.1.0
 
 ### Minor Changes
