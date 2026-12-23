@@ -58,11 +58,29 @@ describe('extractCritical', () => {
 
     expect(css).toContain('.site-header{display:flex;padding:1rem}')
     expect(css).toContain('.hero__title{font-size:3rem}')
-    expect(css).toContain('@media (min-width: 782px){.site-header{padding:2rem}}')
+    expect(css).toMatch(/@media \(min-width: 782px\) ?\{\.site-header\{padding:2rem\}\}/)
     expect(css).not.toContain('wp-block-post-template')
     expect(css).not.toContain('comments-area')
     expect(css).not.toContain('--wp--preset--color--base')
     expect(css).not.toMatch(/\n/)
+  })
+
+  it('keeps rules whose whole selector is a :where(), :is() or :not()', async () => {
+    const rules = [
+      ':where(a,button){order:1}',
+      ':is(.absent,a):hover{order:2}',
+      ':where(a:not(.b),p){order:3}',
+      ':not(b){order:4}',
+      ':where(a){order:5}',
+    ]
+    const unused = ':where(.absent){order:6}:where(form) :where(.absent){order:7}'
+    await fs.writeFile(path.join(theme, 'dist', 'css', 'where.css'), rules.join('') + unused)
+    const css = await extractCritical(
+      '<html><head><link rel="stylesheet" href="css/where.css"></head><body><a href="/">Home</a></body></html>',
+      path.join(theme, 'dist')
+    )
+
+    expect(css).toBe(rules.join(''))
   })
 })
 
