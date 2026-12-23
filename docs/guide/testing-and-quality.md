@@ -56,7 +56,7 @@ pnpm typecheck
 
 This runs the TypeScript compiler over your block and script files without writing anything. No errors means it passed. In the basic template it covers the tests too.
 
-Build first. A block that imports its types from `./block-attributes` needs the file that `pnpm build` writes.
+Build first if the dev server is not running. Blocks import their types from `./block-attributes`, which both of them write.
 
 ## Unit tests: `pnpm test`
 
@@ -107,7 +107,7 @@ The review is a set of static checks based on the WordPress.org theme guidelines
 - **Errors** make the command fail. Fix them.
 - **Warnings** are advice, but a new basic, advanced or store theme has none, so treat a new one as something to fix.
 - **Infos** are notes. The store template has some for its WooCommerce blocks.
-- The **minimal** template starts with errors and warnings, such as a missing `screenshot.png`. Fix them before you publish.
+- The **minimal** template starts with one error: it has no `screenshot.png`. Add a picture of your theme before you publish.
 - Passing is not a guarantee that WordPress.org will accept the theme.
 
 `pnpm review` is the same as `pnpm stratawp theme:review`. Add `--strict` to fail on warnings too (good for CI), or `--json` for a report a script can read.

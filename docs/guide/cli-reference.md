@@ -40,24 +40,24 @@ npx create-stratawp@latest [slug] [options]
 
 ## Develop
 
-| Command                           | What it does                                                                                                                          |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `dev`                             | Starts the Vite dev server. `-p, --port <port>` (default 3000), `-H, --host <host>` (default localhost). Same as `pnpm dev`.          |
-| `build`                           | Builds the theme for production into `dist/`. Same as `pnpm build`. It also accepts `--analyze`, which prints nothing extra in 3.2.0. |
-| `block:new <name>`                | Creates a block in `src/blocks/<name>/`. Dynamic TypeScript block by default.                                                         |
-| `pattern:new <name>`              | Creates a pattern in `patterns/<name>.php` with a header and starter blocks.                                                          |
-| `part:new <name>`                 | Creates `parts/<name>.html` and registers it in `theme.json`.                                                                         |
-| `template:new <name>`             | Creates `templates/<name>.html`.                                                                                                      |
-| `component:new <name>`            | Creates a PHP component in `inc/Components/`.                                                                                         |
-| `tokens`                          | Generates `theme.json` presets and `dist/tokens.css` from `tokens/*.json`, with contrast checks.                                      |
-| `fonts:add <family>`              | Downloads a Google Fonts family into `assets/fonts/`, with its licence, and adds it to `theme.json` (or `tokens/`).                   |
-| `design-system:setup <framework>` | Adds `tailwind` or `unocss` to the theme.                                                                                             |
-| `explorer`                        | Opens a browser view of the theme's blocks, patterns, templates and parts. Needs `pnpm add -D @stratawp/explorer`.                    |
-| `icons:setup`                     | Sets up an icon font folder from a Flaticon zip.                                                                                      |
-| `icons:update`                    | Updates the icon font from a new Flaticon zip.                                                                                        |
-| `icons:list`                      | Lists the available icon names.                                                                                                       |
+| Command                           | What it does                                                                                                                                       |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dev`                             | Starts the Vite dev server. `-p, --port <port>` (default 3000), `-H, --host <host>` (default localhost). Same as `pnpm dev`.                       |
+| `build`                           | Builds the theme for production into `dist/`. Same as `pnpm build`. Add `--analyze` to list the files in `dist/` by size, with their gzipped size. |
+| `block:new <name>`                | Creates a block in `src/blocks/<name>/`. Dynamic TypeScript block by default.                                                                      |
+| `pattern:new <name>`              | Creates a pattern in `patterns/<name>.php` with a header and starter blocks.                                                                       |
+| `part:new <name>`                 | Creates `parts/<name>.html` and registers it in `theme.json`.                                                                                      |
+| `template:new <name>`             | Creates `templates/<name>.html`.                                                                                                                   |
+| `component:new <name>`            | Creates a PHP component in `inc/Components/`.                                                                                                      |
+| `tokens`                          | Generates `theme.json` presets and `dist/tokens.css` from `tokens/*.json`, with contrast checks.                                                   |
+| `fonts:add <family>`              | Downloads a Google Fonts family into `assets/fonts/`, with its licence, and adds it to `theme.json` (or `tokens/`).                                |
+| `design-system:setup <framework>` | Adds `tailwind` or `unocss` to the theme.                                                                                                          |
+| `explorer`                        | Opens a browser view of the theme's blocks, patterns, templates and parts. Needs `pnpm add -D @stratawp/explorer`.                                 |
+| `icons:setup`                     | Sets up an icon font folder from a Flaticon zip.                                                                                                   |
+| `icons:update`                    | Updates the icon font from a new Flaticon zip.                                                                                                     |
+| `icons:list`                      | Lists the available icon names.                                                                                                                    |
 
-The three `icons` commands do not work in 3.2.0. They stop with a `TypeError`. See [Troubleshooting](./troubleshooting.md#an-icons-command-stops-with-a-typeerror).
+The three `icons` commands need version 3.2.1 or later. See [Troubleshooting](./troubleshooting.md#an-icons-command-stops-with-a-typeerror).
 
 ### `block:new <name>` flags
 
@@ -141,7 +141,7 @@ Every command here except `bundle` is **beta**.
 | `deploy <environment>`                  | Builds and uploads the theme.                                                                                                                                                                                                              |
 | `rollback <environment> [snapshot]`     | Restores an SSH environment's theme from a server backup. `[snapshot]` is a number (`1` is the newest) or a backup name. `--force` skips the confirmation (protected environments still ask). `--use-global-config` works as for `deploy`. |
 | `rollback:list`                         | Lists local deploy snapshots. `-e, --environment <env>`, `-n, --limit <number>` (default 10). Alias `rollback:ls`.                                                                                                                         |
-| `rollback:diff <snapshot1> <snapshot2>` | Compares the database dumps in two snapshots, not the theme files. Deploy snapshots hold no database dump, so it finds no changes between them.                                                                                            |
+| `rollback:diff <snapshot1> <snapshot2>` | Lists the theme files added, deleted and changed between two snapshots. Name each by its position in `rollback:list` or its ID. It also compares the databases when both snapshots hold one; deploy snapshots do not.                      |
 | `rollback:mark-stable <snapshot>`       | Marks a snapshot as known-good. It then shows as `stable` in `rollback:list`.                                                                                                                                                              |
 
 ### `deploy <environment>` flags

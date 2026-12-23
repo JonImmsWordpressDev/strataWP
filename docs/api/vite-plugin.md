@@ -108,14 +108,15 @@ These still work, and print a Node `DeprecationWarning` (code `STRATAWP_VITE_PLU
 
 ### `ImageOptions`
 
-| Key       | Type                            | Default            | What it does                                                     |
-| --------- | ------------------------------- | ------------------ | ---------------------------------------------------------------- |
-| `enabled` | `boolean`                       | `true`             | Run the image pipeline.                                          |
-| `src`     | `string`                        | `'src/images'`     | Source folder, relative to the project root.                     |
-| `dest`    | `string`                        | `'dist/images'`    | Output folder, relative to the project root.                     |
-| `formats` | `Array<'avif' \| 'webp'>`       | `['avif', 'webp']` | Sibling formats written next to jpg and png sources.             |
-| `webp`    | `boolean`                       | `true`             | Kept for compatibility: `false` removes `'webp'` from `formats`. |
-| `quality` | `{ jpeg?, png?, avif?, webp? }` |                    | Per-format quality, 0 to 100.                                    |
+| Key       | Type                            | Default                       | What it does                                                                                                                                   |
+| --------- | ------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled` | `boolean`                       | `true`                        | Run the image pipeline.                                                                                                                        |
+| `src`     | `string`                        | `'src/images'`                | Source folder, relative to the project root.                                                                                                   |
+| `dest`    | `string`                        | `'dist/images'`               | Output folder, relative to the project root.                                                                                                   |
+| `formats` | `Array<'avif' \| 'webp'>`       | `['avif', 'webp']`            | Sibling formats written next to jpg and png sources.                                                                                           |
+| `webp`    | `boolean`                       | `true`                        | Kept for compatibility: `false` removes `'webp'` from `formats`.                                                                               |
+| `widths`  | `number[] \| false`             | `[320, 640, 960, 1280, 1920]` | Widths in pixels of the narrower copies, named like `hero-640w.avif`. Only those below the image's own width are written. `false` writes none. |
+| `quality` | `{ jpeg?, png?, avif?, webp? }` |                               | Per-format quality, 0 to 100.                                                                                                                  |
 
 ### `TokensOptions`
 

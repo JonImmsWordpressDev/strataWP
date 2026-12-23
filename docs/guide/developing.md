@@ -104,7 +104,7 @@ The block's name is `my-theme/testimonial`. The part before the slash comes from
 import { useBlockProps, RichText } from '@wordpress/block-editor'
 import { __ } from '@wordpress/i18n'
 import type { BlockEditProps } from '@wordpress/blocks'
-// Generated from block.json by the Vite plugin when you run `pnpm build`.
+// Generated from block.json by the Vite plugin.
 import type { TestimonialAttributes } from './block-attributes'
 
 export default function Edit({ attributes, setAttributes }: BlockEditProps<TestimonialAttributes>) {
@@ -129,21 +129,7 @@ export default function Edit({ attributes, setAttributes }: BlockEditProps<Testi
 }
 ```
 
-You do not write `block-attributes.ts`. `pnpm build` writes it from `block.json`, so the attribute types match your block. The dev server does not write it. Until the first build your editor shows a "Cannot find module" error on that line, but the block still works.
-
-The generated `index.tsx` does not know about your attributes yet. Give it the same type, so `pnpm typecheck` passes:
-
-```tsx
-import { registerBlockType, type BlockConfiguration } from '@wordpress/blocks'
-import metadata from './block.json'
-import Edit from './edit'
-import type { TestimonialAttributes } from './block-attributes'
-
-registerBlockType(metadata as BlockConfiguration<TestimonialAttributes>, {
-  edit: Edit,
-  save: () => null, // Dynamic block, rendered by render.php
-})
-```
+You do not write `block-attributes.ts`. `block:new` creates it, and the dev server and `pnpm build` rewrite it whenever `block.json` changes, so the attribute types match your block. The generated `index.tsx` already uses the same type.
 
 **Step 4. Write the page output in `render.php`.** WordPress passes the saved values in `$attributes`. Escape everything you print.
 
@@ -205,7 +191,7 @@ pnpm test
 pnpm review
 ```
 
-Build first: the type check needs the generated `block-attributes.ts`. `pnpm test` (basic template) checks that every block has `apiVersion` 3, a valid name, and a `render` or `save`. `pnpm review` should end with `0 errors, 0 warnings, 0 infos`.
+Build first if the dev server is not running, so `block-attributes.ts` matches `block.json`. `pnpm test` (basic template) checks that every block has `apiVersion` 3, a valid name, and a `render` or `save`. `pnpm review` should end with `0 errors, 0 warnings, 0 infos`.
 
 ### Other kinds of block
 
@@ -435,7 +421,7 @@ Put theme images in `src/images/`. `pnpm build` writes them to `dist/images/` wi
 - an AVIF and a WebP copy of each JPEG and PNG;
 - narrower copies for small screens, at 320, 640, 960, 1280 and 1920 pixels wide. Only sizes below the image's own width are made. They are named like `hero-640w.jpg`, `hero-640w.avif` and `hero-640w.webp`.
 
-StrataWP core's `ImageSizes` component serves these copies. The advanced template has it switched on. In the basic and store templates, add it to `functions.php`:
+StrataWP core's `ImageSizes` component serves these copies. The basic, advanced and store templates have it switched on. In a theme made before 3.2.1, check `functions.php` for it and add it if it is missing:
 
 ```php
 use StrataWP\Components\ImageSizes;
@@ -445,7 +431,9 @@ use StrataWP\Components\ImageSizes;
 new ImageSizes(),
 ```
 
-The first line goes with the other `use` lines. The second goes in the list passed to `new Theme(...)`. Then print an image from PHP, with a path relative to `dist/`:
+The first line goes with the other `use` lines. The second goes in the list passed to `new Theme(...)`.
+
+To print an image from PHP, give its path relative to `dist/`:
 
 ```php
 <?php strata_picture( 'images/hero.jpg', array( 'alt' => __( 'Our team', 'my-theme' ) ) ); ?>
@@ -473,7 +461,7 @@ You can add either one to an existing theme:
 pnpm stratawp design-system:setup tailwind
 ```
 
-This installs the packages and writes `tailwind.config.js`, `postcss.config.mjs` and `src/css/design-system.css`. Then import the stylesheet at the top of `src/js/main.ts`:
+This installs the packages, writes `tailwind.config.js`, `postcss.config.mjs` and `src/css/design-system.css`, and turns Tailwind on in `vite.config.ts`. Then import the stylesheet at the top of `src/js/main.ts`:
 
 ```ts
 import '../css/design-system.css'
@@ -481,14 +469,14 @@ import '../css/design-system.css'
 
 Tailwind finds the class names in your templates, patterns and PHP files by itself.
 
-**UnoCSS** needs two more steps. Run `pnpm stratawp design-system:setup unocss`, then import its generated styles in `src/js/main.ts` as well:
+**UnoCSS** works the same way. Run `pnpm stratawp design-system:setup unocss`, then import its generated styles in `src/js/main.ts` as well:
 
 ```ts
 import 'virtual:uno.css'
 import '../css/design-system.css'
 ```
 
-UnoCSS does not read your templates and PHP files unless you list them. Add this to `uno.config.ts`:
+UnoCSS does not read your templates and PHP files unless they are listed. The `uno.config.ts` that setup writes lists them. If yours is older than 3.2.1, add this to it:
 
 ```ts
 content: {
