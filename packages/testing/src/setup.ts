@@ -3,9 +3,20 @@
  * Global setup for all tests
  */
 
-import '@testing-library/jest-dom'
+import '@testing-library/jest-dom/vitest'
 import { setupWordPressMocks } from './mocks/wordpress'
 import { vi } from 'vitest'
+import type { TestingLibraryMatchers } from '@testing-library/jest-dom/matchers'
+
+// jest-dom's own types for these matchers come with the import above, which the build drops
+// from dist/setup.d.ts. Declared here they stay, so a theme that lists this entry in its
+// tsconfig "types" can type-check its tests.
+declare module 'vitest' {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface Assertion<T = any> extends TestingLibraryMatchers<any, T> {}
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface AsymmetricMatchersContaining extends TestingLibraryMatchers<any, any> {}
+}
 
 // Setup WordPress mocks globally
 setupWordPressMocks()
