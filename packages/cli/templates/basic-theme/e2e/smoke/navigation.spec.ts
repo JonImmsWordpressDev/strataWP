@@ -28,3 +28,24 @@ test('mobile menu opens and closes', async ({ page }) => {
   await expect(overlay).toHaveCount(0)
   await expect(open).toBeVisible()
 })
+
+test('the menu script loads only when the menu button is used', async ({ page }) => {
+  const runtime: string[] = []
+  page.on('request', (request) => {
+    if (/script-modules\/(interactivity|block-library\/navigation)\//.test(request.url())) {
+      runtime.push(request.url())
+    }
+  })
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/', { waitUntil: 'networkidle' })
+  expect(runtime).toEqual([])
+  const open = page.getByRole('button', { name: 'Open menu' })
+  await open.focus()
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Menu' })
+  await expect(dialog).toBeVisible()
+  expect(runtime.length).toBeGreaterThan(0)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(open).toBeFocused()
+})
