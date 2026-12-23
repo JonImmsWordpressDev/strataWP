@@ -193,6 +193,14 @@ Implements performance optimizations:
 - Script defer/async
 - Remove WordPress bloat
 
+**Navigation script on demand.** WordPress loads its navigation script and the Interactivity runtime (about 18 KB gzip) on every page with a responsive menu, though a menu without submenus uses them only when its overlay opens. Turn on `stratawp_lazy_navigation` to load them when a visitor hovers, touches or focuses the menu button:
+
+```php
+add_filter( 'stratawp_lazy_navigation', '__return_true' );
+```
+
+It needs WordPress 7.0 or later. The script still loads with the page when a menu has submenus or another script module needs the runtime.
+
 ## Architecture
 
 StrataWP uses a component-based architecture inspired by a prior-art WordPress starter theme (GPL), modernized:

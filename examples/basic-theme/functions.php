@@ -82,6 +82,10 @@ add_action( 'after_setup_theme', 'strata_basic_init', 1 );
  * optional's short block period. If it is not, the page keeps the fallback
  * font instead of swapping late, which would re-wrap the hero heading and
  * shift the layout (#84).
+ *
+ * outfit.woff2 holds the Latin characters. Browsers fetch outfit-latin-ext.woff2
+ * themselves on pages with letters such as ł, ő or ş; if your site's language
+ * uses those, preload it here too.
  */
 function strata_basic_preload_font(): void {
 	printf(
@@ -91,6 +95,12 @@ function strata_basic_preload_font(): void {
 }
 
 add_action( 'wp_head', 'strata_basic_preload_font', 1 );
+
+/**
+ * Load WordPress's menu script when a visitor reaches for the menu button, not
+ * on every page. Menus with submenus still load it with the page.
+ */
+add_filter( 'stratawp_lazy_navigation', '__return_true' );
 
 /**
  * Get theme instance

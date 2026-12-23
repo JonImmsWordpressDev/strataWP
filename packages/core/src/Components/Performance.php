@@ -14,6 +14,26 @@ use StrataWP\ComponentInterface;
  */
 class Performance implements ComponentInterface {
 	/**
+	 * WordPress's navigation script, and the runtime it needs.
+	 */
+	private const NAVIGATION_VIEW = '@wordpress/block-library/navigation/view';
+	private const INTERACTIVITY   = '@wordpress/interactivity';
+
+	/**
+	 * Whether a rendered menu has submenus, which need the script before a click.
+	 *
+	 * @var bool
+	 */
+	private bool $has_submenus = false;
+
+	/**
+	 * Whether this page loads the navigation script on demand.
+	 *
+	 * @var bool
+	 */
+	private bool $navigation_deferred = false;
+
+	/**
 	 * {@inheritdoc}
 	 */
 	public function get_slug(): string {
@@ -27,6 +47,114 @@ class Performance implements ComponentInterface {
 		add_action( 'wp_head', array( $this, 'add_resource_hints' ), 1 );
 		add_filter( 'script_loader_tag', array( $this, 'add_async_defer' ), 10, 3 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'remove_wp_bloat' ) );
+		add_filter( 'render_block_core/navigation', array( $this, 'note_navigation' ) );
+		// Before WordPress prints the import map at 10; block templates have rendered by then.
+		add_action( 'wp_head', array( $this, 'maybe_defer_navigation' ), 9 );
+		add_action( 'wp_footer', array( $this, 'print_navigation_loader' ) );
+	}
+
+	/**
+	 * Note whether a rendered navigation block has submenus
+	 *
+	 * @param string $content Rendered block.
+	 * @return string The block, unchanged.
+	 */
+	public function note_navigation( string $content ): string {
+		if ( str_contains( $content, 'has-child' ) ) {
+			$this->has_submenus = true;
+		}
+
+		return $content;
+	}
+
+	/**
+	 * Load the navigation script on demand
+	 *
+	 * WordPress loads the Interactivity runtime and the navigation script (about
+	 * 18 KB gzip) on every page with a responsive menu, but a menu without
+	 * submenus uses them only when its overlay opens. With the
+	 * `stratawp_lazy_navigation` filter on, they load when a visitor reaches for
+	 * the menu button. Nothing changes when a menu has submenus, when another
+	 * module on the page needs the runtime, or before WordPress 7.0.
+	 */
+	public function maybe_defer_navigation(): void {
+		if ( ! apply_filters( 'stratawp_lazy_navigation', false ) || $this->has_submenus ) {
+			return;
+		}
+
+		$modules = wp_script_modules();
+		// WordPress 7.0 added get_registered(), and 6.9 get_queue().
+		if ( ! is_callable( array( $modules, 'get_registered' ) ) ) {
+			return;
+		}
+
+		$queue = $modules->get_queue();
+		if ( ! in_array( self::NAVIGATION_VIEW, $queue, true ) ) {
+			return;
+		}
+
+		$ids = array_values( array_diff( $queue, array( self::NAVIGATION_VIEW ) ) );
+		for ( $i = 0; isset( $ids[ $i ] ); $i++ ) {
+			if ( self::INTERACTIVITY === $ids[ $i ] ) {
+				return;
+			}
+			foreach ( $modules->get_registered( $ids[ $i ] )['dependencies'] ?? array() as $dependency ) {
+				if ( 'static' === $dependency['import'] && ! in_array( $dependency['id'], $ids, true ) ) {
+					$ids[] = $dependency['id'];
+				}
+			}
+		}
+
+		wp_dequeue_script_module( self::NAVIGATION_VIEW );
+		// No file of its own: the dynamic dependency puts both modules in the import map.
+		wp_register_script_module(
+			'stratawp/lazy-navigation',
+			'',
+			array(
+				array(
+					'id'     => self::NAVIGATION_VIEW,
+					'import' => 'dynamic',
+				),
+			)
+		);
+		wp_enqueue_script_module( 'stratawp/lazy-navigation' );
+		$this->navigation_deferred = true;
+	}
+
+	/**
+	 * Print the script that loads the navigation script on demand
+	 *
+	 * Hovering, touching or focusing the menu button starts the download. A click
+	 * that arrives before the script is ready is repeated until the menu opens.
+	 */
+	public function print_navigation_loader(): void {
+		if ( ! $this->navigation_deferred ) {
+			return;
+		}
+
+		wp_print_inline_script_tag(
+			<<<'JS'
+(function(d){
+var ready,replay,loading,button=function(e){return e.target.closest&&e.target.closest(".wp-block-navigation__responsive-container-open")};
+function load(){return loading||(loading=import("@wordpress/block-library/navigation/view").catch(function(){loading=0;throw 0}))}
+function warm(e){if(!ready&&button(e))load().catch(function(){})}
+d.addEventListener("pointerover",warm,{passive:true});
+d.addEventListener("focusin",warm);
+d.addEventListener("click",function(e){
+var b=button(e);
+if(!b||ready||replay)return;
+e.preventDefault();e.stopPropagation();
+load().then(function(){
+var menu=b.parentNode.querySelector(".wp-block-navigation__responsive-container"),tries=0;
+(function open(){
+if(menu.classList.contains("is-menu-open")||tries++>120){ready=1;return}
+replay=1;b.click();replay=0;requestAnimationFrame(open)
+})()
+}).catch(function(){})
+},true)
+})(document);
+JS
+		);
 	}
 
 	/**

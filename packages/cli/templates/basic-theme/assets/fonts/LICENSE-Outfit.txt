@@ -1,4 +1,5 @@
-Outfit font (outfit.woff2)
+Outfit font (outfit.woff2, outfit-latin-ext.woff2)
 Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
 Licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org
 Downloaded from Google Fonts (fonts.gstatic.com/s/outfit/v11).
+Split into a Latin file and one for the other characters.
