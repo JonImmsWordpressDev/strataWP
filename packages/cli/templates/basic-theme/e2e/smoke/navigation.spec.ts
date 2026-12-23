@@ -49,3 +49,33 @@ test('the menu script loads only when the menu button is used', async ({ page })
   await expect(dialog).toHaveCount(0)
   await expect(open).toBeFocused()
 })
+
+test('Escape closes the menu even in the frame it opens', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/', { waitUntil: 'networkidle' })
+  // Press Escape from inside the page, the moment the menu opens: a key press sent by the test
+  // runner arrives too late to catch the loader opening the menu again.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const menu = document.querySelector('.wp-block-navigation__responsive-container')!
+        const observer = new MutationObserver(() => {
+          if (!menu.classList.contains('is-menu-open')) return
+          observer.disconnect()
+          document.activeElement!.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+          )
+          resolve()
+        })
+        observer.observe(menu, { attributes: true, attributeFilter: ['class'] })
+        const open = document.querySelector<HTMLElement>(
+          '.wp-block-navigation__responsive-container-open'
+        )!
+        open.focus()
+        open.click()
+      })
+  )
+  // Long enough for a second click to have opened it again.
+  await page.waitForTimeout(500)
+  await expect(page.getByRole('dialog', { name: 'Menu' })).toHaveCount(0)
+})

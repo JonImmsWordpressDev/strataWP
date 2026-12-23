@@ -145,9 +145,13 @@ var b=button(e);
 if(!b||ready||replay)return;
 e.preventDefault();e.stopPropagation();
 load().then(function(){
-var menu=b.parentNode.querySelector(".wp-block-navigation__responsive-container"),tries=0;
+var menu=b.parentNode.querySelector(".wp-block-navigation__responsive-container"),tries=0,
+seen=new MutationObserver(function(){if(menu.classList.contains("is-menu-open"))done()});
+function done(){ready=1;seen.disconnect()}
+seen.observe(menu,{attributes:true,attributeFilter:["class"]});
 (function open(){
-if(menu.classList.contains("is-menu-open")||tries++>120){ready=1;return}
+if(ready)return;
+if(tries++>120)return done();
 replay=1;b.click();replay=0;requestAnimationFrame(open)
 })()
 }).catch(function(){})
