@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { EventEmitter } from 'events'
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'fs/promises'
-import { existsSync } from 'fs'
+import { existsSync, realpathSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { EDITOR_UNIT, planRebuild, strataWPBlocks } from '../blocks'
@@ -20,7 +20,7 @@ describe('strataWPBlocks block registration generation', () => {
   let rootDir: string
 
   beforeEach(async () => {
-    rootDir = await mkdtemp(join(tmpdir(), 'stratawp-blocks-'))
+    rootDir = await mkdtemp(join(realpathSync(tmpdir()), 'stratawp-blocks-'))
     await mkdir(join(rootDir, 'inc'), { recursive: true })
     for (const name of BLOCK_NAMES) {
       const blockDir = join(rootDir, 'src/blocks', name)
@@ -75,7 +75,7 @@ describe('strataWPBlocks exportTypes', () => {
   let rootDir: string
 
   beforeEach(async () => {
-    rootDir = await mkdtemp(join(tmpdir(), 'stratawp-blocks-types-'))
+    rootDir = await mkdtemp(join(realpathSync(tmpdir()), 'stratawp-blocks-types-'))
     await mkdir(join(rootDir, 'inc'), { recursive: true })
     const blockDir = join(rootDir, 'src/blocks/hero')
     await mkdir(blockDir, { recursive: true })
@@ -126,7 +126,7 @@ describe('strataWPBlocks dist build', () => {
   let heroDir: string
 
   beforeEach(async () => {
-    rootDir = await mkdtemp(join(tmpdir(), 'stratawp-blocks-dist-'))
+    rootDir = await mkdtemp(join(realpathSync(tmpdir()), 'stratawp-blocks-dist-'))
     await mkdir(join(rootDir, 'inc'), { recursive: true })
     heroDir = join(rootDir, 'src/blocks/hero')
     await mkdir(heroDir, { recursive: true })
@@ -358,7 +358,7 @@ registerBlockType('test/${name}', { edit: () => null, save: () => null })
 `
 
   beforeEach(async () => {
-    rootDir = await mkdtemp(join(tmpdir(), 'stratawp-blocks-dev-'))
+    rootDir = await mkdtemp(join(realpathSync(tmpdir()), 'stratawp-blocks-dev-'))
     await mkdir(join(rootDir, 'inc'), { recursive: true })
     okDir = join(rootDir, 'src/blocks/ok')
     brokenDir = join(rootDir, 'src/blocks/broken')
@@ -430,7 +430,7 @@ ${extra}registerBlockType('test/${name}', { edit: () => null, save: () => null }
 `
 
   beforeEach(async () => {
-    rootDir = await mkdtemp(join(tmpdir(), 'stratawp-blocks-incremental-'))
+    rootDir = await mkdtemp(join(realpathSync(tmpdir()), 'stratawp-blocks-incremental-'))
     await mkdir(join(rootDir, 'inc'), { recursive: true })
     await mkdir(join(rootDir, 'src/shared'), { recursive: true })
     await writeFile(join(rootDir, 'src/shared/label.ts'), "export const label = 'shared-v1'\n")

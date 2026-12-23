@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer as createNetServer, type AddressInfo } from 'node:net'
@@ -48,7 +55,7 @@ describe('strataWPHotFile', () => {
   })
 
   it('writes dist/hot while the dev server runs and deletes it on close', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'stratawp-hot-'))
+    const root = mkdtempSync(join(realpathSync(tmpdir()), 'stratawp-hot-'))
     const hotFile = join(root, 'dist', 'hot')
 
     // Hold the configured port, so Vite moves to another one: the hot file
@@ -76,7 +83,7 @@ describe('strataWPHotFile', () => {
   })
 
   it('writes the url option to a custom hot file path', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'stratawp-hot-'))
+    const root = mkdtempSync(join(realpathSync(tmpdir()), 'stratawp-hot-'))
     const hotFile = join(root, 'build', 'hot')
 
     const server = await createServer({
@@ -95,7 +102,7 @@ describe('strataWPHotFile', () => {
   })
 
   it('points server.origin and CSS asset URLs at the port the server listens on', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'stratawp-hot-'))
+    const root = mkdtempSync(join(realpathSync(tmpdir()), 'stratawp-hot-'))
     mkdirSync(join(root, 'src'))
     writeFileSync(join(root, 'src', 'main.css'), '.a{background:url(./img.png)}')
     writeFileSync(join(root, 'src', 'img.png'), 'png')
@@ -122,7 +129,7 @@ describe('strataWPHotFile', () => {
   })
 
   it('keeps an explicit server.origin and warns when it names another local port', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'stratawp-hot-'))
+    const root = mkdtempSync(join(realpathSync(tmpdir()), 'stratawp-hot-'))
     const warnings: string[] = []
     const server = await createServer({
       root,
