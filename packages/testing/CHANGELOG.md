@@ -1,5 +1,15 @@
 # @stratawp/testing
 
+## 1.0.0
+
+### Major Changes
+
+- cb9a1ab: 1.0: the public API is documented in `docs/api/testing.md` and pinned by a test, so no entry point exports a name that page does not list. Every current entry point and export stays, nothing is deprecated, and the Testing Library and Vitest re-exports of `@stratawp/testing/vitest` remain part of the API.
+
+### Minor Changes
+
+- 43a8345: `@stratawp/testing/setup` declares the jest-dom matchers on Vitest's `expect`, so a theme that adds it to `types` in `tsconfig.json` can type-check its tests. The basic template does, and its `typecheck` script now covers `__tests__` as well as `src`.
+
 ## 0.6.0
 
 ### Minor Changes
