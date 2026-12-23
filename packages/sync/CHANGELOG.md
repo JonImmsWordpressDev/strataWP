@@ -1,5 +1,11 @@
 # @stratawp/sync
 
+## 1.1.0
+
+### Minor Changes
+
+- 4600f50: Compare the theme files in two snapshots with `SnapshotManager.getThemeFileHashes()` and `DiffEngine.compareFileHashes()`.
+
 ## 1.0.1
 
 ### Patch Changes

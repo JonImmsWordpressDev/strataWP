@@ -1,5 +1,18 @@
 # create-stratawp
 
+## 3.2.1
+
+### Patch Changes
+
+- Updated dependencies [4600f50]
+- Updated dependencies [4600f50]
+- Updated dependencies [4600f50]
+- Updated dependencies [4600f50]
+- Updated dependencies [4600f50]
+- Updated dependencies [4600f50]
+- Updated dependencies [4600f50]
+  - @stratawp/cli@3.2.1
+
 ## 3.2.0
 
 ### Patch Changes

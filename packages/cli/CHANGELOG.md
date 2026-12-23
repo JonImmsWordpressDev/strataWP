@@ -1,5 +1,19 @@
 # @stratawp/cli
 
+## 3.2.1
+
+### Patch Changes
+
+- 4600f50: A new block type-checks as soon as you type its attributes: `block:new` writes `block-attributes.ts` and an `index.tsx` that uses it, and the dev server now rewrites `block-attributes.ts` when `block.json` changes (only builds did).
+- 4600f50: `stratawp build --analyze` lists the files in `dist/` by size. `sync:templates` exits 1 whenever it could not sync, and refuses `--all` together with `--template`. `stratawp doctor` and `bake:plan` exit at once when WP-CLI is not installed, instead of after 15 seconds and two minutes. The generated `.env.example` uses the `STRATAWP_DEPLOY_PRODUCTION_` names that `deploy:setup` saves.
+- 4600f50: `design-system:setup` really updates `vite.config.ts` (it said it did, but left `designSystem` out), and says what to add when it cannot. UnoCSS now reads classes from templates, parts, patterns and PHP, and the next steps name `virtual:uno.css`.
+- 4600f50: `icons:setup`, `icons:update` and `icons:list` work again: they stopped with `readFile is not a function`. `icons:update` opens the new ZIP before it clears the old icons, so a wrong path no longer deletes them.
+- 4600f50: `stratawp bundle` and `doctor` work on a theme without StrataWP core, such as the minimal template. New minimal themes have a `readme.txt`, the version and license headers the theme review asks for, and a prefixed function name.
+- 4600f50: `rollback:diff` lists the theme files added, deleted and changed between two snapshots; it compared only databases, which deploy snapshots do not hold. `rollback:diff` and `rollback:mark-stable` accept snapshot IDs, not just positions, and exit 1 when a snapshot is missing. `@stratawp/sync` adds `SnapshotManager.getThemeFileHashes()` and `DiffEngine.compareFileHashes()`.
+- 4600f50: New basic and store themes register `ImageSizes`, so their pages serve the AVIF and WebP copies the build makes. The advanced and store styles use Sass `@use` instead of the deprecated `@import`. `AGENTS.md` sends agents to `tokens/` when a theme has design tokens.
+- Updated dependencies [4600f50]
+  - @stratawp/sync@1.1.0
+
 ## 3.2.0
 
 ### Minor Changes
