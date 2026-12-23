@@ -1,5 +1,11 @@
 # @stratawp/vite-plugin
 
+## 1.0.1
+
+### Patch Changes
+
+- 4600f50: The dev server now rewrites `block-attributes.ts` when `block.json` changes (only builds did).
+
 ## 1.0.0
 
 ### Major Changes
