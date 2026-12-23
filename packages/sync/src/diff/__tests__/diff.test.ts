@@ -48,3 +48,14 @@ describe('DiffEngine', () => {
     })
   })
 })
+
+describe('DiffEngine.compareFileHashes', () => {
+  it('sorts added, deleted and modified files and leaves out unchanged ones', () => {
+    expect(
+      DiffEngine.compareFileHashes(
+        { 'same.php': '1', 'gone.php': '1', 'changed.php': '1' },
+        { 'same.php': '1', 'z.php': '1', 'a.php': '1', 'changed.php': '2' }
+      )
+    ).toEqual({ added: ['a.php', 'z.php'], deleted: ['gone.php'], modified: ['changed.php'] })
+  })
+})

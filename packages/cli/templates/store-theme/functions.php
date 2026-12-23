@@ -37,6 +37,7 @@ use StrataWP\Components\Blocks;
 use StrataWP\Components\BlockStyles;
 use StrataWP\Components\Performance;
 use StrataWP\Components\Fonts;
+use StrataWP\Components\ImageSizes;
 use StrataStore\Components\WooCommerceIntegration;
 
 /**
@@ -52,6 +53,8 @@ function strata_store_init(): void {
 			new BlockStyles(),
 			new Performance(),
 			new Fonts(),
+			// Serves the AVIF/WebP builds of the pattern images (src/images).
+			new ImageSizes(),
 			new WooCommerceIntegration(),
 		)
 	);

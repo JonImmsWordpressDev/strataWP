@@ -3,6 +3,7 @@
  */
 import path from 'path'
 import chalk from 'chalk'
+import fs from 'fs-extra'
 import ora from 'ora'
 import { execa } from 'execa'
 import { createFileWithSpinner, readFile, writeFile } from '../utils/filesystem'
@@ -43,7 +44,8 @@ export async function designSystemCommand(framework: Framework): Promise<void> {
   // Success message
   console.log(chalk.green('\n✓ Design system setup complete!\n'))
   console.log(chalk.cyan('  Next steps:'))
-  console.log(chalk.dim(`  1. Import the CSS in your main JS file:`))
+  console.log(chalk.dim(`  1. Import the CSS in src/js/main.ts:`))
+  if (framework === 'unocss') console.log(chalk.dim(`     import 'virtual:uno.css'`))
   console.log(chalk.dim(`     import '../css/design-system.css'`))
   console.log(chalk.dim(`  2. Start using utility classes in your blocks`))
   console.log(
@@ -54,7 +56,6 @@ export async function designSystemCommand(framework: Framework): Promise<void> {
 }
 
 async function detectPackageManager(): Promise<'npm' | 'pnpm' | 'yarn'> {
-  const fs = await import('fs-extra')
   const cwd = process.cwd()
 
   if (await fs.pathExists(path.join(cwd, 'pnpm-lock.yaml'))) {
@@ -94,41 +95,62 @@ async function createConfigFile(framework: Framework, cwd: string): Promise<void
   }
 }
 
-async function updateViteConfig(framework: Framework, cwd: string): Promise<void> {
-  const spinner = ora('Updating vite.config.ts...').start()
-  const viteConfigPath = path.join(cwd, 'vite.config.ts')
+/**
+ * Turn the framework on in a theme's vite.config.ts: `designSystem` in the
+ * strataWP() options, plus the UnoCSS plugin. Returns the config unchanged when
+ * it is already set up, and null when it has to be edited by hand (no
+ * strataWP() call, or `designSystem` set to another framework).
+ */
+export function patchViteConfig(config: string, framework: Framework): string | null {
+  let next = config
 
-  try {
-    let config = await readFile(viteConfigPath)
-
-    // Add UnoCSS import if needed
-    if (framework === 'unocss' && !config.includes('unocss/vite')) {
-      config = `import UnoCSS from '@unocss/vite'\n${config}`
-    }
-
-    // Update strataWP options
-    if (config.includes('strataWP({')) {
-      const designSystemConfig = `
+  if (/\bdesignSystem\s*:/.test(next)) {
+    if (!new RegExp(`framework:\\s*['"]${framework}['"]`).test(next)) return null
+  } else {
+    const call = /\bstrataWP\(\s*(\{|\))/.exec(next)
+    if (!call) return null
+    const options = `
       designSystem: {
         enabled: true,
         framework: '${framework}',
         wordpressPresets: true,
       },`
+    const replacement = call[1] === '{' ? `strataWP({${options}` : `strataWP({${options}\n    })`
+    next = next.slice(0, call.index) + replacement + next.slice(call.index + call[0].length)
+  }
 
-      // Insert before closing brace of strataWP options
-      config = config.replace(/(\s+}[\s\n]*\)[\s\n]*,?[\s\n]*plugins:)/, `${designSystemConfig}$1`)
-
-      // Add UnoCSS to plugins array if needed
-      if (framework === 'unocss' && !config.includes('UnoCSS()')) {
-        config = config.replace(/(plugins:\s*\[)/, '$1\n    UnoCSS(),')
-      }
+  if (framework === 'unocss') {
+    if (!next.includes('unocss/vite')) next = `import UnoCSS from '@unocss/vite'\n${next}`
+    if (!/\bUnoCSS\(/.test(next)) {
+      next = next.replace(/\bstrataWP\(/, 'UnoCSS(),\n    strataWP(')
     }
+  }
 
-    await writeFile(viteConfigPath, config)
+  return next
+}
+
+async function updateViteConfig(framework: Framework, cwd: string): Promise<void> {
+  const spinner = ora('Updating vite.config.ts...').start()
+  const viteConfigPath = path.join(cwd, 'vite.config.ts')
+
+  try {
+    const patched = patchViteConfig(await readFile(viteConfigPath), framework)
+    if (patched === null) throw new Error('no place for the options')
+    await writeFile(viteConfigPath, patched)
     spinner.succeed(chalk.green('Updated vite.config.ts'))
-  } catch (error) {
-    spinner.fail('Failed to update vite.config.ts')
-    console.warn(chalk.yellow('  Please manually update your vite.config.ts'))
+  } catch {
+    spinner.fail('Could not update vite.config.ts')
+    console.warn(
+      chalk.yellow(
+        `  Add this to the strataWP() options yourself:\n` +
+          `    designSystem: { enabled: true, framework: '${framework}', wordpressPresets: true }`
+      )
+    )
+    if (framework === 'unocss') {
+      console.warn(
+        chalk.yellow(`  and add UnoCSS() from '@unocss/vite' to plugins, before strataWP().`)
+      )
+    }
   }
 }
 

@@ -3,6 +3,7 @@
  */
 import path from 'path'
 import chalk from 'chalk'
+import fs from 'fs-extra'
 import { validateTemplateName, slugify } from '../utils/validation'
 import { createFileWithSpinner, ensureDir } from '../utils/filesystem'
 import { generateTemplate } from '../generators/template'
@@ -29,7 +30,6 @@ export async function templateCommand(name: string, options: TemplateOptions): P
   const templatePath = path.join(templatesDir, `${slug}.html`)
 
   // Check if template already exists
-  const fs = await import('fs-extra')
   if (await fs.pathExists(templatePath)) {
     console.error(chalk.red(`✖ Template "${slug}" already exists`))
     process.exit(1)

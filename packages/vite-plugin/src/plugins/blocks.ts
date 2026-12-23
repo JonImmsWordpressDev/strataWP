@@ -69,35 +69,9 @@ export function strataWPBlocks(options: BlockOptions = {}): Plugin {
       }
       if (blocks.length === 0) return
 
-      // Generate committed TypeScript attribute types next to each block.
-      // These live in src/blocks/<block>/block-attributes.ts (NOT in dist/),
-      // are consumed by each block's edit.tsx, and are verified by the
-      // contracts:types:check drift gate.
-      let typesWritten = 0
-      for (const block of blocks) {
-        // A PHP-only block (no editorScript) has no script to import the types.
-        if (!block.editorScript) continue
-        try {
-          const { fileName, content } = generateBlockAttributeTypes(block)
-          const typesPath = join(rootDir, block._dir, fileName)
-
-          // Only write when content changes to avoid needless churn / watcher loops.
-          let existing: string | null = null
-          try {
-            existing = await readFile(typesPath, 'utf-8')
-          } catch {
-            existing = null
-          }
-
-          if (existing !== content) {
-            await writeFile(typesPath, content, 'utf-8')
-            typesWritten++
-          }
-        } catch {
-          this.warn(`Failed to generate attribute types for ${block.name}`)
-        }
-      }
-
+      const typesWritten = await writeBlockAttributeTypes(rootDir, blocks, (message) =>
+        this.warn(message)
+      )
       if (typesWritten > 0) {
         console.log(pc.green(`  ✓ Generated block attribute types: ${typesWritten} file(s)`))
       }
@@ -136,7 +110,12 @@ export function strataWPBlocks(options: BlockOptions = {}): Plugin {
             for (const failed of found.failed) {
               console.warn(pc.yellow(`  Failed to parse block.json at ${failed}`))
             }
-            if (autoRegister) await writeBlockRegistration(rootDir, blocks)
+            if (autoRegister) {
+              await writeBlockRegistration(rootDir, blocks)
+              await writeBlockAttributeTypes(rootDir, blocks, (message) =>
+                console.warn(pc.yellow(`  ${message}`))
+              )
+            }
 
             const units = blocks.map((block) => block._dir)
             if (editorEntry !== null && existsSync(editorEntry)) units.push(EDITOR_UNIT)
@@ -198,6 +177,8 @@ export function strataWPBlocks(options: BlockOptions = {}): Plugin {
 
       const onFileEvent = (file: string): void => {
         if (!isWatched(file)) return
+        // Generated, and only types: rebuilding for it would reload the page twice.
+        if (basename(file) === 'block-attributes.ts') return
         pending.add(resolve(file))
         if (timer) clearTimeout(timer)
         timer = setTimeout(() => {
@@ -279,6 +260,36 @@ async function writeBlockRegistration(
   await mkdir(dirname(outputPath), { recursive: true })
   await writeFile(outputPath, content, 'utf-8')
   return true
+}
+
+/**
+ * Write `block-attributes.ts` next to each block that has an editor script:
+ * the attribute types its edit.tsx imports. The files live in src/ (not dist/),
+ * are committed, and the contracts:types:check drift gate verifies them.
+ * Only changed files are written, so the dev server's watcher does not loop.
+ * Returns how many were written.
+ */
+async function writeBlockAttributeTypes(
+  rootDir: string,
+  blocks: DiscoveredBlock[],
+  warn: (message: string) => void
+): Promise<number> {
+  let written = 0
+  for (const block of blocks) {
+    // A PHP-only block (no editorScript) has no script to import the types.
+    if (!block.editorScript) continue
+    try {
+      const { fileName, content } = generateBlockAttributeTypes(block)
+      const typesPath = join(rootDir, block._dir, fileName)
+      const existing = await readFile(typesPath, 'utf-8').catch(() => null)
+      if (existing === content) continue
+      await writeFile(typesPath, content, 'utf-8')
+      written++
+    } catch {
+      warn(`Failed to generate attribute types for ${block.name}`)
+    }
+  }
+  return written
 }
 
 /** Whether `file` is `dir` itself or inside it. */

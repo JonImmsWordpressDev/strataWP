@@ -39,6 +39,7 @@ use StrataWP\Components\Performance;
 use StrataWP\Components\Accessibility;
 use StrataWP\Components\CriticalCss;
 use StrataWP\Components\Fonts;
+use StrataWP\Components\ImageSizes;
 use StrataWP\Components\Icons;
 use StrataWP\Components\Updates;
 
@@ -57,6 +58,8 @@ function strata_basic_init(): void {
 			new Accessibility(),
 			new CriticalCss(),
 			new Fonts(),
+			// Serves the AVIF/WebP builds of the pattern images (src/images).
+			new ImageSizes(),
 			new Icons(),
 			// GitHub release updates are off until you name your theme's own
 			// repository, e.g. new Updates( 'your-org/your-theme', 'your-theme.zip' ).

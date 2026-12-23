@@ -41,6 +41,16 @@ export default defineConfig({
     presetWind3(),
     strataWPUnoPreset,
   ],
+  // Classes used only in block markup and PHP: Vite never loads these files,
+  // so UnoCSS has to read them from disk.
+  content: {
+    filesystem: [
+      'templates/**/*.html',
+      'parts/**/*.html',
+      'patterns/**/*.php',
+      'src/**/*.{php,ts,tsx}',
+    ],
+  },
   theme: {
     // Add your custom theme here
   },

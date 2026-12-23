@@ -169,4 +169,28 @@ describe('unresolved ${VAR} references', () => {
     expect(process.exitCode).toBe(1)
     named()
   })
+
+  it('sync:templates exits 1 when it cannot sync, and 0 on a dry run', async () => {
+    const wpCli = process.execPath // any file that exists
+    const list = (stdout: string) => m.execa.mockResolvedValueOnce({ stdout })
+    const run = async (options = {}) => {
+      process.exitCode = undefined
+      await syncTemplatesCommand('production', { useGlobalConfig: true, wpCli, ...options })
+      return process.exitCode
+    }
+
+    m.envConfig.current = null as never
+    expect(await run()).toBe(1)
+    m.envConfig.current = ssh({ type: 'sftp' })
+    expect(await run()).toBe(1)
+    m.envConfig.current = ssh({ password: 'x' })
+    m.execa.mockRejectedValueOnce(new Error('no database'))
+    expect(await run()).toBe(1)
+    list('ID,post_name\n5,home')
+    expect(await run({ template: 'missing' })).toBe(1)
+    list('ID,post_name\n5,home')
+    expect(await run({ dryRun: true })).toBeUndefined()
+    expect(await run({ all: true, template: 'home' })).toBe(1)
+    expect(logs.join('\n')).toContain('--all or --template')
+  })
 })

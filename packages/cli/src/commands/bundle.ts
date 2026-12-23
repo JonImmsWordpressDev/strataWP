@@ -5,7 +5,7 @@ import fs from 'fs-extra'
 import path from 'path'
 import crypto from 'crypto'
 import AdmZip from 'adm-zip'
-import { CORE_AUTOLOADER_PHP, CORE_PACKAGE, requiresCore } from '../utils/core-package.js'
+import { CORE_AUTOLOADER_PHP, CORE_PACKAGE, requiresCore, usesCore } from '../utils/core-package.js'
 import { runTokens } from '../tokens/files.js'
 import { CONTRAST_OPT_OUT, contrastFailures, contrastMode } from '../tokens/checks.js'
 import type { TokenDiagnostic } from '../tokens/dtcg.js'
@@ -258,7 +258,8 @@ export async function createBundle(
     throw new Error('dist/.vite/manifest.json is missing: build the theme first')
   }
   const coreDir = path.join(themeRoot, CORE_PREFIX)
-  if (!(await fs.pathExists(path.join(coreDir, 'src', 'Theme.php')))) {
+  const hasCore = (await fs.pathExists(coreDir)) || usesCore(themeRoot)
+  if (hasCore && !(await fs.pathExists(path.join(coreDir, 'src', 'Theme.php')))) {
     throw new Error(
       `${CORE_PREFIX} is missing: the theme needs StrataWP core vendored (run composer install, or copy packages/core)`
     )
@@ -283,7 +284,7 @@ export async function createBundle(
   // bundled), so it needs core's own autoloader. Composer installs of core
   // v2.5.0 and earlier have none: write the one this CLI carries.
   const coreAutoloader = `${CORE_PREFIX}autoload.php`
-  if (!relPaths.includes(coreAutoloader)) {
+  if (hasCore && !relPaths.includes(coreAutoloader)) {
     await addFile(coreAutoloader, Buffer.from(CORE_AUTOLOADER_PHP))
   }
 

@@ -10,14 +10,14 @@ This is a WordPress block theme built on StrataWP: templates, parts and patterns
 
 ## Where changes go
 
-| You want to change          | Edit                                                           | Never edit                                   |
-| --------------------------- | -------------------------------------------------------------- | -------------------------------------------- |
-| Colors, type, spacing       | `theme.json` presets                                           | hard-coded values in CSS or markup           |
-| Page layouts                | `templates/*.html`, `parts/*.html`, `patterns/*.php`           |                                              |
-| A block                     | `src/blocks/<name>/`                                           | `dist/`, `inc/blocks-generated.php`          |
-| Front-end or editor scripts | `src/js/main.ts`, `src/js/editor.ts`                           | `dist/`                                      |
-| PHP behavior                | `inc/Components/`, or a `stratawp_*` filter in `functions.php` | `vendor/stratawp/core/` (replaced on update) |
-| CSS for one core block      | `assets/css/blocks/core/<block>.css`                           |                                              |
+| You want to change          | Edit                                                                                                                              | Never edit                                   |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Colors, type, spacing       | `tokens/*.json` if the theme has a `tokens/` folder (it overwrites those presets in `theme.json`), otherwise `theme.json` presets | hard-coded values in CSS or markup           |
+| Page layouts                | `templates/*.html`, `parts/*.html`, `patterns/*.php`                                                                              |                                              |
+| A block                     | `src/blocks/<name>/`                                                                                                              | `dist/`, `inc/blocks-generated.php`          |
+| Front-end or editor scripts | `src/js/main.ts`, `src/js/editor.ts`                                                                                              | `dist/`                                      |
+| PHP behavior                | `inc/Components/`, or a `stratawp_*` filter in `functions.php`                                                                    | `vendor/stratawp/core/` (replaced on update) |
+| CSS for one core block      | `assets/css/blocks/core/<block>.css`                                                                                              |                                              |
 
 - pnpm only.
 - Start new files from the CLI: `stratawp block:new`, `component:new`, `template:new`, `part:new`.

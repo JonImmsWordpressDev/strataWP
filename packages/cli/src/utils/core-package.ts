@@ -6,6 +6,8 @@
  * `v*` tag. They also keep the vendored copy in vendor/stratawp/core with its
  * Composer-free autoloader, so a theme boots before (or without) `composer install`.
  */
+import { readFileSync } from 'fs'
+import { join } from 'path'
 
 /** Composer package name of StrataWP core. */
 export const CORE_PACKAGE = 'stratawp/core'
@@ -113,3 +115,25 @@ export function requiresCore(composerJson: ComposerJson | null | undefined): boo
  */
 export const CORE_AUTOLOADER_PHP =
   "<?php\n/**\n * Composer-free autoloader for StrataWP core.\n *\n * Themes scaffolded by the StrataWP CLI ship core inside the theme at\n * vendor/stratawp/core and require this file from functions.php, so they\n * boot without running Composer. A Composer autoloader, when present, can\n * load the same classes; registering both is harmless.\n *\n * @package StrataWP\n */\n\nif ( ! function_exists( 'stratawp_autoload_psr4' ) ) {\n\t/**\n\t * Register a PSR-4 autoloader for one namespace prefix.\n\t *\n\t * @param string $prefix   Namespace prefix with a trailing backslash, e.g. 'StrataWP\\\\'.\n\t * @param string $base_dir Directory that holds the prefix's classes.\n\t */\n\tfunction stratawp_autoload_psr4( string $prefix, string $base_dir ): void {\n\t\t$base_dir = rtrim( $base_dir, '/\\\\' ) . '/';\n\t\tspl_autoload_register(\n\t\t\tstatic function ( string $class_name ) use ( $prefix, $base_dir ): void {\n\t\t\t\tif ( 0 !== strncmp( $class_name, $prefix, strlen( $prefix ) ) ) {\n\t\t\t\t\treturn;\n\t\t\t\t}\n\t\t\t\t$file = $base_dir . str_replace( '\\\\', '/', substr( $class_name, strlen( $prefix ) ) ) . '.php';\n\t\t\t\tif ( is_readable( $file ) ) {\n\t\t\t\t\trequire_once $file;\n\t\t\t\t}\n\t\t\t}\n\t\t);\n\t}\n}\n\nstratawp_autoload_psr4( 'StrataWP\\\\', __DIR__ . '/src/' );\n"
+
+/**
+ * Whether a theme runs on StrataWP core. The minimal template does not: nothing
+ * in composer.json or functions.php names it. A folder without functions.php
+ * counts as using core, so a wrong folder is still reported.
+ */
+export function usesCore(themeDir: string): boolean {
+  const read = (file: string): string | null => {
+    try {
+      return readFileSync(join(themeDir, file), 'utf8')
+    } catch {
+      return null
+    }
+  }
+  const functionsPhp = read('functions.php')
+  if (functionsPhp === null || /StrataWP\\|stratawp\/core/.test(functionsPhp)) return true
+  try {
+    return requiresCore(JSON.parse(read('composer.json') ?? 'null'))
+  } catch {
+    return false
+  }
+}

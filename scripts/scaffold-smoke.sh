@@ -238,6 +238,17 @@ if [[ " ${templates[*]} " == *" basic "* ]]; then
   themes+=(scaffold-basic-bundled)
 fi
 
+if [[ " ${templates[*]} " == *" minimal "* ]]; then
+  echo "::group::Bundle scaffold-minimal"
+  # The minimal template has no StrataWP core, so its bundle must not need it.
+  (cd scaffold-minimal && node "$repo_root/packages/cli/dist/index.js" bundle --no-build --out "$work/bundle")
+  rm -rf scaffold-minimal-bundled
+  cp -R "$work/bundle/scaffold-minimal" scaffold-minimal-bundled
+  test ! -e scaffold-minimal-bundled/vendor
+  echo "::endgroup::"
+  themes+=(scaffold-minimal-bundled)
+fi
+
 themes_json="$(printf '"./%s",' "${themes[@]}")"
 cat > .wp-env.json <<JSON
 {
@@ -259,7 +270,7 @@ for slug in "${themes[@]}"; do
   if ! "$wp_env" run cli wp theme activate "$slug"; then
     echo "::error::$slug: theme activation failed"; failed=1; echo "::endgroup::"; continue
   fi
-  if [ "$slug" != scaffold-minimal ]; then
+  if [[ "$slug" != scaffold-minimal* ]]; then
     # wp-env prints its own "✔ Ran ..." status (which repeats the command) on the
     # same stream, so read a marker rather than the last line of output.
     output="$("$wp_env" run cli wp eval 'echo PHP_EOL . "STRATAWP_CORE=" . (class_exists("StrataWP\\Theme") ? "yes" : "no") . PHP_EOL;' 2>&1)"

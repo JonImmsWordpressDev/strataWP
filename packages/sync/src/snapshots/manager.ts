@@ -203,6 +203,31 @@ export class SnapshotManager {
     })
   }
 
+  /** SHA-256 of every file in a snapshot's theme archive, keyed by theme-relative path. */
+  async getThemeFileHashes(id: string): Promise<Record<string, string>> {
+    const archivePath = path.join(this.basePath, id, 'theme.tar.gz')
+    try {
+      await fs.access(archivePath)
+    } catch {
+      throw new Error(`Snapshot not found: ${id}`)
+    }
+
+    const hashes: Record<string, string> = {}
+    await tar.list({
+      file: archivePath,
+      onEntry: async (entry) => {
+        if (entry.type !== 'File') return
+        // Entries are prefixed with the theme directory name; drop it
+        const relativePath = entry.path.split('/').slice(1).join('/')
+        hashes[relativePath] = crypto
+          .createHash('sha256')
+          .update(await entry.bytes())
+          .digest('hex')
+      },
+    })
+    return hashes
+  }
+
   async getDatabaseDump(id: string): Promise<string> {
     const dbPath = path.join(this.basePath, id, 'database.sql.gz')
 

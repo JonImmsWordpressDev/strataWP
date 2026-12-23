@@ -19,7 +19,7 @@ import {
   needsComposerLock,
   type ComposerLockResult,
 } from './utils/composer-lock.js'
-import { authorOrPlaceholder, gitUserName } from './utils/author.js'
+import { gitUserName } from './utils/author.js'
 import {
   CREATE_USAGE,
   DEFAULTS,
@@ -30,6 +30,8 @@ import {
 import {
   buildMinimalThemeJson,
   buildMinimalMainCss,
+  buildMinimalReadmeTxt,
+  buildMinimalStyleCss,
   buildMinimalHeaderPart,
   buildMinimalFooterPart,
   buildMinimalIndexTemplate,
@@ -501,20 +503,9 @@ async function createBasicStructure(themePath: string, config: ThemeConfig) {
   await fs.writeJson(path.join(themePath, 'package.json'), packageJson, { spaces: 2 })
   await fs.writeFile(path.join(themePath, 'pnpm-workspace.yaml'), buildPnpmWorkspaceYaml())
 
-  // Create style.css
-  const styleCSS = `/*
-Theme Name: ${config.name}
-Theme URI: https://example.com
-Author: ${authorOrPlaceholder(config.author)}
-Description: ${config.description}
-Version: 1.0.0
-License: GPL-3.0-or-later
-Text Domain: ${config.slug}
-
-Built with ⚡ StrataWP
-*/`
-
-  await fs.writeFile(path.join(themePath, 'style.css'), styleCSS)
+  // Create style.css and the WordPress.org readme.txt
+  await fs.writeFile(path.join(themePath, 'style.css'), buildMinimalStyleCss(config))
+  await fs.writeFile(path.join(themePath, 'readme.txt'), buildMinimalReadmeTxt(config))
 
   // Create README
   const readme = `# ${config.name}
@@ -593,13 +584,14 @@ Built with [StrataWP](https://github.com/JonImmsWordpressDev/StrataWP)
   // Create editor.css
   await fs.writeFile(path.join(themePath, 'src/css/editor.css'), `/* Editor stylesheet */\n`)
 
-  // Create vite-assets.php helper
+  // Create vite-assets.php helper. PHP names cannot hold hyphens or start with a digit.
+  const functionPrefix = config.slug.replace(/[^a-z0-9]+/gi, '_').replace(/^(?=\d)/, 'theme_')
   const viteAssetsPhp = `<?php
 /**
  * Vite asset loading helper
  */
 
-function load_vite_assets() {
+function ${functionPrefix}_load_vite_assets() {
     $manifest_path = get_template_directory() . '/dist/.vite/manifest.json';
 
     if (!file_exists($manifest_path)) {
@@ -630,7 +622,7 @@ function load_vite_assets() {
     }
 }
 
-add_action('wp_enqueue_scripts', 'load_vite_assets');
+add_action('wp_enqueue_scripts', '${functionPrefix}_load_vite_assets');
 `
 
   await fs.writeFile(path.join(themePath, 'inc/vite-assets.php'), viteAssetsPhp)

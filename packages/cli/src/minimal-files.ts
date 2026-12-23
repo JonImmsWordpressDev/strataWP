@@ -1,3 +1,5 @@
+import { authorOrPlaceholder, contributorSlug } from './utils/author.js'
+
 /**
  * Static files for the minimal template, kept out of create.ts (which runs
  * its CLI on import) so they can be tested.
@@ -195,4 +197,58 @@ export default defineConfig({
     },
   },
 })`
+}
+
+export interface MinimalThemeInfo {
+  name: string
+  slug: string
+  description: string
+  author: string
+}
+
+// The versions the bundled templates declare (minimal-scaffold.test.ts compares them).
+const VERSION_HEADERS = `Requires at least: 6.7
+Tested up to: 7.1
+Requires PHP: 8.1`
+
+const LICENSE_HEADERS = `License: GPL-3.0-or-later
+License URI: https://www.gnu.org/licenses/gpl-3.0.html`
+
+export function buildMinimalStyleCss(theme: MinimalThemeInfo): string {
+  return `/*
+Theme Name: ${theme.name}
+Theme URI: https://example.com
+Author: ${authorOrPlaceholder(theme.author)}
+Description: ${theme.description}
+Version: 1.0.0
+${VERSION_HEADERS}
+${LICENSE_HEADERS}
+Text Domain: ${theme.slug}
+
+Built with ⚡ StrataWP
+*/`
+}
+
+/** The WordPress.org readme.txt. */
+export function buildMinimalReadmeTxt(theme: MinimalThemeInfo): string {
+  return `=== ${theme.name} ===
+Contributors: ${contributorSlug(theme.author)}
+${VERSION_HEADERS}
+${LICENSE_HEADERS}
+
+${theme.description}
+
+== Description ==
+
+${theme.description}
+
+== Changelog ==
+
+= 1.0.0 =
+* Initial release.
+
+== Copyright ==
+
+${theme.name} is distributed under the terms of the GNU GPL v3 or later.
+`
 }

@@ -1,6 +1,6 @@
 import os from 'node:os'
 import chalk from 'chalk'
-import { execa } from 'execa'
+import { execWithTimeout } from '../utils/exec-timeout'
 import { runDoctor } from '../doctor/checks'
 import type { CommandResult, DoctorEnv, DoctorResult } from '../doctor/checks'
 
@@ -10,8 +10,8 @@ interface DoctorOptions {
 
 async function run(command: string, args: string[]): Promise<CommandResult> {
   try {
-    const { exitCode, stdout } = await execa(command, args, { reject: false, timeout: 15000 })
-    return { ok: exitCode === 0, stdout }
+    const { stdout } = await execWithTimeout(command, args, 15000)
+    return { ok: true, stdout }
   } catch {
     return { ok: false, stdout: '' }
   }
