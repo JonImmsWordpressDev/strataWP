@@ -145,6 +145,12 @@ export async function syncTemplatesCommand(
 ) {
   console.log(chalk.cyan('\n📝 StrataWP Template Sync\n'))
 
+  if (options.all && options.template) {
+    console.log(chalk.red('\n✖ Pass --all or --template, not both.\n'))
+    process.exitCode = 1
+    return
+  }
+
   const configManager = new DeployConfigManager()
   const envConfig = await configManager.loadEnvironment(environment)
 
@@ -154,6 +160,7 @@ export async function syncTemplatesCommand(
         `\n✖ Environment "${environment}" not found. Run ${chalk.cyan('stratawp deploy:setup')} first.\n`
       )
     )
+    process.exitCode = 1
     return
   }
 
@@ -175,6 +182,7 @@ export async function syncTemplatesCommand(
 
   if (envConfig.type !== 'ssh') {
     console.log(chalk.red('\n✖ Template sync requires SSH deployment type (not FTP/SFTP).\n'))
+    process.exitCode = 1
     return
   }
 
@@ -194,6 +202,7 @@ export async function syncTemplatesCommand(
           'For Local by Flywheel, set WP_CLI_PATH env var or add localWpCli to config.'
       )
     )
+    process.exitCode = 1
     return
   }
 
@@ -213,6 +222,7 @@ export async function syncTemplatesCommand(
   } catch (error) {
     localSpinner.fail(chalk.red('Failed to list local templates'))
     console.log(chalk.red(`\n✖ ${error instanceof Error ? error.message : 'Unknown error'}\n`))
+    process.exitCode = 1
     return
   }
 
@@ -231,6 +241,7 @@ export async function syncTemplatesCommand(
       for (const t of localTemplates) {
         console.log(chalk.gray(`  - ${t.slug} (ID: ${t.id})`))
       }
+      process.exitCode = 1
       return
     }
   }
@@ -257,6 +268,7 @@ export async function syncTemplatesCommand(
   } catch (error) {
     connectSpinner.fail(chalk.red('Failed to connect'))
     console.log(chalk.red(`\n✖ ${error instanceof Error ? error.message : 'Unknown error'}\n`))
+    process.exitCode = 1
     return
   }
 
@@ -325,6 +337,7 @@ export async function syncTemplatesCommand(
 
   if (failCount > 0) {
     console.log(chalk.yellow('⚠ Some templates failed to sync. Check the errors above.\n'))
+    process.exitCode = 1
   } else {
     console.log(chalk.green('✓ All templates synced successfully!\n'))
   }
@@ -344,6 +357,7 @@ export async function listTemplatesCommand(
 
   if (!envConfig) {
     console.log(chalk.red(`\n✖ Environment "${environment}" not found.\n`))
+    process.exitCode = 1
     return
   }
 

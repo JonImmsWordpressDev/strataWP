@@ -4,8 +4,8 @@
  * script writes, and it passes the 'clear' action so its errors say so.
  */
 
-import { execa } from 'execa'
 import { SSHDeployer } from '../deployers/ssh'
+import { execWithTimeout } from '../utils/exec-timeout'
 import type { EnvironmentConfig } from '../utils/deploy-config'
 import type { BakeEnvironment } from './environment'
 import { BakeError } from './errors'
@@ -31,7 +31,7 @@ export function phpMarker(marker: string): string {
 }
 
 const defaultExec: Exec = async (cmd, args, timeoutMs = TIMEOUT_MS) => {
-  const result = await execa(cmd, args, { shell: false, timeout: timeoutMs })
+  const result = await execWithTimeout(cmd, args, timeoutMs)
   return result.stdout
 }
 

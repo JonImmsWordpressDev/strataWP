@@ -68,7 +68,7 @@ You should see:
 
 `bundle-manifest.json` lists every file with its size and SHA-256, so you can check what shipped. The `bundle/` folder is already in the theme's `.gitignore`.
 
-If `composer.json` requires StrataWP core and `vendor/` does not have it, `bundle` runs `composer install` first. It does not include other Composer packages, and warns when it finds any. The minimal template has no StrataWP core, so `bundle` stops there with an error. Copy a minimal theme's files yourself.
+If `composer.json` requires StrataWP core and `vendor/` does not have it, `bundle` runs `composer install` first. It does not include other Composer packages, and warns when it finds any. The minimal template has no StrataWP core, so its bundle has no `vendor/` folder.
 
 If your design tokens fail the colour contrast check, `bundle` stops before building. See [Developing](./developing.md#design-tokens-and-themejson).
 

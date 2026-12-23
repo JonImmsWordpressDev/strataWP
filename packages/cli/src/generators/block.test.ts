@@ -123,7 +123,7 @@ describe('generateBlock', () => {
 
   it('index.tsx registers the block dynamically', () => {
     const index = file(generateBlock(opts('none')), '/index.tsx')
-    expect(index).toContain('registerBlockType(metadata as BlockConfiguration, {')
+    expect(index).toContain('registerBlockType(metadata as BlockConfiguration<HeroAttributes>, {')
     expect(index).toContain('save: () => null')
   })
 
@@ -229,6 +229,7 @@ describe('generateBlock', () => {
         'block.json',
         'index.tsx',
         'edit.tsx',
+        'block-attributes.ts',
         'render.php',
         'style.css',
       ])
@@ -256,6 +257,7 @@ describe('generateBlock', () => {
         'block.json',
         'index.tsx',
         'edit.tsx',
+        'block-attributes.ts',
         'save.tsx',
         'style.css',
       ])
@@ -309,6 +311,7 @@ describe('generateBlock', () => {
         'block.json',
         'index.tsx',
         'edit.tsx',
+        'block-attributes.ts',
         'save.tsx',
         'style.css',
         'view.ts',

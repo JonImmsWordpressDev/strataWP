@@ -3,6 +3,7 @@
  */
 import path from 'path'
 import chalk from 'chalk'
+import fs from 'fs-extra'
 import { validateComponentName, toPascalCase, validateNamespace } from '../utils/validation'
 import { createFileWithSpinner, ensureDir } from '../utils/filesystem'
 import { generateComponent } from '../generators/component'
@@ -29,7 +30,6 @@ export async function componentCommand(name: string, options: ComponentOptions):
   const componentPath = path.join(componentsDir, `${className}.php`)
 
   // Check if component already exists
-  const fs = await import('fs-extra')
   if (await fs.pathExists(componentPath)) {
     console.error(chalk.red(`✖ Component "${className}" already exists`))
     process.exit(1)

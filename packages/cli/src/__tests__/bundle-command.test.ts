@@ -167,6 +167,8 @@ describe('createBundle', () => {
       await write(rel)
     }
 
+    await write('functions.php', '<?php\nuse StrataWP\\Theme;')
+
     // Composer path repositories symlink the package into vendor/.
     await fs.outputFile(path.join(core, 'autoload.php'), '<?php // core autoload')
     await fs.outputFile(path.join(core, 'src', 'Theme.php'), '<?php // Theme')

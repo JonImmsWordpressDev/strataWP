@@ -171,7 +171,7 @@ For security, store credentials in environment variables rather than config file
 **Create a `.env` file:**
 
 ```env
-STRATAWP_DEPLOY_PROD_PASSWORD=your_secure_password
+STRATAWP_DEPLOY_PRODUCTION_PASSWORD=your_secure_password
 STRATAWP_DEPLOY_LOCAL_URL=http://localhost:8888
 STRATAWP_DEPLOY_REMOTE_URL=https://example.com
 ```
@@ -182,7 +182,7 @@ STRATAWP_DEPLOY_REMOTE_URL=https://example.com
 
 ```json
 {
-  "password": "${STRATAWP_DEPLOY_PROD_PASSWORD}"
+  "password": "${STRATAWP_DEPLOY_PRODUCTION_PASSWORD}"
 }
 ```
 
@@ -282,7 +282,7 @@ Because of that, a command that changes a site refuses to use an environment fro
       "host": "ftp.example.com",
       "port": 22,
       "username": "username",
-      "password": "${STRATAWP_DEPLOY_PROD_PASSWORD}",
+      "password": "${STRATAWP_DEPLOY_PRODUCTION_PASSWORD}",
       "remotePath": "/public_html/wp-content/themes/my-theme",
       "buildBefore": true,
       "deleteRemoved": true,
@@ -379,7 +379,7 @@ Most production databases only allow local connections (`127.0.0.1`). StrataWP h
       "database": {
         "host": "127.0.0.1",
         "user": "prod_user",
-        "password": "${STRATAWP_SYNC_PROD_DB_PASSWORD}",
+        "password": "${STRATAWP_SYNC_PRODUCTION_DB_PASSWORD}",
         "database": "wp_production"
       }
     }

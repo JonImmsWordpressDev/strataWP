@@ -42,7 +42,7 @@ composer install
 
 ### `doctor` says `vendor/stratawp/core is missing`
 
-A minimal theme does not include StrataWP core, so this is expected there. In any other theme, run `composer install`.
+Run `composer install`. Before 3.2.1, `doctor` also said this for a minimal theme, which does not use StrataWP core. Ignore it there.
 
 ## WordPress and the dev server
 
@@ -113,21 +113,27 @@ For a **static** block (`save.tsx`), changing the saved markup breaks blocks alr
 
 ### Tailwind or UnoCSS classes have no effect
 
-Check that `src/js/main.ts` imports `../css/design-system.css`. UnoCSS also needs `import 'virtual:uno.css'` and a list of the files to read. See [Tailwind or UnoCSS](./developing.md#tailwind-or-unocss).
+Check that `src/js/main.ts` imports `../css/design-system.css`. UnoCSS also needs `import 'virtual:uno.css'` and a list of the files to read, which setup writes from 3.2.1. See [Tailwind or UnoCSS](./developing.md#tailwind-or-unocss).
 
 ### An `icons` command stops with a `TypeError`
 
-`icons:setup`, `icons:update` and `icons:list` fail in 3.2.0 with an error such as `fs17.readFile is not a function`. This is a bug in StrataWP, not in your theme.
+`icons:setup`, `icons:update` and `icons:list` fail in 3.2.0 with an error such as `fs17.readFile is not a function`. This was a bug in StrataWP, fixed in 3.2.1. Update `@stratawp/cli`.
 
 ## Checks
 
 ### `pnpm typecheck` says `Cannot find module './block-attributes'`
 
-That file is written by the build. Run `pnpm build`, then check again.
+The dev server and the build write that file. Run `pnpm build`, then check again.
 
 ### `pnpm typecheck` says `No overload matches this call` in a block's `index.tsx`
 
-The block's `edit.tsx` uses typed attributes, but its `index.tsx` does not. Give `registerBlockType` the same type, as in step 3 of [the testimonial example](./developing.md#example-a-testimonial-block).
+The block's `edit.tsx` uses typed attributes, but its `index.tsx` does not. `block:new` writes both since 3.2.1. In an older block, give `registerBlockType` the same type:
+
+```tsx
+import type { TestimonialAttributes } from './block-attributes'
+
+registerBlockType(metadata as BlockConfiguration<TestimonialAttributes>, {
+```
 
 ### `pnpm review` reports errors
 

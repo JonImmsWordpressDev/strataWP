@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import Ajv from 'ajv'
 import semver from 'semver'
-import { CORE_PACKAGE, requiresCore, type ComposerJson } from '../utils/core-package'
+import { CORE_PACKAGE, requiresCore, usesCore, type ComposerJson } from '../utils/core-package'
 
 export type DoctorStatus = 'pass' | 'warn' | 'fail'
 
@@ -138,6 +138,7 @@ export async function checkCore(env: DoctorEnv): Promise<DoctorResult> {
   const title = 'StrataWP core'
   const coreDir = join(env.themeDir, 'vendor', 'stratawp', 'core')
   if (!existsSync(coreDir)) {
+    if (!usesCore(env.themeDir)) return result('core', title, 'pass', 'not used by this theme')
     return result('core', title, 'fail', 'vendor/stratawp/core is missing')
   }
   if (!existsSync(join(coreDir, 'autoload.php'))) {

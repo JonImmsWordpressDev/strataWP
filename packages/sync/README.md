@@ -319,6 +319,9 @@ await manager.extractTheme(snapshotId, '/target/path')
 // Get database dump from snapshot
 const sql = await manager.getDatabaseDump(snapshotId)
 
+// SHA-256 of every theme file in a snapshot, keyed by path
+const hashes = await manager.getThemeFileHashes(snapshotId)
+
 // Mark as stable (prevents auto-cleanup)
 await manager.markStable(snapshotId)
 
@@ -337,6 +340,9 @@ import { DiffEngine } from '@stratawp/sync'
 const filesDiff = DiffEngine.compareFileLists(beforeFiles, afterFiles)
 console.log(filesDiff)
 // { added: ['new.php'], deleted: ['old.php'], unchanged: ['index.php'] }
+
+// Compare the theme files of two snapshots by content: added, deleted, modified
+const themeDiff = DiffEngine.compareFileHashes(beforeHashes, afterHashes)
 
 // Compare SQL dumps
 const sqlDiff = DiffEngine.compareSQLDumps(beforeSql, afterSql)

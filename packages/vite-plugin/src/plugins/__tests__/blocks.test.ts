@@ -465,6 +465,35 @@ ${extra}registerBlockType('test/${name}', { edit: () => null, save: () => null }
 
   const out = (name: string) => join(rootDir, 'dist/blocks', name, 'index.js')
 
+  it('writes block-attributes.ts on start and when block.json changes', async () => {
+    const { watcher, send } = await startDev()
+    const types = join(rootDir, 'src/blocks/alpha/block-attributes.ts')
+    expect(await readFile(types, 'utf-8')).toContain('export interface AlphaAttributes {}')
+
+    const blockJson = join(rootDir, 'src/blocks/alpha/block.json')
+    await writeFile(
+      blockJson,
+      JSON.stringify({
+        name: 'test/alpha',
+        title: 'alpha',
+        editorScript: 'file:./index.tsx',
+        attributes: { quote: { type: 'string', default: '' } },
+      })
+    )
+    watcher.emit('change', blockJson)
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith({ type: 'full-reload' }), {
+      timeout: 10000,
+      interval: 50,
+    })
+    expect(await readFile(types, 'utf-8')).toContain('quote: string')
+
+    // The watcher also reports the file the plugin just wrote: no second rebuild.
+    send.mockClear()
+    watcher.emit('change', types)
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(send).not.toHaveBeenCalled()
+  })
+
   it('rebuilds only the block whose file changed', async () => {
     const { watcher, send } = await startDev()
     for (const name of ['alpha', 'beta', 'gamma']) expect(existsSync(out(name))).toBe(true)

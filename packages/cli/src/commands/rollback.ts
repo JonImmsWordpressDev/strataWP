@@ -203,8 +203,11 @@ export async function rollbackCommand(
   }
 }
 
-/** A backup by its id, or by its 1-based position in the list (1 is the newest). */
-export function findBackup(backups: Backup[], snapshot: string): Backup | undefined {
+/** A backup or snapshot by its id, or by its 1-based position in the list (1 is the newest). */
+export function findBackup<T extends { id: string }>(
+  backups: T[],
+  snapshot: string
+): T | undefined {
   const byId = backups.find((b) => b.id === snapshot)
   if (byId) return byId
   if (/^[1-9][0-9]*$/.test(snapshot)) return backups[parseInt(snapshot, 10) - 1]
@@ -314,63 +317,73 @@ export async function rollbackDiffCommand(id1: string, id2: string) {
   const spinner = ora('Loading snapshots...').start()
 
   const snapshots = await manager.listSnapshots()
-
-  // Support numeric indices
-  const s1 = isNaN(parseInt(id1))
-    ? snapshots.find((s) => s.id === id1)
-    : snapshots[parseInt(id1) - 1]
-  const s2 = isNaN(parseInt(id2))
-    ? snapshots.find((s) => s.id === id2)
-    : snapshots[parseInt(id2) - 1]
+  const s1 = findBackup(snapshots, id1)
+  const s2 = findBackup(snapshots, id2)
 
   if (!s1 || !s2) {
-    spinner.fail('Snapshot not found')
+    spinner.fail(`Snapshot not found: ${s1 ? id2 : id1}. Run stratawp rollback:list to see them.`)
+    process.exitCode = 1
     return
   }
 
   spinner.text = 'Comparing snapshots...'
 
-  const db1 = await manager.getDatabaseDump(s1.id)
-  const db2 = await manager.getDatabaseDump(s2.id)
-
-  const sqlDiff = DiffEngine.compareSQLDumps(db1, db2)
+  const files = DiffEngine.compareFileHashes(
+    await manager.getThemeFileHashes(s1.id),
+    await manager.getThemeFileHashes(s2.id)
+  )
+  // Deploy snapshots hold theme files only, so there is usually no database to compare.
+  const hasDatabases = s1.database.tables > 0 && s2.database.tables > 0
+  const sql = hasDatabases
+    ? DiffEngine.compareSQLDumps(
+        await manager.getDatabaseDump(s1.id),
+        await manager.getDatabaseDump(s2.id)
+      )
+    : null
 
   spinner.succeed('Comparison complete')
 
-  console.log(chalk.bold('\nChanges from snapshot ' + id1 + ' to ' + id2 + ':\n'))
+  console.log(chalk.bold(`\nChanges from ${s1.id} to ${s2.id}:\n`))
 
-  if (sqlDiff.tablesAdded.length > 0) {
-    console.log(chalk.green('Tables added:'))
-    sqlDiff.tablesAdded.forEach((t) => console.log(chalk.green(`  + ${t}`)))
+  if (files.added.length + files.deleted.length + files.modified.length === 0) {
+    console.log('No theme files changed.')
   }
-
-  if (sqlDiff.tablesDeleted.length > 0) {
-    console.log(chalk.red('Tables deleted:'))
-    sqlDiff.tablesDeleted.forEach((t) => console.log(chalk.red(`  - ${t}`)))
-  }
-
-  if (sqlDiff.tablesModified.length > 0) {
-    console.log(chalk.yellow('Tables modified:'))
-    sqlDiff.tablesModified.forEach((t) => console.log(chalk.yellow(`  ~ ${t}`)))
-  }
+  printChanges('Files added:', '+', files.added, chalk.green)
+  printChanges('Files deleted:', '-', files.deleted, chalk.red)
+  printChanges('Files changed:', '~', files.modified, chalk.yellow)
 
   console.log()
-  console.log(
-    `Row changes: ${chalk.green('+' + sqlDiff.rowsAdded)} ${chalk.red('-' + sqlDiff.rowsDeleted)}`
-  )
+  if (sql) {
+    printChanges('Tables added:', '+', sql.tablesAdded, chalk.green)
+    printChanges('Tables deleted:', '-', sql.tablesDeleted, chalk.red)
+    printChanges('Tables modified:', '~', sql.tablesModified, chalk.yellow)
+    console.log(
+      `Row changes: ${chalk.green('+' + sql.rowsAdded)} ${chalk.red('-' + sql.rowsDeleted)}`
+    )
+  } else {
+    console.log(chalk.dim('Theme files only: these snapshots hold no database to compare.'))
+  }
   console.log()
+}
+
+function printChanges(
+  title: string,
+  sign: string,
+  names: string[],
+  color: (text: string) => string
+): void {
+  if (names.length === 0) return
+  console.log(color(title))
+  for (const name of names) console.log(color(`  ${sign} ${name}`))
 }
 
 export async function rollbackMarkStableCommand(id: string) {
   const manager = new SnapshotManager()
-  const snapshots = await manager.listSnapshots()
-
-  const snapshot = isNaN(parseInt(id))
-    ? snapshots.find((s) => s.id === id)
-    : snapshots[parseInt(id) - 1]
+  const snapshot = findBackup(await manager.listSnapshots(), id)
 
   if (!snapshot) {
     console.log(chalk.red('Snapshot not found'))
+    process.exitCode = 1
     return
   }
 

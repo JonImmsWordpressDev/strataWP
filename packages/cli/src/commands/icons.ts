@@ -3,6 +3,8 @@
  */
 import path from 'path'
 import chalk from 'chalk'
+import fs from 'fs-extra'
+import AdmZip from 'adm-zip'
 import { ensureDir, createFileWithSpinner } from '../utils/filesystem'
 
 /**
@@ -25,28 +27,27 @@ function parseIconNames(cssContent: string): string[] {
   return Array.from(names).sort()
 }
 
-/**
- * Extract Flaticon ZIP contents to the icons directory.
- * Handles nested directory structures common in Flaticon ZIPs.
- */
-async function extractFlatIconZip(zipPath: string, iconsDir: string): Promise<void> {
-  const AdmZip = (await import('adm-zip')).default
-  const fs = await import('fs-extra')
-
+/** Open the ZIP, or say what is wrong with it and exit. Writes nothing. */
+async function openZip(zipPath: string): Promise<AdmZip> {
   const resolvedZipPath = path.resolve(zipPath)
   if (!(await fs.pathExists(resolvedZipPath))) {
     console.error(chalk.red(`\n  ZIP file not found: ${resolvedZipPath}`))
     process.exit(1)
   }
 
-  let zip: InstanceType<typeof AdmZip>
   try {
-    zip = new AdmZip(resolvedZipPath)
+    return new AdmZip(resolvedZipPath)
   } catch {
     console.error(chalk.red(`\n  Invalid or corrupted ZIP file: ${resolvedZipPath}`))
     process.exit(1)
   }
+}
 
+/**
+ * Extract Flaticon ZIP contents to the icons directory.
+ * Handles nested directory structures common in Flaticon ZIPs.
+ */
+async function extractFlatIconZip(zip: AdmZip, iconsDir: string): Promise<void> {
   const entries = zip.getEntries()
   const fontsDir = path.join(iconsDir, 'fonts')
   await ensureDir(fontsDir)
@@ -92,7 +93,6 @@ export async function iconsSetupCommand(options: { zip?: string }): Promise<void
   const cwd = process.cwd()
   const iconsDir = path.join(cwd, 'src', 'icons')
   const fontsDir = path.join(iconsDir, 'fonts')
-  const fs = await import('fs-extra')
 
   // Create directories
   await ensureDir(iconsDir)
@@ -102,7 +102,7 @@ export async function iconsSetupCommand(options: { zip?: string }): Promise<void
   if (options.zip) {
     // Extract ZIP file
     console.log(chalk.dim(`\n  Extracting ZIP: ${options.zip}\n`))
-    await extractFlatIconZip(options.zip, iconsDir)
+    await extractFlatIconZip(await openZip(options.zip), iconsDir)
   } else {
     // Create README with setup instructions
     const readmeContent = `# Icons
@@ -187,7 +187,6 @@ export async function iconsUpdateCommand(options: { zip: string }): Promise<void
   const cwd = process.cwd()
   const iconsDir = path.join(cwd, 'src', 'icons')
   const fontsDir = path.join(iconsDir, 'fonts')
-  const fs = await import('fs-extra')
 
   // Validate icons directory exists
   if (!(await fs.pathExists(iconsDir))) {
@@ -203,6 +202,9 @@ export async function iconsUpdateCommand(options: { zip: string }): Promise<void
     process.exit(1)
   }
 
+  // Open the new ZIP before clearing anything, so a wrong path keeps the current icons
+  const zip = await openZip(options.zip)
+
   // Clear existing font files and CSS
   const cssPath = path.join(iconsDir, 'flaticon.css')
   if (await fs.pathExists(fontsDir)) {
@@ -216,7 +218,7 @@ export async function iconsUpdateCommand(options: { zip: string }): Promise<void
 
   // Extract new ZIP
   console.log(chalk.dim(`\n  Extracting ZIP: ${options.zip}\n`))
-  await extractFlatIconZip(options.zip, iconsDir)
+  await extractFlatIconZip(zip, iconsDir)
 
   // Print updated icon count
   if (await fs.pathExists(cssPath)) {
@@ -233,7 +235,6 @@ export async function iconsUpdateCommand(options: { zip: string }): Promise<void
  */
 export async function iconsListCommand(): Promise<void> {
   const cwd = process.cwd()
-  const fs = await import('fs-extra')
 
   // Try src/icons/ first, then fallback to dist/icons/
   const srcCssPath = path.join(cwd, 'src', 'icons', 'flaticon.css')

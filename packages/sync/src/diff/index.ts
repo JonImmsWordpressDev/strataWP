@@ -5,6 +5,12 @@ export interface FileListDiff {
   unchanged: string[]
 }
 
+export interface FileHashDiff {
+  added: string[]
+  deleted: string[]
+  modified: string[]
+}
+
 export interface SQLDiff {
   tablesAdded: string[]
   tablesDeleted: string[]
@@ -23,6 +29,18 @@ export class DiffEngine {
     const unchanged = before.filter((f) => afterSet.has(f))
 
     return { added, deleted, unchanged }
+  }
+
+  /** Compare two `path: hash` maps, such as SnapshotManager.getThemeFileHashes() returns. */
+  static compareFileHashes(
+    before: Record<string, string>,
+    after: Record<string, string>
+  ): FileHashDiff {
+    const { added, deleted, unchanged } = this.compareFileLists(
+      Object.keys(before).sort(),
+      Object.keys(after).sort()
+    )
+    return { added, deleted, modified: unchanged.filter((file) => before[file] !== after[file]) }
   }
 
   static compareSQLDumps(before: string, after: string): SQLDiff {

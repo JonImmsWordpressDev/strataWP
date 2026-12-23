@@ -62,7 +62,7 @@ export function createProgram(): Command {
   program
     .command('build')
     .description('Build theme for production')
-    .option('--analyze', 'Analyze bundle size')
+    .option('--analyze', 'List the files in dist/ by size after the build')
     .action(buildCommand)
 
   // Production bundle (deployable theme folder, manifest, optional zip)
@@ -309,7 +309,7 @@ export function createProgram(): Command {
     .command('sync:templates <environment>')
     .description('Sync FSE templates from local database to remote via SSH')
     .option('-t, --template <name>', 'Sync a specific template by slug')
-    .option('--all', 'Sync all templates')
+    .option('--all', 'Sync all templates (the default)')
     .option('--dry-run', 'Show what would be synced without syncing')
     .option('--wp-path <path>', 'Local WordPress root path')
     .option('--wp-cli <path>', 'Path to local WP-CLI binary')

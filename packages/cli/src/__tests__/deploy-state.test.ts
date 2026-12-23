@@ -34,7 +34,7 @@ import { DEFAULT_DEPLOY_DEFAULTS, resolveDeployDefaults } from '../utils/deploy-
 
 const dirs: string[] = []
 const tmp = (prefix: string) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix))
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)))
   dirs.push(dir)
   return dir
 }

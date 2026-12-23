@@ -464,11 +464,11 @@ export class DeployConfigManager {
     const content = `# StrataWP Deployment Configuration
 
 # FTP/SFTP Credentials
-STRATAWP_DEPLOY_PROD_HOST=ftp.example.com
-STRATAWP_DEPLOY_PROD_PORT=21
-STRATAWP_DEPLOY_PROD_USERNAME=username
-STRATAWP_DEPLOY_PROD_PASSWORD=secure_password
-STRATAWP_DEPLOY_PROD_PATH=/public_html/wp-content/themes/my-theme
+STRATAWP_DEPLOY_PRODUCTION_HOST=ftp.example.com
+STRATAWP_DEPLOY_PRODUCTION_PORT=21
+STRATAWP_DEPLOY_PRODUCTION_USERNAME=username
+STRATAWP_DEPLOY_PRODUCTION_PASSWORD=secure_password
+STRATAWP_DEPLOY_PRODUCTION_PATH=/public_html/wp-content/themes/my-theme
 
 # SSH Configuration (for VPS deployment)
 STRATAWP_DEPLOY_STAGING_HOST=staging.example.com
@@ -479,7 +479,7 @@ STRATAWP_DEPLOY_STAGING_PATH=/var/www/html/wp-content/themes/my-theme
 
 # Database URLs for search-replace
 STRATAWP_DEPLOY_LOCAL_URL=http://localhost:8888/my-site
-STRATAWP_DEPLOY_PROD_URL=https://example.com
+STRATAWP_DEPLOY_PRODUCTION_URL=https://example.com
 STRATAWP_DEPLOY_STAGING_URL=https://staging.example.com
 `
 

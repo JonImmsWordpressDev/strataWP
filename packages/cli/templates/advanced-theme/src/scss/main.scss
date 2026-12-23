@@ -6,19 +6,19 @@
  */
 
 // Variables & CSS Custom Properties
-@import 'variables';
+@use 'variables' as *;
 
 // Shared with the editor canvas
-@import 'base';
+@use 'base' as *;
 
 // Base & Reset
-@import 'reset';
+@use 'reset' as *;
 
 // Typography
-@import 'typography';
+@use 'typography' as *;
 
 // Layout Components
-@import 'content';
+@use 'content' as *;
 
 // Utilities & Enhancements
-@import 'utilities';
+@use 'utilities' as *;
