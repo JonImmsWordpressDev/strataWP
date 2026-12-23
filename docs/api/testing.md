@@ -74,6 +74,8 @@ The Testing Library exports are part of this entry's API through their own major
 
 Exports nothing. List it in Vitest's `setupFiles`: it loads the `@testing-library/jest-dom` matchers, calls `setupWordPressMocks()`, stubs `window.matchMedia`, `IntersectionObserver` and `ResizeObserver`, and filters out a few known noisy React and jsdom console messages.
 
+To type-check tests that use the jest-dom matchers, also add it to `types` in `tsconfig.json`: `"types": ["vite/client", "@stratawp/testing/setup"]`. Its declarations add the matchers to Vitest's `Assertion`.
+
 ```ts
 // vitest.config.ts
 export default defineConfig({
