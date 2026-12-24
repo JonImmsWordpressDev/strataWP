@@ -8,6 +8,8 @@ export interface ClassifyInput {
   fileContent: string | null // null: no theme file
   fileCommittedAt: string | null // ISO 8601 with a Z or ±hh:mm offset; null: no commit, or uncommitted changes
   manifestItem?: ManifestItem
+  /** True while the database copy waits in the manifest's `pendingClear`. */
+  clearQueued?: boolean
   dbHash?: string // override, used for styles
   fileHash?: string | null // override, used for styles
 }
@@ -51,6 +53,10 @@ export function classifyItem(input: ClassifyInput): Classification {
     if (fileChanged) return result('clear', 'manifest', 'file changed since last bake')
     if (manifestItem.resolution === 'skip')
       return result('skipped', 'manifest', 'skipped at last bake')
+    // The file was kept over this copy and the copy was cleared, so a copy that is here again was
+    // saved or restored since, and it still differs from the file.
+    if (manifestItem.resolution === 'clear' && !input.clearQueued)
+      return result('conflict', 'manifest', 'database copy is back since it was cleared')
     return result('in-step', 'manifest', 'unchanged since last bake')
   }
 

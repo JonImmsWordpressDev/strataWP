@@ -10,6 +10,7 @@ import {
   userStyles,
   applyWrites,
   buildPlan,
+  queuedKeys,
   existingThemeFontSources,
   fetchFontBytes,
   fontNeeds,
@@ -97,7 +98,7 @@ async function loadPlan(
     committedAt: deps.committedAt ?? ((rel) => fileCommittedAt(cwd, rel)),
     inGit: deps.inGit ?? (() => isGitRepo(cwd)),
   })
-  return { plan, snapshot, manifest, env }
+  return { plan, snapshot, manifest, env, queued: queuedKeys(plan, snapshot, manifest) }
 }
 
 function reportBakeError(error: unknown): void {
@@ -121,8 +122,8 @@ export async function bakePlanCommand(
   const cwd = deps.cwd ?? process.cwd()
   try {
     const only = parseOnly(options.only)
-    const { plan } = await loadPlan(environment, options, deps, cwd, only)
-    console.log(options.json ? JSON.stringify(plan, null, 2) : formatPlanText(plan))
+    const { plan, queued } = await loadPlan(environment, options, deps, cwd, only)
+    console.log(options.json ? JSON.stringify(plan, null, 2) : formatPlanText(plan, queued))
   } catch (error) {
     reportBakeError(error)
   }
@@ -247,8 +248,14 @@ export async function bakeCommand(
   const cwd = deps.cwd ?? process.cwd()
   try {
     const only = parseOnly(options.only)
-    const { plan, snapshot, manifest, env } = await loadPlan(environment, options, deps, cwd, only)
-    console.log(formatPlanText(plan))
+    const { plan, snapshot, manifest, env, queued } = await loadPlan(
+      environment,
+      options,
+      deps,
+      cwd,
+      only
+    )
+    console.log(formatPlanText(plan, queued))
 
     const decided = await decideResolutions(
       plan,
@@ -256,6 +263,7 @@ export async function bakeCommand(
         yesToSafe: options.yesToSafe === true,
         acceptSuggested: options.acceptSuggested === true,
         interactive: deps.interactive ?? Boolean(process.stdin.isTTY && process.stdout.isTTY),
+        queued,
         showBoth: showBothFor(snapshot, environment, cwd),
       },
       deps.ask ?? promptAsker

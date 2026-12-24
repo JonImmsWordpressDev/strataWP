@@ -1,3 +1,4 @@
+import { overridingItems } from './in-step'
 import type { BakePlan, PlanItem } from './plan'
 import type { Resolution } from './prepare'
 
@@ -10,6 +11,11 @@ export interface DecideOptions {
   yesToSafe: boolean
   acceptSuggested: boolean
   interactive: boolean
+  /**
+   * Keys already queued for clearing (`queuedKeys`). When given, an in-step item whose database
+   * copy still overrides the file and is not queued is offered for clearing.
+   */
+  queued?: ReadonlySet<string>
   /** Prints the database and file versions of an item, for the `show` answer. */
   showBoth: (item: PlanItem) => Promise<void>
 }
@@ -46,7 +52,8 @@ const isChoice = (a: unknown): a is Resolution | 'show' =>
 
 /**
  * Turns a plan into per-item resolutions. Items are decided in plan order.
- * An item left without a decision is listed in `unresolved`. If the asker throws
+ * An item left without a decision is listed in `unresolved`, except an in-step one: nothing
+ * differs there, so its clear is only an offer. If the asker throws
  * or answers with something unexpected (Ctrl-C in prompts returns undefined),
  * asking stops: this item and every later item that needs a decision go to
  * `unresolved`, and what was decided before is kept.
@@ -59,9 +66,29 @@ export async function decideResolutions(
   const decisions = new Map<string, Resolution>()
   const unresolved: string[] = []
   let stopped = false
+  const offered = new Set(
+    opts.queued
+      ? overridingItems(plan)
+          .map((i) => i.key)
+          .filter((key) => !opts.queued?.has(key))
+      : []
+  )
 
   for (const item of plan.items) {
     const { status, suggested, reason } = item.classification
+    if (offered.has(item.key) && !stopped) {
+      if (opts.yesToSafe) {
+        decisions.set(item.key, 'clear')
+      } else if (opts.interactive) {
+        const message =
+          `${item.file}: same as the site's own copy, which hides later edits to the file. ` +
+          'Queue that copy for clearing?'
+        const answer = await askSafely(ask, { kind: 'confirm', item, message }, isBool)
+        if (answer === undefined) stopped = true
+        else if (answer) decisions.set(item.key, 'clear')
+      }
+      continue
+    }
     if (status === 'in-step' || status === 'skipped') continue
 
     if (stopped) {

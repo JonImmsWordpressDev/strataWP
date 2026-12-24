@@ -176,6 +176,7 @@ async function planFontNeeds(
 export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
   const { environment, themeDir, snapshot, manifest, only, committedAt } = input
   const manifestEnv = manifest?.environments?.[environment]
+  const pendingKeys = new Set((manifestEnv?.pendingClear ?? []).map((c) => c.key))
   const warnings: string[] = []
   if (snapshot.site.activeStylesheet !== snapshot.theme) {
     warnings.push(
@@ -209,6 +210,7 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
       fileContent,
       fileCommittedAt: committed,
       manifestItem: manifestEnv?.items?.[key],
+      clearQueued: pendingKeys.has(key),
     })
     addItem(
       {
@@ -267,6 +269,7 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
       fileContent,
       fileCommittedAt: committed,
       manifestItem,
+      clearQueued: pendingKeys.has(key),
       // The markup is compared with the database copy, the whole file (header too) with the manifest.
       fileHash:
         text === null || !manifestItem
@@ -316,6 +319,7 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
           fileContent: stableStringify(themeJson),
           fileCommittedAt: committed,
           manifestItem: manifestEnv?.items?.['styles'],
+          clearQueued: pendingKeys.has('styles'),
           dbHash: stylesDbHash(user),
           fileHash: stylesFileHash(themeJson),
         })
@@ -435,7 +439,6 @@ export async function buildPlan(input: BuildPlanInput): Promise<BakePlan> {
     ),
     ...snapshot.syncedPatterns.map((p) => `pattern:${p.slug}`),
   ])
-  const pendingKeys = new Set((manifestEnv?.pendingClear ?? []).map((c) => c.key))
   const KINDS: Record<string, FileKind> = {
     templates: 'template',
     parts: 'part',

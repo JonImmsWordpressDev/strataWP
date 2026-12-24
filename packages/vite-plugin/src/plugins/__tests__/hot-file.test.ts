@@ -13,6 +13,15 @@ import { createServer as createNetServer, type AddressInfo } from 'node:net'
 import { createServer } from 'vite'
 import { resolveDevServerUrl, staleOriginPort, strataWPHotFile } from '../hot-file'
 
+/** A free port. Vite reads `port: 0` as unset and starts at 5173, which a dev server may hold. */
+async function freePort(): Promise<number> {
+  const probe = createNetServer()
+  await new Promise<void>((resolve) => probe.listen(0, 'localhost', resolve))
+  const { port } = probe.address() as AddressInfo
+  await new Promise((resolve) => probe.close(resolve))
+  return port
+}
+
 describe('resolveDevServerUrl', () => {
   it('prefers the url option, for Docker setups', () => {
     expect(
@@ -107,22 +116,23 @@ describe('strataWPHotFile', () => {
     writeFileSync(join(root, 'src', 'main.css'), '.a{background:url(./img.png)}')
     writeFileSync(join(root, 'src', 'img.png'), 'png')
 
-    // Port 0: the OS picks a free port, as `stratawp dev --port` or Vite's
-    // port fallback would pick one other than the config's.
     const server = await createServer({
       root,
       configFile: false,
       logLevel: 'silent',
-      server: { port: 0, host: 'localhost' },
+      server: { port: await freePort(), host: 'localhost' },
       plugins: [strataWPHotFile()],
     })
     await server.listen()
-    const port = (server.httpServer!.address() as AddressInfo).port
+    const { address, family, port } = server.httpServer!.address() as AddressInfo
     const url = `http://localhost:${port}`
+    // Fetch the address the server is bound to, not `localhost`: in a container without an
+    // outside IPv6 address the server binds ::1, while fetch resolves localhost to 127.0.0.1.
+    const bound = `http://${family === 'IPv6' ? `[${address}]` : address}:${port}`
 
     expect(readFileSync(join(root, 'dist', 'hot'), 'utf8')).toBe(url)
     expect(server.config.server.origin).toBe(url)
-    const css = await (await fetch(`${url}/src/main.css?direct`)).text()
+    const css = await (await fetch(`${bound}/src/main.css?direct`)).text()
     expect(css).toContain(`url(${url}/src/img.png)`)
 
     await server.close()

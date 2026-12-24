@@ -7,11 +7,39 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { buildMinimalViteConfig } from '../minimal-files'
 
+// The first program parses the TypeScript, Vite and Node type libraries: about 1 s on an idle
+// laptop, over 5 s in a busy container that shares the machine's files. Later ones reuse them.
+const TYPECHECK_TIMEOUT = 30_000
+
 const here = path.dirname(fileURLToPath(import.meta.url))
 const pluginDir = path.resolve(here, '../../../vite-plugin')
 const viteDir = path.dirname(
   createRequire(path.join(pluginDir, 'package.json')).resolve('vite/package.json')
 )
+
+const options: ts.CompilerOptions = {
+  noEmit: true,
+  strict: true,
+  skipLibCheck: true,
+  target: ts.ScriptTarget.ES2022,
+  module: ts.ModuleKind.ESNext,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  types: [],
+}
+
+/** Library files parsed once for every program in this file; the scaffolded files are not kept. */
+const libraries = new Map<string, ts.SourceFile | undefined>()
+
+function compilerHost(compilerOptions: ts.CompilerOptions, scaffoldDir: string): ts.CompilerHost {
+  const host = ts.createCompilerHost(compilerOptions)
+  const parse = host.getSourceFile.bind(host)
+  host.getSourceFile = (file, ...rest) => {
+    if (path.resolve(file).startsWith(scaffoldDir + path.sep)) return parse(file, ...rest)
+    if (!libraries.has(file)) libraries.set(file, parse(file, ...rest))
+    return libraries.get(file)
+  }
+  return host
+}
 
 /**
  * Type-checks a scaffolded vite.config.ts against the vite-plugin's source
@@ -33,14 +61,8 @@ function diagnosticsFor(source: string): string[] {
       unoStub,
       "import type { Plugin } from 'vite'\nexport default function UnoCSS(): Plugin[]\n"
     )
-    const program = ts.createProgram([file], {
-      noEmit: true,
-      strict: true,
-      skipLibCheck: true,
-      target: ts.ScriptTarget.ES2022,
-      module: ts.ModuleKind.ESNext,
-      moduleResolution: ts.ModuleResolutionKind.Bundler,
-      types: [],
+    const compilerOptions: ts.CompilerOptions = {
+      ...options,
       baseUrl: dir,
       paths: {
         vite: [viteDir],
@@ -48,7 +70,8 @@ function diagnosticsFor(source: string): string[] {
         '@unocss/vite': [unoStub],
         '@stratawp/vite-plugin': [path.join(pluginDir, 'src/index.ts')],
       },
-    })
+    }
+    const program = ts.createProgram([file], compilerOptions, compilerHost(compilerOptions, dir))
     return ts
       .getPreEmitDiagnostics(program, program.getSourceFile(file))
       .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'))
@@ -57,7 +80,7 @@ function diagnosticsFor(source: string): string[] {
   }
 }
 
-describe('minimal template vite.config.ts', () => {
+describe('minimal template vite.config.ts', { timeout: TYPECHECK_TIMEOUT }, () => {
   it.each(['vanilla', 'tailwind', 'unocss'])('type-checks with %s', (framework) => {
     expect(diagnosticsFor(buildMinimalViteConfig('my-theme', framework))).toEqual([])
   })

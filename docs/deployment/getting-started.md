@@ -527,6 +527,8 @@ parts/sidebar.html      new in the Site Editor                       → bake (s
 ```
 
 - **→ bake** writes the Site Editor copy into the file. **→ clear** keeps the file and queues the database copy for removal. **→ CONFLICT** means both sides changed, and you choose. **→ skip** repeats an earlier skip. Items with nothing to do are counted as "in step".
+- **In step, but the site uses its own copy** lists the templates, parts and Global Styles that match the theme and still have a database copy. Nothing differs, but later edits to the file will not show until the copy is cleared. A line says "queued for clearing" when `bake` has queued the copy already; otherwise run `bake`, which asks to queue it and leaves the file alone. Synced patterns are not listed, because they do not override a pattern file.
+- **database copy is back since it was cleared → CONFLICT** means you kept the file and cleared this copy, and the same copy is on the site again (the edit was made again, or the copy was restored from the trash). Choose again.
 - **Suggested, first contact** means bake has no record of this item yet, so it suggests whichever is newer: the Site Editor save or the file's last git commit. Check these before accepting them. An accidental Site Editor save can be newer than a file you simply haven't needed to change, and baking it would replace your design. Answering no skips the item and leaves the database copy in place. To keep your file and still remove the database copy, let bake write the file, restore yours with `git checkout -- <file>`, and run `bake` again: the item becomes "file changed since last bake → clear".
 - After the first bake, the manifest records what each side looked like, so the reasons become "database changed since last bake", "file changed since last bake" or "both changed since last bake".
 - **⚑ flags** are values that tie the baked file to this one site, such as an uploads URL. They are written as they are and listed under "Open flags" until they are gone from the theme.
@@ -544,7 +546,7 @@ stratawp bake local [--only templates,parts,patterns,styles] [--dry-run] [--yes-
 ```
 
 - `--dry-run` prints what would be written, registered and queued, and writes nothing.
-- `--yes-to-safe` applies items where only one side changed since the last bake without asking.
+- `--yes-to-safe` applies items where only one side changed since the last bake without asking. It also queues the database copies of in-step templates, parts and Global Styles for clearing. Without it and without a TTY they are left alone, which is not an error.
 - `--accept-suggested` accepts first-contact suggestions without asking. Conflicts always need a decision.
 - Interactively, non-conflict items get a yes/no question; only conflicts offer database / file / skip / show both. Without a TTY, conflicts, safe items without `--yes-to-safe` and suggestions without `--accept-suggested` are left unresolved (exit code 1).
 - A theme without `theme.json` still gets the baked file, but bake never creates `theme.json`; it prints the `templateParts` or `customTemplates` entry to add by hand.

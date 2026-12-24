@@ -6,7 +6,7 @@ import { execaSync } from 'execa'
 import { bakeClearCommand, bakeCommand, bakePlanCommand, clearBaked } from '../commands/bake'
 import { BakeError, normalise, sha256, stylesDbHash, userStyles } from '../bake'
 import type { ClearCandidate, ClearResult, SiteSnapshot } from '../bake'
-import { committedAt, snapshot } from '../bake/__tests__/fixtures/snapshot'
+import { SAMPLE_PATTERN, committedAt, item, snapshot } from '../bake/__tests__/fixtures/snapshot'
 import { INTER, STYLES_RECORD, fontBytes, stylesSnapshot } from '../bake/__tests__/fixtures/bake'
 import { buildPnpmWorkspaceYaml } from '../minimal-files'
 
@@ -890,5 +890,175 @@ describe('bakeClearCommand', () => {
       deps(cwd)
     )
     expect(result).toMatchObject({ cleared: 3, skipped: 2, failed: 0 })
+  })
+})
+
+describe('a database copy that is in step with the file', () => {
+  const PAGE =
+    '<!-- wp:template-part {"slug":"header","theme":"example-theme"} /-->\n<!-- wp:post-content /-->'
+  const edited: SiteSnapshot = {
+    ...snapshot,
+    templates: [item('wp_template', 'page', PAGE, T)],
+    globalStyles: null,
+  }
+  const cleared: SiteSnapshot = { ...edited, templates: [] }
+  const NOTE = 'the site uses its own copy of these, so later edits to the files will not show'
+  const clear = vi.fn(
+    async (_env: unknown, _slug: string, candidates: ClearCandidate[]): Promise<ClearResult> => ({
+      cleared: candidates.map((c) => ({
+        key: c.key,
+        postId: 41,
+        action: c.type === 'wp_global_styles' ? ('reset' as const) : ('trashed' as const),
+      })),
+      failed: [],
+    })
+  )
+  const site = (cwd: string, first: SiteSnapshot) => {
+    const state = { now: first }
+    const deps = {
+      readSite: async () => state.now,
+      runClear: clear,
+      committedAt,
+      cwd,
+      interactive: false,
+      now: () => '2026-12-13T00:00:00.000Z',
+    }
+    return { state, deps }
+  }
+  const queue = (cwd: string): Array<{ key: string }> =>
+    JSON.parse(fs.readFileSync(path.join(cwd, '.stratawp-bake.json'), 'utf8')).environments.local
+      .pendingClear
+  const plan = async (deps: Parameters<typeof bakePlanCommand>[2]) => {
+    logged = []
+    await bakePlanCommand('local', {}, deps)
+    return out()
+  }
+  const safe = { acceptSuggested: true, yesToSafe: true }
+
+  afterEach(() => clear.mockClear())
+
+  it('is named by the plan, and can be cleared again after the same edit is made twice', async () => {
+    capture()
+    const cwd = gitTheme()
+    const { state, deps } = site(cwd, edited)
+    await bakeCommand('local', safe, deps)
+    expect(await plan(deps)).toContain('templates/page.html  → queued for clearing')
+    await bakeClearCommand('local', { yes: true }, deps)
+    state.now = cleared
+    expect(await plan(deps)).not.toContain(NOTE)
+
+    state.now = edited
+    const again = await plan(deps)
+    expect(again).toContain('Drift: 0 item(s)')
+    expect(again).toContain(NOTE)
+    expect(again).toContain('Once the site has these files, run stratawp bake:clear local.')
+    expect(again).toContain(
+      'templates/page.html  → run stratawp bake local to queue it for clearing'
+    )
+
+    const file = fs.readFileSync(path.join(cwd, 'templates/page.html'), 'utf8')
+    await bakeCommand('local', safe, deps)
+    expect(queue(cwd).map((e) => e.key)).toEqual(['template:page'])
+    expect(fs.readFileSync(path.join(cwd, 'templates/page.html'), 'utf8')).toBe(file)
+    await bakeClearCommand('local', { yes: true }, deps)
+    expect(clear).toHaveBeenCalledTimes(2)
+    expect(queue(cwd)).toEqual([])
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('is offered for clearing with a prompt, and left alone on a no', async () => {
+    capture()
+    const cwd = gitTheme()
+    const same = {
+      ...edited,
+      templates: [item('wp_template', 'page', 'page file', T)],
+    }
+    const { deps } = site(cwd, same)
+    const ask = vi.fn(async () => false)
+    await bakeCommand('local', {}, { ...deps, interactive: true, ask })
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(fs.existsSync(path.join(cwd, '.stratawp-bake.json'))).toBe(false)
+    expect(process.exitCode).toBeUndefined()
+
+    await bakeCommand('local', {}, { ...deps, interactive: true, ask: async () => true })
+    expect(queue(cwd).map((e) => e.key)).toEqual(['template:page'])
+    await bakeCommand('local', {}, { ...deps, interactive: true, ask })
+    expect(ask).toHaveBeenCalledTimes(1) // queued already
+  })
+
+  it('changes nothing without a TTY or --yes-to-safe, and is not an error', async () => {
+    capture()
+    const cwd = gitTheme()
+    const same = { ...edited, templates: [item('wp_template', 'page', 'page file', T)] }
+    await bakeCommand('local', {}, site(cwd, same).deps)
+    expect(out()).toContain('Nothing to bake.')
+    expect(process.exitCode).toBeUndefined()
+    expect(fs.existsSync(path.join(cwd, '.stratawp-bake.json'))).toBe(false)
+  })
+
+  it('covers Global Styles that theme.json already holds', async () => {
+    capture()
+    const cwd = gitTheme()
+    fs.writeFileSync(
+      path.join(cwd, 'theme.json'),
+      '{"version": 3, "styles": {"color": {"background": "#101010"}}}\n'
+    )
+    const { deps } = site(cwd, {
+      ...cleared,
+      globalStyles: {
+        content:
+          '{"version":3,"isGlobalStylesUserThemeJSON":true,"styles":{"color":{"background":"#101010"}}}',
+        modifiedGmt: T,
+      },
+    })
+    expect(await plan(deps)).toContain('theme.json  → run stratawp bake local')
+    await bakeCommand('local', safe, deps)
+    expect(queue(cwd).map((e) => e.key)).toEqual(['styles'])
+    await bakeClearCommand('local', { yes: true }, deps)
+    expect(clear.mock.calls[0][2].map((c) => c.key)).toEqual(['styles'])
+    expect(queue(cwd)).toEqual([])
+  })
+
+  it('leaves synced patterns out: they do not override the theme pattern file', async () => {
+    capture()
+    const cwd = gitTheme()
+    const { deps } = site(cwd, { ...cleared, syncedPatterns: [SAMPLE_PATTERN] })
+    await bakeCommand('local', safe, deps)
+    const text = await plan(deps)
+    expect(text).toContain('1 in step')
+    expect(text).not.toContain(NOTE)
+  })
+
+  it('is a conflict, not in step, when it came back after the file was kept', async () => {
+    capture()
+    const cwd = gitTheme()
+    const { state, deps } = site(cwd, edited)
+    const kept = {
+      version: 1,
+      environments: {
+        local: {
+          items: {
+            'template:page': {
+              dbHash: sha256(normalise(PAGE)),
+              fileHash: sha256(normalise('page file')),
+              bakedAt: T,
+              resolution: 'clear',
+            },
+          },
+          menus: {},
+          pendingClear: [{ key: 'template:page', dbHash: sha256(normalise(PAGE)) }],
+          openFlags: [],
+        },
+      },
+    }
+    fs.writeFileSync(path.join(cwd, '.stratawp-bake.json'), JSON.stringify(kept))
+    expect(await plan(deps)).toContain('Drift: 0 item(s)')
+    await bakeClearCommand('local', { yes: true }, deps)
+    state.now = edited
+    const text = await plan(deps)
+    expect(text).toMatch(
+      /templates\/page\.html +database copy is back since it was cleared +→ CONFLICT/
+    )
+    expect(text).toContain('Drift: 1 item(s)')
   })
 })
