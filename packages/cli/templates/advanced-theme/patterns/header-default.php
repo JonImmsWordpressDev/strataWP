@@ -16,10 +16,7 @@
 			<!-- wp:site-title {"level":0} /-->
 		</div>
 		<!-- /wp:group -->
-		<!-- wp:navigation {"layout":{"type":"flex","setCascadingProperties":true}} -->
-		<!-- wp:navigation-link {"label":"Home","url":"/","kind":"custom"} /-->
-		<!-- wp:navigation-link {"label":"Sample Page","url":"/sample-page/","kind":"custom"} /-->
-		<!-- /wp:navigation -->
+		<!-- wp:navigation {"layout":{"type":"flex","setCascadingProperties":true}} /-->
 	</div>
 	<!-- /wp:group -->
 </div>

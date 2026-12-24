@@ -31,7 +31,7 @@ export default function Edit({ attributes, setAttributes }: EditProps) {
       <InspectorControls>
         <PanelBody title={__('Settings', 'strata-store')}>
           <MediaUpload
-            onSelect={(media: any) => setAttributes({ backgroundImage: media.url })}
+            onSelect={(media) => setAttributes({ backgroundImage: media.url })}
             allowedTypes={['image']}
             render={({ open }) => (
               <Button onClick={open} variant="secondary">

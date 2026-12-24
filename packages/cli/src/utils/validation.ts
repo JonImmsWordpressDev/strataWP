@@ -16,6 +16,19 @@ export function slugify(text: string): string {
 }
 
 /**
+ * Convert a name or slug to a readable title: "opening-hours" and
+ * "opening hours" both become "Opening Hours".
+ */
+export function toTitle(text: string): string {
+  return text
+    .trim()
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')
+}
+
+/**
  * Convert a string to PascalCase
  */
 export function toPascalCase(text: string): string {

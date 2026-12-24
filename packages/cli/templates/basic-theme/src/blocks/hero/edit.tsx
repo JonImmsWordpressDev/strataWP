@@ -20,7 +20,7 @@ export default function Edit({ attributes, setAttributes }: BlockEditProps<HeroA
       <InspectorControls>
         <PanelBody title={__('Settings', 'strata-basic')}>
           <MediaUpload
-            onSelect={(media: any) => setAttributes({ backgroundImage: media.url })}
+            onSelect={(media) => setAttributes({ backgroundImage: media.url })}
             allowedTypes={['image']}
             render={({ open }) => (
               <Button onClick={open} variant="secondary">

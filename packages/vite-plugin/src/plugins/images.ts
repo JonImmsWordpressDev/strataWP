@@ -84,9 +84,7 @@ export function strataWPImages(options: ImageOptions = {}): Plugin {
               const code = await readFile(srcFile, 'utf8')
               const result = svgoOptimize(code, {
                 multipass: true,
-                plugins: [
-                  { name: 'preset-default', params: { overrides: { removeViewBox: false } } },
-                ],
+                plugins: ['preset-default'],
               })
               await writeFile(destFile, result.data, 'utf8')
             } else if (ext === '.jpg' || ext === '.jpeg') {

@@ -7,6 +7,11 @@
     "php": ">=8.1",
     "stratawp/core": "@dev"
   },
+  "require-dev": {
+    "dealerdirect/phpcodesniffer-composer-installer": "^1.0",
+    "squizlabs/php_codesniffer": "^3.9",
+    "wp-coding-standards/wpcs": "^3.1"
+  },
   "repositories": [
     {
       "type": "path",
@@ -17,5 +22,14 @@
     "psr-4": {
       "StrataBasic\\": "inc/"
     }
+  },
+  "config": {
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true
+    }
+  },
+  "scripts": {
+    "lint": "phpcs",
+    "lint:fix": "phpcbf"
   }
 }

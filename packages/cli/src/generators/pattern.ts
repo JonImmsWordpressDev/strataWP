@@ -2,7 +2,7 @@
  * Pure block pattern generator core.
  * No process.exit, console.*, ora, fs, or process.cwd() calls.
  */
-import { slugify } from '../utils/validation'
+import { slugify, toTitle } from '../utils/validation'
 import type { GenerateResult } from './types'
 
 export interface GeneratePatternOptions {
@@ -20,15 +20,6 @@ export interface GeneratePatternOptions {
 const TEXT_DOMAIN = /^[A-Za-z0-9_-]+$/
 const CATEGORY = /^[a-z0-9][a-z0-9_-]*$/
 const BLOCK_TYPE = /^[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*$/
-
-/** "call-to-action" becomes "Call To Action". */
-function toTitle(slug: string): string {
-  return slug
-    .split('-')
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ')
-}
 
 /** The pattern file: header, then native block markup with translatable strings. */
 export function generatePatternPHP(options: {

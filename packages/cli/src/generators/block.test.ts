@@ -1,7 +1,65 @@
+import { readFileSync } from 'node:fs'
+import { check, type Options } from 'prettier'
 import { describe, it, expect } from 'vitest'
 import { generateBlock } from './block'
 
+// The rules every new theme checks its code with (`format:check`).
+const prettierRules = JSON.parse(
+  readFileSync(new URL('../../templates/basic-theme/.prettierrc.json', import.meta.url), 'utf8')
+) as Options
+
 describe('generateBlock', () => {
+  describe.each(['none', 'tailwind'] as const)('files pass the theme checks (%s)', (framework) => {
+    it.each([
+      {},
+      { js: true },
+      { static: true },
+      { static: true, js: true },
+      { viewScript: true },
+      { viewScript: true, js: true },
+      { interactive: true },
+      { interactive: true, js: true },
+      { phpOnly: true, attributes: ['title:string', 'count:integer'] },
+    ])('%j', async (flags) => {
+      const { files } = generateBlock({
+        name: 'opening-hours-of-the-shop',
+        namespace: 'my-longer-theme-name',
+        category: 'widgets',
+        styleFramework: framework,
+        ...flags,
+      })
+      for (const { path, content } of files) {
+        if (path.endsWith('.php')) {
+          // WordPress coding standards: tabs, and a reason for output it can't see is escaped.
+          expect(content).not.toMatch(/^ +[^ *]/m)
+          expect(content).not.toMatch(
+            /echo (\$block_wrapper|wp_interactivity)[^\n]*(?<!Escaped )\?>/i
+          )
+        } else {
+          const ok = await check(content, { ...prettierRules, filepath: path })
+          expect(ok, `${path}:\n${content}`).toBe(true)
+        }
+      }
+    })
+  })
+
+  it('turns a slug into a readable title', () => {
+    for (const phpOnly of [false, true]) {
+      const result = generateBlock({
+        name: 'opening-hours',
+        type: 'dynamic',
+        namespace: 'demo',
+        category: 'widgets',
+        styleFramework: 'none',
+        phpOnly,
+      } as Parameters<typeof generateBlock>[0])
+      const json = JSON.parse(result.files.find((f) => f.path.endsWith('block.json'))!.content)
+      expect(json.name).toBe('demo/opening-hours')
+      expect(json.title).toBe('Opening Hours')
+      expect(json.description).toBe('Opening Hours block')
+    }
+  })
+
   it('emits block.json, edit.tsx, render.php, and style.css', () => {
     const result = generateBlock({
       name: 'Hero',
@@ -143,7 +201,7 @@ describe('generateBlock', () => {
     expect(render).toContain(
       "get_block_wrapper_attributes( array( 'class' => 'p-4 bg-gray-100 rounded-lg' ) )"
     )
-    expect(render).not.toMatch(/attributes; \?>\s+class=/)
+    expect(render).not.toMatch(/class=(?!"text-2xl)/)
   })
 
   describe('interactive', () => {
@@ -204,7 +262,7 @@ describe('generateBlock', () => {
         styleFramework: 'tailwind',
         interactive: true,
       }).files.find((f) => f.path.endsWith('render.php'))!.content
-      expect(render).toContain("'class' => 'p-4 bg-gray-100 rounded-lg'")
+      expect(render).toMatch(/'class' +=> 'p-4 bg-gray-100 rounded-lg'/)
     })
   })
 
@@ -293,16 +351,15 @@ describe('generateBlock', () => {
       expect(json.render).toBe('file:./render.php')
       const view = content(result, 'view.ts')!
       expect(view).not.toMatch(/^import /m)
-      expect(view).toContain("querySelectorAll<HTMLElement>('.wp-block-my-theme-promo-card')")
+      expect(view).toContain("const selector = '.wp-block-my-theme-promo-card'")
+      expect(view).toContain('querySelectorAll<HTMLElement>(selector)')
       expect(result.messages).toContain('  src/blocks/promo-card/view.ts')
     })
 
     it('--view-script --js writes view.js', () => {
       const result = generate({ viewScript: true, js: true })
       expect(blockJson(result).viewScript).toBe('file:./view.js')
-      expect(content(result, 'view.js')).toContain(
-        "querySelectorAll('.wp-block-my-theme-promo-card')"
-      )
+      expect(content(result, 'view.js')).toContain('querySelectorAll(selector)')
     })
 
     it('--view-script works with --static', () => {

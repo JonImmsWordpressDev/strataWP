@@ -51,6 +51,11 @@ function topLevelBlocks(markup: string): string[] {
 }
 
 describe('generatePart', () => {
+  it('a header part adds no level 1 heading, which belongs to the page', () => {
+    const header = generatePart({ name: 'Header', type: 'header' }).files[0].content
+    expect(header).toContain('<!-- wp:site-title {"level":0} /-->')
+  })
+
   it('writes parts/<slug>.html', () => {
     const result = generatePart({ name: 'Main Header', type: 'header' })
     expect(result.files).toHaveLength(1)
@@ -82,7 +87,7 @@ describe('generatePart', () => {
   it('uses the core site blocks for headers and footers', () => {
     const header = generatePart({ name: 'Header', type: 'header' }).files[0].content
     expect(header).toContain('<!-- wp:site-logo /-->')
-    expect(header).toContain('<!-- wp:site-title /-->')
+    expect(header).toContain('<!-- wp:site-title {"level":0} /-->')
     expect(header).toContain('<!-- wp:navigation /-->')
 
     const footer = generatePart({ name: 'Footer', type: 'footer' }).files[0].content

@@ -20,6 +20,7 @@
  *   later register it in the editor from the server, with controls for its
  *   attributes (`attributes`).
  */
+import { toTitle } from '../utils/validation'
 import type { GeneratedFile, GenerateResult } from './types'
 
 export interface GenerateBlockOptions {
@@ -95,6 +96,10 @@ interface BlockShape {
 // Internal content builders (no I/O)
 // ---------------------------------------------------------------------------
 
+/** Says why an echo in render.php needs no escaping function (WordPress coding standards). */
+const ESCAPED =
+  ' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Already escaped'
+
 function buildBlockConfig(
   name: string,
   slug: string,
@@ -124,7 +129,7 @@ function buildBlockConfig(
     ...(isStatic ? {} : { render: 'file:./render.php' }),
     style: 'file:./style.css',
   }
-  return JSON.stringify(config, null, 2)
+  return JSON.stringify(config, null, 2) + '\n'
 }
 
 function buildPhpOnlyConfig(
@@ -153,7 +158,7 @@ function buildPhpOnlyConfig(
     render: 'file:./render.php',
     style: 'file:./style.css',
   }
-  return JSON.stringify(config, null, 2)
+  return JSON.stringify(config, null, 2) + '\n'
 }
 
 function buildPhpOnlyRender(
@@ -188,9 +193,9 @@ function buildPhpOnlyRender(
 $block_wrapper_attributes = get_block_wrapper_attributes(${wrapperArgs});
 ?>
 
-<div <?php echo $block_wrapper_attributes; ?>>
-  <h3${headingClasses}><?php echo esc_html__( '${name}', '${namespace}' ); ?></h3>
-  <!-- Add your dynamic content here -->
+<div <?php echo $block_wrapper_attributes;${ESCAPED} ?>>
+	<h3${headingClasses}><?php echo esc_html__( '${name}', '${namespace}' ); ?></h3>
+	<!-- Add your dynamic content here -->
 </div>
 `
 }
@@ -279,7 +284,7 @@ export default function save() {
 function buildBlockEdit(name: string, framework: string): string {
   const useTailwind = framework === 'tailwind'
   const useUno = framework === 'unocss'
-  const headingClasses = useTailwind || useUno ? 'className="text-2xl font-bold mb-2"' : ''
+  const headingClasses = useTailwind || useUno ? ' className="text-2xl font-bold mb-2"' : ''
 
   return `import { useBlockProps } from '@wordpress/block-editor'
 
@@ -288,7 +293,7 @@ export default function Edit() {
 
   return (
     <div {...blockProps}>
-      <h3 ${headingClasses}>${name}</h3>
+      <h3${headingClasses}>${name}</h3>
       <p>Edit your block here...</p>
     </div>
   )
@@ -315,9 +320,9 @@ function buildBlockRender(name: string, namespace: string, framework: string): s
 $block_wrapper_attributes = get_block_wrapper_attributes(${wrapperArgs ? ` ${wrapperArgs} ` : ''});
 ?>
 
-<div <?php echo $block_wrapper_attributes; ?>>
-  <h3${headingClasses}><?php echo esc_html__( '${name}', '${namespace}' ); ?></h3>
-  <!-- Add your dynamic content here -->
+<div <?php echo $block_wrapper_attributes;${ESCAPED} ?>>
+	<h3${headingClasses}><?php echo esc_html__( '${name}', '${namespace}' ); ?></h3>
+	<!-- Add your dynamic content here -->
 </div>
 `
 }
@@ -330,7 +335,8 @@ function buildInteractiveRender(
 ): string {
   const useTailwind = framework === 'tailwind'
   const useUno = framework === 'unocss'
-  const wrapperClass = useTailwind || useUno ? "'class' => 'p-4 bg-gray-100 rounded-lg', " : ''
+  const wrapperClass =
+    useTailwind || useUno ? "\n\t\t'class'               => 'p-4 bg-gray-100 rounded-lg'," : ''
   const headingClasses = useTailwind || useUno ? ' class="text-2xl font-bold mb-2"' : ''
 
   return `<?php
@@ -347,23 +353,31 @@ function buildInteractiveRender(
 
 $panel_id = wp_unique_id( '${namespace}-${slug}-' );
 
-$block_wrapper_attributes = get_block_wrapper_attributes( array( ${wrapperClass}'data-wp-interactive' => '${namespace}/${slug}' ) );
+$block_wrapper_attributes = get_block_wrapper_attributes(
+	array(${wrapperClass}
+		'data-wp-interactive' => '${namespace}/${slug}',
+	)
+);
 ?>
 
-<div <?php echo $block_wrapper_attributes; ?> <?php echo wp_interactivity_data_wp_context( array( 'isOpen' => false ) ); ?>>
-  <h3${headingClasses}><?php echo esc_html__( '${name}', '${namespace}' ); ?></h3>
-  <button
-    type="button"
-    aria-expanded="false"
-    aria-controls="<?php echo esc_attr( $panel_id ); ?>"
-    data-wp-on--click="actions.toggle"
-    data-wp-bind--aria-expanded="context.isOpen"
-  >
-    <?php echo esc_html__( 'Toggle', '${namespace}' ); ?>
-  </button>
-  <div id="<?php echo esc_attr( $panel_id ); ?>" hidden data-wp-bind--hidden="!context.isOpen">
-    <!-- Add your dynamic content here -->
-  </div>
+<div
+	<?php echo $block_wrapper_attributes;${ESCAPED} ?>
+
+	<?php echo wp_interactivity_data_wp_context( array( 'isOpen' => false ) );${ESCAPED} ?>
+>
+	<h3${headingClasses}><?php echo esc_html__( '${name}', '${namespace}' ); ?></h3>
+	<button
+		type="button"
+		aria-expanded="false"
+		aria-controls="<?php echo esc_attr( $panel_id ); ?>"
+		data-wp-on--click="actions.toggle"
+		data-wp-bind--aria-expanded="context.isOpen"
+	>
+		<?php echo esc_html__( 'Toggle', '${namespace}' ); ?>
+	</button>
+	<div id="<?php echo esc_attr( $panel_id ); ?>" hidden data-wp-bind--hidden="!context.isOpen">
+		<!-- Add your dynamic content here -->
+	</div>
 </div>
 `
 }
@@ -404,8 +418,10 @@ function buildClassicView(slug: string, namespace: string, js: boolean): string 
   const query = js ? 'querySelectorAll' : 'querySelectorAll<HTMLElement>'
   return `// Classic front-end script (block.json viewScript): WordPress loads it only on
 // pages that show this block. Use viewScriptModule for Interactivity API stores.
+const selector = '${selector}'
+
 function init() {
-  document.${query}('${selector}').forEach((block) => {
+  document.${query}(selector).forEach((block) => {
     block.classList.add('is-ready')
   })
 }
@@ -526,6 +542,8 @@ export function generateBlock(options: GenerateBlockOptions): GenerateResult {
       `"${namespace}" can't be a block namespace: use lowercase letters, numbers and hyphens, starting with a letter. WordPress skips blocks whose name is not "namespace/name" in that form.`
     )
   }
+  // The editor and the generated markup show a readable title, whatever form the name took.
+  const title = toTitle(name)
   const dir = `src/blocks/${slug}`
 
   if (phpOnly) {
@@ -533,11 +551,11 @@ export function generateBlock(options: GenerateBlockOptions): GenerateResult {
     const phpFiles: GeneratedFile[] = [
       {
         path: `${dir}/block.json`,
-        content: buildPhpOnlyConfig(name, slug, namespace, category, attributes),
+        content: buildPhpOnlyConfig(title, slug, namespace, category, attributes),
       },
       {
         path: `${dir}/render.php`,
-        content: buildPhpOnlyRender(name, namespace, styleFramework, attributes),
+        content: buildPhpOnlyRender(title, namespace, styleFramework, attributes),
       },
       { path: `${dir}/style.css`, content: buildBlockStyles(slug, namespace, styleFramework) },
     ]
@@ -550,7 +568,7 @@ export function generateBlock(options: GenerateBlockOptions): GenerateResult {
   const files: GeneratedFile[] = [
     {
       path: `${dir}/block.json`,
-      content: buildBlockConfig(name, slug, namespace, category, shape),
+      content: buildBlockConfig(title, slug, namespace, category, shape),
     },
     {
       path: `${dir}/${js ? 'index.js' : 'index.tsx'}`,
@@ -558,7 +576,7 @@ export function generateBlock(options: GenerateBlockOptions): GenerateResult {
     },
     {
       path: `${dir}/edit.${shape.componentExt}`,
-      content: buildBlockEdit(name, styleFramework),
+      content: buildBlockEdit(title, styleFramework),
     },
   ]
   if (!js) {
@@ -570,14 +588,14 @@ export function generateBlock(options: GenerateBlockOptions): GenerateResult {
   if (isStatic) {
     files.push({
       path: `${dir}/save.${shape.componentExt}`,
-      content: buildBlockSave(name, styleFramework),
+      content: buildBlockSave(title, styleFramework),
     })
   } else {
     files.push({
       path: `${dir}/render.php`,
       content: interactive
-        ? buildInteractiveRender(name, slug, namespace, styleFramework)
-        : buildBlockRender(name, namespace, styleFramework),
+        ? buildInteractiveRender(title, slug, namespace, styleFramework)
+        : buildBlockRender(title, namespace, styleFramework),
     })
   }
   files.push({

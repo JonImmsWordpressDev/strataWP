@@ -19,3 +19,8 @@ onlyBuiltDependencies:
 # would resolve to the 15.x stub; keep it on the types for @wordpress/blocks 12.
 overrides:
   '@types/wordpress__blocks': ^12.5.18
+  # Build and test tools that still ask for versions with known advisories;
+  # these are the fixed ones.
+  'vitest>tinypool': ^2.1.2
+  'svgo>css-select': ^7.0.0
+  'svgo>css-what': ^8.1.0

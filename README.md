@@ -13,7 +13,7 @@
 
 StrataWP is a framework for WordPress block themes (themes built for the Site Editor). One command creates a theme you can activate straight away. You then write blocks in TypeScript, edit styles and templates with live reload, and ship a production build, all from the `stratawp` command line tool.
 
-**Documentation:** the [StrataWP wiki](https://github.com/JonImmsWordpressDev/strataWP/wiki) has the full guide. This page gets you started.
+**Documentation:** the [guide](docs/guide) covers everything. This page gets you started.
 
 ## Requirements
 
@@ -68,7 +68,7 @@ pnpm build
 
 You should see `✓ built in …` and `✓ Compiled 2 block(s) into dist/blocks`.
 
-The dev server only takes over in a local environment (`WP_ENVIRONMENT_TYPE` set to `local`, which Local and wp-env do for you). See [Getting Started](https://github.com/JonImmsWordpressDev/strataWP/wiki/Getting-Started) for linking by hand, other setups and a tour of the theme folder.
+The dev server only takes over in a local environment (`WP_ENVIRONMENT_TYPE` set to `local`, which Local and wp-env do for you). See [Getting Started](docs/guide/getting-started.md) for linking by hand, other setups and a tour of the theme folder.
 
 ## Make your first block
 
@@ -156,20 +156,20 @@ if ( '' === $quote ) {
 
 **5. Use it.** With `pnpm dev` running, the block rebuilds when you save. In the editor, add the **Testimonial** block, type a quote and a name, and view the page.
 
-The wiki's [Developing](https://github.com/JonImmsWordpressDev/strataWP/wiki/Developing) page covers static blocks, interactive blocks, patterns, template parts, templates and design tokens.
+The [Developing](docs/guide/developing.md) page covers static blocks, interactive blocks, patterns, template parts, templates and design tokens.
 
 ## Learn more
 
-| Wiki page                                                                                             | What it covers                                                |
-| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| [Getting Started](https://github.com/JonImmsWordpressDev/strataWP/wiki/Getting-Started)               | Install, create a theme, link it to WordPress, folder tour    |
-| [Developing](https://github.com/JonImmsWordpressDev/strataWP/wiki/Developing)                         | Dev server, blocks, patterns, parts, templates, design tokens |
-| [Testing and Quality](https://github.com/JonImmsWordpressDev/strataWP/wiki/Testing-and-Quality)       | Unit tests, theme review, browser tests, `doctor`             |
-| [Site Editor and Bake](https://github.com/JonImmsWordpressDev/strataWP/wiki/Site-Editor-and-Bake)     | Bring Site Editor changes back into your theme files (beta)   |
-| [Building and Deploying](https://github.com/JonImmsWordpressDev/strataWP/wiki/Building-and-Deploying) | Production zips, `stratawp deploy` (beta), rollback (beta)    |
-| [Upgrading from 2.x](https://github.com/JonImmsWordpressDev/strataWP/wiki/Upgrading-from-2.x)         | Move a 2.x theme to 3.0                                       |
-| [CLI Reference](https://github.com/JonImmsWordpressDev/strataWP/wiki/CLI-Reference)                   | Every command and flag                                        |
-| [Troubleshooting](https://github.com/JonImmsWordpressDev/strataWP/wiki/Troubleshooting)               | Common problems and fixes                                     |
+| Page                                                           | What it covers                                                |
+| -------------------------------------------------------------- | ------------------------------------------------------------- |
+| [Getting Started](docs/guide/getting-started.md)               | Install, create a theme, link it to WordPress, folder tour    |
+| [Developing](docs/guide/developing.md)                         | Dev server, blocks, patterns, parts, templates, design tokens |
+| [Testing and Quality](docs/guide/testing-and-quality.md)       | Unit tests, theme review, browser tests, `doctor`             |
+| [Site Editor and Bake](docs/guide/site-editor-and-bake.md)     | Bring Site Editor changes back into your theme files (beta)   |
+| [Building and Deploying](docs/guide/building-and-deploying.md) | Production zips, `stratawp deploy` (beta), rollback (beta)    |
+| [Upgrading from 2.x](docs/guide/upgrading-from-2x.md)          | Move a 2.x theme to 3.0                                       |
+| [CLI Reference](docs/guide/cli-reference.md)                   | Every command and flag                                        |
+| [Troubleshooting](docs/guide/troubleshooting.md)               | Common problems and fixes                                     |
 
 ## Stability
 
@@ -193,7 +193,7 @@ Beta: `stratawp bake` (`bake:plan`, `bake`, `bake:clear`), `stratawp deploy` (wi
 | [@stratawp/explorer](https://www.npmjs.com/package/@stratawp/explorer)                 | Browse a theme's blocks, patterns, templates and parts (optional)      |
 | [@stratawp/mcp](https://www.npmjs.com/package/@stratawp/mcp)                           | MCP server that gives AI agents the generators and read-only checks    |
 
-See [Packages](https://github.com/JonImmsWordpressDev/strataWP/wiki/Packages) for current versions and how they fit together. Each package has its own changelog; [CHANGELOG.md](./CHANGELOG.md) links them.
+See [Packages](docs/guide/packages.md) for current versions and how they fit together. Each package has its own changelog; [CHANGELOG.md](./CHANGELOG.md) links them.
 
 ## Working on StrataWP itself
 
@@ -211,7 +211,7 @@ Read [CONTRIBUTING.md](./CONTRIBUTING.md) before you open a pull request. AI cod
 
 ## Getting help
 
-- Something broken? Check [Troubleshooting](https://github.com/JonImmsWordpressDev/strataWP/wiki/Troubleshooting), then run `pnpm stratawp doctor` in your theme folder.
+- Something broken? Check [Troubleshooting](docs/guide/troubleshooting.md), then run `pnpm stratawp doctor` in your theme folder.
 - Found a bug? [Open an issue](https://github.com/JonImmsWordpressDev/strataWP/issues).
 - Have a question? [Start a discussion](https://github.com/JonImmsWordpressDev/strataWP/discussions).
 

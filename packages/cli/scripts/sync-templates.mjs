@@ -76,6 +76,47 @@ composer update stratawp/core
 
 `
 
+/** Replaces the monorepo setup steps: a scaffolded theme already is its own project. */
+const INSTALL_README_SECTION = `### Set up the theme
+
+1. Put this folder in \`wp-content/themes\`, or link it there:
+
+   \`\`\`bash
+   ln -s "$(pwd)" /path/to/wordpress/wp-content/themes/
+   \`\`\`
+
+2. Install the packages and build the theme. Without a build it has no styles:
+
+   \`\`\`bash
+   pnpm install
+   pnpm build
+   \`\`\`
+
+3. In WordPress, go to **Appearance → Themes** and activate it.
+
+While you work, run \`pnpm dev\`: changes show in the browser as you save.
+
+### Put it on a live site
+
+\`\`\`bash
+pnpm build
+pnpm stratawp bundle --zip
+\`\`\`
+
+That makes a zip you can upload under **Appearance → Themes → Add New**. The server needs no Node or Composer.
+
+### Check your code
+
+\`\`\`bash
+pnpm lint:js        # ESLint
+pnpm lint:css       # Stylelint
+pnpm lint:php       # WordPress coding standards (run \`composer install\` first)
+pnpm format         # Prettier
+pnpm typecheck
+pnpm review         # WordPress theme review
+\`\`\`
+`
+
 const json = (value) => JSON.stringify(value, null, 2) + '\n'
 
 /** package.json: publishable, with the template's AI and review scripts. */
@@ -127,13 +168,19 @@ function transformTsconfig(text) {
   return json(config)
 }
 
-/** README.md: absolute docs links, and how the theme gets StrataWP core. */
+/** README.md: setup for a scaffolded theme, absolute docs links, and how the theme gets StrataWP core. */
 function transformReadme(text) {
+  const setup = /### Recommended: Symlink Setup\n[\s\S]*?(?=\n## )/
+  if (!setup.test(text)) {
+    throw new Error('README.md has no "### Recommended: Symlink Setup" section to replace')
+  }
   const anchor = '\n## Quality\n'
   if (!text.includes(anchor)) {
     throw new Error('README.md has no "## Quality" section to put the StrataWP core section before')
   }
   return text
+    .replace(setup, () => INSTALL_README_SECTION)
+    .replace(/^(?:basic|advanced|store)-theme\/$/m, 'your-theme/')
     .replace(/\]\(\.\.\/\.\.\/docs\//g, `](${GITHUB_DOCS}`)
     .replace(anchor, `\n${CORE_README_SECTION}## Quality\n`)
 }

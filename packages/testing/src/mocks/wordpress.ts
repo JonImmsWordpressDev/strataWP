@@ -5,6 +5,9 @@
 
 import { vi } from 'vitest'
 
+// A bare vi.fn() has a type this package cannot export: it names a private Vitest package.
+const noop = (..._args: any[]): any => undefined
+
 /**
  * Mock @wordpress/blocks
  */
@@ -12,7 +15,7 @@ export const mockWordPressBlocks = {
   registerBlockType: vi.fn((name: string, settings: any) => {
     return { name, ...settings }
   }),
-  unregisterBlockType: vi.fn(),
+  unregisterBlockType: vi.fn(noop),
   getBlockType: vi.fn((name: string) => ({
     name,
     title: 'Mock Block',
@@ -37,8 +40,8 @@ export const mockWordPressData = {
   useDispatch: vi.fn((_storeName: string) => ({})),
   select: vi.fn((_storeName: string) => ({})),
   dispatch: vi.fn((_storeName: string) => ({})),
-  subscribe: vi.fn(),
-  registerStore: vi.fn(),
+  subscribe: vi.fn(noop),
+  registerStore: vi.fn(noop),
 }
 
 /**
@@ -49,7 +52,7 @@ export const mockWordPressi18n = {
   _x: vi.fn((text: string) => text),
   _n: vi.fn((single: string, plural: string, number: number) => (number === 1 ? single : plural)),
   sprintf: vi.fn((format: string, ..._args: any[]) => format),
-  setLocaleData: vi.fn(),
+  setLocaleData: vi.fn(noop),
 }
 
 /**
@@ -92,7 +95,7 @@ export const mockWordPressElement = {
     props: { ...props, children },
   })),
   Fragment: vi.fn(({ children }: any) => children),
-  useState: vi.fn((initialState: any) => [initialState, vi.fn()]),
+  useState: vi.fn((initialState: any) => [initialState, vi.fn(noop)]),
   useEffect: vi.fn((_effect: () => void, _deps?: any[]) => undefined),
   useRef: vi.fn((initialValue: any) => ({ current: initialValue })),
   useMemo: vi.fn((factory: () => any, _deps?: any[]) => factory()),

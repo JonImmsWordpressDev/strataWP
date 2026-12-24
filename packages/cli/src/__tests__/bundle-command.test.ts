@@ -6,6 +6,7 @@ import crypto from 'node:crypto'
 import AdmZip from 'adm-zip'
 import { CORE_AUTOLOADER_PHP } from '../utils/core-package'
 import {
+  otherVendorPackages,
   buildManifest,
   bundleContrastCheck,
   collectBundleFiles,
@@ -410,5 +411,24 @@ describe('bundleContrastCheck', () => {
     expect(bundleContrastCheck(dir, {})).toEqual({ failures: [], blocking: false })
     await tokens('#333333')
     expect(bundleContrastCheck(dir, {})).toEqual({ failures: [], blocking: false })
+  })
+})
+
+describe('otherVendorPackages', () => {
+  it('leaves out packages Composer installed for development only', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'stratawp-vendor-'))
+    try {
+      for (const name of ['acme/lib', 'squizlabs/php_codesniffer', 'stratawp/core']) {
+        await fs.ensureDir(path.join(dir, 'vendor', name))
+      }
+      await fs.outputJson(path.join(dir, 'vendor/composer/installed.json'), {
+        packages: [],
+        dev: true,
+        'dev-package-names': ['squizlabs/php_codesniffer'],
+      })
+      expect(await otherVendorPackages(dir)).toEqual(['acme/lib'])
+    } finally {
+      await fs.remove(dir)
+    }
   })
 })

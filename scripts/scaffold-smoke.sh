@@ -152,6 +152,12 @@ for t in "${templates[@]}"; do
       # shellcheck disable=SC2086 # flags is a list of options
       (cd "$slug" && node "$repo_root/packages/cli/dist/index.js" block:new "$block_slug" $flags)
     done
+    # One of everything else the CLI generates; the theme's checks below read them too.
+    (cd "$slug" \
+      && node "$repo_root/packages/cli/dist/index.js" template:new landing \
+      && node "$repo_root/packages/cli/dist/index.js" pattern:new promo-box \
+      && node "$repo_root/packages/cli/dist/index.js" part:new sidebar \
+      && node "$repo_root/packages/cli/dist/index.js" component:new Demo)
   fi
   (cd "$slug" && pnpm build 2>&1 | tee "$work/build-$t.log"; exit "${PIPESTATUS[0]}")
   # A scaffold must come with its design system set up (minimal defaults to UnoCSS).
@@ -161,6 +167,10 @@ for t in "${templates[@]}"; do
   # Type-check what users get, every block:new variant included in scaffold-basic.
   if node -e 'process.exit(require(process.argv[1]).scripts?.typecheck ? 0 : 1)' "$PWD/$slug/package.json"; then
     (cd "$slug" && pnpm typecheck)
+  fi
+  # A new theme, and what block:new writes in it, must pass the theme's own code checks.
+  if node -e 'process.exit(require(process.argv[1]).scripts?.["lint:js"] ? 0 : 1)' "$PWD/$slug/package.json"; then
+    (cd "$slug" && pnpm lint:js && pnpm format:check)
   fi
   # Test what users get, from the scaffold folder: its unit tests, its a11y
   # specs (loaded, not run: there is no browser here) and bake's theme check.
@@ -203,6 +213,9 @@ for t in "${templates[@]}"; do
       (cd "$slug" && composer config repositories.0 "{\"type\": \"path\", \"url\": \"$repo_root/packages/core\", \"options\": {\"symlink\": false, \"versions\": {\"stratawp/core\": \"$core_version\"}}}" \
         && composer install --no-interaction --no-progress)
       core_source=checkout
+    fi
+    if grep -q '"lint": "phpcs"' "$slug/composer.json"; then
+      (cd "$slug" && composer run lint)
     fi
     if grep -q '"stratawp/core"' "$slug/composer.json"; then
       # The documented core update needs the composer.lock that install wrote.

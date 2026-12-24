@@ -76,7 +76,7 @@ stratawp component:new <name> [options]
   --namespace <namespace>    # PHP namespace
 
 # Templates
-stratawp template:new <name> [options]
+stratawp template:new <name> [options]  # templates/<name>.html, offered to editors through theme.json
   --type <type>              # page|single|archive|404|home|search|custom
   --description <text>       # Template description
 

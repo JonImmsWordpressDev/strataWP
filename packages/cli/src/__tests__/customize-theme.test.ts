@@ -98,6 +98,20 @@ describe('customizeTheme', () => {
     expect(offenders).toEqual([])
   })
 
+  it('opens the README with this theme, not the template it came from', async () => {
+    const readme = await fs.readFile(path.join(themePath, 'README.md'), 'utf-8')
+    expect(readme.split('\n').slice(0, 5)).toEqual([
+      '# Issue 31 Theme',
+      '',
+      'Regression test theme',
+      '',
+      'A block theme built with [StrataWP](https://github.com/JonImmsWordpressDev/strataWP).',
+    ])
+    expect(readme).not.toContain('showcasing')
+    expect(readme).toContain('issue31-theme/\n├── theme.json')
+    expect(readme).not.toContain('your-theme/')
+  })
+
   it('namespaces the bundled block under the slug', async () => {
     const blockJson = await fs.readJson(path.join(themePath, 'src/blocks/hero/block.json'))
     expect(blockJson.name).toBe('issue31-theme/hero')

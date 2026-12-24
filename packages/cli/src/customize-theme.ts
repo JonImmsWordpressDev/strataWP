@@ -167,8 +167,14 @@ export async function customizeTheme(themePath: string, config: ThemeConfig) {
   const readmePath = path.join(themePath, 'README.md')
   if (await fs.pathExists(readmePath)) {
     let readmeContent = await fs.readFile(readmePath, 'utf-8')
-    // Replace the first heading with the new theme name
-    readmeContent = readmeContent.replace(/^#\s+.*$/m, () => `# ${config.name}`)
+    // The heading and the first paragraph introduce the template; introduce the new theme instead.
+    readmeContent = readmeContent
+      .replace(
+        /^#\s+.*\r?\n\r?\n.+$/m,
+        () =>
+          `# ${config.name}\n\n${config.description ? `${config.description}\n\n` : ''}A block theme built with [StrataWP](https://github.com/JonImmsWordpressDev/strataWP).`
+      )
+      .replace(/^your-theme\/$/m, () => `${config.slug}/`)
     await fs.writeFile(readmePath, readmeContent)
   }
 

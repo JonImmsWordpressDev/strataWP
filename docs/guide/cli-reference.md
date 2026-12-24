@@ -47,7 +47,7 @@ npx create-stratawp@latest [slug] [options]
 | `block:new <name>`                | Creates a block in `src/blocks/<name>/`. Dynamic TypeScript block by default.                                                                      |
 | `pattern:new <name>`              | Creates a pattern in `patterns/<name>.php` with a header and starter blocks.                                                                       |
 | `part:new <name>`                 | Creates `parts/<name>.html` and registers it in `theme.json`.                                                                                      |
-| `template:new <name>`             | Creates `templates/<name>.html`.                                                                                                                   |
+| `template:new <name>`             | Creates `templates/<name>.html`, and adds it to `customTemplates` in `theme.json` when it is one editors choose.                                   |
 | `component:new <name>`            | Creates a PHP component in `inc/Components/`.                                                                                                      |
 | `tokens`                          | Generates `theme.json` presets and `dist/tokens.css` from `tokens/*.json`, with contrast checks.                                                   |
 | `fonts:add <family>`              | Downloads a Google Fonts family into `assets/fonts/`, with its licence, and adds it to `theme.json` (or `tokens/`).                                |

@@ -21,6 +21,7 @@
 import { access, lstat, mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import {
   generateBlock,
   generateComponent,
@@ -260,6 +261,31 @@ async function writeAndReport(
   }
 }
 
+/**
+ * The theme.json in `targetDir`, for generators that register what they create.
+ * `themeJson` is undefined when the theme has none; `refused` is the tool
+ * result when the folder is out of bounds.
+ */
+async function readThemeJson(
+  targetDir: string
+): Promise<{ themeJson?: string } | { refused: CallToolResult }> {
+  try {
+    const root = await assertInsideWorkspace(targetDir)
+    const themeJsonPath = join(root, 'theme.json')
+    await assertNoSymlinkEscape(root, themeJsonPath)
+    const themeJson = await readFile(themeJsonPath, 'utf8').catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return undefined
+        throw error
+      }
+    )
+    return { themeJson }
+  } catch (error) {
+    if (!(error instanceof ScaffoldRefused)) throw error
+    return { refused: { isError: true, content: [{ type: 'text', text: error.message }] } }
+  }
+}
+
 const targetDir = z
   .string()
   .describe(
@@ -349,7 +375,8 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
     'scaffold_template',
     {
       title: 'Scaffold an FSE template',
-      description: 'Generates a Full Site Editing block template under templates/<slug>.html.',
+      description:
+        'Generates a Full Site Editing block template under templates/<slug>.html. A page, single or custom template whose name is not in the WordPress template hierarchy is also registered in the theme.json customTemplates list, so editors can choose it.',
       inputSchema: {
         targetDir,
         force,
@@ -357,14 +384,23 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
         type: z
           .enum(['page', 'single', 'archive', '404', 'home', 'search', 'custom'])
           .describe('WordPress template type'),
-        themeSlug: z.string().describe('Theme slug used for text-domain annotations'),
+        themeSlug: z
+          .string()
+          .optional()
+          .describe('Not used any more: template parts come from the active theme'),
         description: z.string().optional().describe('Optional template description'),
       },
       outputSchema,
     },
-    async ({ targetDir, force, name, type, themeSlug, description }) => {
-      const generated = generateTemplate({ name, type, themeSlug, description })
-      return writeAndReport(targetDir, generated, { force })
+    async ({ targetDir, force, name, type, description }) => {
+      const read = await readThemeJson(targetDir)
+      if ('refused' in read) return read.refused
+      const { themeJson } = read
+      const generated = generateTemplate({ name, type, description, themeJson })
+      return writeAndReport(targetDir, generated, {
+        force,
+        edits: themeJson === undefined ? [] : ['theme.json'],
+      })
     }
   )
 
@@ -385,19 +421,9 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
       outputSchema,
     },
     async ({ targetDir, force, name, type }) => {
-      let themeJson: string | undefined
-      try {
-        const root = await assertInsideWorkspace(targetDir)
-        const themeJsonPath = join(root, 'theme.json')
-        await assertNoSymlinkEscape(root, themeJsonPath)
-        themeJson = await readFile(themeJsonPath, 'utf8').catch((error: NodeJS.ErrnoException) => {
-          if (error.code === 'ENOENT') return undefined
-          throw error
-        })
-      } catch (error) {
-        if (!(error instanceof ScaffoldRefused)) throw error
-        return { isError: true, content: [{ type: 'text' as const, text: error.message }] }
-      }
+      const read = await readThemeJson(targetDir)
+      if ('refused' in read) return read.refused
+      const { themeJson } = read
       const generated = generatePart({ name, type, themeJson })
       return writeAndReport(targetDir, generated, {
         force,

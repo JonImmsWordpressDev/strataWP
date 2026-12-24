@@ -2,166 +2,112 @@
  * Template generation utilities
  */
 
-/**
- * Generate WordPress template HTML
- */
-export function generateTemplateHTML(type: string, slug: string): string {
-  const templates: Record<string, string> = {
-    page: `<!-- wp:template-part {"slug":"header","theme":"${slug}","tagName":"header"} /-->
-
-<!-- wp:group {"tagName":"main","layout":{"type":"constrained"}} -->
-<main class="wp-block-group">
-    <!-- wp:post-title /-->
-    <!-- wp:post-content /-->
-</main>
-<!-- /wp:group -->
-
-<!-- wp:template-part {"slug":"footer","theme":"${slug}","tagName":"footer"} /-->`,
-
-    single: `<!-- wp:template-part {"slug":"header","theme":"${slug}","tagName":"header"} /-->
-
-<!-- wp:group {"tagName":"main","layout":{"type":"constrained"}} -->
-<main class="wp-block-group">
-    <!-- wp:post-title /-->
-
-    <!-- wp:post-featured-image /-->
-
-    <!-- wp:group {"layout":{"type":"flex","flexWrap":"nowrap"}} -->
-    <div class="wp-block-group">
-        <!-- wp:post-date /-->
-        <!-- wp:post-author /-->
-    </div>
-    <!-- /wp:group -->
-
-    <!-- wp:post-content /-->
-
-    <!-- wp:post-terms {"term":"category"} /-->
-    <!-- wp:post-terms {"term":"post_tag"} /-->
-</main>
-<!-- /wp:group -->
-
-<!-- wp:template-part {"slug":"footer","theme":"${slug}","tagName":"footer"} /-->`,
-
-    archive: `<!-- wp:template-part {"slug":"header","theme":"${slug}","tagName":"header"} /-->
-
-<!-- wp:group {"tagName":"main","layout":{"type":"constrained"}} -->
-<main class="wp-block-group">
-    <!-- wp:query-title {"type":"archive"} /-->
-    <!-- wp:term-description /-->
-
-    <!-- wp:query {"queryId":0,"query":{"perPage":10,"pages":0,"offset":0,"postType":"post","order":"desc","orderBy":"date","author":"","search":"","exclude":[],"sticky":"","inherit":true}} -->
+/** The posts list the archive, home and search templates share. */
+function postsQuery(item: string, noResults = ''): string {
+  return `    <!-- wp:query {"queryId":0,"query":{"perPage":10,"pages":0,"offset":0,"postType":"post","order":"desc","orderBy":"date","author":"","search":"","exclude":[],"sticky":"","inherit":true},"layout":{"type":"default"}} -->
     <div class="wp-block-query">
         <!-- wp:post-template -->
-            <!-- wp:post-title {"isLink":true} /-->
-            <!-- wp:post-excerpt /-->
-            <!-- wp:post-date /-->
+${item}
         <!-- /wp:post-template -->
 
         <!-- wp:query-pagination -->
             <!-- wp:query-pagination-previous /-->
             <!-- wp:query-pagination-numbers /-->
             <!-- wp:query-pagination-next /-->
-        <!-- /wp:query-pagination -->
+        <!-- /wp:query-pagination -->${noResults}
     </div>
-    <!-- /wp:query -->
-</main>
-<!-- /wp:group -->
+    <!-- /wp:query -->`
+}
 
-<!-- wp:template-part {"slug":"footer","theme":"${slug}","tagName":"footer"} /-->`,
+const POST_META = (
+  indent: string
+) => `${indent}<!-- wp:group {"layout":{"type":"flex","flexWrap":"nowrap"}} -->
+${indent}<div class="wp-block-group">
+${indent}    <!-- wp:post-date /-->
+${indent}    <!-- wp:post-author /-->
+${indent}</div>
+${indent}<!-- /wp:group -->`
 
-    '404': `<!-- wp:template-part {"slug":"header","theme":"${slug}","tagName":"header"} /-->
+/**
+ * Generate WordPress template HTML.
+ *
+ * Every template has one level 1 heading and a <main> the skip link can land
+ * on. Its header and footer parts name no theme, so WordPress takes them from
+ * the active one and the template survives a renamed theme folder.
+ */
+export function generateTemplateHTML(type: string): string {
+  const singular = `    <!-- wp:post-title {"level":1} /-->
+    <!-- wp:post-content {"layout":{"type":"constrained"}} /-->`
 
-<!-- wp:group {"tagName":"main","layout":{"type":"constrained"}} -->
-<main class="wp-block-group">
-    <!-- wp:heading {"level":1} -->
-    <h1>404 - Page Not Found</h1>
+  const contents: Record<string, string> = {
+    page: singular,
+
+    single: `    <!-- wp:post-title {"level":1} /-->
+
+    <!-- wp:post-featured-image /-->
+
+${POST_META('    ')}
+
+    <!-- wp:post-content {"layout":{"type":"constrained"}} /-->
+
+    <!-- wp:post-terms {"term":"category"} /-->
+    <!-- wp:post-terms {"term":"post_tag"} /-->`,
+
+    archive: `    <!-- wp:query-title {"type":"archive"} /-->
+    <!-- wp:term-description /-->
+
+${postsQuery(`            <!-- wp:post-title {"isLink":true} /-->
+            <!-- wp:post-excerpt /-->
+            <!-- wp:post-date /-->`)}`,
+
+    '404': `    <!-- wp:heading {"level":1} -->
+    <h1 class="wp-block-heading">Page not found</h1>
     <!-- /wp:heading -->
 
     <!-- wp:paragraph -->
     <p>The page you are looking for might have been removed, had its name changed, or is temporarily unavailable.</p>
     <!-- /wp:paragraph -->
 
-    <!-- wp:search {"label":"Search","showLabel":false,"placeholder":"Search..."} /-->
-</main>
-<!-- /wp:group -->
+    <!-- wp:search {"label":"Search","showLabel":false,"placeholder":"Search...","buttonText":"Search"} /-->`,
 
-<!-- wp:template-part {"slug":"footer","theme":"${slug}","tagName":"footer"} /-->`,
+    home: `    <!-- wp:heading {"level":1} -->
+    <h1 class="wp-block-heading">Latest posts</h1>
+    <!-- /wp:heading -->
 
-    home: `<!-- wp:template-part {"slug":"header","theme":"${slug}","tagName":"header"} /-->
-
-<!-- wp:group {"tagName":"main","layout":{"type":"constrained"}} -->
-<main class="wp-block-group">
-    <!-- wp:query {"queryId":0,"query":{"perPage":10,"pages":0,"offset":0,"postType":"post","order":"desc","orderBy":"date","author":"","search":"","exclude":[],"sticky":"","inherit":true}} -->
-    <div class="wp-block-query">
-        <!-- wp:post-template -->
-            <!-- wp:post-featured-image {"isLink":true} /-->
+${postsQuery(`            <!-- wp:post-featured-image {"isLink":true} /-->
             <!-- wp:post-title {"isLink":true} /-->
             <!-- wp:post-excerpt /-->
-            <!-- wp:group {"layout":{"type":"flex","flexWrap":"nowrap"}} -->
-            <div class="wp-block-group">
-                <!-- wp:post-date /-->
-                <!-- wp:post-author /-->
-            </div>
-            <!-- /wp:group -->
-        <!-- /wp:post-template -->
+${POST_META('            ')}`)}`,
 
-        <!-- wp:query-pagination -->
-            <!-- wp:query-pagination-previous /-->
-            <!-- wp:query-pagination-numbers /-->
-            <!-- wp:query-pagination-next /-->
-        <!-- /wp:query-pagination -->
-    </div>
-    <!-- /wp:query -->
-</main>
-<!-- /wp:group -->
+    search: `    <!-- wp:query-title {"type":"search"} /-->
 
-<!-- wp:template-part {"slug":"footer","theme":"${slug}","tagName":"footer"} /-->`,
+    <!-- wp:search {"label":"Search","showLabel":false,"buttonText":"Search"} /-->
 
-    search: `<!-- wp:template-part {"slug":"header","theme":"${slug}","tagName":"header"} /-->
-
-<!-- wp:group {"tagName":"main","layout":{"type":"constrained"}} -->
-<main class="wp-block-group">
-    <!-- wp:query-title {"type":"search"} /-->
-
-    <!-- wp:search {"label":"Search","showLabel":false} /-->
-
-    <!-- wp:query {"queryId":0,"query":{"perPage":10,"pages":0,"offset":0,"postType":"post","order":"desc","orderBy":"date","author":"","search":"","exclude":[],"sticky":"","inherit":true}} -->
-    <div class="wp-block-query">
-        <!-- wp:post-template -->
-            <!-- wp:post-title {"isLink":true} /-->
-            <!-- wp:post-excerpt /-->
-        <!-- /wp:post-template -->
-
-        <!-- wp:query-pagination -->
-            <!-- wp:query-pagination-previous /-->
-            <!-- wp:query-pagination-numbers /-->
-            <!-- wp:query-pagination-next /-->
-        <!-- /wp:query-pagination -->
+${postsQuery(
+  `            <!-- wp:post-title {"isLink":true} /-->
+            <!-- wp:post-excerpt /-->`,
+  `
 
         <!-- wp:query-no-results -->
             <!-- wp:paragraph -->
             <p>No results found. Try a different search.</p>
             <!-- /wp:paragraph -->
-        <!-- /wp:query-no-results -->
-    </div>
-    <!-- /wp:query -->
-</main>
-<!-- /wp:group -->
+        <!-- /wp:query-no-results -->`
+)}`,
 
-<!-- wp:template-part {"slug":"footer","theme":"${slug}","tagName":"footer"} /-->`,
-
-    custom: `<!-- wp:template-part {"slug":"header","theme":"${slug}","tagName":"header"} /-->
-
-<!-- wp:group {"tagName":"main","layout":{"type":"constrained"}} -->
-<main class="wp-block-group">
-    <!-- Add your custom content here -->
-</main>
-<!-- /wp:group -->
-
-<!-- wp:template-part {"slug":"footer","theme":"${slug}","tagName":"footer"} /-->`,
+    custom: singular,
   }
 
-  return templates[type] || templates.custom
+  return `<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+
+<!-- wp:group {"tagName":"main","anchor":"wp--skip-link--target","layout":{"type":"constrained"}} -->
+<main class="wp-block-group" id="wp--skip-link--target">
+${contents[type] ?? contents.custom}
+</main>
+<!-- /wp:group -->
+
+<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->
+`
 }
 
 /**
@@ -177,7 +123,7 @@ export function generatePartHTML(type: string): string {
 <div class="wp-block-group"><!-- wp:group {"layout":{"type":"flex","flexWrap":"nowrap"}} -->
 <div class="wp-block-group"><!-- wp:site-logo /-->
 
-<!-- wp:site-title /--></div>
+<!-- wp:site-title {"level":0} /--></div>
 <!-- /wp:group -->
 
 <!-- wp:navigation /--></div>
@@ -247,33 +193,33 @@ use StrataWP\\ComponentInterface;
  * Class ${name}
  */
 class ${name} implements ComponentInterface {
-    /**
-     * Get component slug
-     *
-     * @return string
-     */
-    public function get_slug(): string {
-        return '${name.toLowerCase()}';
-    }
+	/**
+	 * Get component slug
+	 *
+	 * @return string
+	 */
+	public function get_slug(): string {
+		return '${name.toLowerCase()}';
+	}
 
-    /**
-     * Initialize component
-     *
-     * @return void
-     */
-    public function initialize(): void {
-        // Add your initialization code here
-        add_action( 'init', array( $this, 'register' ) );
-    }
+	/**
+	 * Initialize component
+	 *
+	 * @return void
+	 */
+	public function initialize(): void {
+		// Add your initialization code here
+		add_action( 'init', array( $this, 'register' ) );
+	}
 
-    /**
-     * Register component functionality
-     *
-     * @return void
-     */
-    public function register(): void {
-        // Add your registration code here
-    }
+	/**
+	 * Register component functionality
+	 *
+	 * @return void
+	 */
+	public function register(): void {
+		// Add your registration code here
+	}
 }
 `
 }
