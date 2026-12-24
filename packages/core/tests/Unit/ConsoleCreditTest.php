@@ -38,8 +38,9 @@ final class ConsoleCreditTest extends TestCase {
         $this->assertNotFalse(has_action('wp_print_footer_scripts', array($theme, 'print_console_credit')));
     }
 
-    public function test_prints_the_credit_without_the_version(): void {
+    public function test_filter_prints_the_credit_without_the_version(): void {
         $theme = $this->theme();
+        Functions\when('apply_filters')->justReturn(true);
         Functions\when('wp_json_encode')->alias('json_encode');
         $printed = null;
         Functions\when('wp_print_inline_script_tag')->alias(function (string $js) use (&$printed): void {
@@ -53,9 +54,9 @@ final class ConsoleCreditTest extends TestCase {
         $this->assertStringNotContainsString(Theme::VERSION, (string) $printed);
     }
 
-    public function test_filter_turns_the_credit_off(): void {
+    public function test_credit_is_off_unless_the_filter_turns_it_on(): void {
         $theme = $this->theme();
-        Functions\when('apply_filters')->justReturn(false);
+        Functions\when('apply_filters')->returnArg(2);
         Functions\expect('wp_print_inline_script_tag')->never();
         $theme->print_console_credit();
         $this->addToAssertionCount(1);

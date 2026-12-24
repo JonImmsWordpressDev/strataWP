@@ -12,7 +12,12 @@ const packageDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..',
 const cli = path.join(packageDir, 'dist', 'index.js')
 const create = path.join(packageDir, 'dist', 'create.js')
 
-describe('minimal theme (built CLI)', () => {
+// Starting the built CLI loads the whole bundle, and the review and bundle commands then read the
+// theme: under a second on an idle laptop, over 5 s in a busy container that shares the machine's
+// files.
+const SPAWN_TIMEOUT = 30_000
+
+describe('minimal theme (built CLI)', { timeout: SPAWN_TIMEOUT }, () => {
   let root: string
   let theme: string
 
@@ -33,7 +38,7 @@ describe('minimal theme (built CLI)', () => {
     expect(run(create, args, root)).toMatchObject({ code: 0 })
     theme = path.join(root, 'my-theme')
     await fs.outputJson(path.join(theme, 'dist/.vite/manifest.json'), {})
-  })
+  }, SPAWN_TIMEOUT)
 
   afterAll(() => fs.remove(root))
 

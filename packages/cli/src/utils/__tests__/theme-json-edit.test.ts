@@ -1,5 +1,11 @@
+import { check } from 'prettier'
 import { describe, expect, it } from 'vitest'
-import { registerCustomTemplate, setTopLevelValue, setValueAtPath } from '../theme-json-edit'
+import {
+  registerCustomTemplate,
+  setNamedEntry,
+  setTopLevelValue,
+  setValueAtPath,
+} from '../theme-json-edit'
 
 describe('setValueAtPath', () => {
   const NESTED = `{
@@ -161,5 +167,32 @@ describe('setTopLevelValue edge cases', () => {
       '{\r\n  "a": 1,\r\n  "b": [\r\n    1\r\n  ]\r\n}\r\n'
     )
     expect(setTopLevelValue(src, 'a', [1])).toBe('{\r\n  "a": [\r\n    1\r\n  ]\r\n}\r\n')
+  })
+})
+
+describe('formatting', () => {
+  it('keeps short lists on one line, so theme.json still passes format:check', async () => {
+    const before = `{
+  "version": 3,
+  "customTemplates": [
+    {
+      "name": "blank",
+      "title": "Blank",
+      "postTypes": ["page", "post"]
+    }
+  ]
+}
+`
+    const long = Array.from({ length: 12 }, (_, i) => `a-long-post-type-${i}`)
+    const out = setNamedEntry(before, 'customTemplates', {
+      name: 'landing',
+      title: 'Landing [draft], "a"',
+      postTypes: ['page'],
+      long,
+    })
+    expect(out).toContain('"postTypes": ["page", "post"]')
+    expect(out).toContain('"postTypes": ["page"]')
+    expect(JSON.parse(out).customTemplates[1].long).toEqual(long)
+    expect(await check(out, { filepath: 'theme.json', printWidth: 100 })).toBe(true)
   })
 })

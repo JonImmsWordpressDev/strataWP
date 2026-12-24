@@ -138,11 +138,17 @@ export function buildManifest(
 
 /**
  * Packages in vendor/ other than stratawp/core. They are not bundled, so a
- * theme that relies on them should know.
+ * theme that relies on them should know. Packages from `require-dev` (the PHP
+ * linter) have no place on a site, so they are left out of the list.
  */
 export async function otherVendorPackages(themeDir: string): Promise<string[]> {
   const vendor = path.join(themeDir, 'vendor')
   if (!(await fs.pathExists(vendor))) return []
+
+  const installed = await fs
+    .readJson(path.join(vendor, 'composer/installed.json'))
+    .catch(() => null)
+  const devOnly = new Set<string>(installed?.['dev-package-names'] ?? [])
 
   const found: string[] = []
   for (const vendorName of await fs.readdir(vendor)) {
@@ -151,7 +157,7 @@ export async function otherVendorPackages(themeDir: string): Promise<string[]> {
     if (!(await fs.stat(vendorPath)).isDirectory()) continue
     for (const pkg of await fs.readdir(vendorPath)) {
       const name = `${vendorName}/${pkg}`
-      if (name !== 'stratawp/core') found.push(name)
+      if (name !== 'stratawp/core' && !devOnly.has(name)) found.push(name)
     }
   }
   return found.sort()

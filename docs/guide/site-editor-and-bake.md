@@ -87,6 +87,17 @@ The plan also lists what bake will **not** write, with the reason. The common on
 pattern "Pricing" → not baked: unsynced pattern: copy it into patterns/ by hand, or make it synced
 ```
 
+**"In step" with a database copy.** The file and the Site Editor copy can say the same thing while the site still uses its own copy. This also happens when someone makes the same edit again after you cleared it. Nothing looks different yet, but later edits to the file will not show on the site. The plan lists these under the "in step" count:
+
+```text
+1 in step
+In step, but the site uses its own copy of these, so later edits to the files will not show until it is cleared:
+  templates/page.html  → run stratawp bake production to queue it for clearing
+Once the site has these files, run stratawp bake:clear production.
+```
+
+`bake` asks whether to queue each copy. It does not change the file. Then clear the copies as in step 5.
+
 A line that starts with `⚑` points at something tied to this site, such as an image from the media library. Bake writes it as it is, so check it.
 
 **Step 2. Preview the bake.**
@@ -170,7 +181,7 @@ Bake does not write unsynced patterns, a pattern that contains `<?` (PHP would r
 | `--only templates,parts,patterns,styles` | `bake:plan`, `bake`  | Limit to some kinds of item                                                        |
 | `--theme <slug>`                         | all three            | The theme's slug on the site, when it differs from your folder name                |
 | `--json`                                 | `bake:plan`          | Machine-readable plan                                                              |
-| `--yes-to-safe`                          | `bake`               | Apply items where only one side changed, without asking                            |
+| `--yes-to-safe`                          | `bake`               | Apply items where only one side changed, and queue in-step copies, without asking  |
 | `--accept-suggested`                     | `bake`               | Accept first-contact suggestions without asking                                    |
 | `--dry-run`                              | `bake`, `bake:clear` | Show what would happen, change nothing                                             |
 | `--force`                                | `bake`               | Write even over uncommitted changes                                                |

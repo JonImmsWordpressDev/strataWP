@@ -15,6 +15,7 @@ import type { FontPlan } from './fonts'
 import type { MergeResult } from './merge-styles'
 import { prepareStylesAndFonts } from './prepare-styles'
 import type { FontFlag } from './prepare-styles'
+import { itemDbHash } from './in-step'
 import { carriesMenuRef } from './plan'
 import type { BakePlan, PlanItem } from './plan'
 import type { Reference } from './references'
@@ -26,6 +27,7 @@ import {
 } from './registration'
 import type { SiteItem, SiteSnapshot } from './reader'
 import { makePortable } from './transforms'
+import { stylesFileHash } from './styles'
 import { hasPhpTag, patternFileText, themeFileHash } from './patterns'
 import { themeFilePath } from './write'
 import type { FileWrite } from './write'
@@ -170,10 +172,37 @@ export function prepareBake(input: BakeInput): BakeOutput {
     }
   }
 
+  // An in-step item writes no file: its database copy is recorded as held by the file, and queued.
+  const queueInStep = (item: PlanItem, fileHash: string): void => {
+    const dbHash = itemDbHash(item, snapshot)
+    if (item.kind === 'pattern' || dbHash === null) return
+    manifest = recordItem(manifest, env, item.key, {
+      dbHash,
+      fileHash,
+      bakedAt: now,
+      resolution: 'bake',
+    })
+    manifest = queueClear(manifest, env, item.key, dbHash)
+    summary.push({
+      key: item.key,
+      resolution: 'clear',
+      file: item.file,
+      inlinedMenus: [],
+      flags: [],
+    })
+    handled++
+  }
+
   for (const item of plan.items as PlanItem[]) {
     const resolution = decisions.get(item.key)
     if (!resolution || item.kind === 'styles') continue
-    if (item.classification.status === 'in-step') continue
+    if (item.classification.status === 'in-step') {
+      const fileContent = files.get(item.file) ?? null
+      if (resolution === 'clear' && fileContent !== null) {
+        queueInStep(item, themeFileHash(item, fileContent))
+      }
+      continue
+    }
     const slug = item.slug ?? ''
     let relPath: string
     try {
@@ -337,6 +366,13 @@ export function prepareBake(input: BakeInput): BakeOutput {
   themeJson = styles.themeJson
   manifest = styles.manifest
   if (styles.refused) refused.push(styles.refused)
+  if (
+    stylesItem?.classification.status === 'in-step' &&
+    stylesDecision === 'clear' &&
+    themeJson !== null
+  ) {
+    queueInStep(stylesItem, stylesFileHash(parseThemeJson(themeJson)))
+  }
   if (styles.handled) {
     summary.push({
       key: 'styles',

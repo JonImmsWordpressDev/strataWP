@@ -123,15 +123,16 @@ class Theme {
 	 *
 	 * The credit names no version, so it does not tell visitors which release
 	 * a site runs. It prints through wp_print_inline_script_tag(), so CSP nonce
-	 * filters apply. Return false from `stratawp_console_credit` to turn it off.
+	 * filters apply. Off by default: return true from `stratawp_console_credit`
+	 * to turn it on.
 	 */
 	public function print_console_credit(): void {
 		/**
 		 * Filter whether the front end logs the StrataWP credit to the browser console.
 		 *
-		 * @param bool $enabled Whether to print the credit. Default true.
+		 * @param bool $enabled Whether to print the credit. Default false.
 		 */
-		if ( ! apply_filters( 'stratawp_console_credit', true ) ) {
+		if ( ! apply_filters( 'stratawp_console_credit', false ) ) {
 			return;
 		}
 

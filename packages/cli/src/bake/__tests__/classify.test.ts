@@ -119,6 +119,21 @@ describe('classifyItem', () => {
       expect(c).toMatchObject({ status: 'in-step', basis: 'manifest' })
     })
 
+    it('a copy the file was kept over is in step while queued, and a conflict once it is back', () => {
+      const input = {
+        ...base,
+        dbContent: 'base',
+        fileContent: 'kept',
+        manifestItem: item({ fileHash: h('kept'), resolution: 'clear' }),
+      }
+      expect(classifyItem({ ...input, clearQueued: true }).status).toBe('in-step')
+      expect(classifyItem(input)).toMatchObject({
+        status: 'conflict',
+        basis: 'manifest',
+        reason: 'database copy is back since it was cleared',
+      })
+    })
+
     it('a recorded null fileHash with a file now present is a file change', () => {
       const c = classifyItem({
         ...base,

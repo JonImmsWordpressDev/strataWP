@@ -75,55 +75,44 @@ The bundled patterns:
 
 ## Installation
 
-### Recommended: Symlink Setup
+### Set up the theme
 
-1. **Clone the repository OUTSIDE your WordPress themes directory:**
+1. Put this folder in `wp-content/themes`, or link it there:
 
    ```bash
-   cd ~/projects  # or wherever you keep projects
-   git clone https://github.com/JonImmsWordpressDev/StrataWP.git
-   cd StrataWP
+   ln -s "$(pwd)" /path/to/wordpress/wp-content/themes/
    ```
 
-2. **Install dependencies:**
+2. Install the packages and build the theme. Without a build it has no styles:
 
    ```bash
-   composer install
    pnpm install
+   pnpm build
    ```
 
-3. **Create a symlink to your WordPress installation:**
+3. In WordPress, go to **Appearance → Themes** and activate it.
 
-   ```bash
-   # Replace /path/to/wordpress with your actual WordPress path
-   ln -s "$(pwd)/examples/basic-theme" /path/to/wordpress/wp-content/themes/stratawp-basic
-   ```
+While you work, run `pnpm dev`: changes show in the browser as you save.
 
-4. **Activate in WordPress Admin:**
-   - Go to Appearance → Themes
-   - Activate "StrataWP Basic Theme"
+### Put it on a live site
 
-5. **Start the development server:**
-   ```bash
-   cd examples/basic-theme
-   pnpm dev
-   ```
+```bash
+pnpm build
+pnpm stratawp bundle --zip
+```
 
-### Alternative: Direct Installation
+That makes a zip you can upload under **Appearance → Themes → Add New**. The server needs no Node or Composer.
 
-If you prefer to work directly in `wp-content/themes/`:
+### Check your code
 
-1. Clone directly into themes:
-
-   ```bash
-   cd wp-content/themes
-   git clone https://github.com/JonImmsWordpressDev/StrataWP.git stratawp
-   cd stratawp/examples/basic-theme
-   ```
-
-2. Install and activate as above
-
-**Note:** The symlink approach is recommended as it keeps your development files separate from WordPress.
+```bash
+pnpm lint:js        # ESLint
+pnpm lint:css       # Stylelint
+pnpm lint:php       # WordPress coding standards (run `composer install` first)
+pnpm format         # Prettier
+pnpm typecheck
+pnpm review         # WordPress theme review
+```
 
 ## Editing the Theme
 
@@ -154,7 +143,7 @@ stratawp critical --url http://localhost:8888/ --url http://localhost:8888/blog/
 ### File Structure
 
 ```
-basic-theme/
+your-theme/
 ├── theme.json              # Design system v3
 ├── tokens/                 # Design tokens (DTCG): palette, type and spacing presets
 ├── style.css               # Theme metadata

@@ -1,6 +1,6 @@
 ---
 title: Testing and quality
-description: Run the unit tests, type check, theme review, Stylelint, browser and accessibility tests that ship with a StrataWP theme, locally and in CI.
+description: Run the unit tests, type check, theme review, linters, browser and accessibility tests that ship with a StrataWP theme, locally and in CI.
 group: Start here
 order: 3
 ---
@@ -14,6 +14,9 @@ A new theme comes with checks that run on your computer and in CI. This page exp
 | `pnpm test`            | Unit tests for your blocks                       | No                    |
 | `pnpm review`          | The WordPress.org theme guidelines (approximate) | No                    |
 | `pnpm lint:css`        | Stylesheet rules                                 | No                    |
+| `pnpm lint:js`         | JavaScript and TypeScript rules                  | No                    |
+| `pnpm lint:php`        | WordPress coding standards                       | No                    |
+| `pnpm format:check`    | Formatting                                       | No                    |
 | `pnpm ai:check`        | A build, then the review                         | No                    |
 | `pnpm test:e2e`        | Smoke tests in a real browser                    | Yes                   |
 | Accessibility specs    | WCAG 2.1 A and AA with axe                       | Yes                   |
@@ -122,6 +125,34 @@ pnpm lint:css
 
 This runs [Stylelint](https://stylelint.io/) on `src/` with the StrataWP preset. It limits nesting depth and selector specificity, and checks custom property names. No output means no problems.
 
+## JavaScript rules: `pnpm lint:js`
+
+```bash
+pnpm lint:js
+```
+
+This runs [ESLint](https://eslint.org/) with the recommended JavaScript and TypeScript rules. Change them in `eslint.config.js`.
+
+## PHP rules: `pnpm lint:php`
+
+```bash
+composer install   # once
+pnpm lint:php
+```
+
+This runs PHP_CodeSniffer with the WordPress coding standards. The rules are in `phpcs.xml.dist`. `composer run lint:fix` fixes what it can. The linter is a development tool: `stratawp bundle` leaves it out.
+
+## Formatting: `pnpm format`
+
+```bash
+pnpm format         # rewrite files
+pnpm format:check   # only report
+```
+
+This runs [Prettier](https://prettier.io/) on your JavaScript, TypeScript, JSON and Markdown. It leaves `templates/` and `parts/` alone, because reformatted block markup is not valid in the editor.
+
+The minimal template does not include these three.
+
 ## The combined gate: `pnpm ai:check`
 
 ```bash
@@ -204,6 +235,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm lint:css
+      - run: pnpm lint:js
+      - run: pnpm format:check
       - run: pnpm stratawp theme:review --strict
       - run: pnpm stratawp tokens --check
 ```

@@ -32,6 +32,12 @@ describe('generateComponent', () => {
     expect(result.files[0].path).toBe('inc/Components/MyComponent.php')
   })
 
+  it('indents with tabs, as the WordPress coding standards ask', () => {
+    const { files } = generateComponent({ name: 'Seo', type: 'custom', namespace: 'MyTheme' })
+    expect(files[0].content).toContain('\n\tpublic function get_slug(): string {\n\t\treturn')
+    expect(files[0].content).not.toMatch(/^ {2,}/m)
+  })
+
   it('returns messages for the CLI layer', () => {
     const result = generateComponent({ name: 'Analytics', type: 'feature', namespace: 'MyTheme' })
     expect(Array.isArray(result.messages)).toBe(true)

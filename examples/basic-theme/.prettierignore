@@ -1,0 +1,8 @@
+# Built, installed or generated files
+dist
+vendor
+bundle
+node_modules
+pnpm-lock.yaml
+composer.lock
+**/block-attributes.ts

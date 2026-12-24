@@ -10,7 +10,11 @@ import { fileURLToPath } from 'url'
 // `await import('fs-extra')` has no named readFile/writeFile in plain Node, and Vitest hides that.
 const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist', 'index.js')
 
-describe('icons commands (built CLI)', () => {
+// Each test starts the built CLI up to four times, one after the other. A start loads the whole
+// bundle: 0.3 s on an idle laptop, over 1.5 s in a busy container that shares the machine's files.
+const SPAWN_TIMEOUT = 30_000
+
+describe('icons commands (built CLI)', { timeout: SPAWN_TIMEOUT }, () => {
   let theme: string
   let zip: string
 

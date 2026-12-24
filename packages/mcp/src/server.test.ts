@@ -156,6 +156,22 @@ describe('@stratawp/mcp server tools', () => {
     await expect(readFile(join(targetDir, expectedPath), 'utf8')).resolves.toContain('wp:')
   })
 
+  it('scaffold_template registers a template editors choose in theme.json', async () => {
+    const targetDir = await tempDir()
+    await writeFile(join(targetDir, 'theme.json'), '{\n  "version": 3\n}\n', 'utf8')
+    const result = await client.callTool({
+      name: 'scaffold_template',
+      arguments: { targetDir, name: 'Landing', type: 'page' },
+    })
+
+    const written = (result.structuredContent as { written: string[] }).written
+    expect(written).toEqual(['templates/landing.html', 'theme.json'])
+    const themeJson = JSON.parse(await readFile(join(targetDir, 'theme.json'), 'utf8'))
+    expect(themeJson.customTemplates).toEqual([
+      { name: 'landing', title: 'Landing', postTypes: ['page'] },
+    ])
+  })
+
   it('scaffold_part writes a block template part and registers it in theme.json', async () => {
     const targetDir = await tempDir()
     await writeFile(join(targetDir, 'theme.json'), '{\n  "version": 3\n}\n', 'utf8')

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import path from 'node:path'
 import os from 'node:os'
-import { mkdtemp, mkdir, rm, stat, writeFile, readdir } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rm, stat, writeFile, readdir } from 'node:fs/promises'
 import sharp, { type SharpOptions } from 'sharp'
 import { strataWPImages, variantWidths } from '../images'
 
@@ -47,6 +47,17 @@ describe('strataWPImages', () => {
     expect(await exists(path.join(dir, 'dist/images/hero.png'))).toBe(true)
     expect(await exists(path.join(dir, 'dist/images/hero.webp'))).toBe(true)
     expect(await exists(path.join(dir, 'dist/images/hero.avif'))).toBe(true)
+  })
+
+  it('optimizes an SVG, applies its styles and keeps the viewBox it scales by', async () => {
+    const source = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><!-- note --><style>.a > .b:first-child{fill:red}</style><g class="a"><path class="b" d="M 10.0000 10.0000 L 20.0000 20.0000"/></g></svg>`
+    await writeFile(path.join(dir, 'src/images/icon.svg'), source)
+    await run({ dest: 'dist/images-svg' })
+    const svg = await readFile(path.join(dir, 'dist/images-svg/icon.svg'), 'utf8')
+    expect(svg).toContain('viewBox="0 0 24 24"')
+    expect(svg).toContain('fill:red')
+    expect(svg).not.toContain('<style>')
+    expect(svg).not.toContain('note')
   })
 
   it('emits only the requested formats', async () => {

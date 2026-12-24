@@ -256,7 +256,15 @@ class Assets implements ComponentInterface {
 		}
 
 		$entry = $manifest[ $src ];
-		$url   = get_template_directory_uri() . '/dist/' . $entry['file'];
+
+		// Vite writes a 1-byte file for an entry that only imports styles: nothing to load.
+		$path = get_template_directory() . '/dist/' . $entry['file'];
+		if ( empty( $entry['imports'] ) && is_readable( $path ) && filesize( $path ) <= 1 ) {
+			$this->enqueue_entry_css( $id, $entry );
+			return;
+		}
+
+		$url = get_template_directory_uri() . '/dist/' . $entry['file'];
 
 		$seen = array();
 		$deps = $this->register_module_imports( $entry, $seen );

@@ -1,4 +1,5 @@
 import type { Reference } from './references'
+import { overridingItems } from './in-step'
 import type { BakePlan, PlanItem } from './plan'
 
 const ACTIONS: Record<string, string> = {
@@ -38,8 +39,11 @@ function flagNote(ref: Reference): string {
   }
 }
 
-/** Plain text, no colours, so it is stable for snapshots. */
-export function formatPlanText(plan: BakePlan): string {
+/**
+ * Plain text, no colours, so it is stable for snapshots. `queued` holds the keys already queued
+ * for clearing (`queuedKeys`), so the plan does not ask for another bake of them.
+ */
+export function formatPlanText(plan: BakePlan, queued: ReadonlySet<string> = new Set()): string {
   const lines: string[] = [`Bake plan for ${plan.environment} (theme ${plan.theme})`, '']
   const shown = plan.items.filter((i) => i.classification.status !== 'in-step')
   const inStep = plan.items.length - shown.length
@@ -51,6 +55,20 @@ export function formatPlanText(plan: BakePlan): string {
     lines.push(...itemLines(item, fileWidth, reasonWidth))
   }
   if (inStep > 0) lines.push(`${inStep} in step`)
+  const overriding = overridingItems(plan)
+  if (overriding.length > 0) {
+    lines.push(
+      'In step, but the site uses its own copy of these, so later edits to the files will not show ' +
+        'until it is cleared:'
+    )
+    for (const item of overriding) {
+      const next = queued.has(item.key)
+        ? 'queued for clearing'
+        : `run stratawp bake ${plan.environment} to queue it for clearing`
+      lines.push(`  ${item.file}  → ${next}`)
+    }
+    lines.push(`Once the site has these files, run stratawp bake:clear ${plan.environment}.`)
+  }
 
   for (const p of plan.notBaked) {
     const label = p.kind === 'unsynced-pattern' ? 'pattern' : 'synced pattern'

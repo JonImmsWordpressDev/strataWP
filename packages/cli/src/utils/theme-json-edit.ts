@@ -2,6 +2,33 @@
  * Minimal-diff edits of a theme.json text. Pure: no fs, console or process calls.
  */
 
+/** The widest line a list may take before it is split, as in the themes' Prettier rules. */
+const PRINT_WIDTH = 100
+
+/**
+ * `JSON.stringify`, but a list of strings stays on one line when it fits, as Prettier
+ * writes it. `prefix` is the indentation of the line the value starts on.
+ */
+function serialize(value: unknown, unit: string, prefix: string, eol: string): string {
+  const lines = JSON.stringify(value, null, unit).split('\n')
+  const out: string[] = []
+  for (let i = 0; i < lines.length; i++) {
+    const end = lines[i].endsWith('[') ? lines.findIndex((l, j) => j > i && /^\s*\]/.test(l)) : -1
+    const items = end === -1 ? [] : lines.slice(i + 1, end).map((l) => l.trim())
+    const joined = `${lines[i]}${items.join(' ')}${lines[end]?.trim() ?? ''}`
+    const plain =
+      items.length > 0 &&
+      items.every((item) => item.startsWith('"') && !/^"(?:[^"\\]|\\.)*":/.test(item))
+    if (plain && prefix.length + joined.length <= PRINT_WIDTH) {
+      out.push(joined)
+      i = end
+    } else {
+      out.push(lines[i])
+    }
+  }
+  return out.join(`${eol}${prefix}`)
+}
+
 /** Index just past the JSON string that opens at `start`. */
 function skipString(text: string, start: number): number {
   let i = start + 1
@@ -93,7 +120,7 @@ export function setTopLevelValue(themeJson: string, key: string, value: unknown)
   const indentMatch = themeJson.match(/\n([ \t]+)\S/)
   const indent = indentMatch ? indentMatch[1] : '  '
   // The value sits one level deep, so continuation lines get one extra indent.
-  const text = JSON.stringify(value, null, indent).split('\n').join(`${eol}${indent}`)
+  const text = serialize(value, indent, indent, eol)
 
   const span = findTopLevelValue(themeJson, key)
   if (span) {
@@ -109,6 +136,27 @@ export function setTopLevelValue(themeJson: string, key: string, value: unknown)
     `${comma}${eol}${indent}${JSON.stringify(key)}: ${text}${eol}` +
     themeJson.slice(close)
   )
+}
+
+/**
+ * Add an entry to a top-level list of named entries (`templateParts`,
+ * `customTemplates`), or replace the entry with the same name in place.
+ *
+ * @throws Error when theme.json is not a JSON object.
+ */
+export function setNamedEntry<T extends { name: string }>(
+  themeJson: string,
+  key: string,
+  entry: T
+): string {
+  const current = parseThemeJson(themeJson)[key]
+  const entries: unknown[] = Array.isArray(current) ? [...current] : []
+  const index = entries.findIndex(
+    (item) => item && typeof item === 'object' && (item as { name?: unknown }).name === entry.name
+  )
+  if (index === -1) entries.push(entry)
+  else entries[index] = entry
+  return setTopLevelValue(themeJson, key, entries)
 }
 
 interface ObjectMember {
@@ -162,8 +210,6 @@ export function setValueAtPath(themeJson: string, keys: string[], value: unknown
   if (keys.length === 0) throw new Error('setValueAtPath needs at least one key')
   const eol = themeJson.includes('\r\n') ? '\r\n' : '\n'
   const unit = themeJson.match(/\n([ \t]+)\S/)?.[1] ?? '  '
-  const serialize = (data: unknown, prefix: string) =>
-    JSON.stringify(data, null, unit).split('\n').join(`${eol}${prefix}`)
   const nest = (rest: string[]): unknown =>
     rest.reduceRight<unknown>((inner, key) => ({ [key]: inner }), value)
 
@@ -177,7 +223,9 @@ export function setValueAtPath(themeJson: string, keys: string[], value: unknown
     if (member && (rest.length === 0 || themeJson[member.valueStart] !== '{')) {
       const text = serialize(
         rest.length === 0 ? value : nest(rest),
-        lineIndent(themeJson, member.keyStart)
+        unit,
+        lineIndent(themeJson, member.keyStart),
+        eol
       )
       return themeJson.slice(0, member.valueStart) + text + themeJson.slice(member.valueEnd)
     }
@@ -190,7 +238,7 @@ export function setValueAtPath(themeJson: string, keys: string[], value: unknown
       members.length > 0
         ? lineIndent(themeJson, members[0].keyStart)
         : lineIndent(themeJson, open) + unit
-    const line = `${memberIndent}${JSON.stringify(keys[k])}: ${serialize(nest(rest), memberIndent)}`
+    const line = `${memberIndent}${JSON.stringify(keys[k])}: ${serialize(nest(rest), unit, memberIndent, eol)}`
     if (members.length > 0) {
       const at = members[members.length - 1].valueEnd
       return themeJson.slice(0, at) + `,${eol}${line}` + themeJson.slice(at)

@@ -190,6 +190,30 @@ final class AssetsTest extends TestCase {
         $this->addToAssertionCount(1);
     }
 
+    public function test_main_entry_without_code_loads_only_its_css(): void {
+        // Vite writes a 1-byte file for an entry that only imports styles.
+        $dir = sys_get_temp_dir() . '/stratawp-empty-entry-' . uniqid();
+        mkdir($dir . '/dist/js', 0777, true);
+        file_put_contents($dir . '/dist/js/main.ABC.js', "\n");
+        $assets = new FakeManifestAssets();
+        $assets->fakeManifest = array(
+            'src/js/main.ts' => array('file' => 'js/main.ABC.js', 'css' => array('css/main.DEF.css')),
+        );
+        Functions\when('get_template_directory')->justReturn($dir);
+        Functions\when('get_template_directory_uri')->justReturn('https://example.test/t');
+        Functions\expect('wp_enqueue_script_module')->never();
+        Functions\expect('wp_enqueue_style')->once();
+        Functions\when('wp_style_add_data')->justReturn(true);
+
+        $assets->enqueue_assets();
+
+        unlink($dir . '/dist/js/main.ABC.js');
+        rmdir($dir . '/dist/js');
+        rmdir($dir . '/dist');
+        rmdir($dir);
+        $this->addToAssertionCount(1);
+    }
+
     public function test_main_entry_imports_registered_as_module_dependencies(): void {
         $this->stubThemePaths();
         $assets = new FakeManifestAssets();

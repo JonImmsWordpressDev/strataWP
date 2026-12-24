@@ -1,15 +1,4 @@
 {
   "$comment": "Advisories accepted on purpose by scripts/audit-prod.mjs. Each entry: GHSA id, why it is safe to accept, and an expiry date (YYYY-MM-DD) after which it stops counting.",
-  "advisories": [
-    {
-      "id": "GHSA-42h4-gpjh-8xhf",
-      "reason": "Reached only through svgo > css-select, and svgo passes css-select its own adapter, so domutils' removeSubsets() never runs. No svgo release uses domutils 4.1 yet.",
-      "expires": "2027-03-31"
-    },
-    {
-      "id": "GHSA-67qx-9g9r-35qr",
-      "reason": "Reached only through svgo > css-select, and svgo passes css-select its own adapter, so domutils' getFeed() never runs. No svgo release uses domutils 4.1 yet.",
-      "expires": "2027-03-31"
-    }
-  ]
+  "advisories": []
 }

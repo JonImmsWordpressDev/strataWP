@@ -312,14 +312,16 @@ A template is a whole-page layout in `templates/`. WordPress picks one by its fi
 
 | File                                      | Used for                                             |
 | ----------------------------------------- | ---------------------------------------------------- |
-| `front-page.html`                         | The front page                                       |
+| `front-page.html`                         | The front page (see below)                           |
 | `index.html`                              | The posts page, and the fallback for everything else |
 | `single.html`                             | One post                                             |
 | `page.html`                               | One page                                             |
 | `page-about.html`                         | Only the page with the slug `about`                  |
 | `archive.html`, `search.html`, `404.html` | Archives, search results, not found                  |
 
-Create one with:
+A new theme's front page shows sample content. Once you choose a page under **Settings → Reading**, it shows that page's own content instead. The logic is in `patterns/front-page.php`; delete that file and put your own blocks in `front-page.html` if you want a fixed design.
+
+Create a template with:
 
 ```bash
 pnpm stratawp template:new page-about --type=page
@@ -327,13 +329,13 @@ pnpm stratawp template:new page-about --type=page
 
 You should see `✔ Created templates/page-about.html`. It has the header, the page title and content, and the footer. Edit it to add blocks.
 
-To make a template that editors **choose** from the Template panel instead, give it any name (for example `pnpm stratawp template:new landing`), then add it to `customTemplates` in `theme.json`:
+To make a template that editors **choose** from the Template panel instead, give it any other name:
 
-```json
-"customTemplates": [
-  { "name": "landing", "title": "Landing", "postTypes": ["page"] }
-]
+```bash
+pnpm stratawp template:new landing
 ```
+
+The command also adds it to `customTemplates` in `theme.json`, which is what puts it in the panel. `--type page` offers it for pages, `single` for posts and `custom` for both.
 
 ## Design tokens and `theme.json`
 
@@ -442,6 +444,10 @@ To print an image from PHP, give its path relative to `dist/`:
 This prints a `<picture>` with the AVIF and WebP copies and a `srcset`, so the browser picks the smallest file that fits. Image blocks that point at your theme's `dist/images/` folder get the same treatment. Images from the media library are left to WordPress.
 
 To change the widths, formats or quality, set `performance.images` in `vite.config.ts`, then delete `dist/images` so the files are made again. See [docs/quality-gates.md](https://github.com/JonImmsWordpressDev/strataWP/blob/main/docs/quality-gates.md#avif-and-webp).
+
+## The menu
+
+The header has a Navigation block with no menu of its own, so it shows the menu your site already has. On a new site WordPress makes one from your pages. Edit it under **Appearance → Editor → Navigation**.
 
 ## The menu script
 

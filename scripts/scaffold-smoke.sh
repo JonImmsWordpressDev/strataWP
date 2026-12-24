@@ -11,7 +11,8 @@
 # autoloader only), and scaffold-<template> after `composer install`. When this
 # checkout has the v<version> tag and packages/core is unchanged since it, the
 # core Composer installed from the stratawp-core mirror must equal packages/core
-# at that tag (check_mirror_core); otherwise that check is skipped with a notice.
+# at that tag (check_mirror_core); otherwise the theme boots on this checkout's
+# packages/core, so unreleased core changes are tested too.
 #
 # Needs: pnpm, npm, composer, Docker. Build the workspace packages first
 # (`pnpm build`). Usage: scripts/scaffold-smoke.sh [work-dir]
@@ -75,18 +76,27 @@ core_version="$(node -p 'require(process.argv[1]).version' "$repo_root/packages/
 vendored_themes=()
 
 # After `composer install` in a scaffold: the core Composer installed from the
-# stratawp-core mirror must be packages/core as it was at the release tag. A
+# stratawp-core mirror must be packages/core as it was at the release tag. For a
 # release PR (no v<version> tag here yet) and an unreleased core change
-# (packages/core differs from the tag) are skipped with a notice; a missing or
-# different mirror release for a tag that exists here fails.
+# (packages/core differs from the tag) the mirror has the old core, so the theme
+# gets this checkout's core instead, which is what the next release ships. A
+# missing or different mirror release for a tag that exists here fails.
+use_checkout_core() {
+  local slug="$1"
+  rm -rf "$slug/vendor/stratawp/core"
+  mkdir -p "$slug/vendor/stratawp/core"
+  tar -C "$repo_root/packages/core" --exclude=./vendor --exclude=./tests -cf - . | tar -C "$slug/vendor/stratawp/core" -xf -
+}
 check_mirror_core() {
   local slug="$1" source="$2" tag="v$core_version" installed expected
   if ! git -C "$repo_root" rev-parse -q --verify "refs/tags/$tag^{commit}" >/dev/null; then
-    echo "::notice::$slug: no $tag tag in this checkout (unreleased version, or a checkout without tags); not comparing the Composer-installed core with the mirror"
+    echo "::notice::$slug: no $tag tag in this checkout (unreleased version, or a checkout without tags); booting on packages/core, not the Composer-installed core"
+    use_checkout_core "$slug"
     return 0
   fi
   if ! git -C "$repo_root" diff --quiet "$tag" HEAD -- packages/core; then
-    echo "::notice::$slug: packages/core changed since $tag, so the next release ships it; not comparing the Composer-installed core with the mirror"
+    echo "::notice::$slug: packages/core changed since $tag, so the next release ships it; booting on packages/core, not the Composer-installed core"
+    use_checkout_core "$slug"
     return 0
   fi
   if [ "$source" != mirror ]; then
@@ -152,6 +162,12 @@ for t in "${templates[@]}"; do
       # shellcheck disable=SC2086 # flags is a list of options
       (cd "$slug" && node "$repo_root/packages/cli/dist/index.js" block:new "$block_slug" $flags)
     done
+    # One of everything else the CLI generates; the theme's checks below read them too.
+    (cd "$slug" \
+      && node "$repo_root/packages/cli/dist/index.js" template:new landing \
+      && node "$repo_root/packages/cli/dist/index.js" pattern:new promo-box \
+      && node "$repo_root/packages/cli/dist/index.js" part:new sidebar \
+      && node "$repo_root/packages/cli/dist/index.js" component:new Demo)
   fi
   (cd "$slug" && pnpm build 2>&1 | tee "$work/build-$t.log"; exit "${PIPESTATUS[0]}")
   # A scaffold must come with its design system set up (minimal defaults to UnoCSS).
@@ -161,6 +177,10 @@ for t in "${templates[@]}"; do
   # Type-check what users get, every block:new variant included in scaffold-basic.
   if node -e 'process.exit(require(process.argv[1]).scripts?.typecheck ? 0 : 1)' "$PWD/$slug/package.json"; then
     (cd "$slug" && pnpm typecheck)
+  fi
+  # A new theme, and what block:new writes in it, must pass the theme's own code checks.
+  if node -e 'process.exit(require(process.argv[1]).scripts?.["lint:js"] ? 0 : 1)' "$PWD/$slug/package.json"; then
+    (cd "$slug" && pnpm lint:js && pnpm format:check)
   fi
   # Test what users get, from the scaffold folder: its unit tests, its a11y
   # specs (loaded, not run: there is no browser here) and bake's theme check.
@@ -203,6 +223,9 @@ for t in "${templates[@]}"; do
       (cd "$slug" && composer config repositories.0 "{\"type\": \"path\", \"url\": \"$repo_root/packages/core\", \"options\": {\"symlink\": false, \"versions\": {\"stratawp/core\": \"$core_version\"}}}" \
         && composer install --no-interaction --no-progress)
       core_source=checkout
+    fi
+    if grep -q '"lint": "phpcs"' "$slug/composer.json"; then
+      (cd "$slug" && composer run lint)
     fi
     if grep -q '"stratawp/core"' "$slug/composer.json"; then
       # The documented core update needs the composer.lock that install wrote.

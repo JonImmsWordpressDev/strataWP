@@ -78,7 +78,7 @@
     "dotenv": "^16.4.5",
     "execa": "^8.0.1",
     "fs-extra": "^11.2.0",
-    "minimatch": "^9.0.9",
+    "minimatch": "^11.0.22",
     "node-ssh": "^13.1.0",
     "ora": "^8.0.1",
     "p-limit": "^5.0.0",
@@ -103,7 +103,7 @@
     "@stratawp/explorer": "workspace:^"
   },
   "templateDependencies": {
-    "@stratawp/vite-plugin": "^1.0.0",
+    "@stratawp/vite-plugin": "^1.0.1",
     "@stratawp/stylelint-config": "^0.1.0",
     "@stratawp/testing": "^1.0.0",
     "@stratawp/theme-review": "^1.0.0",

@@ -7,9 +7,11 @@ import fs from 'fs-extra'
 import { validateTemplateName, slugify } from '../utils/validation'
 import { createFileWithSpinner, ensureDir } from '../utils/filesystem'
 import { generateTemplate } from '../generators/template'
+import type { TemplateType } from '../generators/template'
+import type { GenerateResult } from '../generators/types'
 
 interface TemplateOptions {
-  type: 'page' | 'single' | 'archive' | '404' | 'home' | 'search' | 'custom'
+  type: TemplateType
   description?: string
 }
 
@@ -35,34 +37,37 @@ export async function templateCommand(name: string, options: TemplateOptions): P
     process.exit(1)
   }
 
-  // Create templates directory if it doesn't exist
-  await ensureDir(templatesDir)
-
-  // Get theme slug from current directory or package.json
-  let themeSlug = path.basename(cwd)
-  try {
-    const packageJson = await fs.readJson(path.join(cwd, 'package.json'))
-    if (packageJson.name) {
-      themeSlug = packageJson.name as string
-    }
-  } catch {
-    // Use directory name if no package.json
-  }
+  // Read theme.json so a template editors choose can be registered in customTemplates
+  const themeJsonPath = path.join(cwd, 'theme.json')
+  const themeJson = (await fs.pathExists(themeJsonPath))
+    ? await fs.readFile(themeJsonPath, 'utf8')
+    : undefined
 
   // Generate content via pure core
-  const result = generateTemplate({
-    name,
-    type: options.type,
-    themeSlug,
-    description: options.description,
-  })
+  let result: GenerateResult
+  try {
+    result = generateTemplate({
+      name,
+      type: options.type,
+      description: options.description,
+      themeJson,
+    })
+  } catch (error) {
+    console.error(chalk.red(`✖ ${(error as Error).message}`))
+    process.exit(1)
+  }
+
+  // Create templates directory if it doesn't exist
+  await ensureDir(templatesDir)
 
   // Write files
   for (const file of result.files) {
     await createFileWithSpinner(
       path.join(cwd, file.path),
       file.content,
-      `Creating ${slug}.html template`
+      file.path === 'theme.json'
+        ? 'Registering the template in theme.json'
+        : `Creating ${slug}.html template`
     )
   }
 

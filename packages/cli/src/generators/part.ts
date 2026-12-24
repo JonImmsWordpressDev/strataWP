@@ -3,8 +3,8 @@
  * No process.exit, console.*, ora, fs, or process.cwd() calls.
  */
 import { generatePartHTML } from '../utils/templates'
-import { parseThemeJson, setTopLevelValue } from '../utils/theme-json-edit'
-import { slugify } from '../utils/validation'
+import { setNamedEntry } from '../utils/theme-json-edit'
+import { slugify, toTitle } from '../utils/validation'
 import type { GeneratedFile, GenerateResult } from './types'
 
 export type PartType = 'header' | 'footer' | 'sidebar' | 'content' | 'custom'
@@ -36,16 +36,6 @@ export function partAreaForType(type: PartType): PartArea {
   return 'uncategorized'
 }
 
-/** "main-header" or "main header" becomes "Main Header". */
-function toTitle(name: string): string {
-  return name
-    .trim()
-    .split(/[\s_-]+/)
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ')
-}
-
 /**
  * Add a part to theme.json `templateParts`, or replace the entry with the same
  * name in place. Only the `templateParts` value is rewritten: the rest of the file keeps
@@ -54,19 +44,8 @@ function toTitle(name: string): string {
  * @throws Error when theme.json is not a JSON object.
  */
 export function registerTemplatePart(themeJson: string, entry: TemplatePartEntry): string {
-  const json = parseThemeJson(themeJson)
-  const templateParts = Array.isArray(json.templateParts) ? [...json.templateParts] : []
-  const registered = { area: entry.area, name: entry.name, title: entry.title }
-  const index = templateParts.findIndex(
-    (part) => part && typeof part === 'object' && (part as { name?: unknown }).name === entry.name
-  )
-  if (index === -1) {
-    templateParts.push(registered)
-  } else {
-    templateParts[index] = registered
-  }
-
-  return setTopLevelValue(themeJson, 'templateParts', templateParts)
+  const { area, name, title } = entry
+  return setNamedEntry(themeJson, 'templateParts', { area, name, title })
 }
 
 export function generatePart(options: GeneratePartOptions): GenerateResult {

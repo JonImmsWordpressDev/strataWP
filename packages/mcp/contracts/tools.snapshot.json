@@ -732,7 +732,7 @@
   },
   {
     "name": "scaffold_template",
-    "description": "Generates a Full Site Editing block template under templates/<slug>.html.",
+    "description": "Generates a Full Site Editing block template under templates/<slug>.html. A page, single or custom template whose name is not in the WordPress template hierarchy is also registered in the theme.json customTemplates list, so editors can choose it.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -754,15 +754,15 @@
           "description": "WordPress template type"
         },
         "themeSlug": {
-          "type": "string",
-          "description": "Theme slug used for text-domain annotations"
+          "description": "Not used any more: template parts come from the active theme",
+          "type": "string"
         },
         "description": {
           "description": "Optional template description",
           "type": "string"
         }
       },
-      "required": ["targetDir", "name", "type", "themeSlug"],
+      "required": ["targetDir", "name", "type"],
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "outputSchema": {

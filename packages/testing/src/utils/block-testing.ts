@@ -126,7 +126,7 @@ export function testBlockAttributes(
   EditComponent: React.ComponentType<any>,
   attributes: Record<string, any>
 ) {
-  const setAttributes = vi.fn()
+  const setAttributes = vi.fn((_attributes: Record<string, any>): void => {})
 
   const { rerender } = renderBlockEdit(EditComponent, {
     attributes,

@@ -76,7 +76,7 @@ jobs:
       - name: Record baselines
         if: ${{ inputs.mode == 'record' }}
         working-directory: examples/basic-theme
-        run: pnpm exec playwright test --config playwright.visual.config.ts --update-snapshots
+        run: pnpm exec playwright test --config playwright.visual.config.ts --update-snapshots=all
 
       - name: Upload recorded baselines (download, commit under e2e/visual/__screenshots__)
         if: ${{ inputs.mode == 'record' }}

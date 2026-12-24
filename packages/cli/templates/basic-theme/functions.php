@@ -89,6 +89,9 @@ add_action( 'after_setup_theme', 'strata_basic_init', 1 );
  * outfit.woff2 holds the Latin characters. Browsers fetch outfit-latin-ext.woff2
  * themselves on pages with letters such as ł, ő or ş; if your site's language
  * uses those, preload it here too.
+ *
+ * The block editor gets the same preload, so the font is already cached when
+ * the editor canvas opens and writing looks like the site.
  */
 function strata_basic_preload_font(): void {
 	printf(
@@ -98,6 +101,17 @@ function strata_basic_preload_font(): void {
 }
 
 add_action( 'wp_head', 'strata_basic_preload_font', 1 );
+
+add_action(
+	'admin_head',
+	static function (): void {
+		$screen = get_current_screen();
+		if ( $screen && $screen->is_block_editor() ) {
+			strata_basic_preload_font();
+		}
+	},
+	1
+);
 
 /**
  * Load WordPress's menu script when a visitor reaches for the menu button, not
