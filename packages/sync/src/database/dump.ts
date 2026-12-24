@@ -2,6 +2,7 @@
 import mysql from 'mysql2/promise'
 import type { DatabaseConfig, DumpOptions } from '../types.js'
 import { connectionOptions } from './connection.js'
+import { UrlReplacer } from './url-replace.js'
 
 export class DatabaseDumper {
   private config: DatabaseConfig
@@ -76,8 +77,8 @@ export class DatabaseDumper {
                   if (Buffer.isBuffer(value)) {
                     return value.length ? `X'${value.toString('hex')}'` : "''"
                   }
-                  // Escape string values
-                  return `'${String(value).replace(/'/g, "''").replace(/\\/g, '\\\\')}'`
+                  // Escape control characters too, so each INSERT stays on one line for replaceInSQL
+                  return `'${UrlReplacer.escapeSQL(String(value))}'`
                 })
                 .join(', ')
 
