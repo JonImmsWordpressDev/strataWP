@@ -5,7 +5,7 @@ group: Start here
 order: 1
 ---
 
-This page takes you from an empty folder to a StrataWP theme running in WordPress. It is written for StrataWP 3.2.1.
+This page takes you from an empty folder to a StrataWP theme running in WordPress. It is written for StrataWP 3.2.2.
 
 ## 1. Check your tools
 

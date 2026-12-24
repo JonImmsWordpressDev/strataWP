@@ -1,11 +1,11 @@
 ---
 title: CLI reference
-description: Every stratawp command in version 3.2.1 with its flags and defaults, from creating a theme to building, deploying, baking and database sync.
+description: Every stratawp command in version 3.2.2 with its flags and defaults, from creating a theme to building, deploying, baking and database sync.
 group: Reference
 order: 7
 ---
 
-Every `stratawp` command in `@stratawp/cli` 3.2.1, with its flags.
+Every `stratawp` command in `@stratawp/cli` 3.2.2, with its flags.
 
 Run commands from your theme folder, through pnpm:
 

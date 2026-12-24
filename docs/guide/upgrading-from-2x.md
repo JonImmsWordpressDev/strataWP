@@ -5,7 +5,7 @@ group: More
 order: 10
 ---
 
-This page moves a theme made with StrataWP 2.x to 3.2.1. Already on 3.0? Go to [From 3.0 to 3.2](#from-30-to-32).
+This page moves a theme made with StrataWP 2.x to 3.2.2. Already on 3.0? Go to [From 3.0 to 3.2](#from-30-to-32).
 
 Work on a branch, and commit after each step so you can see what changed.
 
@@ -63,7 +63,7 @@ onlyBuiltDependencies:
 ## Step 3. Update the packages
 
 ```bash
-pnpm add -D --save-exact @stratawp/cli@3.2.1
+pnpm add -D --save-exact @stratawp/cli@3.2.2
 pnpm add -D @stratawp/vite-plugin@^1.0.0 @stratawp/testing@^1.0.0 @stratawp/theme-review@^1.0.0 vite@^7.3.0 @vitejs/plugin-react@^4.7.0 vitest@^3.2.6
 ```
 
@@ -77,7 +77,7 @@ Check it worked:
 pnpm stratawp --version
 ```
 
-You should see `3.2.1`.
+You should see `3.2.2`.
 
 ## Step 4. Update StrataWP core
 
@@ -98,7 +98,7 @@ Keep one `require` block only. Some 2.x templates had two.
 composer update stratawp/core
 ```
 
-If the theme has no `composer.lock`, run `composer install` instead. Without Composer, copy `vendor/stratawp/core/` from a theme made with `npx create-stratawp@3.2.1`.
+If the theme has no `composer.lock`, run `composer install` instead. Without Composer, copy `vendor/stratawp/core/` from a theme made with `npx create-stratawp@3.2.2`.
 
 **4c. Update the autoloader lines in `functions.php`.** Replace the old `require_once __DIR__ . '/vendor/autoload.php';` line with this block. Change `MyTheme\\` to the namespace your `inc/` classes use (look at the `autoload` section of `composer.json`):
 
@@ -205,14 +205,14 @@ The `Updates` component now needs a `<zip>.sha256` file next to the zip in each 
 
 ## Optional: add unit tests
 
-New basic themes have a `test` script. To add it to an older theme, copy `vitest.config.ts` and `__tests__/example-block.test.tsx` from a basic theme made with `npx create-stratawp@3.2.1`, then add `"test": "vitest run"` to the `scripts` in `package.json`. Add `happy-dom` too: `pnpm add -D happy-dom`.
+New basic themes have a `test` script. To add it to an older theme, copy `vitest.config.ts` and `__tests__/example-block.test.tsx` from a basic theme made with `npx create-stratawp@3.2.2`, then add `"test": "vitest run"` to the `scripts` in `package.json`. Add `happy-dom` too: `pnpm add -D happy-dom`.
 
 ## From 3.0 to 3.2
 
 **Step 1. Update the npm packages.** Commit first, then run the 3.2 CLI once. The `update` command in 3.0 does not move to a new major version, and the Vite plugin is now 1.0.
 
 ```bash
-pnpm add -D --save-exact @stratawp/cli@3.2.1
+pnpm add -D --save-exact @stratawp/cli@3.2.2
 pnpm stratawp update
 ```
 
