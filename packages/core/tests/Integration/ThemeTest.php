@@ -86,12 +86,12 @@ final class ThemeTest extends IntegrationTestCase {
         new Theme(array(new Setup()));
     }
 
-    public function test_console_credit_prints_on_the_front_end_and_can_be_turned_off(): void {
+    public function test_console_credit_is_off_until_a_theme_turns_it_on(): void {
         $theme = new Theme(array(new Setup()));
 
-        $this->assertStringContainsString('StrataWP', get_echo(array($theme, 'print_console_credit')));
-
-        add_filter('stratawp_console_credit', '__return_false');
         $this->assertSame('', get_echo(array($theme, 'print_console_credit')));
+
+        add_filter('stratawp_console_credit', '__return_true');
+        $this->assertStringContainsString('StrataWP', get_echo(array($theme, 'print_console_credit')));
     }
 }
