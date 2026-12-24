@@ -99,7 +99,7 @@ StrataWP uses a component-based architecture inspired by a prior-art WordPress s
    - Located in `packages/core/src/Components/` and theme-specific `inc/Components/`
 
 3. **Default components**:
-   - **Setup**: Theme supports, post thumbnails, theme-only patterns, content width from theme.json
+   - **Setup**: Theme supports, post thumbnails, theme-only patterns, content width from theme.json, one valid list for a menu of pages
    - **Assets**: Enqueue scripts/styles, manifest integration
    - **Blocks**: Block registration and patterns
    - **BlockStyles**: The `columns-reverse`, `shadow-light`, `shadow-solid` and `hidden-mobile` block styles, plus per-block core CSS, in both the editor canvas and the front end

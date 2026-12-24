@@ -167,4 +167,35 @@ final class SetupTest extends TestCase {
 
         $this->assertSame(900, $GLOBALS['content_width']);
     }
+
+    /** @param array<string, mixed> $context */
+    private function page_list(string $html, array $context): string {
+        $block = new class($context) {
+            /** @param array<string, mixed> $context */
+            public function __construct(public array $context) {}
+        };
+        return (new Setup())->unwrap_menu_page_list($html, array(), $block);
+    }
+
+    public function test_page_list_in_a_menu_loses_its_own_list(): void {
+        // WordPress puts the items in the menu's own <ul>; a <ul> right inside a <ul> is invalid.
+        $items = '<li class="a"><a href="/a">A</a><ul class="sub"><li>B</li></ul></li><li><a href="/c">C</a></li>';
+        $html  = "<ul class=\"wp-block-page-list\">{$items}</ul>";
+
+        $this->assertSame($items, $this->page_list($html, array('showSubmenuIcon' => true)));
+    }
+
+    public function test_page_list_elsewhere_keeps_its_list(): void {
+        $html = '<ul class="wp-block-page-list"><li>A</li></ul>';
+
+        $this->assertSame($html, $this->page_list($html, array()));
+    }
+
+    public function test_page_list_without_its_own_list_is_unchanged(): void {
+        // In a submenu WordPress already leaves the list out.
+        $html = '<li>A<ul class="sub"><li>B</li></ul></li>';
+
+        $this->assertSame($html, $this->page_list($html, array('showSubmenuIcon' => true)));
+        $this->assertSame('', $this->page_list('', array('showSubmenuIcon' => true)));
+    }
 }

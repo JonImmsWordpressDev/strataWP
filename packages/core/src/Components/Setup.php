@@ -27,6 +27,29 @@ class Setup implements ComponentInterface {
 		add_action( 'after_setup_theme', array( $this, 'setup_theme' ) );
 		add_action( 'after_setup_theme', array( $this, 'restrict_patterns' ) );
 		add_action( 'after_setup_theme', array( $this, 'setup_content_width' ) );
+		add_filter( 'render_block_core/page-list', array( $this, 'unwrap_menu_page_list' ), 10, 3 );
+	}
+
+	/**
+	 * Put the pages of a menu in the menu's own list
+	 *
+	 * WordPress prints a Page List inside a Navigation block as a `<ul>` right
+	 * inside the menu's `<ul>`, which is invalid and confuses screen readers. A
+	 * site without a menu gets a Page List by default. Without its own `<ul>`
+	 * the items join the menu's list.
+	 *
+	 * @param string               $content Rendered block.
+	 * @param array<string, mixed> $block   Parsed block.
+	 * @param object               $instance The block (a WP_Block).
+	 * @return string
+	 */
+	public function unwrap_menu_page_list( string $content, array $block, object $instance ): string {
+		// Only a Navigation block gives its children this context.
+		if ( ! isset( $instance->context['showSubmenuIcon'] ) ) {
+			return $content;
+		}
+
+		return preg_replace( '#^\s*<ul\b[^>]*>(.*)</ul>\s*$#s', '$1', $content ) ?? $content;
 	}
 
 	/**
