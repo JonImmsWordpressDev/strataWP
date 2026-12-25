@@ -68,9 +68,12 @@ export class UrlReplacer {
 
           const value = buf.subarray(start, end).toString('utf8')
           // Serialized data stored inside a string (double serialization) gets its own lengths fixed
+          // JSON stored inside a string keeps its escaped slashes (http:\/\/), as a JSON column does
           const replaced = /^(?:a:\d+:\{|O:\d+:"|s:\d+:")/.test(value)
             ? this.replaceInSerialized(value)
-            : this.replaceInString(value)
+            : this.isJSON(value)
+              ? this.replaceInJSON(value)
+              : this.replaceInString(value)
 
           parts.push(
             buf.subarray(copyFrom, i).toString('utf8'),
