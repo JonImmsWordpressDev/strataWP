@@ -53,7 +53,7 @@
     "@stratawp/stylelint-config": "workspace:*",
     "@stratawp/testing": "workspace:*",
     "@types/node": "^22.19.0",
-    "@wordpress/env": "^10",
+    "@wordpress/env": "^12.4.1",
     "ajv": "^8.17.1",
     "eslint": "^9.39.0",
     "globals": "^17.6.0",
