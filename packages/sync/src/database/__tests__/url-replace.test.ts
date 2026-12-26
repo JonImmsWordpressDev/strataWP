@@ -74,6 +74,21 @@ describe('UrlReplacer', () => {
       const input = 'a:1:{s:3:"url";s:99:"https://production.com";}'
       expect(replacer.replaceInSerialized(input)).toBe('a:1:{s:3:"url";s:17:"http://local.test";}')
     })
+
+    it('should replace escaped slashes in JSON stored inside a serialized string', () => {
+      const ser = (v: string) => `a:1:{s:4:"feed";s:${Buffer.byteLength(v, 'utf8')}:"${v}";}`
+      const input = ser(
+        '{"logo":"https:\\/\\/production.com\\/logo.png","home":"https://production.com"}'
+      )
+      expect(replacer.replaceInSerialized(input)).toBe(
+        ser('{"logo":"http:\\/\\/local.test\\/logo.png","home":"http://local.test"}')
+      )
+    })
+
+    it('should leave escaped slashes alone in a serialized string that is not JSON', () => {
+      const input = 'a:1:{s:1:"v";s:28:"see https:\\/\\/production.com";}'
+      expect(replacer.replaceInSerialized(input)).toBe(input)
+    })
   })
 
   describe('replaceInSQL with serialized HTML', () => {
@@ -81,6 +96,15 @@ describe('UrlReplacer', () => {
       const sql = `INSERT INTO wp_options VALUES (1,'widget_text','a:1:{s:1:"v";s:43:"<a href="https://production.com/page">x</a>";}','yes');`
       expect(replacer.replaceInSQL(sql)).toBe(
         `INSERT INTO wp_options VALUES (1,'widget_text','a:1:{s:1:"v";s:38:"<a href="http://local.test/page">x</a>";}','yes');`
+      )
+    })
+
+    it('should replace escaped slashes in serialized JSON inside an INSERT', () => {
+      const json = '{"logo":"https:\\/\\/production.com\\/logo.png"}'
+      const ser = `a:1:{s:4:"feed";s:${Buffer.byteLength(json, 'utf8')}:"${json}";}`
+      const sql = `INSERT INTO t VALUES ('${UrlReplacer.escapeSQL(ser)}');`
+      expect(replacer.replaceInSQL(sql)).toBe(
+        `INSERT INTO t VALUES ('a:1:{s:4:"feed";s:40:"{"logo":"http:\\\\/\\\\/local.test\\\\/logo.png"}";}');`
       )
     })
   })
