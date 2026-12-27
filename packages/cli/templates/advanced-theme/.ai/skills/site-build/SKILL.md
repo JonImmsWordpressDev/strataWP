@@ -29,7 +29,7 @@ Fill in `.ai/site-brief.md` from what the person said. If the file is missing, c
 - Do not invent facts such as prices, addresses, opening hours, reviews or staff names. List what you lack under Placeholders.
 - Anything a theme cannot do is out of scope: online booking, payments outside WooCommerce, member logins, forms that send mail, newsletter sign-ups. Write it under Out of scope and say it to the person now. Do not build it as a plugin, a block or a script.
 - Name the site title and tagline, and any custom block the site needs.
-- On an existing local site, also list what will change there: the active theme, the site title, tagline and logo, the front page, the header menu, any plugin and any product.
+- On an existing local site, also list what will change there: the active theme, the site title, tagline and logo, the front page, the header menu, any plugin and any product. For a store, list WooCommerce's coming-soon setting too: step 8 turns it off, so visitors can see the shop.
 
 Show the person the whole brief and ask them to approve it. Then wait. If they change something, update the file and show it again.
 
@@ -70,9 +70,9 @@ Change only this theme and what the brief lists. Do not delete or edit their con
 **Plugins the template needs**, with wp-env:
 
 - Advanced: `.wp-env.json` maps the companion content plugin, the folder `ls node_modules/@stratawp/cli/templates/plugins` prints: `"plugins": ["./node_modules/@stratawp/cli/templates/plugins/<that folder>"]`. If it does not, add that and run `pnpm dlx @wordpress/env start` again.
-- Store: `.wp-env.json` has `"plugins": ["https://downloads.wordpress.org/plugin/woocommerce.latest-stable.zip"]` and, in `config`, `"WP_MEMORY_LIMIT": "512M"` (WP-CLI runs out of memory with WooCommerce otherwise). Add what is missing and run `pnpm dlx @wordpress/env start` again. Then run `pnpm dlx @wordpress/env run cli wp plugin install woocommerce --activate`
+- Store: `.wp-env.json` has `"plugins": ["https://downloads.wordpress.org/plugin/woocommerce.latest-stable.zip"]` and, in `config`, `"WP_MEMORY_LIMIT": "512M"` (WP-CLI runs out of memory with WooCommerce otherwise). Add what is missing and run `pnpm dlx @wordpress/env start` again. That installs and activates WooCommerce, in a plugin folder named `woocommerce.latest-stable`. Do not also run `wp plugin install woocommerce` there: a second copy is a fatal error.
 
-On an existing site, copy the companion plugin folder into `wp-content/plugins` and activate it.
+On an existing site, copy the companion plugin folder into `wp-content/plugins` and activate it. For a store, run `plugin install woocommerce --activate` with their WP-CLI command.
 
 **Build the theme** so the site has its styles and scripts:
 
@@ -173,8 +173,9 @@ Start from this, with one `page` line for each page in the brief and one link fo
 
 ```sh
 #!/usr/bin/env sh
-# Rebuilds the site's content. Run from the theme folder. Creates what is missing and
-# sets the site title, tagline and front page.
+# Rebuilds the site's content. Run from the theme folder. Creates the pages and menu
+# that are missing. Every run also sets the site title, tagline and front page to
+# the values below, over any change made in WordPress since.
 set -eu
 
 # For an existing local site, put the person's WP-CLI command here.
@@ -222,7 +223,8 @@ sh .ai/site-seed.sh
 **Store theme.** The shop, cart and checkout need WooCommerce and at least one published product, so add these lines to the script before you run `pnpm test:e2e`. Use the brief's products, or one labelled placeholder:
 
 ```sh
-wpc plugin install woocommerce --activate
+# wp-env already has WooCommerce, as woocommerce.latest-stable. A second copy is a fatal error.
+wpc plugin is-active woocommerce.latest-stable || wpc plugin install woocommerce --activate
 wpc option update woocommerce_coming_soon no
 if [ -z "$(wpc post list --post_type=product --format=ids)" ]; then
   wpc eval '$p = new WC_Product_Simple(); $p->set_name( "Placeholder product" ); $p->set_regular_price( "10" ); $p->set_status( "publish" ); $p->save();'
@@ -230,6 +232,7 @@ fi
 ```
 
 - On an existing site, run `post list --post_type=page` first. If a slug is taken, ask before you use another or change theirs.
+- A rerun sets the title, tagline and front page again. If the person has changed one of them, put their value in the script before you run it.
 - The script skips pages that exist. After changing a pattern you made a page from, update that page with `post update <id>` and the new content, or delete your own page and run the script again. Never overwrite text the person has edited.
 
 It worked when the header shows the business name, each page in the brief opens at its URL, the menu lists them, and a second run of the script creates nothing. For a store, a product is listed on the shop page.
@@ -275,6 +278,7 @@ Write `HANDOFF.md` in the theme's root folder:
 
 - what was built: pages, menu, patterns, design choices;
 - how to start the site and rebuild its content (`pnpm dlx @wordpress/env start`, `sh .ai/site-seed.sh`, any ports);
+- that running `sh .ai/site-seed.sh` again resets the site title, tagline and front page to the values in the script, so change them there as well as in WordPress;
 - every placeholder still to replace, and where it is;
 - what is out of scope;
 - the result of each check, as run, and anything you could not do;

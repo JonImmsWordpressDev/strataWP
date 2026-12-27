@@ -119,7 +119,8 @@ The playbook also carries a short "do not" list drawn from the theme review rule
 
 ### 4. Guardrails
 
-- The agent stops and asks before: installing system tools, touching an existing WordPress site's database beyond the pages in the brief, deploying, or creating any account.
+- The agent stops and asks before: installing system tools, touching an existing WordPress site's database beyond the pages in the brief, or creating any account.
+- It never deploys, even when asked. `stratawp deploy:setup` is the person's next step.
 - It never works inside the StrataWP repository to build a site.
 - It never silences a check (`review.ignore`, `stylelint-disable`, skipped tests) to finish.
 - Placeholder copy and images are labelled and listed in `HANDOFF.md`.

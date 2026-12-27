@@ -2,6 +2,8 @@
 
 Recipes for repeated StrataWP tasks. Open the one that matches the task before you start it.
 
+Asked to build a website with StrataWP, not to change it? Follow [build-a-site-with-ai.md](../docs/guide/build-a-site-with-ai.md) instead.
+
 ## StrataWP (`.ai/skills/`)
 
 | Task                                                | Skill                                                  |

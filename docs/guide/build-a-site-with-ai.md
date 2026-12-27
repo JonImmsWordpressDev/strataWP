@@ -76,7 +76,7 @@ If your theme has no `.ai/skills/site-build/SKILL.md`, the published `create-str
 
 ## What you must not do
 
-- Do not install system tools, change an existing WordPress site's database beyond the pages in the brief, or create any account without stopping to ask the person first.
+- Do not install other system tools, change an existing WordPress site's database beyond the pages in the brief, or create any account without stopping to ask the person first.
 - Do not deploy. Stop at the local site; `stratawp deploy:setup` is the person's next step.
 - Do not work inside the StrataWP repository to build a site.
 - Do not silence a check to finish: no `review.ignore`, no `stylelint-disable`, no skipped tests.
