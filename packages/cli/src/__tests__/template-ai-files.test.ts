@@ -86,6 +86,20 @@ describe('AI files in the bundled templates', () => {
     expect(skill).not.toContain('.ai/HANDOFF.md')
   })
 
+  it('the playbook names the site, not only its pages', () => {
+    expect(read(SKILL)).toContain('blogname')
+  })
+
+  it('the playbook looks at whole pages, not only the first screen', () => {
+    expect(read(SKILL)).toContain('--full-page')
+  })
+
+  it('the playbook requires a review with no errors and no warnings', () => {
+    const skill = read(SKILL)
+    expect(skill).toContain('0 errors, 0 warnings')
+    expect(skill).not.toMatch(/reports 0 errors(?!, 0 warnings)/)
+  })
+
   it('the brief form has every section', () => {
     const brief = read('.ai/site-brief.md')
     for (const heading of [
