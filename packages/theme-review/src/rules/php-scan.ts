@@ -153,6 +153,30 @@ const ENQUEUE_FUNCTIONS = [
   'wp_register_style',
 ]
 
+const STYLESHEET = /\.(?:css|scss|sass|less)$/i
+
+/**
+ * Remote `@import` rules in a stylesheet: `@import url(https://…)`, `@import "https://…"` and
+ * the protocol-relative forms. Block comments are blanked first (newlines kept, so line numbers
+ * hold), and an import after `//` on its line is a Sass or Less line comment.
+ */
+function remoteCssImports(raw: string): { url: string; index: number }[] {
+  const css = raw.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '))
+  const found: { url: string; index: number }[] = []
+  // A quoted URL runs to its closing quote (Google Fonts URLs hold `;`), a bare one to `)`, `;` or a space.
+  for (const match of css.matchAll(
+    /@import\s+(?:url\(\s*)?(?:"([^"\n]*)"|'([^'\n]*)'|([^"')\s;]+))/gi
+  )) {
+    const url = match[1] ?? match[2] ?? match[3] ?? ''
+    if (!/^(?:https?:)?\/\//i.test(url)) continue
+    const index = match.index ?? 0
+    const lineStart = css.lastIndexOf('\n', index) + 1
+    if (css.slice(lineStart, index).includes('//')) continue
+    found.push({ url, index })
+  }
+  return found
+}
+
 export const THEME_011: Rule = {
   id: 'THEME-011',
   description: 'scripts and styles are bundled with the theme, not loaded from remote hosts',
@@ -160,6 +184,17 @@ export const THEME_011: Rule = {
   appliesTo: ALL,
   check(ctx) {
     const findings: RuleResult[] = []
+
+    for (const file of ctx.files.filter((f) => STYLESHEET.test(f))) {
+      const raw = ctx.read(file) ?? ''
+      for (const { url, index } of remoteCssImports(raw)) {
+        findings.push({
+          message: `Remote @import (${url}); bundle assets with the theme instead`,
+          file,
+          line: lineOf(raw, index),
+        })
+      }
+    }
 
     for (const file of ctx.files.filter((f) => f.endsWith('.php') || f.endsWith('.html'))) {
       const raw = ctx.read(file) ?? ''

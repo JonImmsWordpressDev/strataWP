@@ -225,6 +225,57 @@ describe('THEME-011 remote assets', () => {
     )
     expect(runRule(THEME_011, files)).toEqual([])
   })
+
+  it('flags a remote @import in a stylesheet, with its line', () => {
+    const files = withFile(
+      'src/css/main.css',
+      `/* Fonts */\n\n@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');\nbody { margin: 0; }\n`
+    )
+    const results = runRule(THEME_011, files)
+    expect(results).toHaveLength(1)
+    expect(results[0]?.message).toBe(
+      'Remote @import (https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap); bundle assets with the theme instead'
+    )
+    expect(results[0]?.file).toBe('src/css/main.css')
+    expect(results[0]?.line).toBe(3)
+  })
+
+  it('flags every form of remote @import, in CSS, SCSS, Sass and Less files', () => {
+    const files = {
+      ...goodHybridFiles(),
+      'assets/css/a.css': `@import "https://cdn.example.com/a.css";\n@import url(//cdn.example.com/b.css) screen;`,
+      'src/scss/b.scss': `@import url("http://cdn.example.com/c.css");`,
+      'src/sass/c.sass': `@import 'https://cdn.example.com/d.css'`,
+      'src/less/d.less': `@IMPORT  URL( "https://cdn.example.com/e.css" );`,
+    }
+    expect(runRule(THEME_011, files)).toHaveLength(5)
+  })
+
+  it('does not flag local imports, commented-out imports or other remote URLs in a stylesheet', () => {
+    const files = {
+      ...goodHybridFiles(),
+      'src/scss/main.scss': [
+        `@import 'variables';`,
+        `@import url('./fonts.css');`,
+        `@use 'sass:math';`,
+        `/* @import url('https://cdn.example.com/a.css'); */`,
+        `/*`,
+        ` * @import "https://cdn.example.com/b.css";`,
+        ` */`,
+        `// @import url('https://cdn.example.com/c.css');`,
+        `.a { background: url('https://cdn.example.com/a.png'); } // see https://example.com`,
+      ].join('\n'),
+    }
+    expect(runRule(THEME_011, files)).toEqual([])
+  })
+
+  it('keeps line numbers right after a multi-line comment', () => {
+    const files = withFile(
+      'style-extra.css',
+      `/*\n * Header\n */\n@import url(https://cdn.example.com/a.css);`
+    )
+    expect(runRule(THEME_011, files)[0]?.line).toBe(4)
+  })
 })
 
 describe('THEME-012 risky functions', () => {
