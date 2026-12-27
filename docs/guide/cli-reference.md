@@ -91,8 +91,12 @@ The three `icons` commands need version 3.2.1 or later. See [Troubleshooting](./
 | `--weights <list>`     | Weights, comma-separated (default `400,700`)                   |
 | `--styles <list>`      | `normal`, `italic` or both, comma-separated (default `normal`) |
 | `--subsets <list>`     | Google subsets, comma-separated (default `latin`)              |
-| `--fallback <generic>` | Generic family after the font (default `sans-serif`)           |
+| `--fallback <generic>` | Generic family after the font (default: from its category)     |
 | `--force`              | Replace font or licence files that differ                      |
+
+Without `--fallback`, the generic family follows the family's category in google/fonts: `serif`, `sans-serif`, `monospace` or, for handwriting, `cursive`. A display family, or one whose category cannot be read, gets `sans-serif` and a warning. A family already in `theme.json` keeps its stack.
+
+`template:new` turns spaces and underscores into hyphens, except that names starting `single-`, `archive-` or `taxonomy-` keep their underscores, because WordPress looks for the post type or taxonomy key exactly as registered (`single-case_study.html`).
 
 ### Other generator flags
 
