@@ -519,3 +519,39 @@ describe.each(THEME_DIRS)('$label locks', ({ label, dir }) => {
     }
   })
 })
+
+describe.each(THEME_DIRS)('$label front page and archive titles', ({ label, dir }) => {
+  // The front-page template's main is constrained, so a page's content needs
+  // align full or its own wide and full blocks stay at the content width.
+  it(`${label} front page lets the page's content span the full width`, () => {
+    const source = read(path.join(dir, 'patterns', 'front-page.php'))
+    const content = [...source.matchAll(/<!-- wp:post-content (\{.*?\}) \/-->/g)]
+    expect(content.length).toBeGreaterThan(0)
+    for (const match of content) expect(JSON.parse(match[1] as string).align).toBe('full')
+  })
+
+  // Checkboxes and radios that a plugin restyles (appearance: none, as on the
+  // WooCommerce checkout) take padding, so the text-field padding makes them
+  // 42px wide. A native checkbox ignores padding, which hides this on core forms.
+  it(`${label} form checkboxes and radios do not take the text-field padding`, () => {
+    const scss = read(path.join(dir, 'src', 'scss', '_base.scss'))
+    const rule = scss.match(
+      /:where\(form\) :where\(input\[type="checkbox"\][^)]*input\[type="radio"\]\) \{([^}]*)\}/
+    )
+    expect(rule, 'the checkbox and radio rule').not.toBeNull()
+    expect(rule![1]).toMatch(/padding:\s*0;/)
+    expect(scss.indexOf(rule![0])).toBeGreaterThan(
+      scss.indexOf(':where(form) :where(input, select, textarea) {')
+    )
+  })
+
+  // Without showPrefix false the shop reads "Archives: Shop".
+  it(`${label} archive titles have no "Archives:" prefix`, () => {
+    for (const file of blockMarkupFiles(dir)) {
+      for (const match of read(file).matchAll(/<!-- wp:query-title (\{.*?\}) \/-->/g)) {
+        const attrs = JSON.parse(match[1] as string)
+        if (attrs.type === 'archive') expect(attrs.showPrefix, file).toBe(false)
+      }
+    }
+  })
+})
