@@ -15,6 +15,12 @@ export default defineConfig({
         enabled: true,
         watch: ['**/*.php', 'theme.json', 'templates/**/*', 'parts/**/*'],
       },
+      // Front-end size limits in bytes, gzip-compressed: the main entry's scripts, its
+      // CSS, and each block's front-end files. The build prints the sizes and, in CI,
+      // fails when one is over its limit. Raise them as the theme grows.
+      performance: {
+        budgets: { js: 1000, css: 1550, blocks: 550 },
+      },
     }),
   ],
 

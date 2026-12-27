@@ -225,6 +225,57 @@ describe('THEME-011 remote assets', () => {
     )
     expect(runRule(THEME_011, files)).toEqual([])
   })
+
+  it('flags a remote @import in a stylesheet, with or without url()', () => {
+    const files = {
+      ...goodHybridFiles(),
+      'src/css/main.css': `/* fonts */\n@import url('https://fonts.googleapis.com/css2?family=Inter&display=swap');\n`,
+      'src/scss/a.scss': `@import "//cdn.example.com/a.css";\n`,
+    }
+    const results = runRule(THEME_011, files)
+    expect(results).toHaveLength(2)
+    expect(results[0]?.file).toBe('src/css/main.css')
+    expect(results[0]?.line).toBe(2)
+    expect(results[0]?.message).toBe(
+      'Remote stylesheet import (https://fonts.googleapis.com/css2?family=Inter&display=swap); bundle assets with the theme instead'
+    )
+    expect(results[1]?.message).toContain('//cdn.example.com/a.css')
+  })
+
+  it('flags remote url() assets such as fonts and background images', () => {
+    const css = `@font-face { font-family: X; src: url(https://fonts.gstatic.com/x.woff2) format('woff2'); }\n.hero { background: url( "http://img.example.com/a.jpg" ); }\n`
+    const results = runRule(THEME_011, withFile('assets/css/a.css', css))
+    expect(messages(results)).toEqual([
+      'Remote url() asset (https://fonts.gstatic.com/x.woff2); bundle assets with the theme instead',
+      'Remote url() asset (http://img.example.com/a.jpg); bundle assets with the theme instead',
+    ])
+    expect(results.map((r) => r.line)).toEqual([1, 2])
+  })
+
+  it('does not flag local, data or namespace URLs in a stylesheet', () => {
+    const css = [
+      `@namespace svg url(http://www.w3.org/2000/svg);`,
+      `@import './partials/a.css';`,
+      `.a { background: url(../images/a.png); }`,
+      `.b { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"); }`,
+      `.c::after { content: 'see https://example.com'; }`,
+    ].join('\n')
+    expect(runRule(THEME_011, withFile('assets/css/a.css', css))).toEqual([])
+  })
+
+  it('ignores remote URLs inside stylesheet comments', () => {
+    const files = {
+      ...goodHybridFiles(),
+      'assets/css/a.css': `/* was: @import url(https://cdn.example.com/a.css); */\n.a { color: red; }\n`,
+      'src/scss/b.scss': `// @import url(https://cdn.example.com/b.css);\n.b { color: red; } // url(https://cdn.example.com/c.png)\n`,
+    }
+    expect(runRule(THEME_011, files)).toEqual([])
+  })
+
+  it('keeps a protocol-relative url() in SCSS, which is not a line comment', () => {
+    const scss = `.a { background: url(//cdn.example.com/a.png); }\n`
+    expect(runRule(THEME_011, withFile('src/scss/a.scss', scss))).toHaveLength(1)
+  })
 })
 
 describe('THEME-012 risky functions', () => {

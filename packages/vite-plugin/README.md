@@ -136,6 +136,35 @@ Only the theme's own presets are included, not WordPress's defaults. Font sizes 
 
 The token format, the `$extensions["org.wordpress"]` data (fluid sizes, `clamp()` sizes, font faces, contrast pairs) and the matching `stratawp tokens` command are documented in [docs/design-tokens.md](../../docs/design-tokens.md). The basic example theme uses it.
 
+#### Performance Budgets
+
+Every production build (`vite build`) prints what the theme sends to the front end, gzip-compressed:
+
+```
+Front-end sizes (gzip):
+main js           1.84 kB  budget 2.00 kB
+main css          3.20 kB  budget 3.50 kB
+blocks/hero         468 B  budget 550 B
+```
+
+`performance.budgets` sets limits for those sizes, in bytes. Off by default; set only the ones you want checked.
+
+```typescript
+{
+  performance: {
+    budgets: {
+      js: 2000,      // The main entry chunk plus the chunks it imports statically
+      css: 3500,     // The CSS those chunks carry
+      blocks: 550,   // Each block: its front-end scripts and styles together
+    },
+  }
+}
+```
+
+`js` and `css` leave out the `editor` entry and dynamic imports. `blocks` is a limit for each `dist/blocks/<name>` on its own: the `script`, `viewScript`, `viewScriptModule`, `style` and `viewStyle` files its `block.json` names, not the editor script or editor style.
+
+A size over its budget is printed as a warning. In CI (`CI` set) it fails the build, unless `STRATAWP_BUDGETS=warn` is set. `STRATAWP_BUDGETS=error` fails the build outside CI too. The dev server measures nothing.
+
 #### Block Attribute Types for a Headless Frontend
 
 Off by default. `blocks.exportTypes` writes one `block-attributes.d.ts` to the build output with every block's attribute interface (the same types as each block's `block-attributes.ts`) and a `BlockAttributesMap` keyed by block name. Pair it with the core `Headless` component, which exposes parsed blocks over REST, and `createBlockGuard()` from `@stratawp/headless`.

@@ -28,6 +28,7 @@ The packages are at 3.0.0 (`@stratawp/cli`). See the package changelogs listed i
 - **Headless sites** from `create-stratawp`, with the `@stratawp/headless` client.
 - **Quality gates.** A shared Stylelint preset, axe accessibility checks, cross-browser smoke tests, editor parity checks, screenshots and an opt-in visual compare.
 - **`@stratawp/mcp`.** Generators, the component catalog and read-only review, screenshot and bake plan tools over MCP.
+- **Performance budgets in the build.** `vite build` prints the gzip size of the front-end scripts, their CSS and each block, and `performance.budgets` in the Vite plugin options (`vite.config.ts`) sets limits for them. A size over its budget fails the build in CI.
 - **`stratawp doctor`.** Checks a theme's Node and pnpm versions, `style.css` headers, core autoloader, `theme.json` schema, build output, WP-CLI and deploy config secrets, and exits 1 when a check fails.
 
 ## What we're investing in (ranked by leverage)
@@ -36,7 +37,6 @@ The packages are at 3.0.0 (`@stratawp/cli`). See the package changelogs listed i
 2. **Real rollback.** `stratawp rollback` restores the theme from the server's pre-deploy copy on SSH environments. Still open: FTP/SFTP rollback and database rollback (restore the `sync:db:push` backup by hand).
 3. **`stratawp adopt`.** A retrofit command for existing themes, not just greenfield. Removes the biggest current adoption barrier: developers with running themes who'd otherwise have to migrate from scratch.
 4. **New PHP Components.** Candidate list, picked one at a time based on demand: **Errors** (Sentry/Bugsnag), **Cookies/Consent** (pairs with `Analytics`), **Forms** (lightweight, no Gravity Forms dependency), **Cache** (object cache helpers with WP-CLI integration).
-5. **Performance budgets in `build`.** Fail the build if JS or CSS exceeds thresholds in `stratawp.config.ts`. One day of work, lifelong payoff for any team that ships to production.
 
 ## What we're explicitly not building
 

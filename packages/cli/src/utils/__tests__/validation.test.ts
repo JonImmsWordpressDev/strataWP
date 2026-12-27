@@ -1,5 +1,22 @@
 import { describe, it, expect } from 'vitest'
-import { validateThemeSlug } from '../validation.js'
+import { slugify, validateThemeSlug } from '../validation.js'
+
+describe('slugify', () => {
+  it('makes kebab-case slugs', () => {
+    expect(slugify('Our Team')).toBe('our-team')
+    expect(slugify('  my_template ')).toBe('my-template')
+    expect(slugify("FAQ's & more")).toBe('faqs-more')
+  })
+
+  it('keeps the base letter of accented letters, as sanitize_title() does', () => {
+    expect(slugify('Über uns')).toBe('uber-uns')
+    expect(slugify('Café menu')).toBe('cafe-menu')
+    expect(slugify('Équipe')).toBe('equipe')
+    expect(slugify('Niño')).toBe('nino')
+    expect(slugify('Straße')).toBe('strasse')
+    expect(slugify('Smørrebrød')).toBe('smorrebrod')
+  })
+})
 
 describe('validateThemeSlug', () => {
   it('accepts lowercase hyphenated slugs, digits after the first letter', () => {
