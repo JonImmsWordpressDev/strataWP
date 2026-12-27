@@ -30,6 +30,11 @@ test('mobile menu opens and closes', async ({ page }) => {
   await open.click()
   const overlay = page.locator('.wp-block-navigation__responsive-container.is-menu-open')
   await expect(overlay).toBeVisible()
+  // The overlay is position: fixed. A filter, transform or backdrop-filter on
+  // the header would size it to the header, not the screen, and hide the menu.
+  const box = await overlay.boundingBox()
+  expect(box?.width).toBeCloseTo(375, 0)
+  expect(box?.height).toBeCloseTo(800, 0)
   await expect(overlay.getByRole('link', { name: 'Sample Page' })).toBeVisible()
   await page.getByRole('button', { name: 'Close menu' }).click()
   // The container stays in the DOM when closed; only the open-state class goes.
