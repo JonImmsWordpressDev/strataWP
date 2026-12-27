@@ -65,16 +65,46 @@ jobs:
           composer install --no-interaction --no-progress
           pnpm build
 
+      # The store theme's cart and checkout specs need WooCommerce. The 512M
+      # limit is the one parity.yml gives store sites: WordPress latest with
+      # WooCommerce runs out of PHP's 128M in WP-CLI otherwise.
+      - name: Add WooCommerce (store theme)
+        if: ${{ matrix.theme == 'store-theme' }}
+        run: |
+          cat > .wp-env.override.json <<'JSON'
+          {
+            "plugins": ["https://downloads.wordpress.org/plugin/woocommerce.latest-stable.zip"],
+            "config": { "WP_MEMORY_LIMIT": "512M", "WP_MAX_MEMORY_LIMIT": "512M" }
+          }
+          JSON
+
       - name: Start WordPress (wp-env)
         if: ${{ !startsWith(matrix.theme, 'scaffold-') }}
         run: pnpm exec wp-env start
 
+      # With WooCommerce, the first WP-CLI request runs its first-run setup and
+      # the theme switch may not stick (see parity.yml), so activate, check and
+      # retry; the last line fails the step when another theme is still active.
       - name: Activate theme + enable pretty permalinks
         if: ${{ !startsWith(matrix.theme, 'scaffold-') }}
         run: |
-          pnpm exec wp-env run cli wp theme activate ${{ matrix.theme }}
+          for attempt in 1 2 3; do
+            pnpm exec wp-env run cli wp theme activate ${{ matrix.theme }}
+            active=$(pnpm exec wp-env run cli wp option get stylesheet 2>/dev/null | tr -d '\r' | sed 's/[[:space:]]*$//' | grep -x '${{ matrix.theme }}' || true)
+            if [ -n "$active" ]; then break; fi
+            sleep 5
+          done
           pnpm exec wp-env run cli wp rewrite structure '/%postname%/' --hard
           pnpm exec wp-env run cli wp rewrite flush --hard
+          test -n "$active"
+
+      # A new WooCommerce site is in "coming soon" mode, which hides the cart
+      # and checkout from visitors, and has nothing to buy.
+      - name: Open the store and add a product (store theme)
+        if: ${{ matrix.theme == 'store-theme' }}
+        run: |
+          pnpm exec wp-env run cli wp option update woocommerce_coming_soon no
+          pnpm exec wp-env run cli wp wc product create --name="Smoke product" --type=simple --regular_price=12 --user=admin
 
       - name: Install Playwright browsers
         working-directory: examples/${{ matrix.specs || matrix.theme }}
