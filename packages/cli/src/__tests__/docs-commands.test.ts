@@ -14,8 +14,13 @@ import { createProgram } from '../program'
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 // The step-by-step guide lives in the GitHub wiki; these are the in-repo guides that
-// show commands. The minimum keeps a broken parser from passing on zero lines.
-const MIN_COMMANDS: Record<string, number> = { 'README.md': 1, 'CHEAT_SHEET.md': 10 }
+// show commands, plus the playbook scaffolded themes ship (identical in every
+// template). The minimum keeps a broken parser from passing on zero lines.
+const MIN_COMMANDS: Record<string, number> = {
+  'README.md': 1,
+  'CHEAT_SHEET.md': 10,
+  'packages/cli/templates/basic-theme/.ai/skills/site-build/SKILL.md': 6,
+}
 const DOCS = Object.keys(MIN_COMMANDS)
 
 const COMMAND_LINE = /^\s*(?:npx |pnpm (?:exec )?)?stratawp\s+(.*)$/
@@ -98,7 +103,7 @@ const commands = DOCS.flatMap((file) =>
 )
 
 describe('documented stratawp commands', () => {
-  it('finds the command lines in both guides', () => {
+  it('finds the command lines in every guide', () => {
     for (const file of DOCS) {
       expect(commands.filter((c) => c.where.startsWith(file)).length).toBeGreaterThanOrEqual(
         MIN_COMMANDS[file]

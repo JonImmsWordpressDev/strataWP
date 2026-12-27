@@ -1,0 +1,7 @@
+{
+  "themes": ["."],
+  "plugins": ["./node_modules/@stratawp/cli/templates/plugins/strata-advanced-content"],
+  "config": {
+    "WP_ENVIRONMENT_TYPE": "local"
+  }
+}

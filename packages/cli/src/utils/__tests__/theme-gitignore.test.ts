@@ -51,6 +51,8 @@ describe('theme .gitignore', () => {
       'vendor/composer/installed.json',
       'vendor/stratawp/other/file.php',
       '.DS_Store',
+      'test-results/.last-run.json',
+      'playwright-report/index.html',
     ]
     const kept = [
       '.env.example',
@@ -59,6 +61,10 @@ describe('theme .gitignore', () => {
       'vendor/stratawp/core/src/Theme.php',
       'src/js/main.ts',
       'theme.json',
+      // Committed with the theme.
+      '.wp-env.json',
+      'HANDOFF.md',
+      '.ai/site-seed.sh',
     ]
 
     expect(ignored(secretAndBuild).sort()).toEqual([...secretAndBuild].sort())

@@ -6,6 +6,7 @@ import path from 'path'
 import crypto from 'crypto'
 import AdmZip from 'adm-zip'
 import { CORE_AUTOLOADER_PHP, CORE_PACKAGE, requiresCore, usesCore } from '../utils/core-package.js'
+import { isAgentFile } from '../utils/file-filter.js'
 import { runTokens } from '../tokens/files.js'
 import { CONTRAST_OPT_OUT, contrastFailures, contrastMode } from '../tokens/checks.js'
 import type { TokenDiagnostic } from '../tokens/dtcg.js'
@@ -90,7 +91,7 @@ export function shouldBundle(relPath: string): boolean {
     }
   }
 
-  if (file.endsWith('.map') || TEST_FILE.test(file)) return false
+  if (file.endsWith('.map') || TEST_FILE.test(file) || isAgentFile(rel)) return false
 
   if (segments.length === 1) {
     return ROOT_FILES.has(file) || file.endsWith('.php')

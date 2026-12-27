@@ -26,6 +26,10 @@ dist/
 bundle/
 *.zip
 
+# Playwright output
+test-results/
+playwright-report/
+
 # Composer packages, except the vendored StrataWP core the theme boots from
 /vendor/*
 !/vendor/stratawp/

@@ -29,7 +29,7 @@ vi.mock('@stratawp/sync', () => ({ SnapshotManager: class {} }))
 
 import { deployCommand } from '../commands/deploy/index'
 import { rollbackCommand } from '../commands/rollback'
-import { isNeverDeployed } from '../utils/file-filter'
+import { FileFilter, isNeverDeployed } from '../utils/file-filter'
 import { DEFAULT_DEPLOY_DEFAULTS, resolveDeployDefaults } from '../utils/deploy-config'
 
 const dirs: string[] = []
@@ -277,6 +277,84 @@ describe('isNeverDeployed', () => {
     'allows %s',
     (file) => expect(isNeverDeployed(file)).toBe(false)
   )
+})
+
+// What an AI agent writes or keeps in a theme while building a site: its
+// protocol and notes, the handoff, the content seed script, the local wp-env
+// config, screenshots and the files `pnpm ai:setup` writes.
+const AGENT_FILES = [
+  '.wp-env.json',
+  '.wp-env.override.json',
+  'HANDOFF.md',
+  'AGENTS.md',
+  '.aiignore',
+  '.ai/site-brief.md',
+  '.ai/site-seed.sh',
+  '.ai/agent-state.md',
+  '.ai/skills/site-build/SKILL.md',
+  // Would match the default include patterns (`*.php`, `theme.json`) by name.
+  '.ai/scratch.php',
+  '.ai/theme.json',
+  '.stratawp/screenshots/screenshot.png',
+  'CLAUDE.md',
+  'GEMINI.md',
+  '.cursor/rules/theme.mdc',
+  '.windsurf/rules/theme.md',
+  '.claude/settings.local.json',
+  '.github/copilot-instructions.md',
+  'inc/CLAUDE.md',
+  'CLAUDE.local.md',
+  'inc/CLAUDE.local.md',
+  '.mcp.json',
+  'inc/.mcp.json',
+]
+
+// The same names in other capitals. A separate list: on a case-insensitive file
+// system they would be the same files as the ones above.
+const AGENT_FILES_OTHER_CASE = [
+  '.WP-ENV.json',
+  '.Wp-Env.Override.JSON',
+  '.AIignore',
+  '.AI/scratch.php',
+  '.Claude/settings.php',
+  '.CURSOR/rules/theme.php',
+  '.Windsurf/rules/theme.php',
+  '.StrataWP/screenshots/screenshot.png',
+  '.github/Copilot-Instructions.md',
+  'inc/claude.LOCAL.md',
+  'inc/.MCP.json',
+]
+
+describe('agent files never deploy', () => {
+  it.each([...AGENT_FILES, ...AGENT_FILES_OTHER_CASE])('refuses %s', (file) =>
+    expect(isNeverDeployed(file)).toBe(true)
+  )
+
+  it.each([
+    'readme.txt',
+    'inc/handoff.php',
+    'patterns/agents.php',
+    'assets/ai/logo.svg',
+    'assets/wp-env.json',
+    '.github/workflows/release.yml',
+  ])('allows %s', (file) => expect(isNeverDeployed(file)).toBe(false))
+
+  it.each([
+    ['the default patterns', resolveDeployDefaults(null), AGENT_FILES],
+    ['no patterns at all', { deployInclude: [], deployIgnore: [] }, AGENT_FILES],
+    ['other capitals', { deployInclude: [], deployIgnore: [] }, AGENT_FILES_OTHER_CASE],
+  ])('are left out of the deploy file list with %s', async (_label, defaults, agentFiles) => {
+    const dir = tmp('deploy-agent-files-')
+    for (const rel of ['style.css', 'functions.php', ...agentFiles]) {
+      fs.outputFileSync(path.join(dir, rel), rel)
+    }
+    const filter = new FileFilter(dir, {
+      include: defaults.deployInclude,
+      exclude: defaults.deployIgnore,
+    })
+    const files = await filter.scanDirectory('/remote')
+    expect(files.map((f) => f.relativePath).sort()).toEqual(['functions.php', 'style.css'])
+  })
 })
 
 describe('resolveDeployDefaults', () => {

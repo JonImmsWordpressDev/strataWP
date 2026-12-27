@@ -276,6 +276,38 @@ async function scaffold(template: (typeof TEMPLATES)[number], overrides: Partial
   return { parent, themePath }
 }
 
+// `pnpm dlx @wordpress/env start` in a scaffolded theme must boot it as it is, so the
+// rewrite of the template's slug token must leave the companion plugin path alone.
+describe('the scaffolded .wp-env.json', () => {
+  const local = { WP_ENVIRONMENT_TYPE: 'local' }
+  const companion = './node_modules/@stratawp/cli/templates/plugins/strata-advanced-content'
+
+  it.each([
+    ['basic', { themes: ['.'], config: local }],
+    ['advanced', { themes: ['.'], plugins: [companion], config: local }],
+    [
+      'store',
+      {
+        themes: ['.'],
+        plugins: ['https://downloads.wordpress.org/plugin/woocommerce.latest-stable.zip'],
+        config: { ...local, WP_MEMORY_LIMIT: '512M' },
+      },
+    ],
+  ] as const)('is right for the %s theme', async (template, expected) => {
+    const { parent, themePath } = await scaffold(template, {})
+    try {
+      expect(await fs.readJson(path.join(themePath, '.wp-env.json'))).toEqual(expected)
+    } finally {
+      await fs.remove(parent)
+    }
+  })
+
+  it('maps a companion plugin the CLI package ships', async () => {
+    const inPackage = companion.replace('./node_modules/@stratawp/cli/', '')
+    expect(await fs.pathExists(path.join(__dirname, '..', '..', inPackage))).toBe(true)
+  })
+})
+
 describe.each(CASES)('customizeTheme special characters (%s, %s)', (template, name) => {
   const description = 'Costs $& more, $1 and \'quotes\' "dq" $$'
   const author = 'Zoë Ünal-Smith'

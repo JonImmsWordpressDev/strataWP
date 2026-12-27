@@ -1,0 +1,21 @@
+# StrataWP
+
+> StrataWP is a framework for WordPress block themes, with TypeScript, Vite and a command line tool.
+> `npx create-stratawp@latest` creates a theme in its own folder.
+> To build a website with it, follow the guide below and do not work inside the StrataWP repository.
+
+## Build a site
+
+- [Build a site with an AI agent](https://github.com/JonImmsWordpressDev/strataWP/blob/main/docs/guide/build-a-site-with-ai.md): start here; the steps before the theme exists
+- [Site build playbook](https://github.com/JonImmsWordpressDev/strataWP/blob/main/packages/cli/templates/basic-theme/.ai/skills/site-build/SKILL.md): the steps inside the theme; every new theme carries its own copy at `.ai/skills/site-build/SKILL.md`
+
+## Reference
+
+- [Getting started](https://github.com/JonImmsWordpressDev/strataWP/blob/main/docs/guide/getting-started.md): install the tools and create a theme
+- [CLI reference](https://github.com/JonImmsWordpressDev/strataWP/blob/main/docs/guide/cli-reference.md): every `stratawp` command
+- [Developing](https://github.com/JonImmsWordpressDev/strataWP/blob/main/docs/guide/developing.md): blocks, styles, templates and patterns
+- [Testing and quality](https://github.com/JonImmsWordpressDev/strataWP/blob/main/docs/guide/testing-and-quality.md): the checks a theme must pass
+
+## Changing the framework
+
+- [AGENTS.md](https://github.com/JonImmsWordpressDev/strataWP/blob/main/AGENTS.md): rules for changing StrataWP itself
