@@ -99,12 +99,25 @@ jobs:
           test -n "$active"
 
       # A new WooCommerce site is in "coming soon" mode, which hides the cart
-      # and checkout from visitors, and has nothing to buy.
-      - name: Open the store and add a product (store theme)
+      # and checkout from visitors, and has nothing to buy. The single product
+      # spec reads the SKU, category and tag, and needs a second product in the
+      # same category for the related products section.
+      - name: Open the store and add products (store theme)
         if: ${{ matrix.theme == 'store-theme' }}
         run: |
           pnpm exec wp-env run cli wp option update woocommerce_coming_soon no
-          pnpm exec wp-env run cli wp wc product create --name="Smoke product" --type=simple --regular_price=12 --user=admin
+          pnpm exec wp-env run cli wp eval '
+            $category = wp_insert_term( "Mugs", "product_cat" );
+            foreach ( array( "Smoke product" => "SMOKE-1", "Second smoke product" => "SMOKE-2" ) as $name => $sku ) {
+              $product = new WC_Product_Simple();
+              $product->set_name( $name );
+              $product->set_sku( $sku );
+              $product->set_regular_price( "12" );
+              $product->set_category_ids( array( $category["term_id"] ) );
+              $id = $product->save();
+              wp_set_object_terms( $id, "ceramic", "product_tag" );
+            }
+          '
 
       - name: Install Playwright browsers
         working-directory: examples/${{ matrix.specs || matrix.theme }}
