@@ -118,14 +118,15 @@ describe('SSHDatabaseDumper remote commands', () => {
   })
 
   it('leaves no local temp file behind', async () => {
-    const before = (await fs.readdir((await import('os')).tmpdir())).filter((f) =>
-      f.startsWith('stratawp-db-')
-    )
+    // Only the dumper's own stratawp-db-<timestamp>.sql: ssh-restore.test.ts runs in
+    // parallel and briefly writes stratawp-db-push-<tag>.sql to the same folder.
+    const ownTempFiles = async () =>
+      (await fs.readdir((await import('os')).tmpdir())).filter((f) =>
+        /^stratawp-db-\d+\.sql$/.test(f)
+      )
+    const before = await ownTempFiles()
     await dumper().generateDumpSQL()
-    const after = (await fs.readdir((await import('os')).tmpdir())).filter((f) =>
-      f.startsWith('stratawp-db-')
-    )
-    expect(after).toEqual(before)
+    expect(await ownTempFiles()).toEqual(before)
   })
 })
 
