@@ -52,7 +52,7 @@ grep -rnE "stylelint-disable|\.(skip|fixme)\(|markTestSkipped" . --exclude-dir=n
 
 Where the colours must change:
 
-- If `REFERENCE` has a `tokens/` folder (the basic template): `diff -r REFERENCE/tokens THEME/tokens` shows the colour changes, and `npx @stratawp/cli@latest tokens --check` exits 0, so every colour change in `theme.json` comes from the token files.
+- If `REFERENCE` has a `tokens/` folder (the basic template): `diff -r REFERENCE/tokens THEME/tokens` shows the colour changes, and `pnpm exec stratawp tokens --check`, run inside `THEME`, exits 0, so every colour change in `theme.json` comes from the token files. Only when the theme's dependencies are not installed, run `npx -p @stratawp/cli@latest stratawp tokens --check` instead.
 - If `REFERENCE` has no `tokens/` folder (the advanced and store templates): S2 passes when the colours are changed in the `theme.json` presets (`settings.color`) and none are hard-coded elsewhere. A `tokens/` folder the builder added is checked as above.
 
 Hard-coded colour check, run from the folder that holds both themes, with `REFERENCE` and `THEME` replaced by their paths:
