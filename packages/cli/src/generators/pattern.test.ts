@@ -90,6 +90,15 @@ describe('generatePattern', () => {
     ])
   })
 
+  it('keeps the base letter of accented letters in the file name, slug and title', () => {
+    const accented = generatePattern({ name: 'Über uns', textDomain: 'my-theme' })
+    expect(accented.files[0].path).toBe('patterns/uber-uns.php')
+    expect(header(accented.files[0].content).slice(0, 2)).toEqual([
+      'Title: Uber Uns',
+      'Slug: my-theme/uber-uns',
+    ])
+  })
+
   it('returns messages for the CLI layer', () => {
     expect(result.messages).toContain('Pattern: patterns/call-to-action.php')
     expect(result.messages).toContain(
