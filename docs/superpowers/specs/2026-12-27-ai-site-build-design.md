@@ -11,7 +11,7 @@
 | Baseline → target   | 2     | Unknown. Measure first by running the three eval briefs against `main` before any change. Target: every hard item passes on all three briefs, and 90% of all items.                                                                                                                  |
 | Riskiest assumption | 2     | That agents read and follow a repo's instruction files when given only a URL, and do not build from their own WordPress habits. Cheap test: the baseline run above. If agents already land in the right place, or ignore the files entirely, this is not worth building as designed. |
 | Hours               | 2     | Build: 12 to 16 hours (my estimate). Maintain: about 2 hours a quarter, mostly rerunning the eval before a release and fixing drift when a CLI flag changes.                                                                                                                         |
-| AI builds only      | 1     | Eval set and guardrails are below. Run cost is not known: three blind runs per release on Jon's Claude plan, so $0 extra a month if they fit in spare capacity. Measure tokens on the baseline run and record the figure here.                                                       |
+| AI builds only      | 1     | Eval set and guardrails are below. Run cost, measured on the 2026-12-27 baseline: about 1.16 million tokens for one full run (three builders and three scorers on Sonnet), so $0 extra a month if runs fit in Jon's plan. The dollar figure at API prices has not been worked out.                                                       |
 
 No item scores 0. The two 1s (outside evidence, run cost) are Jon's to accept or fill in.
 
