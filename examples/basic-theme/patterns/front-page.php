@@ -21,7 +21,7 @@ if ( $strata_basic_home instanceof WP_Post ) :
 		<?php
 	endif;
 	?>
-<!-- wp:post-content {"layout":{"type":"constrained"}} /-->
+<!-- wp:post-content {"align":"full","layout":{"type":"constrained"}} /-->
 <?php else : ?>
 <!-- wp:pattern {"slug":"strata-basic/home-content"} /-->
 <?php endif; ?>

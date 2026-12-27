@@ -59,7 +59,10 @@
   outline: none;
 }
 
+// Checkboxes and radio buttons keep their own size: the text-field padding
+// above would stretch them into wide boxes.
 :where(form) :where(input[type="checkbox"], input[type="image"], input[type="radio"]) {
+  padding: 0;
   width: auto;
 }
 
