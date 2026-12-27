@@ -223,6 +223,12 @@ describe('createBundle', () => {
       'inc/CLAUDE.md',
       'assets/AGENTS.md',
       'templates/HANDOFF.md',
+      'CLAUDE.local.md',
+      'inc/CLAUDE.local.md',
+      'assets/claude.LOCAL.md',
+      'inc/Copilot-Instructions.md',
+      '.mcp.json',
+      'inc/.mcp.json',
     ]) {
       await write(rel)
     }
@@ -233,7 +239,7 @@ describe('createBundle', () => {
     const zipped = new AdmZip(result.zipPath!).getEntries().map((entry) => entry.entryName)
     expect(
       zipped.filter((name) =>
-        /\.ai|wp-env|HANDOFF|AGENTS|CLAUDE|GEMINI|cursor|windsurf/i.test(name)
+        /\.ai|wp-env|mcp|copilot|HANDOFF|AGENTS|CLAUDE|GEMINI|cursor|windsurf/i.test(name)
       )
     ).toEqual([])
   })

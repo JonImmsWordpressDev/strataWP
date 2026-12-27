@@ -303,10 +303,32 @@ const AGENT_FILES = [
   '.claude/settings.local.json',
   '.github/copilot-instructions.md',
   'inc/CLAUDE.md',
+  'CLAUDE.local.md',
+  'inc/CLAUDE.local.md',
+  '.mcp.json',
+  'inc/.mcp.json',
+]
+
+// The same names in other capitals. A separate list: on a case-insensitive file
+// system they would be the same files as the ones above.
+const AGENT_FILES_OTHER_CASE = [
+  '.WP-ENV.json',
+  '.Wp-Env.Override.JSON',
+  '.AIignore',
+  '.AI/scratch.php',
+  '.Claude/settings.php',
+  '.CURSOR/rules/theme.php',
+  '.Windsurf/rules/theme.php',
+  '.StrataWP/screenshots/screenshot.png',
+  '.github/Copilot-Instructions.md',
+  'inc/claude.LOCAL.md',
+  'inc/.MCP.json',
 ]
 
 describe('agent files never deploy', () => {
-  it.each(AGENT_FILES)('refuses %s', (file) => expect(isNeverDeployed(file)).toBe(true))
+  it.each([...AGENT_FILES, ...AGENT_FILES_OTHER_CASE])('refuses %s', (file) =>
+    expect(isNeverDeployed(file)).toBe(true)
+  )
 
   it.each([
     'readme.txt',
@@ -318,11 +340,12 @@ describe('agent files never deploy', () => {
   ])('allows %s', (file) => expect(isNeverDeployed(file)).toBe(false))
 
   it.each([
-    ['the default patterns', resolveDeployDefaults(null)],
-    ['no patterns at all', { deployInclude: [], deployIgnore: [] }],
-  ])('are left out of the deploy file list with %s', async (_label, defaults) => {
+    ['the default patterns', resolveDeployDefaults(null), AGENT_FILES],
+    ['no patterns at all', { deployInclude: [], deployIgnore: [] }, AGENT_FILES],
+    ['other capitals', { deployInclude: [], deployIgnore: [] }, AGENT_FILES_OTHER_CASE],
+  ])('are left out of the deploy file list with %s', async (_label, defaults, agentFiles) => {
     const dir = tmp('deploy-agent-files-')
-    for (const rel of ['style.css', 'functions.php', ...AGENT_FILES]) {
+    for (const rel of ['style.css', 'functions.php', ...agentFiles]) {
       fs.outputFileSync(path.join(dir, rel), rel)
     }
     const filter = new FileFilter(dir, {

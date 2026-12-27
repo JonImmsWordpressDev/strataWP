@@ -331,15 +331,18 @@ const NEVER_DEPLOY_FILE = [/\.sql$/i, /\.sql\.gz$/i]
 
 /**
  * What AI agents read and write while building a site: the protocol and notes
- * in `.ai/`, the handoff, the files `pnpm ai:setup` writes, the local wp-env
- * config and StrataWP's local folder (screenshots).
+ * in `.ai/`, the handoff, the files `pnpm ai:setup` writes, an agent's local
+ * instructions and MCP config, the local wp-env config and StrataWP's local
+ * folder (screenshots). Matched in any capitals: `ai.md` and `AI.md` are the
+ * same file on macOS and Windows.
  */
 const AGENT_SEGMENT = [
-  /^\.(ai|claude|cursor|windsurf|stratawp)$/,
-  /^\.aiignore$/,
-  /^\.wp-env(\.override)?\.json$/,
-  /^(AGENTS|CLAUDE|GEMINI|HANDOFF)\.md$/i,
-  /^copilot-instructions\.md$/,
+  /^\.(ai|claude|cursor|windsurf|stratawp)$/i,
+  /^\.aiignore$/i,
+  /^\.mcp\.json$/i,
+  /^\.wp-env(\.override)?\.json$/i,
+  /^(AGENTS|CLAUDE|CLAUDE\.local|GEMINI|HANDOFF)\.md$/i,
+  /^copilot-instructions\.md$/i,
 ]
 
 /** Whether a path is an agent's file, at any depth. It never belongs on a site. */
