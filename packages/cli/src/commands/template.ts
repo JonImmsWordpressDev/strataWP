@@ -4,9 +4,9 @@
 import path from 'path'
 import chalk from 'chalk'
 import fs from 'fs-extra'
-import { validateTemplateName, slugify } from '../utils/validation'
+import { validateTemplateName } from '../utils/validation'
 import { createFileWithSpinner, ensureDir } from '../utils/filesystem'
-import { generateTemplate } from '../generators/template'
+import { generateTemplate, templateSlug } from '../generators/template'
 import type { TemplateType } from '../generators/template'
 import type { GenerateResult } from '../generators/types'
 
@@ -26,7 +26,7 @@ export async function templateCommand(name: string, options: TemplateOptions): P
   }
 
   // Generate slug for exists-check
-  const slug = slugify(name)
+  const slug = templateSlug(name)
   const cwd = process.cwd()
   const templatesDir = path.join(cwd, 'templates')
   const templatePath = path.join(templatesDir, `${slug}.html`)
