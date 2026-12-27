@@ -19,7 +19,7 @@ const LATIN_LETTERS: Record<string, string> = {
  * Convert a string to kebab-case slug. Accented letters keep their base
  * letter ("Über uns" becomes "uber-uns"), as sanitize_title() does.
  */
-export function slugify(text: string): string {
+export function slugify(text: string, options: { keepUnderscores?: boolean } = {}): string {
   return text
     .toLowerCase()
     .trim()
@@ -27,7 +27,7 @@ export function slugify(text: string): string {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[ßæœøđðłþ]/g, (letter) => LATIN_LETTERS[letter])
     .replace(/[^\w\s-]/g, '')
-    .replace(/[\s_]+/g, '-')
+    .replace(options.keepUnderscores ? /\s+/g : /[\s_]+/g, '-')
     .replace(/^-+|-+$/g, '')
 }
 

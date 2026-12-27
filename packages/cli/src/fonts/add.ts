@@ -15,8 +15,11 @@ import {
   css2Url,
   familySlug,
   familyStack,
+  hasFontFamily,
   licenceCandidates,
   licenceFileName,
+  metadataCategory,
+  metadataUrl,
   parseGoogleCss,
   planFontFiles,
 } from './google'
@@ -27,6 +30,7 @@ export const WOFF2_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 const CSS_CAP = 1024 * 1024
 const TIMEOUT_MS = 30_000
+const DEFAULT_FALLBACK = 'sans-serif'
 
 export interface FontsAddDeps {
   fetch?: typeof fetch
@@ -40,6 +44,8 @@ export interface FontsAddResult {
   unchanged: string[]
   /** Licence URL used, or null when none was found. */
   licence: string | null
+  /** The fallback taken from the family's google/fonts category, when one was. */
+  categoryFallback: { fallback: string; category: string } | null
   warnings: string[]
 }
 
@@ -78,7 +84,7 @@ const sameContent = (a: Buffer, b: string | Buffer) =>
 export async function addGoogleFont(
   themeDir: string,
   request: FontRequest,
-  options: { fallback: string; force?: boolean },
+  options: { fallback?: string; force?: boolean },
   deps: FontsAddDeps = {}
 ): Promise<FontsAddResult> {
   const fetchFn = deps.fetch ?? fetch
@@ -127,10 +133,36 @@ export async function addGoogleFont(
     )
   }
 
+  // A family theme.json already lists keeps its stack, so only a new one needs a fallback.
+  let fallback = options.fallback
+  let categoryFallback: FontsAddResult['categoryFallback'] = null
+  if (fallback === undefined && !hasFontFamily(themeJson, familySlug(request.family))) {
+    let found: ReturnType<typeof metadataCategory> = {}
+    if (licence) {
+      try {
+        const bytes = await downloadFont(metadataUrl(licence), { fetch: fetchFn })
+        count(bytes)
+        found = metadataCategory(bytes.toString('utf8'))
+      } catch (error) {
+        if (total > cap) throw error
+      }
+    }
+    if (found.category && found.fallback) {
+      fallback = found.fallback
+      categoryFallback = { fallback: found.fallback, category: found.category }
+    } else {
+      warnings.push(
+        `google/fonts could not tell which fallback suits ${request.family}, so it is ` +
+          `${DEFAULT_FALLBACK}. If that is wrong, change its fontFamily in theme.json ` +
+          '(or in its token, when the theme has tokens/).'
+      )
+    }
+  }
+
   const after = addFontFamily(themeJson, {
     name: request.family,
     slug: familySlug(request.family),
-    fontFamily: familyStack(request.family, options.fallback),
+    fontFamily: familyStack(request.family, fallback ?? DEFAULT_FALLBACK),
     fontFace: planned.map((p) => p.face),
   })
   let nextThemeJson = after
@@ -181,5 +213,5 @@ export async function addGoogleFont(
     await fs.writeFile(abs, write.content)
     written.push(write.relPath)
   }
-  return { written, unchanged, licence, warnings }
+  return { written, unchanged, licence, categoryFallback, warnings }
 }

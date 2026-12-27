@@ -64,12 +64,15 @@ No font loading and no `theme.json` changes. Full manual control. This is the de
 
 ```bash
 stratawp fonts:add Inter --weights 400,700
-stratawp fonts:add "Playfair Display" --weights 400,700 --styles normal,italic --fallback serif
+stratawp fonts:add "Playfair Display" --weights 400,700 --styles normal,italic
+stratawp fonts:add Lobster --fallback cursive
 ```
 
 It downloads the `woff2` files from Google Fonts (https only, at most 5 MiB a file and 25 MiB a run) into `assets/fonts/`, named the way the self-hosted mode above looks them up: `<slug>.woff2` (and `<slug>-italic.woff2`) when the family is a variable font, with a weight range such as `400 700`, otherwise `<slug>-<weight>.woff2` and `<slug>-<weight>-italic.woff2`. The default subset is `latin`; with more than one `--subsets` value the subset follows the slug (`inter-latin-ext.woff2`) and each face gets its `unicodeRange`.
 
 It also saves the family's licence as `assets/fonts/LICENSE-<Family>.txt`, from the family's folder in the [google/fonts](https://github.com/google/fonts) repository (OFL, Apache or UFL, whichever the family has), and warns when it finds none: add the licence yourself then.
+
+The preset's `fontFamily` ends in a generic family. Without `--fallback` it follows the family's `category` in the google/fonts `METADATA.pb`, next to the licence: `SERIF` gives `serif`, `SANS_SERIF` `sans-serif`, `MONOSPACE` `monospace` and `HANDWRITING` `cursive`. A `DISPLAY` family, or one whose category cannot be read, gets `sans-serif` and a warning.
 
 The family goes into `theme.json` `settings.typography.fontFamilies` with a `fontFace` entry per file (`fontDisplay: swap`, `file:./assets/fonts/...` sources only), so the editor and the front end load the same files. A family with the same slug keeps its name and stack, and its other faces. When the theme has a `tokens/` folder, the family is written to the font family token instead and `theme.json` is regenerated from the tokens.
 

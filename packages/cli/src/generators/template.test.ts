@@ -15,6 +15,28 @@ describe('generateTemplate', () => {
     expect(result.files[0].path).toBe('templates/privacy-policy.html')
   })
 
+  // WordPress builds these names from the post type or taxonomy key exactly as
+  // registered, so `case_study` must keep its underscore.
+  it.each([
+    ['single-case_study', 'single-case_study'],
+    ['Single case_study', 'single-case_study'],
+    ['archive-case_study', 'archive-case_study'],
+    ['taxonomy-portfolio_category', 'taxonomy-portfolio_category'],
+    ['taxonomy-team_department-web design', 'taxonomy-team_department-web-design'],
+  ])('keeps the underscores of a post type or taxonomy: %s', (name, slug) => {
+    const themeJson = '{ "version": 3 }'
+    const result = generateTemplate({ name, type: 'single', themeJson })
+    expect(result.files.map((f) => f.path)).toEqual([`templates/${slug}.html`])
+  })
+
+  it.each([
+    ['long_read', 'long-read'],
+    ['page-about_us', 'page-about-us'],
+    ['my single-case_study', 'my-single-case-study'],
+  ])('turns underscores into hyphens in other names: %s', (name, slug) => {
+    expect(generateTemplate({ name, type: 'page' }).files[0].path).toBe(`templates/${slug}.html`)
+  })
+
   // A `theme` attribute pins the part to one folder name: rename the theme's
   // folder and WordPress prints "Template part has been deleted or is unavailable".
   it('template parts carry no theme attribute', () => {

@@ -34,10 +34,23 @@ const CHOOSABLE: Partial<Record<TemplateType, string[]>> = {
 const HIERARCHY =
   /^(404|archive|attachment|author|category|date|embed|front-page|home|index|page|privacy-policy|search|single|singular|tag|taxonomy)$|^(archive|author|category|page|single|tag|taxonomy)-/
 
+/** Names WordPress completes with a post type or taxonomy key, which may hold underscores. */
+const KEYED = /^(single|archive|taxonomy)-/
+
+/**
+ * The template's file name without `.html`. WordPress looks for
+ * `single-{post_type}`, `archive-{post_type}` and `taxonomy-{taxonomy}` with the
+ * key exactly as registered, so those keep the underscores typed after the prefix.
+ */
+export function templateSlug(name: string): string {
+  const kept = slugify(name, { keepUnderscores: true })
+  return KEYED.test(kept) ? kept : slugify(name)
+}
+
 export function generateTemplate(options: GenerateTemplateOptions): GenerateResult {
   const { name, type, description, themeJson } = options
 
-  const slug = slugify(name)
+  const slug = templateSlug(name)
   const files: GeneratedFile[] = [
     { path: `templates/${slug}.html`, content: generateTemplateHTML(type) },
   ]

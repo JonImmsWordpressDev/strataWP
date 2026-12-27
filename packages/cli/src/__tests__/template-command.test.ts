@@ -43,6 +43,13 @@ describe('templateCommand', () => {
     ])
   })
 
+  it('names a post type template the way WordPress looks it up', async () => {
+    await templateCommand('single-case_study', { type: 'single' })
+
+    expect(existsSync(join(dir, 'templates/single-case_study.html'))).toBe(true)
+    await expect(templateCommand('single-case_study', { type: 'single' })).rejects.toThrow('exit 1')
+  })
+
   it('writes nothing when theme.json is not valid JSON', async () => {
     await writeFile(join(dir, 'theme.json'), '{ nope')
 

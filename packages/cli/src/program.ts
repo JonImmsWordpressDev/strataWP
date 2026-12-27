@@ -199,7 +199,10 @@ export function createProgram(): Command {
     .option('--weights <list>', 'Comma-separated weights (default 400,700)')
     .option('--styles <list>', 'normal and/or italic, comma-separated (default normal)')
     .option('--subsets <list>', 'Google subsets, comma-separated (default latin)')
-    .option('--fallback <generic>', 'Generic family after the font (default sans-serif)')
+    .option(
+      '--fallback <generic>',
+      'Generic family after the font (default: from its google/fonts category)'
+    )
     .option('--force', 'Replace existing font or licence files that differ')
     .action((family: string, options) => fontsAddCommand(family, options))
 
