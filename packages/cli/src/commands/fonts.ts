@@ -10,7 +10,7 @@ export interface FontsAddOptions {
   styles?: string
   /** Comma-separated Google subsets (default latin). */
   subsets?: string
-  /** Generic family after the font in the preset stack (default sans-serif). */
+  /** Generic family after the font in the preset stack (default: from its google/fonts category). */
   fallback?: string
   /** Replace existing font or licence files with different bytes. */
   force?: boolean
@@ -27,9 +27,9 @@ export async function fontsAddCommand(
   deps: FontsAddDeps & { cwd?: string } = {}
 ): Promise<void> {
   const cwd = deps.cwd ?? process.cwd()
-  const fallback = options.fallback ?? 'sans-serif'
+  const { fallback } = options
   try {
-    if (!(GENERIC_FALLBACKS as readonly string[]).includes(fallback)) {
+    if (fallback !== undefined && !(GENERIC_FALLBACKS as readonly string[]).includes(fallback)) {
       throw new Error(`--fallback must be one of ${GENERIC_FALLBACKS.join(', ')}.`)
     }
     const request = parseFontRequest(family, options)
@@ -37,6 +37,10 @@ export async function fontsAddCommand(
     for (const file of result.written) console.log(chalk.green(`✔ wrote ${file}`))
     for (const file of result.unchanged) console.log(chalk.gray(`  unchanged ${file}`))
     if (result.licence) console.log(chalk.gray(`  licence from ${result.licence}`))
+    if (result.categoryFallback) {
+      const { fallback: generic, category } = result.categoryFallback
+      console.log(chalk.gray(`  fallback ${generic} (google/fonts category ${category})`))
+    }
     for (const warning of result.warnings) console.warn(chalk.yellow(`⚠ ${warning}`))
     if (result.written.length === 0) {
       console.log(chalk.gray(`${request.family} is already in the theme; nothing changed.`))

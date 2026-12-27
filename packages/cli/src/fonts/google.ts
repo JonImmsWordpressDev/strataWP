@@ -1,7 +1,7 @@
 /**
  * Google Fonts for `stratawp fonts:add`: the css2 request, its `@font-face` rules, the files
  * they become (named the way core's self-hosted Fonts mode looks them up), the licence
- * locations and the theme.json font family. Pure: no fs, network, console or process calls.
+ * and category locations and the theme.json font family. Pure: no fs, network, console or process calls.
  */
 
 import { parseThemeJson, setValueAtPath } from '../utils/theme-json-edit'
@@ -231,6 +231,25 @@ export function licenceCandidates(family: string): string[] {
   ]
 }
 
+/** The family's METADATA.pb, in the same google/fonts folder as its licence. */
+export function metadataUrl(licenceUrl: string): string {
+  return licenceUrl.replace(/[^/]+$/, 'METADATA.pb')
+}
+
+/** DISPLAY has no entry: a display face may be serif or not. */
+const CATEGORY_FALLBACKS: Record<string, string> = {
+  SERIF: 'serif',
+  SANS_SERIF: 'sans-serif',
+  MONOSPACE: 'monospace',
+  HANDWRITING: 'cursive',
+}
+
+/** The category a METADATA.pb gives, and the generic family that goes with it, if one does. */
+export function metadataCategory(metadata: string): { category?: string; fallback?: string } {
+  const category = /^category:\s*"([A-Z_]+)"/m.exec(metadata)?.[1]
+  return { category, fallback: category ? CATEGORY_FALLBACKS[category] : undefined }
+}
+
 /** `LICENSE-PlayfairDisplay.txt`, next to the font files, like the basic example's. */
 export function licenceFileName(family: string): string {
   return `LICENSE-${family.replace(/[^A-Za-z0-9]/g, '')}.txt`
@@ -244,6 +263,14 @@ export function familyStack(family: string, fallback: string): string {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
+
+/** Whether theme.json already lists a family with this slug; its stack is then kept. */
+export function hasFontFamily(themeJson: string, slug: string): boolean {
+  const { settings } = parseThemeJson(themeJson)
+  const typography = isRecord(settings) ? settings.typography : undefined
+  const families = isRecord(typography) ? typography.fontFamilies : undefined
+  return Array.isArray(families) && families.some((f) => isRecord(f) && f.slug === slug)
+}
 
 /**
  * theme.json with the family in `settings.typography.fontFamilies`. A family with the same

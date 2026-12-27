@@ -220,6 +220,8 @@ describe('fontsAddCommand', () => {
   let out: string
   let requests: string[]
   let licenceStatus: Record<string, number>
+  /** The family's google/fonts METADATA.pb, trimmed; null answers 404. */
+  let metadata: string | null
 
   const FONT_BYTES = Buffer.from('wOF2-latin')
 
@@ -231,6 +233,9 @@ describe('fontsAddCommand', () => {
       return new Response(VARIABLE_CSS, { status: 200 })
     }
     if (url.startsWith(G)) return new Response(FONT_BYTES, { status: 200 })
+    if (url.endsWith('/METADATA.pb')) {
+      return new Response(metadata ?? 'nope', { status: metadata === null ? 404 : 200 })
+    }
     if (url.startsWith('https://raw.githubusercontent.com/')) {
       const kind = url.includes('/ofl/') ? 'ofl' : url.includes('/apache/') ? 'apache' : 'ufl'
       const status = licenceStatus[kind] ?? 404
@@ -252,6 +257,7 @@ describe('fontsAddCommand', () => {
     out = ''
     requests = []
     licenceStatus = { ofl: 200 }
+    metadata = 'name: "Fam"\ndesigner: "Someone"\ncategory: "SANS_SERIF"\n'
     const capture = (...args: unknown[]) => {
       out += args.join(' ') + '\n'
     }
@@ -292,6 +298,54 @@ describe('fontsAddCommand', () => {
     // Only https hosts, and the shared variable file is fetched once.
     expect(requests.every((u) => u.startsWith('https://'))).toBe(true)
     expect(requests.filter((u) => u === `${G}/latin.woff2`)).toHaveLength(1)
+  })
+
+  const stack = () => JSON.parse(read('theme.json')).settings.typography.fontFamilies[0].fontFamily
+
+  it.each([
+    ['SERIF', 'serif'],
+    ['SANS_SERIF', 'sans-serif'],
+    ['MONOSPACE', 'monospace'],
+    ['HANDWRITING', 'cursive'],
+  ])('takes the fallback from the google/fonts category %s', async (category, generic) => {
+    metadata = `name: "Fam"\ncategory: "${category}"\n`
+    await run('Fam')
+    expect(process.exitCode).toBeUndefined()
+    expect(stack()).toBe(`Fam, ${generic}`)
+    expect(requests).toContain(
+      'https://raw.githubusercontent.com/google/fonts/main/ofl/fam/METADATA.pb'
+    )
+    expect(out).toContain(`fallback ${generic} (google/fonts category ${category})`)
+    expect(out).not.toContain('could not tell')
+  })
+
+  it.each([
+    ['a category with no generic family', 'category: "DISPLAY"\n'],
+    ['no METADATA.pb', null],
+  ])('uses sans-serif and says so with %s', async (_, value) => {
+    metadata = value
+    await run('Fam')
+    expect(process.exitCode).toBeUndefined()
+    expect(stack()).toBe('Fam, sans-serif')
+    expect(out).toContain('could not tell which fallback suits Fam, so it is sans-serif')
+  })
+
+  it('keeps --fallback over the category, without reading it', async () => {
+    metadata = 'category: "SERIF"\n'
+    await run('Fam', { fallback: 'monospace' })
+    expect(stack()).toBe('Fam, monospace')
+    expect(requests.some((u) => u.endsWith('/METADATA.pb'))).toBe(false)
+  })
+
+  it('leaves the stack of a family already in theme.json, without reading the category', async () => {
+    await run('Fam', { fallback: 'monospace' })
+    requests = []
+    metadata = null
+    out = ''
+    await run('Fam')
+    expect(stack()).toBe('Fam, monospace')
+    expect(requests.some((u) => u.endsWith('/METADATA.pb'))).toBe(false)
+    expect(out).not.toContain('fallback')
   })
 
   it('is idempotent', async () => {
