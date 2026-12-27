@@ -1,5 +1,6 @@
 import { extractCalls, lineOf, phpOnly, stripStrings } from '../php'
 import type { Rule, RuleResult, ThemeContext, ThemeType } from '../types'
+import { remoteCssAssets, STYLESHEET } from './remote-css'
 
 const ALL: ThemeType[] = ['block', 'classic', 'hybrid']
 
@@ -155,11 +156,23 @@ const ENQUEUE_FUNCTIONS = [
 
 export const THEME_011: Rule = {
   id: 'THEME-011',
-  description: 'scripts and styles are bundled with the theme, not loaded from remote hosts',
+  description: 'scripts, styles and fonts are bundled with the theme, not loaded from remote hosts',
   severity: 'warning',
   appliesTo: ALL,
   check(ctx) {
     const findings: RuleResult[] = []
+
+    for (const file of ctx.files.filter((f) => STYLESHEET.test(f))) {
+      const raw = ctx.read(file) ?? ''
+      for (const asset of remoteCssAssets(file, raw)) {
+        const what = asset.kind === 'import' ? 'stylesheet import' : 'url() asset'
+        findings.push({
+          message: `Remote ${what} (${asset.url}); bundle assets with the theme instead`,
+          file,
+          line: lineOf(raw, asset.index),
+        })
+      }
+    }
 
     for (const file of ctx.files.filter((f) => f.endsWith('.php') || f.endsWith('.html'))) {
       const raw = ctx.read(file) ?? ''
