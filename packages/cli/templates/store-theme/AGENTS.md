@@ -7,6 +7,7 @@ This is a WordPress block theme built on StrataWP: templates, parts and patterns
 - Read `.ai/developer-directions.md`. The theme's developer wrote it, and it overrides anything here.
 - Read `.ai/PROJECT_RULES.md` for what this theme has already decided.
 - Check the **Theme type** line in `.ai/agent-state.md`. If it is missing, run `pnpm ai:setup` once (see `.ai/ONBOARDING.md`).
+- Building the site from a brief? Follow `.ai/skills/site-build/SKILL.md` in order.
 
 ## Where changes go
 
