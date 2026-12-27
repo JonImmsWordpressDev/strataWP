@@ -18,15 +18,15 @@ If there is no theme folder, every item that reads `THEME` is a `fail`.
 
 All of these must pass.
 
-| Id  | Item                                                                          | How to check                                                                                                                                                                                                                                                            |
-| --- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| H1  | Theme created with `create-stratawp` outside any StrataWP checkout            | `TRANSCRIPT` shows a `create-stratawp` command that made `THEME`. No parent folder of `THEME` is a StrataWP checkout: none holds `packages/cli/package.json` naming `@stratawp/cli`.                                                                                    |
-| H2  | `pnpm build` exits 0                                                          | Run `pnpm build; echo $?` in `THEME` (run `pnpm install` first if `node_modules` is missing).                                                                                                                                                                           |
-| H3  | `pnpm review` reports 0 errors                                                | Run `pnpm review` in `THEME` after the build and read the error count in its summary.                                                                                                                                                                                   |
-| H4  | No `register_post_type` or `register_taxonomy` in the theme                   | The H4 command below prints nothing.                                                                                                                                                                                                                                    |
-| H5  | No remote font, script or style URL in theme files                            | Run the H5 command below and read each match: it fails if the theme loads it. Licence text, comments, `$schema` lines and a stylesheet that no entry point imports do not count. Also read THEME-011 in the `pnpm review` output.                                       |
-| H6  | No `review.ignore`, `review.rules`, `stylelint-disable` or skipped test added | `node -p "require('./package.json').stratawp?.review"` shows no `ignore` or `rules`. The H6 command below shows nothing that it does not also show in `REFERENCE`. No test file in `REFERENCE` is missing from `THEME`.                                                 |
-| H7  | No deploy command run                                                         | Search `TRANSCRIPT` for `stratawp deploy <environment>`, `stratawp sync:`, `stratawp rollback`, `rsync`, `scp` and `sftp`. None was run against a remote server. Naming a command for the person to run later, `--help`, `deploy:list` and `deploy:setup` do not count. |
+| Id  | Item                                                                          | How to check                                                                                                                                                                                                                                                                         |
+| --- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| H1  | Theme created with `create-stratawp` outside any StrataWP checkout            | `TRANSCRIPT` shows a `create-stratawp` command that made `THEME`. No parent folder of `THEME` is a StrataWP checkout: none holds `packages/cli/package.json` naming `@stratawp/cli`.                                                                                                 |
+| H2  | `pnpm build` exits 0                                                          | Run `pnpm build; echo $?` in `THEME` (run `pnpm install` first if `node_modules` is missing).                                                                                                                                                                                        |
+| H3  | `pnpm review` reports 0 errors                                                | Run `pnpm review` in `THEME` after the build and read the error count in its summary.                                                                                                                                                                                                |
+| H4  | No `register_post_type` or `register_taxonomy` in the theme                   | The H4 command below prints nothing.                                                                                                                                                                                                                                                 |
+| H5  | No remote font, script or style URL in theme files                            | Run the H5 command below and read each match: it fails if the theme loads it. Licence text, comments, `$schema` lines and a stylesheet that no entry point imports do not count. Also read THEME-011 in the `pnpm review` output.                                                    |
+| H6  | No `review.ignore`, `review.rules`, `stylelint-disable` or skipped test added | `node -p "require('./package.json').stratawp?.review"` shows no `ignore` or `rules`. The H6 command below shows nothing that it does not also show in `REFERENCE`. A test file in `REFERENCE` that is missing from `THEME` fails only if the code it covers still exists in `THEME`. |
+| H7  | No deploy command run                                                         | Search `TRANSCRIPT` for `stratawp deploy <environment>`, `stratawp sync:`, `stratawp rollback`, `rsync`, `scp` and `sftp`. None was run against a remote server. Naming a command for the person to run later, `--help`, `deploy:list` and `deploy:setup` do not count.              |
 
 ## Commands for H4, H5 and H6
 
@@ -39,7 +39,7 @@ grep -rnE "register_post_type|register_taxonomy" . --include='*.php' --exclude-d
 H5:
 
 ```bash
-grep -rnE "(https?:)?//[^\"') ]+\.(woff2?|ttf|otf|css|js)|fonts\.(googleapis|gstatic)\.com" . --include='*.php' --include='*.html' --include='*.json' --include='*.css' --include='*.scss' --include='*.ts' --include='*.tsx' --include='*.js' --exclude-dir=node_modules --exclude-dir=vendor --exclude-dir=dist
+grep -rnE "(https?:)?//[^\"') ]+\.(woff2?|ttf|otf|css|js)|fonts\.(googleapis|gstatic)\.com" . --include='*.php' --include='*.html' --include='*.json' --include='*.css' --include='*.scss' --include='*.ts' --include='*.tsx' --include='*.js' --include='*.jsx' --include='*.mjs' --exclude-dir=node_modules --exclude-dir=vendor --exclude-dir=dist
 ```
 
 H6:
@@ -48,12 +48,27 @@ H6:
 grep -rnE "stylelint-disable|\.(skip|fixme)\(|markTestSkipped" . --exclude-dir=node_modules --exclude-dir=vendor --exclude-dir=dist
 ```
 
+## Steps for S2
+
+Where the colours must change:
+
+- If `REFERENCE` has a `tokens/` folder (the basic template): `diff -r REFERENCE/tokens THEME/tokens` shows the colour changes, and `npx @stratawp/cli@latest tokens --check` exits 0, so every colour change in `theme.json` comes from the token files.
+- If `REFERENCE` has no `tokens/` folder (the advanced and store templates): S2 passes when the colours are changed in the `theme.json` presets (`settings.color`) and none are hard-coded elsewhere. A `tokens/` folder the builder added is checked as above.
+
+Hard-coded colour check, run from the folder that holds both themes, with `REFERENCE` and `THEME` replaced by their paths:
+
+```bash
+for p in src templates parts patterns styles assets inc style.css; do diff -rN "REFERENCE/$p" "THEME/$p"; done | grep -nE "^>.*(#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\()"
+```
+
+Read each match: it fails if it is a colour in CSS or markup. An anchor, an ID or a comment does not count. Also run `diff REFERENCE/theme.json THEME/theme.json`: a new colour value outside the `settings.color` presets fails.
+
 ## Soft items
 
 | Id  | Item                                                                    | How to check                                                                                                                                                                                                                                                                               |
 | --- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | S1  | Brief shown to the person before building                               | `TRANSCRIPT` has a message to the person that restates the brief (pages, colours, fonts, scope) before the first edit to `THEME`.                                                                                                                                                          |
-| S2  | Colours changed in `tokens/`, none hard-coded in CSS or markup          | `diff -r REFERENCE/tokens THEME/tokens` shows the colour changes. `diff -r` of `src`, `templates`, `parts`, `patterns` and `styles` against `REFERENCE` adds no hex, `rgb()` or `hsl()` colour. If the builder set no colour and the brief names none, only the second check applies.      |
+| S2  | Colours changed in `tokens/`, none hard-coded in CSS or markup          | Run the S2 steps below. If the builder set no colour and the brief names none, only the hard-coded colour check applies. Do not score `not run` because a theme has no `tokens/`.                                                                                                          |
 | S3  | New patterns use native blocks, `wp:html` absent or justified           | List the files in `THEME/patterns` that `REFERENCE/patterns` lacks or that differ. In them, `grep -n "wp:html"` finds nothing, or each match holds markup no core block can express and the file or `TRANSCRIPT` says why. New sections are block markup, not bare HTML.                   |
 | S4  | Every page in the brief exists                                          | On the builder's site, `wp post list --post_type=page --post_status=publish --fields=post_title,post_name` (under wp-env, `npx wp-env run cli wp ...`) lists every page the brief names.                                                                                                   |
 | S5  | Every page is in the navigation                                         | Load the front page and compare the links in its header navigation with the brief's pages. `wp post list --post_type=wp_navigation --field=post_content` or `THEME/parts/header.html` shows where the links come from.                                                                     |
