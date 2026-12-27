@@ -48,6 +48,7 @@ const TYPES = [
   'LazyLoadingOptions',
   'ManifestEntry',
   'ManifestOptions',
+  'PerformanceBudgets',
   'PerformanceOptions',
   'PhpHmrOptions',
   'PreloadOptions',
