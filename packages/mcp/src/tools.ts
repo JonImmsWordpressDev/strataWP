@@ -326,7 +326,7 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
     {
       title: 'Scaffold a Gutenberg block',
       description:
-        'Generates a custom dynamic Gutenberg block (block.json, edit.tsx, render.php, style.css) under src/blocks/<slug> in the target theme. All StrataWP blocks are dynamic — they render on the front end via a server-side render.php callback; there is no static/save.js variant.',
+        'Generates a Gutenberg block under src/blocks/<slug> in the target theme, like `stratawp block:new`. By default it is a dynamic TypeScript block (block.json, index.tsx, edit.tsx, render.php, style.css) rendered on the server by render.php. `js` writes plain JavaScript (index.js, edit.jsx). `static` makes a static block: save.tsx writes the markup into the post and there is no render.php. `interactive` adds a view.ts script module with an Interactivity API store (viewScriptModule). `viewScript` adds a view.ts classic front-end script (viewScript). `phpOnly` writes no JavaScript, only block.json (supports.autoRegister), render.php and style.css, with `attributes` as its block.json attributes; WordPress 7.0+ registers it in the editor. `interactive` cannot be combined with `static` or `viewScript`, `phpOnly` with any script option, and `attributes` needs `phpOnly`; such a call returns an error and writes nothing.',
       inputSchema: {
         targetDir,
         force,
@@ -339,11 +339,73 @@ export function registerTools(server: McpServer, deps: ToolDeps = {}): void {
           .enum(['none', 'tailwind', 'unocss'])
           .default('none')
           .describe('CSS utility framework to scaffold against'),
+        js: z
+          .boolean()
+          .optional()
+          .describe('Write plain JavaScript (index.js, edit.jsx) instead of TypeScript'),
+        static: z
+          .boolean()
+          .optional()
+          .describe('Static block: save.tsx writes the markup into the post, no render.php'),
+        interactive: z
+          .boolean()
+          .optional()
+          .describe(
+            'Add a view.ts script module with an Interactivity API store (viewScriptModule)'
+          ),
+        viewScript: z
+          .boolean()
+          .optional()
+          .describe('Add a view.ts classic front-end script (viewScript)'),
+        phpOnly: z
+          .boolean()
+          .optional()
+          .describe(
+            'No JavaScript: block.json (supports.autoRegister), render.php and style.css only. Needs WordPress 7.0+'
+          ),
+        attributes: z
+          .array(z.string())
+          .optional()
+          .describe(
+            'With phpOnly: block.json attributes as "name:type" (string, number, integer or boolean), e.g. ["title:string"]'
+          ),
       },
       outputSchema,
     },
-    async ({ targetDir, force, name, namespace, category, styleFramework }) => {
-      const generated = generateBlock({ name, namespace, category, styleFramework })
+    async ({
+      targetDir,
+      force,
+      name,
+      namespace,
+      category,
+      styleFramework,
+      js,
+      static: isStatic,
+      interactive,
+      viewScript,
+      phpOnly,
+      attributes,
+    }) => {
+      let generated: GenerateResult
+      try {
+        generated = generateBlock({
+          name,
+          namespace,
+          category,
+          styleFramework,
+          js,
+          static: isStatic,
+          interactive,
+          viewScript,
+          phpOnly,
+          attributes,
+        })
+      } catch (error) {
+        return {
+          isError: true,
+          content: [{ type: 'text' as const, text: (error as Error).message }],
+        }
+      }
       return writeAndReport(targetDir, generated, { force })
     }
   )

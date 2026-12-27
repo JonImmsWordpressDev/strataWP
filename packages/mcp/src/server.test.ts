@@ -129,6 +129,78 @@ describe('@stratawp/mcp server tools', () => {
     expect(onDisk.name).toBe('strata-basic/hero')
   })
 
+  it.each([
+    [{ js: true }, ['index.js', 'edit.jsx', 'render.php'], ['index.tsx']],
+    [{ static: true }, ['save.tsx', 'index.tsx'], ['render.php']],
+    [{ interactive: true }, ['view.ts', 'render.php'], []],
+    [{ viewScript: true }, ['view.ts', 'render.php'], []],
+    [
+      { phpOnly: true, attributes: ['title:string', 'count:integer'] },
+      ['block.json', 'render.php', 'style.css'],
+      ['index.tsx', 'edit.tsx'],
+    ],
+  ])('scaffold_block writes the %j variant', async (variant, present, absent) => {
+    const targetDir = await tempDir()
+    const result = await client.callTool({
+      name: 'scaffold_block',
+      arguments: { targetDir, name: 'hero', namespace: 'strata-basic', ...variant },
+    })
+    expect(result.isError).toBeFalsy()
+
+    const written = (result.structuredContent as { written: string[] }).written
+    for (const file of present) expect(written).toContain(`src/blocks/hero/${file}`)
+    for (const file of absent) expect(written).not.toContain(`src/blocks/hero/${file}`)
+  })
+
+  it('scaffold_block passes viewScriptModule and attributes into block.json', async () => {
+    const interactiveDir = await tempDir()
+    await client.callTool({
+      name: 'scaffold_block',
+      arguments: {
+        targetDir: interactiveDir,
+        name: 'hero',
+        namespace: 'strata-basic',
+        interactive: true,
+      },
+    })
+    const interactive = JSON.parse(
+      await readFile(join(interactiveDir, 'src/blocks/hero/block.json'), 'utf8')
+    )
+    expect(interactive.viewScriptModule).toBeDefined()
+
+    const phpOnlyDir = await tempDir()
+    await client.callTool({
+      name: 'scaffold_block',
+      arguments: {
+        targetDir: phpOnlyDir,
+        name: 'hero',
+        namespace: 'strata-basic',
+        phpOnly: true,
+        attributes: ['title:string'],
+      },
+    })
+    const phpOnly = JSON.parse(
+      await readFile(join(phpOnlyDir, 'src/blocks/hero/block.json'), 'utf8')
+    )
+    expect(phpOnly.attributes).toEqual({ title: { type: 'string' } })
+    expect(phpOnly.editorScript).toBeUndefined()
+  })
+
+  it.each([
+    [{ interactive: true, static: true }, /cannot be static/],
+    [{ phpOnly: true, js: true }, /--php-only cannot be combined/],
+    [{ attributes: ['title:string'] }, /--attr is only for --php-only/],
+  ])('scaffold_block refuses %j and writes nothing', async (variant, message) => {
+    const targetDir = await tempDir()
+    const result = await client.callTool({
+      name: 'scaffold_block',
+      arguments: { targetDir, name: 'hero', namespace: 'strata-basic', ...variant },
+    })
+    expect(result.isError).toBe(true)
+    expect(JSON.stringify(result.content)).toMatch(message)
+    await expect(readFile(join(targetDir, 'src/blocks/hero/block.json'), 'utf8')).rejects.toThrow()
+  })
+
   it('scaffold_component writes the PHP component file', async () => {
     const targetDir = await tempDir()
     const result = await client.callTool({
