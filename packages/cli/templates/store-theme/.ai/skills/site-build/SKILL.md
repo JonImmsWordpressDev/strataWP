@@ -39,7 +39,7 @@ It worked when the person has said yes to the brief as it is written.
 
 Ask which they have, unless they already said.
 
-**Docker.** If there is no `.wp-env.json`, create it:
+**Docker.** The theme comes with `.wp-env.json`: check it and do not overwrite it. If there is none (an older theme), create it:
 
 ```json
 { "themes": ["."], "config": { "WP_ENVIRONMENT_TYPE": "local" } }
@@ -69,8 +69,8 @@ Change only this theme and what the brief lists. Do not delete or edit their con
 
 **Plugins the template needs**, with wp-env:
 
-- Advanced: the companion content plugin is the folder `ls node_modules/@stratawp/cli/templates/plugins` prints. Add `"plugins": ["./node_modules/@stratawp/cli/templates/plugins/<that folder>"]` to `.wp-env.json`, then run `pnpm dlx @wordpress/env start` again.
-- Store: add `"WP_MEMORY_LIMIT": "512M"` to `config` in `.wp-env.json` (WP-CLI runs out of memory with WooCommerce otherwise), run `pnpm dlx @wordpress/env start` again, then `pnpm dlx @wordpress/env run cli wp plugin install woocommerce --activate`
+- Advanced: `.wp-env.json` maps the companion content plugin, the folder `ls node_modules/@stratawp/cli/templates/plugins` prints: `"plugins": ["./node_modules/@stratawp/cli/templates/plugins/<that folder>"]`. If it does not, add that and run `pnpm dlx @wordpress/env start` again.
+- Store: `.wp-env.json` has `"plugins": ["https://downloads.wordpress.org/plugin/woocommerce.latest-stable.zip"]` and, in `config`, `"WP_MEMORY_LIMIT": "512M"` (WP-CLI runs out of memory with WooCommerce otherwise). Add what is missing and run `pnpm dlx @wordpress/env start` again. Then run `pnpm dlx @wordpress/env run cli wp plugin install woocommerce --activate`
 
 On an existing site, copy the companion plugin folder into `wp-content/plugins` and activate it.
 

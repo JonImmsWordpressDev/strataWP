@@ -59,6 +59,10 @@ describe('theme .gitignore', () => {
       'vendor/stratawp/core/src/Theme.php',
       'src/js/main.ts',
       'theme.json',
+      // Committed with the theme.
+      '.wp-env.json',
+      'HANDOFF.md',
+      '.ai/site-seed.sh',
     ]
 
     expect(ignored(secretAndBuild).sort()).toEqual([...secretAndBuild].sort())

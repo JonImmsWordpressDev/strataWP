@@ -202,6 +202,42 @@ describe('createBundle', () => {
     ])
   })
 
+  it('bundles none of the files an agent writes while building a site', async () => {
+    const before = await collectBundleFiles(theme)
+    for (const rel of [
+      '.wp-env.json',
+      '.wp-env.override.json',
+      'HANDOFF.md',
+      'AGENTS.md',
+      '.aiignore',
+      '.ai/site-brief.md',
+      '.ai/site-seed.sh',
+      '.ai/scratch.php',
+      '.stratawp/screenshots/screenshot.png',
+      'CLAUDE.md',
+      'GEMINI.md',
+      '.cursor/rules/theme.mdc',
+      '.windsurf/rules/theme.md',
+      '.github/copilot-instructions.md',
+      // Inside folders that are copied whole.
+      'inc/CLAUDE.md',
+      'assets/AGENTS.md',
+      'templates/HANDOFF.md',
+    ]) {
+      await write(rel)
+    }
+
+    expect(await collectBundleFiles(theme)).toEqual(before)
+
+    const result = await createBundle(theme, path.join(root, 'out'), { zip: true })
+    const zipped = new AdmZip(result.zipPath!).getEntries().map((entry) => entry.entryName)
+    expect(
+      zipped.filter((name) =>
+        /\.ai|wp-env|HANDOFF|AGENTS|CLAUDE|GEMINI|cursor|windsurf/i.test(name)
+      )
+    ).toEqual([])
+  })
+
   it('leaves out dist/blocks folders the block registration does not list', async () => {
     await write(
       'inc/blocks-generated.php',

@@ -100,6 +100,15 @@ describe('AI files in the bundled templates', () => {
     expect(skill).not.toMatch(/reports 0 errors(?!, 0 warnings)/)
   })
 
+  it('the playbook keeps the .wp-env.json a theme ships with, and creates a missing one', () => {
+    const step =
+      read(SKILL)
+        .split(/^## /m)
+        .find((section) => section.startsWith('3. ')) ?? ''
+    expect(step).toContain('do not overwrite it')
+    expect(step).toContain('If there is none')
+  })
+
   it('the brief form has every section', () => {
     const brief = read('.ai/site-brief.md')
     for (const heading of [

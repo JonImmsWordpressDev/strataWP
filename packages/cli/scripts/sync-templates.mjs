@@ -30,7 +30,14 @@ const THEMES = ['basic-theme', 'advanced-theme', 'store-theme']
 const EXAMPLE_ONLY = ['composer.lock', 'e2e/visual/__screenshots__/']
 
 /** Template files the examples do not have; the sync leaves them alone. */
-const TEMPLATE_ONLY = ['.ai/', '.aiignore', 'AGENTS.md', 'scripts/', 'pnpm-workspace.yaml']
+const TEMPLATE_ONLY = [
+  '.ai/',
+  '.aiignore',
+  '.wp-env.json',
+  'AGENTS.md',
+  'scripts/',
+  'pnpm-workspace.yaml',
+]
 
 /** Never part of the template source (build output, installs, the vendored core). */
 const IGNORED_DIRS = new Set([

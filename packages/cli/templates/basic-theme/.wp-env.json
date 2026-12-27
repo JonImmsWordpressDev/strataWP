@@ -1,0 +1,6 @@
+{
+  "themes": ["."],
+  "config": {
+    "WP_ENVIRONMENT_TYPE": "local"
+  }
+}

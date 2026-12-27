@@ -191,7 +191,7 @@ If a theme has no config of its own, `deploy`, `rollback`, `sync:templates` and 
 
 ### What never gets uploaded
 
-Whatever your include and ignore patterns say, these are refused at any depth: `.env` files, StrataWP's config and state files (`.stratawp-*.json`), `.stratawp-snapshots/`, `.stratawp-backups/`, SQL dumps and `auth.json`.
+Whatever your include and ignore patterns say, these are refused at any depth: `.env` files, StrataWP's config and state files (`.stratawp-*.json`), `.stratawp-snapshots/`, `.stratawp-backups/`, SQL dumps and `auth.json`. So are the files an AI agent works with: `.ai/`, `.aiignore`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.claude/`, `.cursor/`, `.windsurf/`, `copilot-instructions.md`, `HANDOFF.md`, `.wp-env.json`, `.wp-env.override.json` and `.stratawp/`. `stratawp bundle` leaves them out too.
 
 To skip more files, list them in `.deployignore` in the theme folder. Write one pattern per line, such as `docs/` or `patterns/*-dark.php`. Lines that start with `#` are comments.
 
