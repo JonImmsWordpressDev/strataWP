@@ -45,6 +45,16 @@ function repoPaths(file: string, text = read(file)): string[] {
   return [...relative, ...blobPaths(text), ...[...text.matchAll(REPO_PATH)].map((m) => m[1])]
 }
 
+/** A line once per choice of each `<a|b>` placeholder; other placeholders become `sample`. */
+function alternatives(line: string): string[] {
+  const placeholder = /<([^>]+)>/.exec(line)
+  if (!placeholder) return [line]
+  const [all, value] = placeholder
+  return (value.includes('|') ? value.split('|') : ['sample']).flatMap((choice) =>
+    alternatives(line.replace(all, () => choice))
+  )
+}
+
 /** The argv of every create-stratawp command in a file's code blocks. */
 function createCommands(file: string): string[][] {
   const found: string[][] = []
@@ -56,12 +66,9 @@ function createCommands(file: string): string[][] {
     }
     const command = inCode && /create-stratawp(?:@latest)?\s+(.*)$/.exec(line)
     if (!command) continue
-    const filled = command[1]
-      .replace(/\s#.*$/, '')
-      .replace(/<([^>]+)>/g, (_all, value: string) =>
-        value.includes('|') ? value.split('|')[0] : 'sample'
-      )
-    found.push((filled.match(/"[^"]*"|\S+/g) ?? []).map((t) => t.replace(/^"(.*)"$/, '$1')))
+    for (const filled of alternatives(command[1].replace(/\s#.*$/, ''))) {
+      found.push((filled.match(/"[^"]*"|\S+/g) ?? []).map((t) => t.replace(/^"(.*)"$/, '$1')))
+    }
   }
   return found
 }

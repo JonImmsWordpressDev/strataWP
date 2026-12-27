@@ -51,6 +51,8 @@ describe('theme .gitignore', () => {
       'vendor/composer/installed.json',
       'vendor/stratawp/other/file.php',
       '.DS_Store',
+      'test-results/.last-run.json',
+      'playwright-report/index.html',
     ]
     const kept = [
       '.env.example',
