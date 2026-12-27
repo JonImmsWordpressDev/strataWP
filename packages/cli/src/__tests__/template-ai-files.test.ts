@@ -86,6 +86,20 @@ describe('AI files in the bundled templates', () => {
     expect(skill).not.toContain('.ai/HANDOFF.md')
   })
 
+  it('the seed sets permalinks, so a rebuilt site has working links', () => {
+    expect(read(SKILL)).toContain("wpc rewrite structure '/%postname%/' --hard")
+  })
+
+  it('the playbook warns about pages shadowed by the advanced archive slugs', () => {
+    const skill = read(SKILL)
+    expect(skill).toContain('`portfolio`, `team`, `testimonials` or `case-studies`')
+    expect(skill).toContain("shows that page's content")
+  })
+
+  it('the playbook says a deploy uploads the theme only', () => {
+    expect(read(SKILL)).toContain('deploying uploads the theme only')
+  })
+
   it('the playbook names the site, not only its pages', () => {
     expect(read(SKILL)).toContain('blogname')
   })

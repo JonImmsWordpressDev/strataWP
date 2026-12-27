@@ -97,11 +97,14 @@ All StrataWP patterns, plus store-specific patterns:
 ### Prerequisites
 
 1. **Install WooCommerce plugin:**
+
    ```bash
    # Via WordPress admin: Plugins → Add New → Search "WooCommerce"
    # Or via WP-CLI:
    wp plugin install woocommerce --activate
    ```
+
+   This is for your own WordPress only. The theme's `.wp-env.json` already installs WooCommerce, so do not run the command there: a second copy is a fatal error.
 
 ### Recommended: Symlink Setup
 

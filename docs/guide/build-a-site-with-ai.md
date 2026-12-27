@@ -42,7 +42,7 @@ If the brief matches both `advanced` and `store`, ask the person which matters m
 
 Tell the person which template you picked and why. If they asked for something the theme cannot do, such as online booking or member logins, name it to them now. Do not build it quietly, as a plugin or any other way.
 
-**The person sees and approves a written brief before anything is built.** Creating the theme in step 3 is the only thing you may do before that yes. The brief covers: the business and its audience, the pages, the navigation, brand colors and fonts, tone, which content they supplied and which will be placeholder, and what is out of scope. The new theme's instructions tell you where to save it (`.ai/site-brief.md`).
+**The person sees and approves a written brief before anything is built.** Before that yes you may only create the theme (step 3), onboard it (`pnpm install`, `pnpm ai:setup` and reading the theme) and write the brief file. Nothing is built. The brief covers: the business and its audience, the pages, the navigation, brand colors and fonts, tone, which content they supplied and which will be placeholder, and what is out of scope. The new theme's instructions tell you where to save it (`.ai/site-brief.md`).
 
 ## 3. Create the theme
 

@@ -1,6 +1,6 @@
 # Build a site from the repo URL
 
-2026-12-27 · Status: draft, waiting for Jon's approval
+2026-12-27 · Status: implemented 2026-12-27; final eval 46 of 46 items on the fallback path, see docs/research/ai-site-build-eval/results/2026-12-27-final.md
 
 ## Product gate
 

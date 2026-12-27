@@ -26,7 +26,7 @@ It worked when `.ai/agent-state.md` says `Done` and records the **Theme type**.
 
 Fill in `.ai/site-brief.md` from what the person said. If the file is missing, create it with these eight `##` headings: Business and audience, Pages, Navigation, Brand, Tone, Content supplied, Placeholders, Out of scope.
 
-- Do not invent facts such as prices, addresses, opening hours, reviews or staff names. List what you lack under Placeholders.
+- Do not invent facts such as prices, addresses, opening hours, phone numbers, email addresses, reviews or staff names. List what you lack under Placeholders.
 - Anything a theme cannot do is out of scope: online booking, payments outside WooCommerce, member logins, forms that send mail, newsletter sign-ups. Write it under Out of scope and say it to the person now. Do not build it as a plugin, a block or a script.
 - Name the site title and tagline, and any custom block the site needs.
 - On an existing local site, also list what will change there: the active theme, the site title, tagline and logo, the front page, the header menu, any plugin and any product. For a store, list WooCommerce's coming-soon setting too: step 8 turns it off, so visitors can see the shop.
@@ -65,7 +65,7 @@ ln -s "$(pwd)" "<site folder>/wp-content/themes/<slug>"
 export WP_BASE_URL=<site url>
 ```
 
-Change only this theme and what the brief lists. Do not delete or edit their content, and do not change their permalinks without asking.
+Change only this theme and what the brief lists. Do not delete or edit their content, and do not change their permalinks without asking. If an existing site is news at this step, add what will change there (step 2's list) to the brief and get a yes again before you go on.
 
 **Plugins the template needs**, with wp-env:
 
@@ -102,6 +102,8 @@ A font is downloaded into the theme, never linked from a remote stylesheet:
 ```bash
 pnpm stratawp fonts:add "Inter" --weights 400,700
 ```
+
+If it fails with "not a woff2 file", run it again without `--weights`. Never fall back to a remote stylesheet.
 
 Without `tokens/`, nothing checks contrast here and `pnpm review` does not either. Check each text and background pair you changed (4.5:1 for body text, 3:1 for large text); the accessibility tests in step 9 (`playwright.a11y.config.ts`) check the pages.
 
@@ -143,13 +145,13 @@ pnpm stratawp pattern:new <name> --category <slug>
   <img src="<?php echo esc_url( get_theme_file_uri() ) . '/dist/images/<file>'; ?>" alt="<?php echo esc_attr__( 'What it shows', '<slug>' ); ?>"/>
   ```
 
-- Label every placeholder image and text as a placeholder.
+- Label every placeholder image and text as a placeholder, wherever it appears on the site, including the header, footer and buttons.
 
 WordPress caches the list of pattern files, so after adding one run `wp eval 'wp_get_theme()->delete_pattern_cache();'` through your WP-CLI command. See `.ai/skills/gutenberg-blocks/SKILL.md` for the block rules.
 
 Run `pnpm build` again if you added images or changed anything under `src/`.
 
-It worked when every page and section in the brief has a pattern and each image loads.
+It worked when every page and section in the brief has a pattern.
 
 ## 7. Custom blocks, only when needed
 
@@ -175,7 +177,8 @@ Start from this, with one `page` line for each page in the brief and one link fo
 #!/usr/bin/env sh
 # Rebuilds the site's content. Run from the theme folder. Creates the pages and menu
 # that are missing. Every run also sets the site title, tagline and front page to
-# the values below, over any change made in WordPress since.
+# the values below, over any change made in WordPress since. In a store, it also
+# turns WooCommerce's coming-soon mode off again.
 set -eu
 
 # For an existing local site, put the person's WP-CLI command here.
@@ -193,6 +196,17 @@ page() {
 wpc theme activate <slug>
 wpc eval 'wp_get_theme()->delete_pattern_cache();'
 
+# For a wp-env site, so page links such as /about/ work after a rebuild. On an existing
+# site, remove this line unless the person agreed to the change in the brief.
+wpc rewrite structure '/%postname%/' --hard
+
+# wp-env only: move WordPress's default Sample Page and Hello World post to the trash.
+# Remove the comment marks on a wp-env site. Never run these lines on an existing site.
+# id="$(wpc post list --post_type=page --name=sample-page --format=ids)"
+# [ -z "$id" ] || wpc post delete "$id"
+# id="$(wpc post list --post_type=post --name=hello-world --format=ids)"
+# [ -z "$id" ] || wpc post delete "$id"
+
 # The header shows the site title (wp:site-title) and logo (wp:site-logo).
 wpc option update blogname "<Business name>"
 wpc option update blogdescription "<Tagline>"
@@ -207,7 +221,8 @@ page about 'About' page-about
 wpc option update show_on_front page
 wpc option update page_on_front "$(wpc post list --post_type=page --name=home --format=ids)"
 
-# The header's navigation block shows the newest published menu.
+# The header's navigation block shows the newest published menu. The links are
+# root-relative: they assume a site at the domain root with pretty permalinks.
 if [ -z "$(wpc post list --post_type=wp_navigation --name=main --format=ids)" ]; then
   wpc post create --user=1 --post_type=wp_navigation --post_status=publish --post_name=main --post_title=Main \
     --post_content='<!-- wp:navigation-link {"label":"Home","url":"/","kind":"custom"} /--><!-- wp:navigation-link {"label":"About","url":"/about/","kind":"custom"} /-->'
@@ -224,7 +239,9 @@ sh .ai/site-seed.sh
 
 ```sh
 # wp-env already has WooCommerce, as woocommerce.latest-stable. A second copy is a fatal error.
-wpc plugin is-active woocommerce.latest-stable || wpc plugin install woocommerce --activate
+wpc plugin is-active woocommerce.latest-stable ||
+  wpc plugin activate woocommerce.latest-stable ||
+  wpc plugin install woocommerce --activate
 wpc option update woocommerce_coming_soon no
 if [ -z "$(wpc post list --post_type=product --format=ids)" ]; then
   wpc eval '$p = new WC_Product_Simple(); $p->set_name( "Placeholder product" ); $p->set_regular_price( "10" ); $p->set_status( "publish" ); $p->save();'
@@ -232,10 +249,11 @@ fi
 ```
 
 - On an existing site, run `post list --post_type=page` first. If a slug is taken, ask before you use another or change theirs.
-- A rerun sets the title, tagline and front page again. If the person has changed one of them, put their value in the script before you run it.
+- A rerun sets the title, tagline and front page again. If the person has changed one of them, put their value in the script before you run it. For a store, a rerun also turns WooCommerce's coming-soon mode off again.
+- With the advanced template's companion plugin, a page at `portfolio`, `team`, `testimonials` or `case-studies` is replaced by that content type's archive. Give such a page another slug (for example `our-team`) in its `page` line and menu link, and tell the person.
 - The script skips pages that exist. After changing a pattern you made a page from, update that page with `post update <id>` and the new content, or delete your own page and run the script again. Never overwrite text the person has edited.
 
-It worked when the header shows the business name, each page in the brief opens at its URL, the menu lists them, and a second run of the script creates nothing. For a store, a product is listed on the shop page.
+It worked when the header shows the business name, each page in the brief opens at its URL and shows that page's content, each image loads, the menu lists them, and a second run of the script creates nothing. For a store, a product is listed on the shop page.
 
 ## 9. Check
 
@@ -268,7 +286,7 @@ pnpm exec playwright screenshot --full-page --viewport-size=390,800 http://local
 
 Open each PNG in `.stratawp/screenshots/` and `.stratawp/full/` and look at it, down to the footer: layout, spacing, the menu on the phone width, and leftover template content (the footer's `Your Company LLC`, links that point at `#`, sample headings, text and images). Fix what is wrong and run the checks again.
 
-`.ai/skills/theme-review/SKILL.md` and `.ai/skills/visual-checks/SKILL.md` have the detail. While building a site from a brief, this playbook wins where they differ: do not change `stratawp.review.rules`.
+`.ai/skills/theme-review/SKILL.md` and `.ai/skills/visual-checks/SKILL.md` have the detail. While building a site from a brief, this playbook wins where they or `.ai/skills/deployment/SKILL.md` differ: do not change `stratawp.review.rules`, and do not deploy, even when asked.
 
 It worked when the build passes, `pnpm review` reports 0 errors, 0 warnings, both test suites pass and you have looked at every full-page picture. If a check cannot run, say so in the handoff; do not call it passed.
 
@@ -277,8 +295,9 @@ It worked when the build passes, `pnpm review` reports 0 errors, 0 warnings, bot
 Write `HANDOFF.md` in the theme's root folder:
 
 - what was built: pages, menu, patterns, design choices;
-- how to start the site and rebuild its content (`pnpm dlx @wordpress/env start`, `sh .ai/site-seed.sh`, any ports);
-- that running `sh .ai/site-seed.sh` again resets the site title, tagline and front page to the values in the script, so change them there as well as in WordPress;
+- how to start the site and rebuild its content (`pnpm install` and `pnpm build` on a fresh clone, then `pnpm dlx @wordpress/env start`, `sh .ai/site-seed.sh`, any ports);
+- that running `sh .ai/site-seed.sh` again resets the site title, tagline and front page to the values in the script, so change them there as well as in WordPress, and that in a store it also turns WooCommerce's coming-soon mode off again;
+- that deploying uploads the theme only: pages, menu, title, front page and products are in the local database and must be recreated on the live site, either with the seed and the live site's WP-CLI command or with `pnpm stratawp sync:db:push <environment>` (it overwrites the live database), and that seeded content holds local URLs;
 - every placeholder still to replace, and where it is;
 - what is out of scope;
 - the result of each check, as run, and anything you could not do;
@@ -286,6 +305,12 @@ Write `HANDOFF.md` in the theme's root folder:
 
 ```bash
 pnpm stratawp deploy:setup
+```
+
+Then format the two notes, which the theme's `format:check` covers, and rerun any format check before you record its result in `HANDOFF.md`:
+
+```bash
+pnpm exec prettier --write HANDOFF.md .ai/site-brief.md
 ```
 
 Do not deploy, even if the person says yes. Deploying is theirs to run.
