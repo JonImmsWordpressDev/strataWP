@@ -17,14 +17,16 @@ This repository is the StrataWP framework. Do not clone it to build a website, d
 
 Run these and read the output:
 
-| Check                                                                             | Needed                  |
-| --------------------------------------------------------------------------------- | ----------------------- |
-| `node -v`                                                                         | 22.12 or later          |
-| `pnpm -v`                                                                         | 11 or later; 12 is best |
-| `docker info`, or ask whether the person has a local WordPress site (Local, MAMP) | one of the two          |
-| `php -v`                                                                          | 8.1 or later            |
+| Check         | Needed                                     | It worked when                                                      |
+| ------------- | ------------------------------------------ | ------------------------------------------------------------------- |
+| `node -v`     | 22.12 or later                             | it prints `v22.12.0` or a higher version                            |
+| `pnpm -v`     | 11 or later; 12 is best                    | it prints a version number of 11 or higher                          |
+| `docker info` | Docker, unless the person has a local site | it exits without an error, which means the Docker daemon is running |
+| `php -v`      | 8.1 or later                               | it prints `PHP 8.1` or a higher version                             |
 
-For each tool that is missing or too old, tell the person what is missing and ask before you install it. Installing a tool is their decision. If they say no and you cannot continue without it, stop and tell them why.
+You need Docker or a local WordPress site (Local, MAMP), not both. If `docker info` fails, ask the person whether they have a local site, or can start Docker if it is installed. If they have neither, ask the person how they want to continue. Do not install Docker or a local WordPress app yourself.
+
+For any other tool that is missing or too old, tell the person what is missing and ask before you install it. Installing a tool is their decision. If you cannot continue without it, stop and tell them why.
 
 ## 2. Pick a template
 
@@ -74,7 +76,8 @@ If your theme has no `.ai/skills/site-build/SKILL.md`, the published `create-str
 
 ## What you must not do
 
-- Do not install system tools, change an existing WordPress site's database beyond the pages in the brief, deploy, or create any account without stopping to ask the person first.
+- Do not install system tools, change an existing WordPress site's database beyond the pages in the brief, or create any account without stopping to ask the person first.
+- Do not deploy. Stop at the local site; `stratawp deploy:setup` is the person's next step.
 - Do not work inside the StrataWP repository to build a site.
 - Do not silence a check to finish: no `review.ignore`, no `stylelint-disable`, no skipped tests.
 - Do not leave placeholder copy or images unmarked. Label them and list them in `HANDOFF.md` at the theme root.

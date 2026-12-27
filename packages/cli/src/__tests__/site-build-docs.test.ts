@@ -17,17 +17,32 @@ const REPO_PATH = /`((?:docs|packages|examples|plugins|scripts)\/[^`\s<>*]+)`/g
 
 const read = (file: string): string => readFileSync(join(REPO_ROOT, file), 'utf-8')
 
-/** Repository paths a file points at, through Markdown links and backticks. */
-function repoPaths(file: string): string[] {
-  const text = read(file)
-  const links = [...text.matchAll(/\]\(([^)\s]+)\)/g)]
-    .map((m) => m[1].split('#')[0])
-    .flatMap((target) => {
-      if (target.startsWith(BLOB_URL)) return [target.slice(BLOB_URL.length)]
-      if (target === '' || /^[a-z]+:/i.test(target)) return []
-      return [posix.join(posix.dirname(file), target)]
-    })
-  return [...links, ...[...text.matchAll(REPO_PATH)].map((m) => m[1])]
+/** The README's part of the front door: from its heading to the next one. */
+function readmeSection(): string {
+  const readme = read('README.md')
+  const from = readme.indexOf('## Build a site with an AI agent')
+  const to = readme.indexOf('\n## ', from + 1)
+  return from === -1 ? '' : readme.slice(from, to === -1 ? undefined : to)
+}
+
+const linkTargets = (text: string): string[] =>
+  [...text.matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1])
+
+/** Paths named by blob/main URLs into this repository, bare or in a link. */
+function blobPaths(text: string): string[] {
+  return text
+    .split(BLOB_URL)
+    .slice(1)
+    .map((rest) => /^[^\s)<>"'`#?]*/.exec(rest)![0].replace(/[.,;:]+$/, ''))
+}
+
+/** Repository paths a file points at, through links, URLs and backticks. */
+function repoPaths(file: string, text = read(file)): string[] {
+  const relative = linkTargets(text)
+    .map((target) => target.split('#')[0])
+    .filter((target) => target !== '' && !/^[a-z]+:/i.test(target))
+    .map((target) => posix.join(posix.dirname(file), target))
+  return [...relative, ...blobPaths(text), ...[...text.matchAll(REPO_PATH)].map((m) => m[1])]
 }
 
 /** The argv of every create-stratawp command in a file's code blocks. */
@@ -67,12 +82,21 @@ describe('front door for agents building a site', () => {
     expect(at).toBeLessThan(readme.indexOf('## Requirements'))
   })
 
-  it('every relative link in llms.txt and the guide points at a file that exists', () => {
-    const paths = ['llms.txt', GUIDE].flatMap((file) => {
-      const found = repoPaths(file)
-      expect(found.length, `${file} names no repository path`).toBeGreaterThan(0)
-      return found
-    })
+  it('every link in llms.txt is a blob/main URL of this repository', () => {
+    const targets = linkTargets(read('llms.txt'))
+    expect(targets.length).toBeGreaterThan(0)
+    expect(targets.filter((target) => !target.startsWith(BLOB_URL))).toEqual([])
+  })
+
+  it('every repository link in llms.txt, the guide and the README section exists', () => {
+    const paths = [
+      ...['llms.txt', GUIDE].flatMap((file) => {
+        const found = repoPaths(file)
+        expect(found.length, `${file} names no repository path`).toBeGreaterThan(0)
+        return found
+      }),
+      ...repoPaths('README.md', readmeSection()),
+    ]
     const missing = [...new Set(paths)].filter((path) => !existsSync(join(REPO_ROOT, path)))
     expect(missing).toEqual([])
   })
