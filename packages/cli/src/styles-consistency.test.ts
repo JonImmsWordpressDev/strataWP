@@ -386,10 +386,14 @@ describe.each(THEME_DIRS)('$label chrome and block CSS', ({ label, theme, dir })
     }
   })
 
-  it.skipIf(isBasic)(`${label} sticky header keeps its backdrop blur`, () => {
-    expect(read(path.join(coreCssDir, 'template-part.css'))).toContain(
-      'backdrop-filter: blur(10px)'
-    )
+  // backdrop-filter on the header itself makes it the containing block for the
+  // navigation overlay (position: fixed), which then cannot cover the screen.
+  it.skipIf(isBasic)(`${label} sticky header keeps its backdrop blur, on a pseudo-element`, () => {
+    const rules = topLevelRules(read(path.join(coreCssDir, 'template-part.css')))
+    const blurred = rules.filter((rule) => rule.body.includes('backdrop-filter'))
+    expect(blurred).toHaveLength(1)
+    expect(blurred[0]?.selectors).toEqual(['.wp-block-template-part.site-header::before'])
+    expect(blurred[0]?.body).toContain('backdrop-filter: blur(10px)')
   })
 
   it(`${label} navigation CSS holds only what theme.json cannot express`, () => {

@@ -10,8 +10,21 @@
   top: 0;
   z-index: 100;
   box-shadow: 0 1px 3px color-mix(in srgb, var(--wp--preset--color--contrast) 5%, transparent);
-  backdrop-filter: blur(10px);
   transition: box-shadow 0.3s ease;
+}
+
+/*
+ * The blur sits on a pseudo-element, not on the header. backdrop-filter on the
+ * header would make it the containing block for the navigation block's fixed
+ * overlay, and the open phone menu would be squeezed into the header's height.
+ */
+.wp-block-template-part.site-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  backdrop-filter: blur(10px);
 }
 
 .wp-block-template-part.site-header:hover {
