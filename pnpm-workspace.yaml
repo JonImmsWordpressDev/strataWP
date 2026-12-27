@@ -24,3 +24,4 @@ overrides:
   'ws@>=8.0.0 <8.23.0': ^8.23.2
   'tmp@<0.2.6': ^0.2.6
   'basic-ftp@<6.2.1': ^6.2.1
+  '@wp-playground/cli>express': ^4.22.3
