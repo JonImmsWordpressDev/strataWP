@@ -6,3 +6,5 @@ node_modules
 pnpm-lock.yaml
 composer.lock
 **/block-attributes.ts
+test-results/
+playwright-report/

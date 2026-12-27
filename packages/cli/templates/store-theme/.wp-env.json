@@ -1,0 +1,8 @@
+{
+  "themes": ["."],
+  "plugins": ["https://downloads.wordpress.org/plugin/woocommerce.latest-stable.zip"],
+  "config": {
+    "WP_ENVIRONMENT_TYPE": "local",
+    "WP_MEMORY_LIMIT": "512M"
+  }
+}

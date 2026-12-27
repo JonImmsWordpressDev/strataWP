@@ -150,9 +150,9 @@ export class FileFilter {
       return true
     }
 
-    // Secrets and local state never deploy, whatever the include patterns say.
+    // Secrets, local state and agent files never deploy, whatever the include patterns say.
     if (isNeverDeployed(filePath)) {
-      this.log(`EXCLUDED (secret or local state): ${filePath}`)
+      this.log(`EXCLUDED (secret, local state or agent file): ${filePath}`)
       return true
     }
 
@@ -315,10 +315,11 @@ coverage/
 }
 
 /**
- * Files that must never reach a server: environment files, StrataWP's config
- * and state files (deploy and sync credentials, the bake manifest), snapshot and
- * backup folders, database dumps and Composer auth. Checked on every path
- * segment, so a nested `.env` or a dump inside `dist/` is refused too.
+ * Files that must never reach a server: agent files (`isAgentFile`),
+ * environment files, StrataWP's config and state files (deploy and sync
+ * credentials, the bake manifest), snapshot and backup folders, database dumps
+ * and Composer auth. Checked on every path segment, so a nested `.env` or a
+ * dump inside `dist/` is refused too.
  */
 const NEVER_DEPLOY_SEGMENT = [
   /^\.env(\..*)?$/,
@@ -328,7 +329,31 @@ const NEVER_DEPLOY_SEGMENT = [
 ]
 const NEVER_DEPLOY_FILE = [/\.sql$/i, /\.sql\.gz$/i]
 
+/**
+ * What AI agents read and write while building a site: the protocol and notes
+ * in `.ai/`, the handoff, the files `pnpm ai:setup` writes, an agent's local
+ * instructions and MCP config, the local wp-env config and StrataWP's local
+ * folder (screenshots). Matched in any capitals: `ai.md` and `AI.md` are the
+ * same file on macOS and Windows.
+ */
+const AGENT_SEGMENT = [
+  /^\.(ai|claude|cursor|windsurf|stratawp)$/i,
+  /^\.aiignore$/i,
+  /^\.mcp\.json$/i,
+  /^\.wp-env(\.override)?\.json$/i,
+  /^(AGENTS|CLAUDE|CLAUDE\.local|GEMINI|HANDOFF)\.md$/i,
+  /^copilot-instructions\.md$/i,
+]
+
+/** Whether a path is an agent's file, at any depth. It never belongs on a site. */
+export function isAgentFile(relativePath: string): boolean {
+  return relativePath
+    .split(/[\\/]+/)
+    .some((segment) => AGENT_SEGMENT.some((re) => re.test(segment)))
+}
+
 export function isNeverDeployed(relativePath: string): boolean {
+  if (isAgentFile(relativePath)) return true
   const segments = relativePath.split(/[\\/]+/).filter(Boolean)
   if (segments.some((segment) => NEVER_DEPLOY_SEGMENT.some((re) => re.test(segment)))) {
     return true

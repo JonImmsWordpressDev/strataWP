@@ -15,6 +15,16 @@ StrataWP is a framework for WordPress block themes (themes built for the Site Ed
 
 **Documentation:** the [guide](docs/guide) covers everything. This page gets you started.
 
+## Build a site with an AI agent
+
+A coding agent with a shell on your computer (such as Claude Code, Cursor or Codex) can build a StrataWP site from a short description of your business. Paste this into your agent:
+
+```text
+Build me a website for <your business> using https://github.com/JonImmsWordpressDev/strataWP. Follow the repo's instructions.
+```
+
+The agent will need Node.js 22.12 or later, Docker or a local WordPress site, and your yes on a written brief before it builds anything. Its instructions are in [Build a site with an AI agent](docs/guide/build-a-site-with-ai.md).
+
 ## Requirements
 
 | Tool                   | Version                                                        |
