@@ -7,6 +7,8 @@ order: 12
 
 Every basic, advanced and store theme comes ready for AI coding agents such as Claude Code, Cursor, GitHub Copilot, Gemini CLI, Codex and Windsurf. The agent reads a set of instructions in the theme, so it follows StrataWP's rules instead of guessing.
 
+If you want an agent to build a whole site and you have no theme yet, give it [Build a site with an AI agent](build-a-site-with-ai.md).
+
 ## What is in the theme
 
 | File                          | What it is for                                                                                                                                            |

@@ -1,5 +1,8 @@
 # Working on StrataWP
 
+> **Asked to build a website with StrataWP?** Do not work in this repository. Read [docs/guide/build-a-site-with-ai.md](docs/guide/build-a-site-with-ai.md) and follow it.
+> **Asked to change StrataWP itself?** Keep reading.
+
 StrataWP is a WordPress theme framework in a pnpm and Turborepo monorepo: CLI and Vite plugin in TypeScript, a PHP core, and three example themes that become the CLI's bundled templates. `CLAUDE.md` is the reference for commands, packages and behavior. This file is the short list of rules that keep a change mergeable.
 
 ## Before you start

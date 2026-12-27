@@ -1,5 +1,8 @@
 # CLAUDE.md
 
+> **Asked to build a website with StrataWP?** Do not work in this repository. Read [docs/guide/build-a-site-with-ai.md](docs/guide/build-a-site-with-ai.md) and follow it.
+> **Asked to change StrataWP itself?** Keep reading.
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## Project Overview
