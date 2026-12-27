@@ -16,6 +16,12 @@ export default defineConfig({
         enabled: true,
         watch: ['**/*.php', 'theme.json', 'templates/**/*', 'parts/**/*'],
       },
+      // Front-end size limits in bytes, gzip-compressed: the main entry's scripts, its
+      // CSS, and each block's front-end files. The build prints the sizes and, in CI,
+      // fails when one is over its limit. Raise them as the theme grows.
+      performance: {
+        budgets: { js: 1000, css: 1150, blocks: 550 },
+      },
       // tokens/*.json (W3C DTCG) generate theme.json's palette, gradients, shadows, font
       // sizes, font families and spacing sizes; the build also writes dist/tokens.json and tokens.css.
       tokens: { source: true },

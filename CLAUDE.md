@@ -225,6 +225,7 @@ The `@stratawp/vite-plugin` provides WordPress-specific features:
 5. **Performance optimization**:
    - Build-time image optimization (sharp): raster compression + sibling AVIF/WebP + SVGO, plus narrower copies for `srcset` in every format (`images.widths`, default `[320, 640, 960, 1280, 1920]`, only widths below the image's own; `hero-640w.avif`), which core's `strata_picture()` and the `core/image` filter list with `w` descriptors and a `sizes`. The examples keep their sample images in `src/images` and their patterns point at `dist/images`
    - Vendor/WordPress chunk splitting (manualChunks)
+   - Performance budgets (`plugins/budgets.ts`): every production build prints the gzip size of the `main` entry's scripts (with their static imports), their CSS and each `dist/blocks/<name>`'s front-end files; `performance.budgets: { js, css, blocks }` (bytes) sets limits, and a size over its limit is a warning, or a build failure in CI unless `STRATAWP_BUDGETS=warn`
    - Dev-server pre-bundling: `optimizeDeps.include` lists only the WordPress packages the theme can resolve (`resolvableDependencies` in `utils/optimize-deps.ts`), so a package the theme does not install (the templates have no `@wordpress/data`) causes no "Failed to resolve dependency" warning
    - Resource hints are filter-driven:
      - `stratawp_dns_prefetch_hints`: Array of URLs for DNS prefetch (empty by default)

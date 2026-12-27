@@ -315,6 +315,37 @@ export interface PerformanceOptions {
    * @default true
    */
   images?: boolean | ImageOptions
+
+  /**
+   * Size limits for what a production build sends to the front end, in bytes,
+   * gzip-compressed. The build always prints the sizes; a size over its budget
+   * is a warning, and fails the build in CI unless `STRATAWP_BUDGETS=warn`.
+   * @default undefined (nothing is enforced)
+   */
+  budgets?: PerformanceBudgets
+}
+
+/**
+ * Performance Budgets, in gzip bytes
+ */
+export interface PerformanceBudgets {
+  /**
+   * The `main` entry chunk plus the chunks it imports statically. The `editor`
+   * entry and dynamic imports are not counted.
+   */
+  js?: number
+
+  /**
+   * The CSS files the `main` entry and its static imports carry.
+   */
+  css?: number
+
+  /**
+   * Per block: the front-end scripts and styles of each `dist/blocks/<name>`
+   * (`script`, `viewScript`, `viewScriptModule`, `style`, `viewStyle`), not the
+   * editor script or editor style.
+   */
+  blocks?: number
 }
 
 /**

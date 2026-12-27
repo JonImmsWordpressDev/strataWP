@@ -105,6 +105,17 @@ These still work, and print a Node `DeprecationWarning` (code `STRATAWP_VITE_PLU
 | ------------- | ------------------------------- | ------- | ------------------------------------------------------------------------------ |
 | `images`      | `boolean \| ImageOptions`       | `true`  | Build-time image optimisation.                                                 |
 | `criticalCSS` | `boolean \| CriticalCSSOptions` |         | Deprecated and ignored, with a build warning. Use `stratawp critical` instead. |
+| `budgets`     | `PerformanceBudgets`            |         | Size limits for the front-end files of a production build.                     |
+
+### `PerformanceBudgets`
+
+Sizes are bytes, gzip-compressed. A production build always prints the sizes. A size over its budget is a warning, and fails the build when `CI` is set unless `STRATAWP_BUDGETS=warn`.
+
+| Key      | Type     | Default | What it limits                                                                                                                                     |
+| -------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `js`     | `number` |         | The `main` entry chunk plus the chunks it imports statically. Not the `editor` entry, not dynamic imports.                                         |
+| `css`    | `number` |         | The CSS files those chunks carry.                                                                                                                  |
+| `blocks` | `number` |         | Each `dist/blocks/<name>`: its `script`, `viewScript`, `viewScriptModule`, `style` and `viewStyle` files together, not its editor script or style. |
 
 ### `ImageOptions`
 
@@ -139,13 +150,13 @@ These still work, and print a Node `DeprecationWarning` (code `STRATAWP_VITE_PLU
 
 All exported as types only.
 
-| Type                                                                                                                                                                           | What it describes                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `StrataWPPluginOptions`                                                                                                                                                        | The `strataWP()` options above.                                                                          |
-| `BlockOptions`, `PhpHmrOptions`, `AssetOptions`, `DevServerOptions`, `DesignSystemOptions`, `PerformanceOptions`, `ImageOptions`, `TokensOptions`, `UpdateNotificationOptions` | Each option object above.                                                                                |
-| `BlockMetadata`                                                                                                                                                                | The block.json fields the plugin reads.                                                                  |
-| `DesignTokens`                                                                                                                                                                 | What `themeJsonToTokens` returns: `color`, `gradient`, `fontFamily`, `fontSize`, `spacing` and `layout`. |
-| `BlockJsonInput`, `BlockAttributeSchema`                                                                                                                                       | The block.json input of `generateBlockAttributeTypes` and `generateBlockTypesBundle`.                    |
-| `GeneratedBlockTypes`                                                                                                                                                          | What `generateBlockAttributeTypes` returns.                                                              |
-| `LazyLoadingOptions`, `PreloadOptions`                                                                                                                                         | Not read by any option today; kept exported so existing imports keep compiling.                          |
-| `ManifestOptions`, `ManifestEntry`, `WordPressManifest`, `CriticalCSSOptions`                                                                                                  | Deprecated: they describe options that are ignored now.                                                  |
+| Type                                                                                                                                                                                                 | What it describes                                                                                        |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `StrataWPPluginOptions`                                                                                                                                                                              | The `strataWP()` options above.                                                                          |
+| `BlockOptions`, `PhpHmrOptions`, `AssetOptions`, `DevServerOptions`, `DesignSystemOptions`, `PerformanceOptions`, `PerformanceBudgets`, `ImageOptions`, `TokensOptions`, `UpdateNotificationOptions` | Each option object above.                                                                                |
+| `BlockMetadata`                                                                                                                                                                                      | The block.json fields the plugin reads.                                                                  |
+| `DesignTokens`                                                                                                                                                                                       | What `themeJsonToTokens` returns: `color`, `gradient`, `fontFamily`, `fontSize`, `spacing` and `layout`. |
+| `BlockJsonInput`, `BlockAttributeSchema`                                                                                                                                                             | The block.json input of `generateBlockAttributeTypes` and `generateBlockTypesBundle`.                    |
+| `GeneratedBlockTypes`                                                                                                                                                                                | What `generateBlockAttributeTypes` returns.                                                              |
+| `LazyLoadingOptions`, `PreloadOptions`                                                                                                                                                               | Not read by any option today; kept exported so existing imports keep compiling.                          |
+| `ManifestOptions`, `ManifestEntry`, `WordPressManifest`, `CriticalCSSOptions`                                                                                                                        | Deprecated: they describe options that are ignored now.                                                  |
