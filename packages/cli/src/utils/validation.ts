@@ -3,13 +3,29 @@
  */
 import validateNpmPackageName from 'validate-npm-package-name'
 
+// Latin letters that have no decomposed form, spelled as WordPress's remove_accents() spells them.
+const LATIN_LETTERS: Record<string, string> = {
+  ß: 'ss',
+  æ: 'ae',
+  œ: 'oe',
+  ø: 'o',
+  đ: 'd',
+  ð: 'd',
+  ł: 'l',
+  þ: 'th',
+}
+
 /**
- * Convert a string to kebab-case slug
+ * Convert a string to kebab-case slug. Accented letters keep their base
+ * letter ("Über uns" becomes "uber-uns"), as sanitize_title() does.
  */
 export function slugify(text: string): string {
   return text
     .toLowerCase()
     .trim()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[ßæœøđðłþ]/g, (letter) => LATIN_LETTERS[letter])
     .replace(/[^\w\s-]/g, '')
     .replace(/[\s_]+/g, '-')
     .replace(/^-+|-+$/g, '')
