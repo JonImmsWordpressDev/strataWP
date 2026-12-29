@@ -4,6 +4,7 @@
 
 import type { WordPressClient } from '../client/wordpress-client.js'
 import type { WPPost, WPPage, WPQueryParams } from '../types/wordpress.js'
+import type { FetchOptions } from '../types/config.js'
 import {
   SIGNATURE_HEADER,
   isSafeRedirectPath,
@@ -20,22 +21,33 @@ export interface NextJSOptions {
 }
 
 /**
+ * Fetch options for the list helpers. Tagged `wp:post` / `wp:page` by default,
+ * the tags `createRevalidateRoute()` clears. With `revalidate` set, `cache` is
+ * left out so the two do not conflict.
+ */
+function listFetchOptions(options: NextJSOptions | undefined, tag: string): FetchOptions {
+  const tags = options?.tags ?? [tag]
+  if (options?.revalidate !== undefined) {
+    return { revalidate: options.revalidate, tags }
+  }
+  return { cache: 'force-cache', tags }
+}
+
+/**
  * Get all posts for static generation
  */
 export async function getAllPosts(
   client: WordPressClient,
   params?: WPQueryParams,
-  _options?: NextJSOptions
+  options?: NextJSOptions
 ) {
   const allPosts: WPPost[] = []
+  const fetchOptions = listFetchOptions(options, 'wp:post')
   let page = 1
   let hasMore = true
 
   while (hasMore) {
-    const response = await client.getPosts(
-      { ...params, page, per_page: 100 },
-      { cache: 'force-cache' }
-    )
+    const response = await client.getPosts({ ...params, page, per_page: 100 }, fetchOptions)
 
     allPosts.push(...response.data)
 
@@ -53,17 +65,15 @@ export async function getAllPosts(
 export async function getAllPages(
   client: WordPressClient,
   params?: WPQueryParams,
-  _options?: NextJSOptions
+  options?: NextJSOptions
 ) {
   const allPages: WPPage[] = []
+  const fetchOptions = listFetchOptions(options, 'wp:page')
   let page = 1
   let hasMore = true
 
   while (hasMore) {
-    const response = await client.getPages(
-      { ...params, page, per_page: 100 },
-      { cache: 'force-cache' }
-    )
+    const response = await client.getPages({ ...params, page, per_page: 100 }, fetchOptions)
 
     allPages.push(...response.data)
 

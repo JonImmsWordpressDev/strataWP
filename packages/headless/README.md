@@ -415,6 +415,8 @@ import { createRevalidateRoute } from '@stratawp/headless/next'
 export const POST = createRevalidateRoute({ secret: process.env.STRATAWP_HEADLESS_SECRET! })
 ```
 
+Those tags only clear what was fetched with them. Every client method passes `revalidate` and `tags` on to Next.js (`fetch`'s `next` option), so tag list fetches with the type and single fetches with the id too, for example `client.getPosts(params, { tags: ['wp:post'] })` and `client.getPost(id, {}, { tags: ['wp:post', `wp:post:${id}`] })`. `getAllPosts()` and `getAllPages()` tag their fetches `wp:post` and `wp:page` unless you pass `tags`.
+
 In a page, load a draft only for the entry the preview token was issued for. `createDraftModeRoute()` keeps the verified token in an HttpOnly `stratawp_preview` cookie until the token expires; `getPreviewState()` reads it back, and `isPreviewTarget()` checks a requested id and post type against it:
 
 ```tsx

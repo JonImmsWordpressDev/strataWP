@@ -92,13 +92,26 @@ export class WordPressClient {
   }
 
   /**
+   * Request options for one call. `revalidate` and `tags` go in `next`, which
+   * ky passes on to `fetch`, where Next.js reads them.
+   */
+  private fetchInit(options?: FetchOptions): Options {
+    const init: Options & { next?: { revalidate?: number | false; tags?: string[] } } = {
+      cache: options?.cache,
+    }
+    const next: { revalidate?: number | false; tags?: string[] } = {}
+    if (options?.revalidate !== undefined) next.revalidate = options.revalidate
+    if (options?.tags?.length) next.tags = options.tags
+    if (Object.keys(next).length > 0) init.next = next
+    return init
+  }
+
+  /**
    * Get posts
    */
   async getPosts(params?: WPQueryParams, options?: FetchOptions): Promise<WPResponse<WPPost[]>> {
     const query = this.buildQueryString(params)
-    const response = await this.api.get(`posts?${query}`, {
-      cache: options?.cache,
-    })
+    const response = await this.api.get(`posts?${query}`, this.fetchInit(options))
 
     const data = await response.json<WPPost[]>()
     const headers = {
@@ -115,9 +128,7 @@ export class WordPressClient {
    */
   async getPost(id: number, params?: WPQueryParams, options?: FetchOptions): Promise<WPPost> {
     const query = this.buildQueryString(params)
-    const response = await this.api.get(`posts/${id}?${query}`, {
-      cache: options?.cache,
-    })
+    const response = await this.api.get(`posts/${id}?${query}`, this.fetchInit(options))
     return response.json<WPPost>()
   }
 
@@ -138,9 +149,7 @@ export class WordPressClient {
    */
   async getPages(params?: WPQueryParams, options?: FetchOptions): Promise<WPResponse<WPPage[]>> {
     const query = this.buildQueryString(params)
-    const response = await this.api.get(`pages?${query}`, {
-      cache: options?.cache,
-    })
+    const response = await this.api.get(`pages?${query}`, this.fetchInit(options))
 
     const data = await response.json<WPPage[]>()
     const headers = {
@@ -157,9 +166,7 @@ export class WordPressClient {
    */
   async getPage(id: number, params?: WPQueryParams, options?: FetchOptions): Promise<WPPage> {
     const query = this.buildQueryString(params)
-    const response = await this.api.get(`pages/${id}?${query}`, {
-      cache: options?.cache,
-    })
+    const response = await this.api.get(`pages/${id}?${query}`, this.fetchInit(options))
     return response.json<WPPage>()
   }
 
@@ -183,9 +190,7 @@ export class WordPressClient {
     options?: FetchOptions
   ): Promise<WPResponse<WPCategory[]>> {
     const query = this.buildQueryString(params)
-    const response = await this.api.get(`categories?${query}`, {
-      cache: options?.cache,
-    })
+    const response = await this.api.get(`categories?${query}`, this.fetchInit(options))
 
     const data = await response.json<WPCategory[]>()
     const headers = {
@@ -206,9 +211,7 @@ export class WordPressClient {
     options?: FetchOptions
   ): Promise<WPCategory> {
     const query = this.buildQueryString(params)
-    const response = await this.api.get(`categories/${id}?${query}`, {
-      cache: options?.cache,
-    })
+    const response = await this.api.get(`categories/${id}?${query}`, this.fetchInit(options))
     return response.json<WPCategory>()
   }
 
@@ -217,9 +220,7 @@ export class WordPressClient {
    */
   async getTags(params?: WPQueryParams, options?: FetchOptions): Promise<WPResponse<WPTag[]>> {
     const query = this.buildQueryString(params)
-    const response = await this.api.get(`tags?${query}`, {
-      cache: options?.cache,
-    })
+    const response = await this.api.get(`tags?${query}`, this.fetchInit(options))
 
     const data = await response.json<WPTag[]>()
     const headers = {
@@ -236,9 +237,7 @@ export class WordPressClient {
    */
   async getTag(id: number, params?: WPQueryParams, options?: FetchOptions): Promise<WPTag> {
     const query = this.buildQueryString(params)
-    const response = await this.api.get(`tags/${id}?${query}`, {
-      cache: options?.cache,
-    })
+    const response = await this.api.get(`tags/${id}?${query}`, this.fetchInit(options))
     return response.json<WPTag>()
   }
 
@@ -247,9 +246,7 @@ export class WordPressClient {
    */
   async getUsers(params?: WPQueryParams, options?: FetchOptions): Promise<WPResponse<WPUser[]>> {
     const query = this.buildQueryString(params)
-    const response = await this.api.get(`users?${query}`, {
-      cache: options?.cache,
-    })
+    const response = await this.api.get(`users?${query}`, this.fetchInit(options))
 
     const data = await response.json<WPUser[]>()
     const headers = {
@@ -266,9 +263,7 @@ export class WordPressClient {
    */
   async getUser(id: number, params?: WPQueryParams, options?: FetchOptions): Promise<WPUser> {
     const query = this.buildQueryString(params)
-    const response = await this.api.get(`users/${id}?${query}`, {
-      cache: options?.cache,
-    })
+    const response = await this.api.get(`users/${id}?${query}`, this.fetchInit(options))
     return response.json<WPUser>()
   }
 
@@ -277,9 +272,7 @@ export class WordPressClient {
    */
   async getMedia(params?: WPQueryParams, options?: FetchOptions): Promise<WPResponse<WPMedia[]>> {
     const query = this.buildQueryString(params)
-    const response = await this.api.get(`media?${query}`, {
-      cache: options?.cache,
-    })
+    const response = await this.api.get(`media?${query}`, this.fetchInit(options))
 
     const data = await response.json<WPMedia[]>()
     const headers = {
@@ -296,9 +289,7 @@ export class WordPressClient {
    */
   async getMediaItem(id: number, params?: WPQueryParams, options?: FetchOptions): Promise<WPMedia> {
     const query = this.buildQueryString(params)
-    const response = await this.api.get(`media/${id}?${query}`, {
-      cache: options?.cache,
-    })
+    const response = await this.api.get(`media/${id}?${query}`, this.fetchInit(options))
     return response.json<WPMedia>()
   }
 
@@ -306,9 +297,7 @@ export class WordPressClient {
    * Generic GET request
    */
   async get<T>(endpoint: string, options?: FetchOptions): Promise<T> {
-    const response = await this.api.get(endpoint, {
-      cache: options?.cache,
-    })
+    const response = await this.api.get(endpoint, this.fetchInit(options))
     return response.json<T>()
   }
 
@@ -318,7 +307,7 @@ export class WordPressClient {
   async post<T>(endpoint: string, data: any, options?: FetchOptions): Promise<T> {
     const response = await this.api.post(endpoint, {
       json: data,
-      cache: options?.cache,
+      ...this.fetchInit(options),
     })
     return response.json<T>()
   }
@@ -329,7 +318,7 @@ export class WordPressClient {
   async put<T>(endpoint: string, data: any, options?: FetchOptions): Promise<T> {
     const response = await this.api.put(endpoint, {
       json: data,
-      cache: options?.cache,
+      ...this.fetchInit(options),
     })
     return response.json<T>()
   }
@@ -338,9 +327,7 @@ export class WordPressClient {
    * Generic DELETE request
    */
   async delete<T>(endpoint: string, options?: FetchOptions): Promise<T> {
-    const response = await this.api.delete(endpoint, {
-      cache: options?.cache,
-    })
+    const response = await this.api.delete(endpoint, this.fetchInit(options))
     return response.json<T>()
   }
 }
