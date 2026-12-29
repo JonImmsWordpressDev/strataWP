@@ -12,6 +12,35 @@ export interface ImageOptions {
 }
 
 /**
+ * Whether two sizes have the same aspect ratio, as WordPress core's
+ * `wp_image_matches_ratio()` decides it: scale the larger to the smaller's
+ * width and allow a 1px difference in height for rounding.
+ */
+function matchesImageRatio(width: number, height: number, w: number, h: number): boolean {
+  if (width < w) return matchesImageRatio(w, h, width, height)
+  return Math.abs(Math.round((height * w) / width) - h) <= 1
+}
+
+/**
+ * The media's sizes that are the same picture as the full image, leaving out
+ * hard crops such as a square thumbnail. All sizes are kept when the full
+ * image's dimensions are unknown.
+ */
+function sameRatioSizes(media: WPMedia): WPMediaSize[] {
+  const width = media.media_details?.width
+  const height = media.media_details?.height
+  return Object.values(media.media_details?.sizes ?? {}).filter(
+    (size): size is WPMediaSize =>
+      !!size?.source_url &&
+      (!width ||
+        !height ||
+        (size.width > 0 &&
+          size.height > 0 &&
+          matchesImageRatio(width, height, size.width, size.height)))
+  )
+}
+
+/**
  * Get responsive image srcset from WordPress media
  */
 export function getImageSrcSet(media: WPMedia): string {
@@ -19,9 +48,7 @@ export function getImageSrcSet(media: WPMedia): string {
     return `${media.source_url} ${media.media_details?.width || 1}w`
   }
 
-  const sizes = Object.values(media.media_details.sizes)
-    .filter((size): size is WPMediaSize => !!size.source_url)
-    .sort((a, b) => a.width - b.width)
+  const sizes = sameRatioSizes(media).sort((a, b) => a.width - b.width)
 
   const srcSet = sizes.map((size) => `${size.source_url} ${size.width}w`).join(', ')
 
@@ -47,9 +74,7 @@ export function getOptimizedImageUrl(media: WPMedia, options: ImageOptions = {})
 
   // Find closest matching size
   if (media.media_details?.sizes) {
-    const sizes = Object.values(media.media_details.sizes).filter(
-      (size): size is WPMediaSize => !!size.source_url
-    )
+    const sizes = sameRatioSizes(media)
 
     if (width) {
       const matchingSize = sizes
