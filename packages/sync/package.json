@@ -42,7 +42,7 @@
   "dependencies": {
     "mysql2": "^3.23.1",
     "node-ssh": "^13.2.0",
-    "tar": "^8.1.9"
+    "tar": "^8.2.3"
   },
   "devDependencies": {
     "@types/ssh2": "^1.11.0",
