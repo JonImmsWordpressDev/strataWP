@@ -88,6 +88,10 @@ export const FIXES = {
     owner: 'vite-plugin',
     fix: 'Serve the AVIF/WebP siblings the Vite plugin image optimizer emits, or convert the uploaded media.',
   },
+  'image-delivery-insight': {
+    owner: 'vite-plugin',
+    fix: 'Serve the AVIF/WebP siblings and `srcset` widths the Vite plugin image optimizer emits, and tune the `sizes` attribute (ImageSizes component) so the browser picks a smaller candidate.',
+  },
   'render-blocking-resources': {
     owner: 'stratawp/core',
     fix: 'Inline critical CSS (CriticalCss component), move block-specific rules into per-block CSS (BlockStyles, assets/css/blocks/core/<block>.css) so they load only with the block, and defer scripts via `stratawp_defer_scripts`.',

@@ -48,7 +48,7 @@
   "devDependencies": {
     "@changesets/cli": "^2.27.1",
     "@eslint/js": "^9.39.0",
-    "@lhci/cli": "^0.14",
+    "@lhci/cli": "^0.18",
     "@playwright/test": "^1.61.1",
     "@stratawp/stylelint-config": "workspace:*",
     "@stratawp/testing": "workspace:*",
