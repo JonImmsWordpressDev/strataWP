@@ -86,8 +86,9 @@ const assertions = {
   'cumulative-layout-shift': ['error', { maxNumericValue: 0.1 }],
   'total-blocking-time': ['error', { maxNumericValue: 200 }],
   // Not part of a category score: warn now, ratchet to error later.
-  'modern-image-formats': ['warn', { maxLength: 0 }],
-  'uses-responsive-images': ['warn', { maxLength: 0 }],
+  // Lighthouse 13 folded modern-image-formats and uses-responsive-images
+  // into this insight.
+  'image-delivery-insight': ['warn', { maxLength: 0 }],
   'unused-css-rules': ['warn', { maxLength: 0 }],
 }
 for (const [type, bytes] of Object.entries(BYTE_BUDGETS)) {
